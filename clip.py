@@ -403,10 +403,8 @@ def draw_footer(image: np.ndarray, facts: list[str]):
             lines[-1] = longer
         else:
             lines.append(fact)
-    # Shorts and Reels cover the bottom of vertical videos with their title and buttons
-    bottom = height * 0.8 if height > width else height - margin
     for above, line in enumerate(reversed(lines)):
-        _text(image, line, margin, bottom - above * 28 * unit, scale, (255, 255, 255))
+        _text(image, line, margin, height - margin - above * 28 * unit, scale, (255, 255, 255))
 
 
 def _box(image, x, y, width, height, color):
