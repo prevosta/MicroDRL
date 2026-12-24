@@ -1,4 +1,4 @@
-"""Gymnasium environment: one Reaper against one Zealot in headless StarCraft II."""
+"""Gymnasium environment: one Reaper against a random enemy group in headless StarCraft II."""
 import asyncio
 import os
 from pathlib import Path
@@ -25,7 +25,6 @@ LADDER_MAP = Path(__file__).parent / "maps/Tier1MicroAIArena_v3.SC2Map"
 TRAINING_MAP = "Tier1MicroAIArena_v3_training"  # replays look for a map with this name
 MAX_STEPS = 960 // micro.GAME_STEP  # the ladder map's round timer, in game frames
 EPISODES_PER_GAME = 200  # start a fresh game now and then
-ENEMY_TOTAL = 150.0  # Zealot health + shield
 OWN_DAMAGE_WEIGHT = 0.5  # below 1, so trading hits beats never fighting
 TIME_COST = 1.0  # spread over a full fight, so running away until time is up is not free
 # The two spawn zones of the ladder map. As on the ladder, each army's zone shifts at random every
@@ -34,12 +33,27 @@ SPAWN_CENTERS = np.array([(20.0, 28.0), (52.0, 28.0)])
 ZONE_SHIFT = np.array([1.0, 4.0])
 ZONE_HALF_SIZE = np.array([2.0, 3.0])
 
+# Enemy groups, each as (type, fewest, most). They need different tactics: kiting beats Zerglings, but standing
+# and shooting beats a Marine.
+FIGHTS = {
+    "zealot": [(UnitTypeId.ZEALOT, 1, 1)],
+    "zerglings": [(UnitTypeId.ZERGLING, 3, 7)],
+    "zealot+zerglings": [(UnitTypeId.ZEALOT, 1, 1), (UnitTypeId.ZERGLING, 2, 3)],
+    "marine": [(UnitTypeId.MARINE, 1, 1)],
+    "marine+zergling": [(UnitTypeId.MARINE, 1, 1), (UnitTypeId.ZERGLING, 1, 1)],
+}
+HELD_OUT = {"reaper": [(UnitTypeId.REAPER, 1, 1)]}  # never trained on, to test on an unfamiliar enemy
+
 
 class ReaperEnv(gym.Env):
     observation_space = gym.spaces.Box(-5, 5, (micro.OBS_SIZE,), np.float32)
     action_space = gym.spaces.Discrete(micro.N_ACTIONS)
 
-    def __init__(self):
+    def __init__(self, fights: dict = FIGHTS, in_order: bool = False, hidden_groups=()):
+        """in_order: play the kinds of fight in turn, starting over at every seed, instead of at random."""
+        self.fights, self.in_order = fights, in_order
+        self.visible = micro.visible_inputs(hidden_groups)
+        self.played = 0
         # Every parallel env installs the map, so swap it in whole
         temporary = Paths.MAPS / f"{TRAINING_MAP}.{os.getpid()}"
         temporary.write_bytes(without_rounds(LADDER_MAP))
@@ -52,8 +66,10 @@ class ReaperEnv(gym.Env):
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
+        if seed is not None:
+            self.played = 0
         self.loop.run_until_complete(self._reset(new_game=bool(options and options.get("new_game"))))
-        return self._observation(), {}
+        return self.observation, {}
 
     def step(self, action):
         return self.loop.run_until_complete(self._step(int(action)))
@@ -84,7 +100,8 @@ class ReaperEnv(gym.Env):
             raise RuntimeError(f"create_game failed: {result.create_game}")
         await self.client.join_game(race=Race.Terran)
         await self.client.debug_show_map()  # the micro ladder has no fog of war
-        await self.client.debug_control_enemy()  # lets us give the Zealot orders
+        await self.client.debug_control_enemy()  # lets us give the enemies orders
+        self.unit_data = (await self.client.get_game_data()).units
         self.episodes = 0
 
     async def _observe_units(self):
@@ -93,6 +110,7 @@ class ReaperEnv(gym.Env):
             raise RuntimeError("The game ended unexpectedly")
         raw = response.observation.observation.raw_data
         self.units = raw.units
+        self.frame = response.observation.observation.game_loop
         self.dead = set(raw.event.dead_units)
 
     async def _reset(self, new_game: bool = False):
@@ -108,60 +126,72 @@ class ReaperEnv(gym.Env):
             await self.client.debug_kill_unit(old)
             await self.client.step(2)
 
+        kinds = list(self.fights)
+        self.kind = kinds[self.played % len(kinds) if self.in_order else self.np_random.integers(len(kinds))]
+        self.played += 1
+        group = [
+            unit_type
+            for unit_type, fewest, most in self.fights[self.kind]
+            for _ in range(self.np_random.integers(fewest, most + 1))
+        ]
+
         # Opposite sides of the map, swapped at random as the ladder swaps them between rounds
-        shift = self.np_random.uniform(-ZONE_SHIFT, ZONE_SHIFT, (2, 2))
-        spawns = SPAWN_CENTERS + shift + self.np_random.uniform(-ZONE_HALF_SIZE, ZONE_HALF_SIZE, (2, 2))
-        own, enemy = (Point2(map(float, xy)) for xy in self.np_random.permutation(spawns))
+        zones = self.np_random.permutation(SPAWN_CENTERS + self.np_random.uniform(-ZONE_SHIFT, ZONE_SHIFT, (2, 2)))
         await self.client.debug_create_unit(
-            [
-                (UnitTypeId.REAPER, 1, own, 1),
-                (UnitTypeId.ZEALOT, 1, enemy, 2),
-            ]
+            [(UnitTypeId.REAPER, 1, self._place(zones[0]), 1)]
+            + [(unit_type, 1, self._place(zones[1]), 2) for unit_type in group]
         )
         for _ in range(10):
             await self.client.step(2)
             await self._observe_units()
-            reaper = self._find(micro.SELF, UnitTypeId.REAPER, old)
-            zealot = self._find(micro.ENEMY, UnitTypeId.ZEALOT, old)
-            if reaper and zealot:
+            own = self._find(micro.SELF, {UnitTypeId.REAPER.value}, old)
+            enemies = self._find(micro.ENEMY, {t.value for t in group}, old)
+            if own and len(enemies) == len(group):
                 break
         else:
             raise RuntimeError("Units did not spawn")
-        self.tag, self.enemy_tag = reaper.tag, zealot.tag
-        self.unit, self.enemy, self.alive = reaper, zealot, True
+        self.unit, self.alive = own[0], True
+        self.enemies = {e.tag: e for e in enemies}
+        self.enemy_total = sum(e.health + e.shield for e in enemies)
+        self.observer = micro.Observer(self.unit_data)
         await self._refresh()
         self.score = self._score()
 
-    def _find(self, alliance: int, unit_type: UnitTypeId, exclude: list[int]):
-        for u in self.units:
-            if u.alliance == alliance and u.unit_type == unit_type.value and u.tag not in exclude:
-                return u
-        return None
+    def _place(self, zone) -> Point2:
+        """A random spot in a spawn zone."""
+        return Point2(map(float, zone + self.np_random.uniform(-ZONE_HALF_SIZE, ZONE_HALF_SIZE)))
+
+    def _find(self, alliance: int, unit_types: set[int], exclude: list[int]) -> list:
+        return [
+            u for u in self.units if u.alliance == alliance and u.unit_type in unit_types and u.tag not in exclude
+        ]
 
     async def _refresh(self):
         """Update everything the next observation and command need."""
         by_tag = {u.tag: u for u in self.units}
         # Only a death event counts as dead: a unit can also just be out of sight
-        self.alive = self.tag not in self.dead
-        self.enemy = None if self.enemy_tag in self.dead else by_tag.get(self.enemy_tag, self.enemy)
+        self.enemies = {tag: by_tag.get(tag, e) for tag, e in self.enemies.items() if tag not in self.dead}
+        self.alive = self.unit.tag not in self.dead
         if self.alive:
-            self.unit = by_tag.get(self.tag, self.unit)
-            self.grenade = self.tag in await micro.grenades_ready(self.client, [self.tag])
-        self.enemies = [self.enemy] if self.enemy else []
+            self.unit = by_tag.get(self.unit.tag, self.unit)
+            self.grenade = self.unit.tag in await micro.grenades_ready(self.client, [self.unit.tag])
+        self.targets = sorted(self.enemies.values(), key=lambda e: micro.distance(self.unit, e))
+        self.observation = self.visible * self.observer.observe(
+            self.unit, self.targets, micro.own_grenades(self.units), self.grenade, self.frame
+        )
 
-    def _observation(self):
-        return micro.observe(self.unit, self.enemies, self.grenade)
+    def _own_health(self) -> float:
+        return self.unit.health / self.unit.health_max if self.alive else 0.0
 
     def _score(self) -> float:
         """Weighted own health minus enemy health, each as a fraction of full."""
-        own = self.unit.health / self.unit.health_max if self.alive else 0.0
-        enemy = (self.enemy.health + self.enemy.shield) / ENEMY_TOTAL if self.enemy else 0.0
-        return OWN_DAMAGE_WEIGHT * own - enemy
+        enemy = sum(e.health + e.shield for e in self.enemies.values()) / self.enemy_total
+        return OWN_DAMAGE_WEIGHT * self._own_health() - enemy
 
     async def _step(self, action: int):
-        # Without orders, the built-in AI walks its Zealot home instead of fighting
-        chase = micro.command(micro.ATTACK, self.enemy, [self.unit], False)
-        await micro.send(self.client, [micro.command(action, self.unit, self.enemies, self.grenade), chase])
+        # Without orders, the built-in AI walks its units home instead of fighting
+        chase = [micro.command(micro.ATTACK, e, [self.unit], False) for e in self.targets]
+        await micro.send(self.client, [micro.command(action, self.unit, self.targets, self.grenade), *chase])
         await self.client.step(micro.GAME_STEP)
         await self._observe_units()
         await self._refresh()
@@ -170,10 +200,12 @@ class ReaperEnv(gym.Env):
         score = self._score()
         reward = score - self.score - TIME_COST / MAX_STEPS
         self.score = score
-        won = self.enemy is None and self.alive
-        terminated = self.enemy is None or not self.alive
+        won = self.alive and not self.enemies
+        terminated = not self.alive or not self.enemies
         if terminated:
             reward += 1.0 if won else -1.0
         truncated = not terminated and self.steps >= MAX_STEPS
-        info = {"is_success": won} if terminated or truncated else {}
-        return self._observation(), float(reward), terminated, truncated, info
+        info = {}
+        if terminated or truncated:
+            info = {"is_success": won, "kind": self.kind, "health": self._own_health()}
+        return self.observation, float(reward), terminated, truncated, info

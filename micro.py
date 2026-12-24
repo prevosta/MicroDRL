@@ -5,20 +5,60 @@ Everything here works on raw s2clientprotocol units, so both sides see the same 
 import math
 
 import numpy as np
-from s2clientprotocol import query_pb2, raw_pb2, sc2api_pb2
+from s2clientprotocol import data_pb2, query_pb2, raw_pb2, sc2api_pb2
 from sc2.data import Attribute
 from sc2.ids.ability_id import AbilityId
+from sc2.ids.unit_typeid import UnitTypeId
 
 GAME_STEP = 4  # game frames per decision
-N_ENEMIES = 3
-OWN_SIZE, ENEMY_SIZE = 7, 6  # numbers describing our unit, and each enemy
-OBS_SIZE = OWN_SIZE + ENEMY_SIZE * N_ENEMIES
+N_ENEMIES = 7  # enemy slots, nearest first. ATTACK and GRENADE always target the first
 LEFT, BOTTOM, RIGHT, TOP = 12, 16, 60, 40  # walls of the arena, the same on both micro ladder maps
 
 KEEP, MOVE, ATTACK, GRENADE = 0, 1, 9, 10  # KEEP sends no new order, MOVE covers 1-8, one per direction
 N_ACTIONS = 11
 MOVE_DISTANCE = 3.0
 GRENADE_RANGE = 5.0
+GRENADE_COOLDOWN, GRENADE_LIFE = 320, 24  # game frames, measured
+FRAMES_PER_SECOND = 16  # the game's unit data counts in these seconds
+
+# What the policy sees: every number by name, with the group it belongs to. Training can hide a group
+# to measure what it is worth; the ungrouped ones are always there.
+OWN_INPUTS = {
+    "health": "health",
+    "cooldown": None,
+    "grenade_ready": None,
+    "wall_left": "walls",
+    "wall_right": "walls",
+    "wall_bottom": "walls",
+    "wall_top": "walls",
+    "grenade_wait": "own",  # share of the grenade cooldown still to go
+    "attacking": "own",  # the current order, which KEEP continues
+    "order_x": "own",
+    "order_y": "own",
+    "live_grenade": "grenade",  # the nearest one of our side
+    "live_grenade_x": "grenade",
+    "live_grenade_y": "grenade",
+    "live_grenade_time": "grenade",  # share of its life left before it explodes
+}
+ENEMY_INPUTS = {
+    "present": None,
+    "x": None,
+    "y": None,
+    "distance": None,
+    "health": "health",
+    "shield": "health",
+    "reach": "type",  # how far apart both centers can be for it to hit us
+    "speed": "type",
+    "damage": "type",
+    "period": "type",  # time between its attacks
+    "armor": "type",
+    "velocity_x": "memory",
+    "velocity_y": "memory",
+    "reload": "memory",  # estimated time until it can hit us again
+}
+GROUPS = sorted({g for g in [*OWN_INPUTS.values(), *ENEMY_INPUTS.values()] if g})
+OWN_SIZE, ENEMY_SIZE = len(OWN_INPUTS), len(ENEMY_INPUTS)
+OBS_SIZE = OWN_SIZE + ENEMY_SIZE * N_ENEMIES
 
 SELF, ENEMY = 1, 4  # raw_pb2.Alliance
 
@@ -43,33 +83,139 @@ def nearest_enemies(unit, units, structures: set[int]) -> list:
         if u.alliance == ENEMY
         and u.display_type == raw_pb2.Visible
         and u.unit_type not in structures
+        and u.unit_type != UnitTypeId.KD8CHARGE.value
         and not u.is_flying
     ]
     return sorted(enemies, key=lambda e: distance(unit, e))
 
 
-def observe(unit, enemies: list, grenade_ready: bool) -> np.ndarray:
-    obs = np.zeros(OBS_SIZE, dtype=np.float32)
-    obs[:OWN_SIZE] = (
-        unit.health / unit.health_max,
-        unit.weapon_cooldown / 20,
-        grenade_ready,
-        (unit.pos.x - LEFT) / 10,
-        (RIGHT - unit.pos.x) / 10,
-        (unit.pos.y - BOTTOM) / 10,
-        (TOP - unit.pos.y) / 10,
-    )
-    for i, e in enumerate(enemies[:N_ENEMIES]):
-        start = OWN_SIZE + ENEMY_SIZE * i
-        obs[start : start + ENEMY_SIZE] = (
+def own_grenades(units) -> list:
+    return [u for u in units if u.alliance == SELF and u.unit_type == UnitTypeId.KD8CHARGE.value]
+
+
+def visible_inputs(hidden_groups=()) -> np.ndarray:
+    """1 for every input to keep, 0 for those in a hidden group."""
+    unknown = set(hidden_groups) - set(GROUPS)
+    if unknown:
+        raise ValueError(f"Unknown input groups {sorted(unknown)}, choose from {GROUPS}")
+    groups = [*OWN_INPUTS.values(), *list(ENEMY_INPUTS.values()) * N_ENEMIES]
+    return np.array([g not in hidden_groups for g in groups], dtype=np.float32)
+
+
+class Observer:
+    """Builds the observations of one of our units, and remembers what they need from earlier frames."""
+
+    def __init__(self, unit_data: dict):
+        """unit_data: the `units` of python-sc2's GameData."""
+        self.unit_data = unit_data
+        self.frame = None  # of the previous observation
+        self.life = 0.0
+        self.positions = {}  # of the enemies in the previous observation
+        self.last_hits = {}  # frame at which each enemy last hit us
+        self.grenades = {}  # frame at which each live grenade was first seen
+        self.thrown = None  # frame at which our grenade went on cooldown
+
+    def observe(self, unit, enemies: list, grenades: list, grenade_ready: bool, frame: int) -> np.ndarray:
+        """`enemies` are sorted nearest first, `frame` is the game loop."""
+        stats = {e.tag: self._stats(unit, e) for e in enemies}
+        self._find_attackers(unit, enemies, stats, frame)
+        self.thrown = None if grenade_ready else frame if self.thrown is None else self.thrown
+        self.grenades = {g.tag: self.grenades.get(g.tag, frame) for g in grenades}
+
+        values = [*self._own(unit, grenade_ready, frame), *self._live_grenade(unit, grenades, frame)]
+        for e in enemies[:N_ENEMIES]:
+            values += self._enemy(unit, e, stats[e.tag], frame)
+        obs = np.zeros(OBS_SIZE, dtype=np.float32)
+        obs[: len(values)] = values
+
+        self.frame, self.life = frame, unit.health + unit.shield
+        self.positions = {e.tag: (e.pos.x, e.pos.y) for e in enemies}
+        return np.clip(obs, -5, 5)
+
+    def _own(self, unit, grenade_ready: bool, frame: int) -> tuple:
+        attacking, order_x, order_y = 0, 0.0, 0.0
+        if unit.orders:
+            order = unit.orders[0]
+            if order.HasField("target_unit_tag"):
+                attacking = 1
+            elif order.HasField("target_world_space_pos"):
+                order_x = (order.target_world_space_pos.x - unit.pos.x) / MOVE_DISTANCE
+                order_y = (order.target_world_space_pos.y - unit.pos.y) / MOVE_DISTANCE
+        return (
+            unit.health / unit.health_max,
+            unit.weapon_cooldown / 20,
+            grenade_ready,
+            (unit.pos.x - LEFT) / 10,
+            (RIGHT - unit.pos.x) / 10,
+            (unit.pos.y - BOTTOM) / 10,
+            (TOP - unit.pos.y) / 10,
+            0 if grenade_ready else max(1 - (frame - self.thrown) / GRENADE_COOLDOWN, 0),
+            attacking,
+            order_x,
+            order_y,
+        )
+
+    def _live_grenade(self, unit, grenades: list, frame: int) -> tuple:
+        if not grenades:
+            return 0, 0, 0, 0
+        g = min(grenades, key=lambda g: distance(unit, g))
+        age = frame - self.grenades[g.tag]
+        return 1, (g.pos.x - unit.pos.x) / 10, (g.pos.y - unit.pos.y) / 10, max(1 - age / GRENADE_LIFE, 0)
+
+    def _enemy(self, unit, e, stats: tuple, frame: int) -> tuple:
+        reach, speed, damage, period, armor = stats
+        velocity_x = velocity_y = 0.0
+        if e.tag in self.positions and frame > self.frame:
+            x, y = self.positions[e.tag]
+            seconds = (frame - self.frame) / FRAMES_PER_SECOND
+            velocity_x, velocity_y = (e.pos.x - x) / seconds, (e.pos.y - y) / seconds
+        reload = max(self.last_hits[e.tag] + period - frame, 0) if e.tag in self.last_hits else 0
+        return (
             1,
             (e.pos.x - unit.pos.x) / 10,
             (e.pos.y - unit.pos.y) / 10,
             distance(unit, e) / 10,
             e.health / 100,
             e.shield / 100,
+            reach / 10,
+            speed / 5,
+            damage / 20,
+            period / 20,
+            armor / 5,
+            velocity_x / 5,
+            velocity_y / 5,
+            reload / 20,
         )
-    return np.clip(obs, -5, 5)
+
+    def _stats(self, unit, e) -> tuple:
+        """Reach, speed, damage of a full attack on our unit, frames between attacks, and armor."""
+        data = self.unit_data[e.unit_type]._proto
+        ours = self.unit_data[unit.unit_type]._proto
+
+        def damage(weapon) -> float:
+            bonus = sum(b.bonus for b in weapon.damage_bonus if b.attribute in ours.attributes)
+            return max(weapon.damage + bonus - ours.armor, 0.5) * weapon.attacks
+
+        weapons = [w for w in data.weapons if w.type != data_pb2.Weapon.Air]
+        if not weapons:
+            return 0.0, data.movement_speed, 0.0, 0.0, data.armor
+        best = max(weapons, key=damage)
+        reach = best.range + unit.radius + e.radius
+        return reach, data.movement_speed, damage(best), best.speed * FRAMES_PER_SECOND, data.armor
+
+    def _find_attackers(self, unit, enemies: list, stats: dict, frame: int):
+        """The game hides who hit us, so blame the nearest enemies that were able to."""
+        lost = self.life - unit.health - unit.shield if self.frame is not None else 0
+        for e in enemies:
+            if lost <= 0:
+                break
+            reach, _, damage, period, _ = stats[e.tag]
+            # Attacks of several strikes land over a few frames: later strikes are part of the same attack
+            ready = frame - self.last_hits.get(e.tag, -math.inf) > period / 2
+            # Both units may have moved apart since the hit
+            if damage and ready and distance(unit, e) <= reach + 1:
+                self.last_hits[e.tag] = frame
+                lost -= damage
 
 
 def command(action: int, unit, enemies: list, grenade_ready: bool):

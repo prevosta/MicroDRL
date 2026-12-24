@@ -17,6 +17,9 @@ class MicroBot(BotAI):
     def __init__(self):
         super().__init__()
         self.policy = PPO.load(MODEL, device="cpu")
+        if self.policy.observation_space.shape != (micro.OBS_SIZE,):
+            raise ValueError(f"{MODEL} was trained on other inputs than this micro.py gives")
+        self.observers = {}  # by unit tag
 
     async def on_start(self):
         self.client.game_step = micro.GAME_STEP
@@ -33,13 +36,16 @@ class MicroBot(BotAI):
         raw = self.state.observation_raw.units
         own = [u for u in raw if u.alliance == micro.SELF and u.unit_type in TRAINED]
         ready = await micro.grenades_ready(self.client, [u.tag for u in own])
+        grenades = micro.own_grenades(raw)
+        self.observers = {u.tag: self.observers.get(u.tag) or micro.Observer(self.game_data.units) for u in own}
         commands, handled = [], set()
         for unit in own:
             enemies = micro.nearest_enemies(unit, raw, self.structure_ids)
             if not enemies or micro.distance(unit, enemies[0]) > ENGAGE_RANGE:
                 continue
             grenade = unit.tag in ready
-            action, _ = self.policy.predict(micro.observe(unit, enemies, grenade), deterministic=True)
+            obs = self.observers[unit.tag].observe(unit, enemies, grenades, grenade, self.state.game_loop)
+            action, _ = self.policy.predict(obs, deterministic=True)
             commands.append(micro.command(int(action), unit, enemies, grenade))
             handled.add(unit.tag)
         await micro.send(self.client, commands)

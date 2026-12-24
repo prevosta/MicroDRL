@@ -3,8 +3,9 @@
 The smallest setup that trains a StarCraft II micro policy with deep reinforcement learning and
 packages it for the [aiarena.net](https://aiarena.net) Micro ladder.
 
-The first fight: one Reaper against one Zealot. The Reaper loses if it stands and shoots, so it has to learn to kite.
-Fights take place on the ladder's own micro map, `Tier1MicroAIArena_v3`: each unit starts on its side of the map, and
+One Reaper fights a random enemy group: a Zealot, 3 to 7 Zerglings, a Zealot with Zerglings, a Marine, or a Marine
+with a Zergling. It has to kite Zealots and Zerglings, but stand and shoot against a Marine. An enemy Reaper is never
+trained on, only tested. Fights take place on the ladder's own micro map, `Tier1MicroAIArena_v3`: each unit starts on its side of the map, and
 sides swap at random. Training switches off the map's round script, which would otherwise spawn its own armies.
 
 ## Setup
@@ -24,9 +25,13 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
     .\video
     python build_zip.py
 
-- `--envs` is the number of parallel games. Each one is a full StarCraft II process, so memory is the limit.
+- `--envs` is the number of parallel games. Each one is a full StarCraft II process of about 1.1 GB, so memory is the limit.
+- `eval` plays 100 fights of each kind with random actions, with attacking only, and with the model.
+- `--without walls` hides a group of inputs, to measure what it is worth. The groups are named in `micro.py`. Give
+  `eval` the same groups as the training. The ladder bot always sees everything.
+- Changing the inputs in `micro.py` makes older models unusable: they have to be trained again.
 - The latest model is `runs/reaper/model.zip`.
-- Every `--replay-every` steps, 10 test fights are saved as one replay in `runs/reaper/replays/`. The newest `--keep-replays` are kept.
+- Every `--replay-every` steps, 20 test fights are saved as one replay in `runs/reaper/replays/`. The newest `--keep-replays` are kept.
 - To watch replays, copy `Tier1MicroAIArena_v3_training.SC2Map` from the replays folder into the `Maps` folder of your
   StarCraft II. Replays are from version 4.10, so the game has to download that version's data first.
 - `runs/reaper/best/` keeps the `--keep-best` best results of all time, each as a replay plus its model, ranked in

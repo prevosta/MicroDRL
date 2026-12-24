@@ -9,6 +9,7 @@ import json
 import math
 import shutil
 import time
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -20,11 +21,12 @@ from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor
 
 import micro
 from arena import without_rounds
-from env import LADDER_MAP, TRAINING_MAP, ReaperEnv
+from env import FIGHTS, HELD_OUT, LADDER_MAP, TRAINING_MAP, ReaperEnv
 
 
-def make_envs(n: int, seed: int) -> VecMonitor:
-    envs = VecMonitor(SubprocVecEnv([ReaperEnv] * n, start_method="spawn"), info_keywords=("is_success",))
+def make_envs(n: int, seed: int, **options) -> VecMonitor:
+    envs = SubprocVecEnv([partial(ReaperEnv, **options)] * n, start_method="spawn")
+    envs = VecMonitor(envs, info_keywords=("is_success", "kind", "health"))
     envs.seed(seed)
     return envs
 
@@ -32,9 +34,10 @@ def make_envs(n: int, seed: int) -> VecMonitor:
 class ReplayCallback(BaseCallback):
     """Regularly play test fights, save them as a replay, and keep the best models."""
 
-    def __init__(self, out: Path, every: int, keep: int, keep_best: int, fights: int = 10):
+    def __init__(self, out: Path, every: int, keep: int, keep_best: int, hidden_groups=(), fights: int = 20):
         super().__init__()
         self.replays, self.best_dir = out / "replays", out / "best"
+        self.hidden_groups = hidden_groups
         self.every, self.keep, self.keep_best, self.fights = every, keep, keep_best, fights
 
     def _on_training_start(self):
@@ -44,7 +47,7 @@ class ReplayCallback(BaseCallback):
         (self.replays / f"{TRAINING_MAP}.SC2Map").write_bytes(without_rounds(LADDER_MAP))
         self.scores = self.best_dir / "scores.json"
         self.best = json.loads(self.scores.read_text()) if self.scores.exists() else []
-        self.env = make_envs(1, seed=0)
+        self.env = make_envs(1, seed=0, in_order=True, hidden_groups=self.hidden_groups)
         self.next = self.num_timesteps  # play the first test fights right away
 
     def _on_step(self) -> bool:
@@ -116,7 +119,7 @@ def check(args):
 def train(args):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    envs = make_envs(args.envs, args.seed)
+    envs = make_envs(args.envs, args.seed, hidden_groups=args.without)
     try:
         if args.resume:
             model = PPO.load(out / "model.zip", env=envs, device="cpu")
@@ -125,10 +128,11 @@ def train(args):
                 "MlpPolicy", envs, n_steps=2048 // args.envs, batch_size=256, gamma=0.995, ent_coef=0.01,
                 learning_rate=3e-4, seed=args.seed, device="cpu", verbose=1,
             )
-        checkpoints = CheckpointCallback(max(20_000 // args.envs, 1), str(out / "checkpoints"))
+        callbacks = [CheckpointCallback(max(20_000 // args.envs, 1), str(out / "checkpoints"))]
+        if args.replay_every:
+            callbacks.append(ReplayCallback(out, args.replay_every, args.keep_replays, args.keep_best, args.without))
         try:
-            replays = ReplayCallback(out, args.replay_every, args.keep_replays, args.keep_best)
-            model.learn(args.steps, callback=[checkpoints, replays], reset_num_timesteps=not args.resume)
+            model.learn(args.steps, callback=callbacks, reset_num_timesteps=not args.resume)
         finally:
             model.save(out / "model.zip")
             print(f"Saved {out / 'model.zip'}")
@@ -144,28 +148,44 @@ def evaluate(args):
         "attack": lambda obs: np.full(len(obs), micro.ATTACK),
         "model": lambda obs: model.predict(obs, deterministic=True)[0],
     }
-    envs = make_envs(args.envs, args.seed)
+    kinds = [*FIGHTS, *HELD_OUT]
+    envs = make_envs(args.envs, args.seed, fights=FIGHTS | HELD_OUT, in_order=True, hidden_groups=args.without)
     # Every env plays the same number of fights, so quick fights are not over-counted
-    per_env = math.ceil(args.episodes / args.envs)
+    per_env = math.ceil(args.episodes / args.envs) * len(kinds)
+    scores = {}
     try:
-        for name, policy in policies.items():
+        for name in args.policies:
             envs.seed(args.seed)
             obs = envs.reset()
             results = [[] for _ in range(args.envs)]
             while any(len(r) < per_env for r in results):
-                obs, _, dones, infos = envs.step(policy(obs))
+                obs, _, dones, infos = envs.step(policies[name](obs))
                 for i in np.flatnonzero(dones):
                     if len(results[i]) < per_env:
-                        results[i].append((infos[i]["is_success"], infos[i]["episode"]["r"]))
-            wins, rewards = np.array([x for r in results for x in r], dtype=float).T
-            error = 1.96 * math.sqrt(wins.mean() * (1 - wins.mean()) / len(wins))
-            print(
-                f"{name:7} win rate {wins.mean():.1%} +/- {error:.1%}  "
-                f"reward {rewards.mean():+.2f}  fights {len(wins)}",
-                flush=True,
-            )
+                        results[i].append(infos[i])
+            fights = [info for r in results for info in r]
+            scores[name] = {kind: _summary([f for f in fights if f["kind"] == kind]) for kind in kinds}
+            for kind, s in scores[name].items():
+                error = 1.96 * math.sqrt(s["wins"] * (1 - s["wins"]) / s["fights"])
+                print(
+                    f"{name:7} {kind:17} win rate {s['wins']:6.1%} +/- {error:5.1%}  health left {s['health']:4.0%}  "
+                    f"reward {s['reward']:+.2f}  fights {s['fights']}{'  (held out)' if kind in HELD_OUT else ''}"
+                )
+            average = np.mean([scores[name][kind]["wins"] for kind in FIGHTS])
+            print(f"{name:7} {'average':17} win rate {average:6.1%}  without the held-out fight", flush=True)
     finally:
         envs.close()
+    if args.save:
+        Path(args.save).write_text(json.dumps(scores, indent=2))
+
+
+def _summary(fights: list[dict]) -> dict:
+    return {
+        "fights": len(fights),
+        "wins": float(np.mean([f["is_success"] for f in fights])),
+        "health": float(np.mean([f["health"] for f in fights])),
+        "reward": float(np.mean([f["episode"]["r"] for f in fights])),
+    }
 
 
 if __name__ == "__main__":
@@ -173,11 +193,14 @@ if __name__ == "__main__":
     parser.add_argument("command", choices=["check", "train", "eval"])
     parser.add_argument("--envs", type=int, default=2, help="parallel SC2 games")
     parser.add_argument("--steps", type=int, default=500_000, help="training decisions")
-    parser.add_argument("--episodes", type=int, default=200, help="fights for check and eval")
+    parser.add_argument("--episodes", type=int, default=100, help="fights for check, and of each kind for eval")
     parser.add_argument("--out", default="runs/reaper")
-    parser.add_argument("--replay-every", type=int, default=25_000, help="training steps between replays")
+    parser.add_argument("--replay-every", type=int, default=25_000, help="training steps between replays, 0 for none")
     parser.add_argument("--keep-replays", type=int, default=20, help="how many recent replays to keep")
     parser.add_argument("--keep-best", type=int, default=10, help="how many all-time best replays and models to keep")
+    parser.add_argument("--without", nargs="+", default=[], choices=micro.GROUPS, help="input groups to hide")
+    parser.add_argument("--policies", nargs="+", default=["random", "attack", "model"], help="what eval plays")
+    parser.add_argument("--save", help="file for the eval results, as JSON")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()

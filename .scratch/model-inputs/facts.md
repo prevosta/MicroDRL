@@ -6,7 +6,8 @@
 - **Visible for enemies:** position, facing, radius, type, health, shield, buffs.
 - **Hidden for enemies:** weapon cooldown stayed 0, orders stayed empty and the engaged target never named our Reaper, even while the Zealot was hitting it.
 - **By type, from game data:** speed, armor, and weapon range, damage, attacks and period. Reaper: speed 3.75, range 5. Zealot: speed 2.25, range 0.1.
-- **Grenade:** a thrown KD8 charge appeared as unit type 830 for 6 decisions (24 game frames).
+- **Grenade:** a thrown KD8 charge appeared as unit type 830 for 6 decisions (24 game frames). The cooldown is 320 game frames.
+- **Turning:** the Reaper faces a new direction within 1 to 2 game frames.
 
 ## Terrain
 
