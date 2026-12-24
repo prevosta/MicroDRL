@@ -188,20 +188,25 @@ class Observer:
         )
 
     def _stats(self, unit, e) -> tuple:
-        """Reach, speed, damage of a full attack on our unit, frames between attacks, and armor."""
+        """Reach, speed, damage of a full attack on our unit, frames between attacks, and armor.
+
+        Weapon and armor upgrades count, at 1 per level as for all units trained on. The game does not tell about
+        others, such as Zergling speed: those only show in the velocity."""
         data = self.unit_data[e.unit_type]._proto
         ours = self.unit_data[unit.unit_type]._proto
 
         def damage(weapon) -> float:
             bonus = sum(b.bonus for b in weapon.damage_bonus if b.attribute in ours.attributes)
-            return max(weapon.damage + bonus - ours.armor, 0.5) * weapon.attacks
+            armor = ours.armor + unit.armor_upgrade_level
+            return max(weapon.damage + e.attack_upgrade_level + bonus - armor, 0.5) * weapon.attacks
 
+        armor = data.armor + e.armor_upgrade_level
         weapons = [w for w in data.weapons if w.type != data_pb2.Weapon.Air]
         if not weapons:
-            return 0.0, data.movement_speed, 0.0, 0.0, data.armor
+            return 0.0, data.movement_speed, 0.0, 0.0, armor
         best = max(weapons, key=damage)
         reach = best.range + unit.radius + e.radius
-        return reach, data.movement_speed, damage(best), best.speed * FRAMES_PER_SECOND, data.armor
+        return reach, data.movement_speed, damage(best), best.speed * FRAMES_PER_SECOND, armor
 
     def _find_attackers(self, unit, enemies: list, stats: dict, frame: int):
         """The game hides who hit us, so blame the nearest enemies that were able to."""

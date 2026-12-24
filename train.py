@@ -21,7 +21,7 @@ from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor
 
 import micro
 from arena import without_rounds
-from curriculum import ALL_LEVELS, CurriculumCallback
+from curriculum import ALL_LEVELS, UPGRADES, CurriculumCallback
 from env import FIGHTS, HELD_OUT, LADDER_MAP, TRAINING_MAP, ReaperEnv
 
 
@@ -120,7 +120,8 @@ def check(args):
 def train(args):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    envs = make_envs(args.envs, args.seed, hidden_groups=args.without)
+    upgrades = UPGRADES if args.curriculum else None
+    envs = make_envs(args.envs, args.seed, hidden_groups=args.without, upgrades=upgrades)
     try:
         if args.resume:
             model = PPO.load(out / "model.zip", env=envs, device="cpu")
@@ -153,7 +154,10 @@ def evaluate(args):
     }
     trained = ALL_LEVELS if args.curriculum else FIGHTS
     kinds = [*trained, *HELD_OUT]
-    envs = make_envs(args.envs, args.seed, fights=trained | HELD_OUT, in_order=True, hidden_groups=args.without)
+    envs = make_envs(
+        args.envs, args.seed, fights=trained | HELD_OUT, in_order=True, hidden_groups=args.without,
+        upgrades=UPGRADES if args.curriculum else None,
+    )
     # Every env plays the same number of fights, so quick fights are not over-counted
     per_env = math.ceil(args.episodes / args.envs) * len(kinds)
     scores = {}
@@ -172,11 +176,11 @@ def evaluate(args):
             for kind, s in scores[name].items():
                 error = 1.96 * math.sqrt(s["wins"] * (1 - s["wins"]) / s["fights"])
                 print(
-                    f"{name:7} {kind:17} win rate {s['wins']:6.1%} +/- {error:5.1%}  health left {s['health']:4.0%}  "
+                    f"{name:7} {kind:20} win rate {s['wins']:6.1%} +/- {error:5.1%}  health left {s['health']:4.0%}  "
                     f"reward {s['reward']:+.2f}  fights {s['fights']}{'  (held out)' if kind in HELD_OUT else ''}"
                 )
             average = np.mean([scores[name][kind]["wins"] for kind in trained])
-            print(f"{name:7} {'average':17} win rate {average:6.1%}  without the held-out fight", flush=True)
+            print(f"{name:7} {'average':20} win rate {average:6.1%}  without the held-out fight", flush=True)
     finally:
         envs.close()
     if args.save:
