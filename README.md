@@ -27,13 +27,14 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 
 - `--envs` is the number of parallel games. Each one is a full StarCraft II process of about 1.1 GB, so memory is the limit.
 - `eval` plays 100 fights of each kind with random actions, with attacking only, and with the model.
-- `train --curriculum` starts with easy fights and makes them harder as the model wins them. Five mixes of enemies
-  (`TRACKS` in `curriculum.py`) each grow by one unit once 80% of the last 30 fights at that level are won. Half of the
-  fights are at the current level, the rest repeat earlier ones. The levels reached are in `curriculum.json` in the run's
-  folder. With `--resume`, give `--curriculum` again to continue from there. The test fights stay the usual ones.
-  Beating 1 Zealot, 3 Zerglings or 1 Marine also opens fights where those gain upgrades one by one, ending with Charge,
-  Zergling speed or Stimpack, and fights against 1 to 6 fast Zerglings.
-- `eval --curriculum` tests every level of the curriculum instead of the usual fights.
+- `train --curriculum` starts with easy fights and makes them harder as the model wins them. It has separate tracks
+  (`TRACKS` in `curriculum.py`), each an enemy group that gains one unit or one upgrade per level. A level is mastered
+  once 80% of its last 30 fights are won. Half of a track's fights are at its current level, the rest repeat earlier
+  ones. Mastering 1 Zealot, 3 Zerglings or 1 Marine also opens a track where those gain upgrades one by one, ending
+  with Charge, Zergling speed or Stimpack. 3 Zerglings also open a track of 1 to 6 fast Zerglings.
+  The levels reached are in `curriculum.json` in the run's folder. With `--resume`, give `--curriculum` again to
+  continue from there. The replays still show the benchmark fights.
+- `eval --curriculum` tests every level of the curriculum instead of the benchmark fights.
 - `--without walls` hides a group of inputs, to measure what it is worth. The groups are named in `micro.py`. Give
   `eval` the same groups as the training. The ladder bot always sees everything.
 - Changing the inputs in `micro.py` makes older models unusable: they have to be trained again.
