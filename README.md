@@ -27,6 +27,11 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 
 - `--envs` is the number of parallel games. Each one is a full StarCraft II process of about 1.1 GB, so memory is the limit.
 - `eval` plays 100 fights of each kind with random actions, with attacking only, and with the model.
+- `train --curriculum` starts with easy fights and makes them harder as the model wins them. Five mixes of enemies
+  (`TRACKS` in `curriculum.py`) each grow by one unit once 80% of the last 30 fights at that level are won. Half of the
+  fights are at the current level, the rest repeat earlier ones. The levels reached are in `curriculum.json` in the run's
+  folder. With `--resume`, give `--curriculum` again to continue from there. The test fights stay the usual ones.
+- `eval --curriculum` tests every level of the curriculum instead of the usual fights.
 - `--without walls` hides a group of inputs, to measure what it is worth. The groups are named in `micro.py`. Give
   `eval` the same groups as the training. The ladder bot always sees everything.
 - Changing the inputs in `micro.py` makes older models unusable: they have to be trained again.
@@ -59,6 +64,7 @@ the one that trained the model. Commit first: uncommitted changes do not count.
 | `micro.py` | Observations and actions, shared by training and the bot |
 | `env.py` | The training fight, as a Gymnasium environment |
 | `arena.py` | Loads the micro ladder map without its round script |
+| `curriculum.py` | Fights that get harder during training |
 | `train.py` | PPO training and evaluation |
 | `clip.py` | Videos of the fights in a replay |
 | `video.cmd`, `video.py`, `youtube.py` | The `.\video` command and the YouTube upload |

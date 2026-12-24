@@ -51,7 +51,8 @@ class ReaperEnv(gym.Env):
 
     def __init__(self, fights: dict = FIGHTS, in_order: bool = False, hidden_groups=()):
         """in_order: play the kinds of fight in turn, starting over at every seed, instead of at random."""
-        self.fights, self.in_order = fights, in_order
+        self.in_order = in_order
+        self.set_fights(fights)
         self.visible = micro.visible_inputs(hidden_groups)
         self.played = 0
         # Every parallel env installs the map, so swap it in whole
@@ -61,6 +62,10 @@ class ReaperEnv(gym.Env):
         self.loop = asyncio.new_event_loop()
         self.process = None
         self.episodes = 0
+
+    def set_fights(self, fights: dict, weights: list[float] | None = None):
+        """Choose the kinds of fight from the next reset on. weights: how often to play each, equal by default."""
+        self.fights, self.weights = fights, weights
 
     # Gymnasium API
 
@@ -127,7 +132,8 @@ class ReaperEnv(gym.Env):
             await self.client.step(2)
 
         kinds = list(self.fights)
-        self.kind = kinds[self.played % len(kinds) if self.in_order else self.np_random.integers(len(kinds))]
+        in_turn = self.played % len(kinds)
+        self.kind = kinds[in_turn if self.in_order else self.np_random.choice(len(kinds), p=self.weights)]
         self.played += 1
         group = [
             unit_type

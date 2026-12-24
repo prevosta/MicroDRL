@@ -21,6 +21,7 @@ from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor
 
 import micro
 from arena import without_rounds
+from curriculum import ALL_LEVELS, CurriculumCallback
 from env import FIGHTS, HELD_OUT, LADDER_MAP, TRAINING_MAP, ReaperEnv
 
 
@@ -129,6 +130,8 @@ def train(args):
                 learning_rate=3e-4, seed=args.seed, device="cpu", verbose=1,
             )
         callbacks = [CheckpointCallback(max(20_000 // args.envs, 1), str(out / "checkpoints"))]
+        if args.curriculum:
+            callbacks.append(CurriculumCallback(out / "curriculum.json", args.resume))
         if args.replay_every:
             callbacks.append(ReplayCallback(out, args.replay_every, args.keep_replays, args.keep_best, args.without))
         try:
@@ -148,8 +151,9 @@ def evaluate(args):
         "attack": lambda obs: np.full(len(obs), micro.ATTACK),
         "model": lambda obs: model.predict(obs, deterministic=True)[0],
     }
-    kinds = [*FIGHTS, *HELD_OUT]
-    envs = make_envs(args.envs, args.seed, fights=FIGHTS | HELD_OUT, in_order=True, hidden_groups=args.without)
+    trained = ALL_LEVELS if args.curriculum else FIGHTS
+    kinds = [*trained, *HELD_OUT]
+    envs = make_envs(args.envs, args.seed, fights=trained | HELD_OUT, in_order=True, hidden_groups=args.without)
     # Every env plays the same number of fights, so quick fights are not over-counted
     per_env = math.ceil(args.episodes / args.envs) * len(kinds)
     scores = {}
@@ -171,7 +175,7 @@ def evaluate(args):
                     f"{name:7} {kind:17} win rate {s['wins']:6.1%} +/- {error:5.1%}  health left {s['health']:4.0%}  "
                     f"reward {s['reward']:+.2f}  fights {s['fights']}{'  (held out)' if kind in HELD_OUT else ''}"
                 )
-            average = np.mean([scores[name][kind]["wins"] for kind in FIGHTS])
+            average = np.mean([scores[name][kind]["wins"] for kind in trained])
             print(f"{name:7} {'average':17} win rate {average:6.1%}  without the held-out fight", flush=True)
     finally:
         envs.close()
@@ -201,6 +205,9 @@ if __name__ == "__main__":
     parser.add_argument("--without", nargs="+", default=[], choices=micro.GROUPS, help="input groups to hide")
     parser.add_argument("--policies", nargs="+", default=["random", "attack", "model"], help="what eval plays")
     parser.add_argument("--save", help="file for the eval results, as JSON")
+    parser.add_argument(
+        "--curriculum", action="store_true", help="train: fights that get harder; eval: test every level of them"
+    )
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
