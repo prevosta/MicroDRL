@@ -41,6 +41,11 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   - `.\video` alone saves the 3 moments with the most damage, plus all of them in a row in `highlights.mp4`.
   - `.\video --full` saves the best fight from start to end. Add `--fight 3` to choose the fight.
   - `.\video reaper-4` or `.\video PATH.SC2Replay` picks the run or the replay. `.\video --help` lists every option.
+  - `--reel` makes it vertical, for YouTube Shorts, Instagram or TikTok, in a `NAME_reel` folder.
+  - `--post "TITLE"` shows you the video, asks, then uploads it to YouTube as unlisted. `--privacy public` changes that.
+    It goes in the playlist `MicroDRL`, created if needed, or the one named with `--playlist`.
+    `.\video PATH.mp4 --post "TITLE"` uploads a video you already made. This needs a "Desktop app" OAuth client from the
+    Google Cloud console, saved as `.env.youtube.json`. The first upload opens your browser to sign in.
   - It only opens replays recorded on the current training map.
 - `build_zip.py` writes `bot.zip`, ready to upload to aiarena.
 
@@ -55,9 +60,11 @@ the one that trained the model. Commit first: uncommitted changes do not count.
 | `env.py` | The training fight, as a Gymnasium environment |
 | `arena.py` | Loads the micro ladder map without its round script |
 | `train.py` | PPO training and evaluation |
-| `clip.py`, `video.cmd` | Videos of the fights in a replay |
+| `clip.py` | Videos of the fights in a replay |
+| `video.cmd`, `video.py`, `youtube.py` | The `.\video` command and the YouTube upload |
 | `bot.py`, `run.py`, `ladder.py` | The ladder bot |
 | `build_zip.py` | Packaging |
 | `version.py` | The version: `v` and the number of git commits |
 
-`.env` holds the aiarena API token. It is ignored by git and never goes into the image or `bot.zip`.
+`.env` holds the aiarena API token, `.env.youtube.json` and `.env.youtube.token.json` the YouTube access. They are
+ignored by git and never go into the image or `bot.zip`.

@@ -4,6 +4,7 @@ python clip.py                               the best moments of the best replay
 python clip.py --full                        its best fight, from start to end
 python clip.py reaper-4 --full --fight 3     the third fight of the best replay of one run
 python clip.py PATH.SC2Replay --clips 5      any replay
+python clip.py --full --reel                 a vertical video for YouTube Shorts, Instagram or TikTok
 
 The best moments are those where units lose health. Hits close together make one clip, and the clips with the
 most damage are kept, plus highlights.mp4 with all of them in a row. The view stays as close as it can with all
@@ -50,7 +51,10 @@ GROUND = 8.0  # height of the arena floor
 CAMERA_MIN, CAMERA_MAX = np.array([24.0, 19.0]), np.array([48.0, 37.0])
 MARGIN = 2.0  # game units to keep around the units
 CLOSEST = 11.0  # nearest the view gets, in distance
-MAX_RENDER = 2.0  # largest rendered size, relative to the video
+MAX_PIXELS = 2560 * 1440  # largest rendered frame
+
+REEL_SIZE = (1080, 1920)
+REEL_FPS = 24  # Instagram wants at least 23. Playing 7% faster is smoother than repeating frames.
 
 SHIELD, HEALTH, HURT, EMPTY = (90, 170, 255), (80, 220, 90), (255, 70, 60), (35, 35, 45)  # RGB
 HURT_TIME = 20  # frames a hit stays visible
@@ -257,12 +261,14 @@ def plan_view(clip: Clip, aspect: float) -> tuple[np.ndarray, np.ndarray]:
     return targets[clip.first : clip.last + 1], distances[clip.first : clip.last + 1]
 
 
-def plan_camera(targets: np.ndarray, distances: np.ndarray, aspect: float) -> tuple[np.ndarray, np.ndarray]:
+def plan_camera(targets, distances, aspect: float, rendered_aspect: float) -> tuple[np.ndarray, np.ndarray]:
     """The game camera that shows all of the wanted view: the same one, or further away near the walls."""
     cameras = np.clip(targets, CAMERA_MIN, CAMERA_MAX)
     ground = np.column_stack([targets, np.full(len(targets), GROUND)])
     right, up, away = relative(ground, cameras)
-    return cameras, distances + np.maximum(np.abs(right) / (SLOPE * aspect), np.abs(up) / SLOPE) - away
+    wide = (np.abs(right) / SLOPE + distances * aspect) / rendered_aspect
+    high = np.abs(up) / SLOPE + distances
+    return cameras, np.maximum(wide, high) - away
 
 
 class View:
@@ -296,7 +302,7 @@ class View:
 
 def draw_health(image: np.ndarray, view: View, fight: Fight, frame: int):
     """A bar over each unit: shield, then health. What a hit just took is red, with the damage next to it."""
-    unit = view.size[1] / 720
+    unit = min(view.size) / 720
     size = 1 if len(fight.owners) == 2 else 0.6  # smaller bars overlap less
     width, height = 110 * size * unit, 11 * size * unit
     for tag, state in fight.frames[frame].items():
@@ -322,7 +328,7 @@ def draw_health(image: np.ndarray, view: View, fight: Fight, frame: int):
 def draw_version(image: np.ndarray, label: str):
     """The project's version, in the bottom left corner."""
     height = image.shape[0]
-    unit = height / 720
+    unit = min(image.shape[:2]) / 720
     _text(image, label, 16 * unit, height - 16 * unit, 0.7 * unit, (255, 255, 255))
 
 
@@ -345,10 +351,10 @@ async def move_camera(controller, point, distance: float):
     await controller._execute(obs_action=sc_pb.RequestObserverAction(actions=actions))
 
 
-async def render(controller, clip: Clip, now: int, size, rendered, label: str, out: Path) -> int:
+async def render(controller, clip: Clip, now: int, size, rendered, label: str, reel: bool, out: Path) -> int:
     """Save one clip, starting from game frame `now`. Returns the game frame it ends on."""
     targets, distances = plan_view(clip, size[0] / size[1])
-    cameras, camera_distances = plan_camera(targets, distances, size[0] / size[1])
+    cameras, camera_distances = plan_camera(targets, distances, size[0] / size[1], rendered[0] / rendered[1])
     start = clip.fight.start + clip.first
     await move_camera(controller, cameras[0], camera_distances[0])
     await step(controller, start - now - WARM_UP)
@@ -360,7 +366,9 @@ async def render(controller, clip: Clip, now: int, size, rendered, label: str, o
     width, height = size
     ffmpeg = subprocess.Popen(
         ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}"]
-        + ["-r", str(FPS), "-i", "-"]
+        + ["-r", str(REEL_FPS if reel else FPS), "-i", "-"]
+        # Some sites refuse videos without a sound track
+        + (["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest", "-c:a", "aac"] if reel else [])
         + ["-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)],
         stdin=subprocess.PIPE,
     )
@@ -387,15 +395,19 @@ async def render(controller, clip: Clip, now: int, size, rendered, label: str, o
 
 
 def render_size(clips: list[Clip], size: tuple[int, int]) -> tuple[int, int]:
-    """Large enough for sharp crops, within reason."""
-    factor = 1.0
-    for clip in clips:
-        targets, distances = plan_view(clip, size[0] / size[1])
-        _, camera_distances = plan_camera(targets, distances, size[0] / size[1])
-        factor = max(factor, (camera_distances / distances).max())
-    factor = min(factor, MAX_RENDER)
+    """The frame size, and shape, that gives the sharpest crops."""
+    aspect, options = size[0] / size[1], []
+    for shape in {aspect, 1.0, 16 / 9}:
+        zoom = 1.0
+        for clip in clips:
+            targets, distances = plan_view(clip, aspect)
+            _, camera_distances = plan_camera(targets, distances, aspect, shape)
+            zoom = max(zoom, (camera_distances / distances).max())
+        height = min(size[1] * zoom, math.sqrt(MAX_PIXELS / shape))
+        options.append((height / zoom, -height * height * shape, shape, height))
+    _, _, shape, height = max(options)  # sharpest, then smallest
     # The game pads rows to a multiple of 4 pixels
-    return math.ceil(size[0] * factor / 4) * 4, math.ceil(size[1] * factor / 4) * 4
+    return math.ceil(height * shape / 4) * 4, math.ceil(height / 4) * 4
 
 
 def choose_clips(fights: list[Fight], args) -> list[Clip]:
@@ -419,9 +431,9 @@ async def main(args):
     print(f"Replay {replay}  MicroDRL {label}", flush=True)
     async with SC2Process(render=True) as controller:
         clips = choose_clips(await find_fights(controller, replay), args)
-        out = args.out or replay.with_name(f"{replay.stem}_clips")
+        out = args.out or replay.with_name(f"{replay.stem}_{'reel' if args.reel else 'clips'}")
         out.mkdir(parents=True, exist_ok=True)
-        size = tuple(args.size)
+        size = REEL_SIZE if args.reel else tuple(args.size)
         rendered = render_size(clips, size)
         await start_replay(controller, replay, rendered)
         now, names = 0, []
@@ -429,7 +441,7 @@ async def main(args):
             fight = clip.fight
             part = "full" if args.full else f"{clip.first / FPS:04.1f}s"
             name = f"fight_{fight.number:02d}_{part}_{fight.result.replace(' ', '_')}.mp4"
-            now = await render(controller, clip, now, size, rendered, label, out / name)
+            now = await render(controller, clip, now, size, rendered, label, args.reel, out / name)
             names.append(name)
             shown = fight.frames[clip.first : clip.last + 1]
             x, y, _ = np.mean([state.position for states in shown for state in states.values()], axis=0)
@@ -460,6 +472,7 @@ if __name__ == "__main__":
     parser.add_argument("--fight", type=int, help="only this fight, counting from 1")
     parser.add_argument("--clips", type=int, help="how many videos, default: 3, or 1 with --full")
     parser.add_argument("--seconds", type=float, default=10, help="longest clip, does not apply to --full")
+    parser.add_argument("--reel", action="store_true", help="vertical video, 1080x1920")
     parser.add_argument("--size", type=int, nargs=2, default=(1280, 720), metavar=("WIDTH", "HEIGHT"))
-    parser.add_argument("--out", type=Path, help="folder, default: NAME_clips next to the replay")
+    parser.add_argument("--out", type=Path, help="folder, default: NAME_clips or NAME_reel next to the replay")
     asyncio.run(main(parser.parse_args()))
