@@ -1,7 +1,7 @@
 """Fights that get harder as the policy wins them.
 
-Each track is one mix of enemies that gains one unit or one upgrade per level. Tracks advance separately, so a level
-that cannot be won holds up only its own track. Tracks with upgrades open once the same enemies are beaten without.
+Each track is one enemy group that gains one unit or one upgrade per level. Tracks advance separately, so a level that
+cannot be won holds up only its own track. Tracks with upgrades open once a level without them is mastered.
 """
 import json
 from collections import deque
@@ -27,7 +27,7 @@ def _track(growing: UnitTypeId, most: int, *always: UnitTypeId, prefix: str = ""
 
 
 # Upgrades by name in the game's data, with a short name. Each level adds the next one to those before it.
-RESEARCH = {
+UPGRADE_ORDER = {
     "zealot upgrades": (UnitTypeId.ZEALOT, 1, {
         "ProtossGroundWeaponsLevel1": "weapons",
         "ProtossGroundArmorsLevel1": "armor",
@@ -49,20 +49,20 @@ RESEARCH = {
 }
 
 
-def _research_tracks() -> tuple[dict, dict]:
-    """The tracks of RESEARCH, and the upgrades of each of their levels."""
+def _upgrade_tracks() -> tuple[dict, dict]:
+    """The tracks of UPGRADE_ORDER, and the upgrades of each of their levels."""
     tracks, upgrades = {}, {}
-    for track, (unit_type, count, steps) in RESEARCH.items():
+    for track, (unit_type, count, names) in UPGRADE_ORDER.items():
         tracks[track] = {}
-        for n, newest in enumerate(steps.values(), 1):
+        for n, newest in enumerate(names.values(), 1):
             level = f"{count} {unit_type.name.lower()} {n}:{newest}"
             tracks[track][level] = [(unit_type, count, count)]
-            upgrades[level] = list(steps)[:n]
+            upgrades[level] = list(names)[:n]
     return tracks, upgrades
 
 
-RESEARCH_TRACKS, UPGRADES = _research_tracks()
-# These outrun a Reaper, so they are a fight of their own, starting from one
+UPGRADE_TRACKS, UPGRADES = _upgrade_tracks()
+# These outrun a Reaper, so they get a track of their own, starting from one
 FAST_ZERGLINGS = _track(UnitTypeId.ZERGLING, 6, prefix="fast ")
 UPGRADES |= {level: ["zerglingmovementspeed"] for level in FAST_ZERGLINGS}
 
@@ -74,7 +74,7 @@ TRACKS = {
     "zealot+zerglings": _track(UnitTypeId.ZERGLING, 6, UnitTypeId.ZEALOT),
     "marines": _track(UnitTypeId.MARINE, 3),
     "marine+zerglings": _track(UnitTypeId.ZERGLING, 4, UnitTypeId.MARINE),
-    **RESEARCH_TRACKS,
+    **UPGRADE_TRACKS,
     "fast zerglings": FAST_ZERGLINGS,
 }
 # The track and level to master before a track opens. The others are open from the start.
@@ -116,7 +116,7 @@ class Curriculum:
         return None
 
     def weights(self) -> dict[str, float]:
-        """How often to play each unlocked fight. Every open track gets the same share."""
+        """How often to play each level of the open tracks. Every open track gets the same share."""
         weights = {}
         tracks = [t for t in TRACKS if self.is_open(t)]
         for track in tracks:

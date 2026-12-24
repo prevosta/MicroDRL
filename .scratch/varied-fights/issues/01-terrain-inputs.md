@@ -19,4 +19,4 @@ Replace the four wall distances with inputs that work on any map. Suggestion: th
 
 ## Done when
 
-A model trained with the new inputs on the usual fights wins as often as one with the wall distances, within the spread between seeds.
+A model trained with the new inputs on the benchmark fights wins as often as one with the wall distances, within the spread between seeds.

@@ -13,8 +13,8 @@ Our unit must navigate around the map, with enemies on the way, as effectively a
 
 ## What
 
-- The model gets a goal: a chain of checkpoints. It succeeds by reaching the last one alive.
-- New inputs: direction and walking distance to the next checkpoint, all zero in a normal fight, so one model can learn both.
+- The model gets a goal: a chain of waypoints. It succeeds by reaching the last one alive.
+- New inputs: direction and walking distance to the next waypoint, all zero in a fight, so one model can learn both.
 - Reward: progress along the walking path, a time cost, then smaller weights for damage taken and dealt. Weights only approximate a strict order.
 - Test results report the three measures separately, in the user's order, so they are never hidden in one number: time against the unhindered walking time, health left, damage dealt.
 
@@ -25,9 +25,9 @@ Our unit must navigate around the map, with enemies on the way, as effectively a
 
 ## Notes
 
-- Levels for the curriculum: no enemies, then slow melee ones, then ranged ones, then groups.
-- The ladder has no such goal. The gain there would be better movement, so check that normal fights do not get worse.
+- Levels for the curriculum: no enemies, then slow melee ones, then ranged ones, then larger enemy groups.
+- The ladder has no such goal. The gain there would be better movement, so check that results on the benchmark fights do not get worse.
 
 ## Done when
 
-The model reaches the end more often, and faster, than a script that walks straight to each checkpoint.
+The model reaches the end more often, and faster, than a script that walks straight to each waypoint.
