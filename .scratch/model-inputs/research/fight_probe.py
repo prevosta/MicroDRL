@@ -53,8 +53,8 @@ jobs=[(c,p) for c in comps for p in('kite','kite','kite','attack')]
 while time.time()-T<limit:
     c,p=jobs[(i*4+i//len(comps))%len(jobs)] if len(comps)>1 else jobs[i%4]
     c=comps[i%len(comps)]; p='attack' if (i//len(comps))%4==3 else 'kite'; i+=1
-    if e.episodes>40: e.loop.run_until_complete(e._start_game())
-    e.episodes+=1
+    if e.fights_this_game>40: e.loop.run_until_complete(e._start_game())
+    e.fights_this_game+=1
     try: res.setdefault((c,p),[]).append(e.loop.run_until_complete(fight(e,parse(c),p,rng)))
     except RuntimeError as x: err+=1; print('ERR',c,x)
 for (c,p),r in sorted(res.items()):
