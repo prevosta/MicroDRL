@@ -5,6 +5,7 @@ python clip.py --full                        its best fight, from start to end
 python clip.py reaper-4 --full --fight 3     the third fight of the best replay of one run
 python clip.py PATH.SC2Replay --clips 5      any replay
 python clip.py --full --reel                 a vertical video for YouTube Shorts, Instagram or TikTok
+python clip.py --full --explain              the same, showing what the model sees, thinks and decides
 
 The best moments are those where units lose health. Hits close together make one clip, and the clips with the
 most damage are kept, plus highlights.mp4 with all of them in a row. The view stays as close as it can with all
@@ -14,7 +15,9 @@ import argparse
 import asyncio
 import json
 import math
+import re
 import subprocess
+import zipfile
 from dataclasses import dataclass, field, replace
 from functools import partialmethod
 from pathlib import Path
@@ -23,12 +26,16 @@ import aiohttp
 import cv2
 import numpy as np
 from loguru import logger
+from s2clientprotocol import raw_pb2
 from s2clientprotocol import sc2api_pb2 as sc_pb
+from sc2.client import Client
 from sc2.ids.unit_typeid import UnitTypeId
 from sc2.sc2process import SC2Process
 
 from arena import without_rounds
 from env import FIGHTS, HELD_OUT, LADDER_MAP
+from overlay import MIDDLE, ROOM, SCHEMES, Overlay
+from thoughts import Mind, agreement, recall
 from version import version
 
 logger.disable("sc2")
@@ -51,12 +58,14 @@ GROUND = 8.0  # height of the arena floor
 CAMERA_MIN, CAMERA_MAX = np.array([24.0, 19.0]), np.array([48.0, 37.0])
 MARGIN = 2.0  # game units to keep around the units
 CLOSEST = 11.0  # nearest the view gets, in distance
-MAX_PIXELS = 2560 * 1440  # largest rendered frame
+MAX_PIXELS = 1920 * 1080  # largest rendered frame: larger ones are sharper, but need more memory
 
 REEL_SIZE = (1080, 1920)
 REEL_FPS = 24  # Instagram wants at least 23. Playing 7% faster is smoother than repeating frames.
 
-SHIELD, HEALTH, HURT, EMPTY = (90, 170, 255), (80, 220, 90), (255, 70, 60), (35, 35, 45)  # RGB
+SHIELD, HURT, EMPTY = (90, 170, 255), (255, 70, 60), (35, 35, 45)  # RGB
+HEALTHY, WOUNDED, DYING = (60, 220, 60), (245, 210, 50), (235, 50, 40)  # above two thirds, above one third, below
+BLOCK, MAX_BLOCKS = 10, 20  # health per block of a bar, and the most blocks
 HURT_TIME = 20  # frames a hit stays visible
 RUNS = Path("runs")
 OURS, THEIRS = 1, 2  # player numbers
@@ -93,6 +102,21 @@ class Fight:
     length: int = 0  # frames until it is over
     frames: list[dict[int, UnitState]] = field(default_factory=list)  # units by tag, every frame, then HOLD
     hits: list[Hit] = field(default_factory=list)
+    history: list[tuple[list, list]] = field(default_factory=list)  # raw units and orders of every frame, for recall
+    overlay: Overlay | None = None
+
+
+@dataclass
+class Layout:
+    """The video, and where the fight goes in it."""
+
+    size: tuple[int, int]
+    middle: float = 0.5  # height of the center of the fight, as a share of the video's
+    room: float = 1.0  # height the units may use, as a share of the video's
+
+    @property
+    def aspect(self) -> float:
+        return self.size[0] / self.size[1]
 
 
 @dataclass
@@ -122,6 +146,27 @@ def find_replay(name: str | None) -> Path:
     return max(best)[2]
 
 
+def describe_model(replay: Path, model: Path | None) -> list[str]:
+    """What is known about the model that played: its run, algorithm, training so far and test wins."""
+    facts = []
+    if model:
+        facts.append(next(p.name for p in model.resolve().parents if p.name not in ("best", "checkpoints")))
+    elif replay.parent.name in ("best", "replays"):
+        facts.append(replay.resolve().parent.parent.name)
+    model = model or replay.with_suffix(".zip")  # only the best replays have theirs
+    steps = re.match(r"step_(\d+)", replay.stem)
+    if model.is_file():
+        with zipfile.ZipFile(model) as archive:
+            training = json.loads(archive.read("data"))
+        # Passes over the collected fights, all rounds of training together
+        facts += ["PPO", f"{training['num_timesteps']:,} decisions", f"{training['_n_updates']:,} epochs"]
+    elif steps:
+        facts += ["PPO", f"{int(steps[1]):,} decisions"]
+    if wins := re.search(r"won_(\d+)_of_(\d+)", replay.stem):
+        facts.append(f"won {wins[1]}/{wins[2]} test fights")
+    return facts
+
+
 async def start_replay(controller, replay: Path, size: tuple[int, int] | None = None):
     options = sc_pb.InterfaceOptions(raw=True)
     if size:
@@ -140,9 +185,9 @@ async def start_replay(controller, replay: Path, size: tuple[int, int] | None = 
 
 
 async def observe(controller):
-    """The current observation, or None when the replay is over."""
+    """The current observation and the orders since the last one, or None when the replay is over."""
     response = await controller._execute(observation=sc_pb.RequestObservation())
-    return None if response.observation.player_result else response.observation.observation
+    return None if response.observation.player_result else response.observation
 
 
 async def step(controller, frames: int = 1):
@@ -150,16 +195,25 @@ async def step(controller, frames: int = 1):
         await controller._execute(step=sc_pb.RequestStep(count=frames))
 
 
-async def find_fights(controller, replay: Path) -> list[Fight]:
-    """Play the replay without graphics and record every hit of every finished fight."""
+def _history(observation) -> tuple[list, list]:
+    """Copies, because a part of an observation keeps all of it in memory."""
+    units = [u for u in observation.observation.raw_data.units if u.unit_type in UNITS | {UnitTypeId.KD8CHARGE.value}]
+    return [raw_pb2.Unit.FromString(u.SerializeToString()) for u in units], [
+        sc_pb.Action.FromString(a.SerializeToString()) for a in observation.actions if a.HasField("action_raw")
+    ]
+
+
+async def find_fights(controller, replay: Path) -> tuple[list[Fight], dict]:
+    """Play the replay without graphics and record every finished fight. Also returns the game's unit data."""
     await start_replay(controller, replay)
+    unit_data = (await Client(controller._ws).get_game_data()).units  # not available once the replay is over
     fights, fight, seen = [], None, set()
     while True:
         await step(controller)
         observation = await observe(controller)
         if observation is None:
-            return fights
-        raw = observation.raw_data
+            return fights, unit_data
+        raw = observation.observation.raw_data
         units = {u.tag: u for u in raw.units if u.unit_type in UNITS and u.owner in (OURS, THEIRS)}
         if fight:
             died = alive & set(raw.event.dead_units)
@@ -180,6 +234,7 @@ async def find_fights(controller, replay: Path) -> list[Fight]:
                     damage = before.total - states[tag].total
                     fight.hits.append(Hit(now, tag, damage, tag in died))
             fight.frames.append(states)
+            fight.history.append(_history(observation))
             sides = {fight.owners[tag] for tag in alive}
             if len(sides) < 2:
                 fight.result = "time up" if removed else "won" if OURS in sides else "lost"
@@ -190,8 +245,9 @@ async def find_fights(controller, replay: Path) -> list[Fight]:
                 fight = None
         fresh = {tag: u.owner for tag, u in units.items() if tag not in seen}
         if not fight and set(fresh.values()) == {OURS, THEIRS}:
-            fight = Fight(len(fights) + 1, observation.game_loop, fresh)
+            fight = Fight(len(fights) + 1, observation.observation.game_loop, fresh)
             fight.frames.append({tag: _state(units[tag]) for tag in fresh})
+            fight.history.append(_history(observation))
             seen |= fresh.keys()
             alive, deaths = set(fresh), {}  # deaths: frame of the fight, by tag
 
@@ -241,7 +297,7 @@ def relative(points: np.ndarray, target: np.ndarray) -> tuple[np.ndarray, np.nda
     return x, y * math.sin(PITCH) + z * math.cos(PITCH), y * math.cos(PITCH) - z * math.sin(PITCH)
 
 
-def plan_view(clip: Clip, aspect: float) -> tuple[np.ndarray, np.ndarray]:
+def plan_view(clip: Clip, layout: Layout) -> tuple[np.ndarray, np.ndarray]:
     """The ground point to look at and the distance to look from, for every frame of the clip."""
     # Frames around the clip count too, so the camera is already moving when it starts
     frames = [[state.position for state in states.values()] for states in clip.fight.frames]
@@ -250,8 +306,8 @@ def plan_view(clip: Clip, aspect: float) -> tuple[np.ndarray, np.ndarray]:
     positions = np.array([points + points[:1] * (most - len(points)) for points in frames])
     targets = smooth((positions.min(axis=1) + positions.max(axis=1))[:, :2] / 2)
     right, up, away = relative(positions, targets[:, None])
-    wide = (np.abs(right) + MARGIN) / (SLOPE * aspect) - away
-    high = (np.abs(up) + MARGIN) / SLOPE - away
+    wide = (np.abs(right) + MARGIN) / (SLOPE * layout.aspect) - away
+    high = (np.abs(up) + MARGIN) / (SLOPE * layout.room) - away
     needed = np.maximum(np.maximum(wide, high).max(axis=1), CLOSEST)
     # The highest need nearby, then its average, is never less than the need itself
     half = SMOOTHING // 2
@@ -261,26 +317,28 @@ def plan_view(clip: Clip, aspect: float) -> tuple[np.ndarray, np.ndarray]:
     return targets[clip.first : clip.last + 1], distances[clip.first : clip.last + 1]
 
 
-def plan_camera(targets, distances, aspect: float, rendered_aspect: float) -> tuple[np.ndarray, np.ndarray]:
+def plan_camera(targets, distances, layout: Layout, rendered_aspect: float) -> tuple[np.ndarray, np.ndarray]:
     """The game camera that shows all of the wanted view: the same one, or further away near the walls."""
-    cameras = np.clip(targets, CAMERA_MIN, CAMERA_MAX)
+    above, below = 2 * layout.middle, 2 * (1 - layout.middle)  # what to show around the targets, 1 is half the height
+    centers = targets + np.outer(distances * (above - 1) * SLOPE / math.sin(PITCH), [0, 1])
+    cameras = np.clip(centers, CAMERA_MIN, CAMERA_MAX)
     ground = np.column_stack([targets, np.full(len(targets), GROUND)])
     right, up, away = relative(ground, cameras)
-    wide = (np.abs(right) / SLOPE + distances * aspect) / rendered_aspect
-    high = np.abs(up) / SLOPE + distances
+    wide = (np.abs(right) / SLOPE + distances * layout.aspect) / rendered_aspect
+    high = np.maximum(distances * above + up / SLOPE, distances * below - up / SLOPE)
     return cameras, np.maximum(wide, high) - away
 
 
 class View:
     """Cuts the wanted view out of a rendered frame, and knows where things are in it."""
 
-    def __init__(self, target, distance, camera, camera_distance, rendered, size):
+    def __init__(self, target, distance, camera, camera_distance, rendered, layout: Layout):
         self.camera, self.camera_distance, self.rendered = camera, camera_distance, rendered
-        self.size = size
+        self.size = size = layout.size
         self.unit = size[1] / 2 / SLOPE / distance  # pixels per game unit
         x, y, depth = self._project(np.array([*target, GROUND]))
         self.scale = size[1] / rendered[1] * depth / distance
-        self.offset = np.array(size) / 2 - self.scale * np.array([x, y])
+        self.offset = np.array(size) * [0.5, layout.middle] - self.scale * np.array([x, y])
 
     def _project(self, point):
         right, up, away = relative(point, self.camera)
@@ -295,41 +353,60 @@ class View:
         flags = cv2.INTER_CUBIC if self.scale > 0.6 else cv2.INTER_AREA
         return cv2.warpAffine(image, matrix, self.size, flags=flags, borderMode=cv2.BORDER_REPLICATE)
 
-    def locate(self, point) -> np.ndarray:
-        x, y, _ = self._project(point)
+    def locate(self, state: UnitState) -> np.ndarray:
+        """The body of a unit. A point at head height would lean outwards near the edges."""
+        x, y, _ = self._project(np.array([*state.position[:2], GROUND + 0.8]))
         return self.scale * np.array([x, y]) + self.offset
 
 
 def draw_health(image: np.ndarray, view: View, fight: Fight, frame: int):
-    """A bar over each unit: shield, then health. What a hit just took is red, with the damage next to it."""
+    """Bars like the game's own over each unit: shield above health, in blocks, and the damage of a fresh hit."""
     unit = min(view.size) / 720
+    numbers = fight.overlay.numbers(frame) if fight.overlay else {}
     size = 1 if len(fight.owners) == 2 else 0.6  # smaller bars overlap less
-    width, height = 110 * size * unit, 11 * size * unit
+    width, height, gap = 110 * size * unit, 9 * size**0.5 * unit, 1.5 * unit
     for tag, state in fight.frames[frame].items():
-        # Straight above the body on screen: a point at head height would lean outwards near the edges
-        x, y = view.locate(np.array([*state.position[:2], GROUND + 0.8]))
-        left, top = x - width / 2, y - 1.4 * view.unit - height
+        x, y = view.locate(state)
+        left, bottom = x - width / 2, y - 1.4 * view.unit
+        share = state.health / state.health_max
+        color = HEALTHY if share > 2 / 3 else WOUNDED if share > 1 / 3 else DYING
+        top = bottom
+        for amount, full, ink in ((state.health, state.health_max, color), (state.shield, state.shield_max, SHIELD)):
+            if not full:
+                continue
+            top -= height + gap
+            _box(image, left - gap, top - gap, width + 2 * gap, height + 2 * gap, (0, 0, 0))
+            blocks = min(max(round(full / BLOCK), 1), MAX_BLOCKS)
+            step = (width + gap) / blocks
+            for i in range(blocks):
+                filled = min(max(amount / full * blocks - i, 0), 1)
+                _box(image, left + i * step, top, step - gap, height, EMPTY)
+                if filled:
+                    _box(image, left + i * step, top, (step - gap) * filled, height, ink)
+        if tag in numbers:
+            _text(image, str(numbers[tag]), left - 18 * unit, bottom, 0.5 * unit, (255, 255, 255))
         recent = [h for h in fight.hits if h.tag == tag and 0 <= frame - h.frame < HURT_TIME]
-        full = state.health_max + state.shield_max
-        lost = sum(h.damage * (1 - (frame - h.frame) / HURT_TIME) for h in recent)
-        _box(image, left - 2 * unit, top - 2 * unit, width + 4 * unit, height + 4 * unit, (0, 0, 0))
-        _box(image, left, top, width, height, EMPTY)
-        x = left
-        for amount, color in ((state.health, HEALTH), (state.shield, SHIELD), (lost, HURT)):
-            length = min(width * amount / full, left + width - x)
-            _box(image, x, top, length, height, color)
-            x += length
-        _text(image, f"{math.ceil(state.total)}", left, top - 8 * unit, 0.6 * size**0.5 * unit, (255, 255, 255))
         if recent:
             damage = f"-{sum(h.damage for h in recent):.0f}"
-            _text(image, damage, left + width + 8 * unit, top + height, 0.8 * size**0.5 * unit, HURT)
+            _text(image, damage, left + width + 8 * unit, bottom, 0.8 * size**0.5 * unit, HURT)
 
 
-def draw_version(image: np.ndarray, label: str):
-    """The project's version, in the bottom left corner."""
-    height = image.shape[0]
-    unit = min(image.shape[:2]) / 720
-    _text(image, label, 16 * unit, height - 16 * unit, 0.7 * unit, (255, 255, 255))
+def draw_footer(image: np.ndarray, facts: list[str]):
+    """The model and the project's version, in the bottom left corner, on as many lines as needed."""
+    height, width = image.shape[:2]
+    unit = min(height, width) / 720
+    scale, margin = 0.6 * unit, 16 * unit
+    lines = [facts[0]]
+    for fact in facts[1:]:
+        longer = f"{lines[-1]}  |  {fact}"
+        if cv2.getTextSize(longer, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)[0][0] <= width - 2 * margin:
+            lines[-1] = longer
+        else:
+            lines.append(fact)
+    # Shorts and Reels cover the bottom of vertical videos with their title and buttons
+    bottom = height * 0.8 if height > width else height - margin
+    for above, line in enumerate(reversed(lines)):
+        _text(image, line, margin, bottom - above * 28 * unit, scale, (255, 255, 255))
 
 
 def _box(image, x, y, width, height, color):
@@ -351,10 +428,10 @@ async def move_camera(controller, point, distance: float):
     await controller._execute(obs_action=sc_pb.RequestObserverAction(actions=actions))
 
 
-async def render(controller, clip: Clip, now: int, size, rendered, label: str, reel: bool, out: Path) -> int:
+async def render(controller, clip: Clip, now: int, layout: Layout, rendered, facts: list[str], reel: bool, out: Path) -> int:
     """Save one clip, starting from game frame `now`. Returns the game frame it ends on."""
-    targets, distances = plan_view(clip, size[0] / size[1])
-    cameras, camera_distances = plan_camera(targets, distances, size[0] / size[1], rendered[0] / rendered[1])
+    targets, distances = plan_view(clip, layout)
+    cameras, camera_distances = plan_camera(targets, distances, layout, rendered[0] / rendered[1])
     start = clip.fight.start + clip.first
     await move_camera(controller, cameras[0], camera_distances[0])
     await step(controller, start - now - WARM_UP)
@@ -363,13 +440,15 @@ async def render(controller, clip: Clip, now: int, size, rendered, label: str, r
         await step(controller)
         await observe(controller)
 
-    width, height = size
+    width, height = layout.size
     ffmpeg = subprocess.Popen(
         ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}"]
         + ["-r", str(REEL_FPS if reel else FPS), "-i", "-"]
         # Some sites refuse videos without a sound track
         + (["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest", "-c:a", "aac"] if reel else [])
-        + ["-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)],
+        # Few threads and a short look ahead save memory
+        + ["-c:v", "libx264", "-threads", "2", "-preset", "fast", "-rc-lookahead", "10", "-crf", "20"]
+        + ["-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)],
         stdin=subprocess.PIPE,
     )
     for i, shot in enumerate(zip(targets, distances, cameras, camera_distances)):
@@ -380,13 +459,17 @@ async def render(controller, clip: Clip, now: int, size, rendered, label: str, r
         observation = await observe(controller)
         if observation is None:
             break
-        pixels = observation.render_data.map.data
+        pixels = observation.observation.render_data.map.data
         if not pixels:
             raise RuntimeError("StarCraft II rendered nothing. Rebuild the Docker image to get its shaders.")
-        view = View(*shot, rendered, size)
+        view = View(*shot, rendered, layout)
         image = view.crop(np.frombuffer(pixels, np.uint8).reshape(rendered[1], rendered[0], 3))
-        draw_health(image, view, clip.fight, clip.first + i)
-        draw_version(image, label)
+        frame = clip.first + i
+        if clip.fight.overlay:
+            units = clip.fight.frames[frame].items()
+            clip.fight.overlay.draw(image, frame, {tag: view.locate(state) for tag, state in units})
+        draw_health(image, view, clip.fight, frame)
+        draw_footer(image, facts)
         ffmpeg.stdin.write(image.tobytes())
     ffmpeg.stdin.close()
     if ffmpeg.wait():
@@ -394,16 +477,16 @@ async def render(controller, clip: Clip, now: int, size, rendered, label: str, r
     return clip.fight.start + min(clip.last, clip.fight.length - 1)
 
 
-def render_size(clips: list[Clip], size: tuple[int, int]) -> tuple[int, int]:
+def render_size(clips: list[Clip], layout: Layout) -> tuple[int, int]:
     """The frame size, and shape, that gives the sharpest crops."""
-    aspect, options = size[0] / size[1], []
-    for shape in {aspect, 1.0, 16 / 9}:
+    options = []
+    for shape in {layout.aspect, 1.0, 16 / 9}:
         zoom = 1.0
         for clip in clips:
-            targets, distances = plan_view(clip, aspect)
-            _, camera_distances = plan_camera(targets, distances, aspect, shape)
+            targets, distances = plan_view(clip, layout)
+            _, camera_distances = plan_camera(targets, distances, layout, shape)
             zoom = max(zoom, (camera_distances / distances).max())
-        height = min(size[1] * zoom, math.sqrt(MAX_PIXELS / shape))
+        height = min(layout.size[1] * zoom, math.sqrt(MAX_PIXELS / shape))
         options.append((height / zoom, -height * height * shape, shape, height))
     _, _, shape, height = max(options)  # sharpest, then smallest
     # The game pads rows to a multiple of 4 pixels
@@ -426,22 +509,43 @@ def choose_clips(fights: list[Fight], args) -> list[Clip]:
     return sorted(clips, key=lambda c: c.fight.start + c.first)  # in the order they happened
 
 
+def explain(fight: Fight, mind: Mind, unit_data: dict, colors: str):
+    """Recompute what the model thought during a fight, to draw it."""
+    [ours] = [tag for tag, owner in fight.owners.items() if owner == OURS]
+    thoughts = recall(mind, unit_data, fight.start, fight.history, ours, set(fight.owners) - {ours})
+    share = agreement(thoughts)
+    print(f"Fight {fight.number}: {share:.0%} of {len(thoughts)} recomputed decisions match the replay's orders", flush=True)
+    if share < 0.8:
+        print("Warning: this is probably not the model that played", flush=True)
+    fight.overlay = Overlay(mind, thoughts, ours, colors)
+
+
 async def main(args):
-    replay, label = find_replay(args.replay), version()
-    print(f"Replay {replay}  MicroDRL {label}", flush=True)
+    replay = find_replay(args.replay)
+    mind = Mind(args.model or replay.with_suffix(".zip")) if args.explain else None
+    layout = Layout(REEL_SIZE if args.reel else tuple(args.size))
+    if mind:
+        layout = Layout(REEL_SIZE, MIDDLE, ROOM)
+    facts = [*describe_model(replay, args.model), f"MicroDRL {version()}"]
+    print(f"Replay {replay}\n{' | '.join(facts)}", flush=True)
+    # A game for each step: rendering in the one that searched the replay takes much more memory
+    async with SC2Process() as controller:
+        fights, unit_data = await find_fights(controller, replay)
+    clips = choose_clips(fights, args)
+    if mind:
+        for fight in {c.fight.number: c.fight for c in clips}.values():
+            explain(fight, mind, unit_data, args.colors)
     async with SC2Process(render=True) as controller:
-        clips = choose_clips(await find_fights(controller, replay), args)
         out = args.out or replay.with_name(f"{replay.stem}_{'reel' if args.reel else 'clips'}")
         out.mkdir(parents=True, exist_ok=True)
-        size = REEL_SIZE if args.reel else tuple(args.size)
-        rendered = render_size(clips, size)
+        rendered = render_size(clips, layout)
         await start_replay(controller, replay, rendered)
         now, names = 0, []
         for clip in clips:
             fight = clip.fight
             part = "full" if args.full else f"{clip.first / FPS:04.1f}s"
             name = f"fight_{fight.number:02d}_{part}_{fight.result.replace(' ', '_')}.mp4"
-            now = await render(controller, clip, now, size, rendered, label, args.reel, out / name)
+            now = await render(controller, clip, now, layout, rendered, facts, args.reel, out / name)
             names.append(name)
             shown = fight.frames[clip.first : clip.last + 1]
             x, y, _ = np.mean([state.position for states in shown for state in states.values()], axis=0)
@@ -473,6 +577,11 @@ if __name__ == "__main__":
     parser.add_argument("--clips", type=int, help="how many videos, default: 3, or 1 with --full")
     parser.add_argument("--seconds", type=float, default=10, help="longest clip, does not apply to --full")
     parser.add_argument("--reel", action="store_true", help="vertical video, 1080x1920")
+    parser.add_argument("--explain", action="store_true", help="vertical, with what the model sees, thinks and decides")
+    parser.add_argument("--colors", choices=SCHEMES, default="original", help="of --explain")
+    parser.add_argument("--model", type=lambda path: Path(path.replace("\\", "/")), help="the model that played, default: the one next to the replay")
     parser.add_argument("--size", type=int, nargs=2, default=(1280, 720), metavar=("WIDTH", "HEIGHT"))
     parser.add_argument("--out", type=Path, help="folder, default: NAME_clips or NAME_reel next to the replay")
-    asyncio.run(main(parser.parse_args()))
+    options = parser.parse_args()
+    options.reel |= options.explain
+    asyncio.run(main(options))
