@@ -1,0 +1,53 @@
+# MicroDRL
+
+The smallest setup that trains a StarCraft II micro policy with deep reinforcement learning and
+packages it for the [aiarena.net](https://aiarena.net) Micro ladder.
+
+The first fight: one Reaper against one Zealot. The Reaper loses if it stands and shoots, so it has to learn to kite.
+Fights take place on the ladder's own micro map, `Tier1MicroAIArena_v3`: each unit starts on its side of the map, and
+sides swap at random. Training switches off the map's round script, which would otherwise spawn its own armies.
+
+## Setup
+Needs Docker Desktop. Copy the aiarena micro maps into `maps/`, then build (large download):
+
+    docker build -t microdrl .
+
+This installs Blizzard's Linux StarCraft II 4.10, so building means accepting the
+[AI and Machine Learning License](http://blzdistsc2-a.akamaihd.net/AI_AND_MACHINE_LEARNING_LICENSE.html).
+
+## Commands (PowerShell, from this folder)
+
+    docker run --rm --init -v "${PWD}:/app" microdrl python train.py check
+    docker run --rm --init -v "${PWD}:/app" microdrl python train.py train --envs 4 --steps 500000
+    docker run --rm --init -v "${PWD}:/app" microdrl python train.py train --envs 4 --steps 500000 --resume
+    docker run --rm --init -v "${PWD}:/app" microdrl python train.py eval --envs 4
+    .\video
+    python build_zip.py
+
+- `--envs` is the number of parallel games. Each one is a full StarCraft II process, so memory is the limit.
+- The latest model is `runs/reaper/model.zip`.
+- Every `--replay-every` steps, 10 test fights are saved as one replay in `runs/reaper/replays/`. The newest `--keep-replays` are kept.
+- To watch replays, copy `Tier1MicroAIArena_v3_training.SC2Map` from the replays folder into the `Maps` folder of your
+  StarCraft II. Replays are from version 4.10, so the game has to download that version's data first.
+- `runs/reaper/best/` keeps the `--keep-best` best results of all time, each as a replay plus its model, ranked in
+  `scores.json` by test wins, then reward. `best/model.zip` is always the current number one.
+- `.\video` makes MP4 videos of the best replay of all runs, in a `NAME_clips` folder next to it. The view follows both
+  units up close and shows their health.
+  - `.\video` alone saves the 3 moments with the most damage, plus all of them in a row in `highlights.mp4`.
+  - `.\video --full` saves the best fight from start to end. Add `--fight 3` to choose the fight.
+  - `.\video reaper-4` or `.\video PATH.SC2Replay` picks the run or the replay. `.\video --help` lists every option.
+  - It only opens replays recorded on the current training map.
+- `build_zip.py` writes `bot.zip`, ready to upload to aiarena.
+
+## Files
+| File | Purpose |
+|---|---|
+| `micro.py` | Observations and actions, shared by training and the bot |
+| `env.py` | The training fight, as a Gymnasium environment |
+| `arena.py` | Loads the micro ladder map without its round script |
+| `train.py` | PPO training and evaluation |
+| `clip.py`, `video.cmd` | Videos of the fights in a replay |
+| `bot.py`, `run.py`, `ladder.py` | The ladder bot |
+| `build_zip.py` | Packaging |
+
+`.env` holds the aiarena API token. It is ignored by git and never goes into the image or `bot.zip`.

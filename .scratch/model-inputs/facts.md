@@ -1,0 +1,62 @@
+# Facts measured while charting (2026-12-24)
+
+## Raw unit data (StarCraft II 4.10, one Reaper against one Zealot)
+
+- **Visible for our unit:** position, facing, radius, health, weapon cooldown, orders, buffs.
+- **Visible for enemies:** position, facing, radius, type, health, shield, buffs.
+- **Hidden for enemies:** weapon cooldown stayed 0, orders stayed empty and the engaged target never named our Reaper, even while the Zealot was hitting it.
+- **By type, from game data:** speed, armor, and weapon range, damage, attacks and period. Reaper: speed 3.75, range 5. Zealot: speed 2.25, range 0.1.
+- **Grenade:** a thrown KD8 charge appeared as unit type 830 for 6 decisions (24 game frames).
+
+## Terrain
+
+Walkable area is x 12-60, y 16-40: an empty 48 x 24 rectangle at a single height.
+
+## Evidence on walls
+
+| Run | Wall distances | Test fights won |
+|---|---|---|
+| `reaper-3` | no | 0 of 10 in every test up to step 500,000 |
+| `reaper-4` | yes | 10 of 10 in every test from step 250,000 to 425,000 (still running when read) |
+
+The saved `micro.py` of `reaper-3` differs from the current one only in the walls. One run each, so this is strong but not conclusive.
+
+## Reapers on the ladder
+
+Read from the round scripts of the Tier 1 and Tier 2 micro maps, which agree on this:
+
+| Round function | Reaper side | Other side |
+|---|---|---|
+| `TvTT1R56` | 6 Reapers, 3 Hellions | the same |
+| `TvZT1R78` | 10 Reapers | 27 Zerglings with speed |
+| a Zerg-against-Terran round | 8 Reapers | 20 Zerglings with speed |
+
+A Reaper never fights alone, and never meets a Zealot.
+
+## Which fights one Reaper can win (scripted probe)
+
+One Reaper controlled by a script, against enemies ordered to attack it, on the ladder's spawn zones, with the training time limit. **Kite** shoots when ready, backs off otherwise, avoids walls and throws grenades. **Attack** only attacks. These are baselines, not the best possible play. Script: [fight_probe.py](research/fight_probe.py).
+
+| Enemies | Kite wins | Attack wins | How kiting failed |
+|---|---|---|---|
+| 1 Zealot | 47 of 47 | 0 of 15 | |
+| 2 Zealots | 0 of 30 | 0 of 10 | ran out of time |
+| 1 Zergling | 47 of 47 | 15 of 15 | |
+| 2 Zerglings | 46 of 46 | 0 of 15 | |
+| 3 Zerglings | 46 of 46 | 0 of 15 | |
+| 4 Zerglings | 31 of 31 | 0 of 10 | |
+| 5 Zerglings | 29 of 31 | 0 of 10 | died |
+| 6 Zerglings | 34 of 39 | 0 of 12 | died |
+| 7 Zerglings | 30 of 38 | 0 of 12 | died |
+| 8 Zerglings | 3 of 37 | 0 of 12 | 22 ran out of time, 12 died |
+| 10 Zerglings | 0 of 37 | 0 of 12 | 15 ran out of time, 22 died |
+| 1 Zealot + 2 Zerglings | 30 of 30 | 0 of 10 | |
+| 1 Zealot + 3 Zerglings | 32 of 32 | 0 of 10 | |
+| 1 Zealot + 4 Zerglings | 1 of 32 | 0 of 10 | 30 ran out of time, 1 died |
+| 1 Marine | 41 of 62 | 20 of 20 | died |
+| 1 Marine + 1 Zergling | 43 of 60 | 0 of 19 | died |
+| 1 Zealot + 1 Marine | 1 of 60 | 0 of 19 | died |
+| 1 enemy Reaper | 0 of 62 | 13 of 20 | died |
+| 2 Marines, or 1 Hellion, Roach, Adept, Marauder or Stalker | 0 of 54 or more each | 0 of 17 or more each | died |
+
+Zerglings had no speed upgrade; on the ladder, those facing Reapers do. The enemy Reaper only attacked and threw no grenades.

@@ -1,0 +1,11 @@
+# secrets
+.env
+.env.*
+
+# generated
+__pycache__/
+*.pyc
+runs/
+bot.zip
+maps/*.SC2Map
+local-play/
