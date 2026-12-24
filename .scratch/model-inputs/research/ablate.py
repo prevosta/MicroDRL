@@ -27,7 +27,9 @@ VARIANTS = {
     **{f"without-{g}": ["--without", g] for g in "grenade velocity reload walls own type health".split()},
 }
 SEEDS = [0, 1, 2]
-STEPS, ENVS, PARALLEL = 500_000, 4, 2  # decisions per run, games per run, runs at a time. Each run needs about 5 GB of memory
+# Decisions per run, games per run, runs at a time. A run needs about 0.5 GB plus 1.6 GB per game. Together they must
+# stay below 12 GB, to leave 3 GB of Docker's memory for rendering videos.
+STEPS, ENVS, PARALLEL = 500_000, 3, 2
 
 
 def folder(variant: str, seed: int) -> Path:
