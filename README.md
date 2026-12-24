@@ -32,12 +32,16 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 - `runs/reaper/best/` keeps the `--keep-best` best results of all time, each as a replay plus its model, ranked in
   `scores.json` by test wins, then reward. `best/model.zip` is always the current number one.
 - `.\video` makes MP4 videos of the best replay of all runs, in a `NAME_clips` folder next to it. The view follows both
-  units up close and shows their health.
+  units up close and shows their health. The version is in the bottom left corner.
   - `.\video` alone saves the 3 moments with the most damage, plus all of them in a row in `highlights.mp4`.
   - `.\video --full` saves the best fight from start to end. Add `--fight 3` to choose the fight.
   - `.\video reaper-4` or `.\video PATH.SC2Replay` picks the run or the replay. `.\video --help` lists every option.
   - It only opens replays recorded on the current training map.
 - `build_zip.py` writes `bot.zip`, ready to upload to aiarena.
+
+## Version
+The version is the number of git commits, such as `v12`. Videos show the version of the code that made the video, not
+the one that trained the model. Commit first: uncommitted changes do not count.
 
 ## Files
 | File | Purpose |
@@ -49,5 +53,6 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 | `clip.py`, `video.cmd` | Videos of the fights in a replay |
 | `bot.py`, `run.py`, `ladder.py` | The ladder bot |
 | `build_zip.py` | Packaging |
+| `version.py` | The version: `v` and the number of git commits |
 
 `.env` holds the aiarena API token. It is ignored by git and never goes into the image or `bot.zip`.

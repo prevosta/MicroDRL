@@ -28,6 +28,7 @@ from sc2.sc2process import SC2Process
 
 from arena import without_rounds
 from env import LADDER_MAP
+from version import version
 
 logger.disable("sc2")
 # Rendered frames can be larger than the 4 MB that python-sc2 accepts from the game
@@ -304,6 +305,13 @@ def draw_health(image: np.ndarray, view: View, fight: Fight, frame: int):
             _text(image, damage, left + width + 8 * unit, top + height, 0.8 * unit, HURT)
 
 
+def draw_version(image: np.ndarray, label: str):
+    """The project's version, in the bottom left corner."""
+    height = image.shape[0]
+    unit = height / 720
+    _text(image, label, 16 * unit, height - 16 * unit, 0.7 * unit, (255, 255, 255))
+
+
 def _box(image, x, y, width, height, color):
     if width > 0:
         corners = [(round(a * 16), round(b * 16)) for a, b in ((x, y), (x + width, y + height))]
@@ -323,7 +331,7 @@ async def move_camera(controller, point, distance: float):
     await controller._execute(obs_action=sc_pb.RequestObserverAction(actions=actions))
 
 
-async def render(controller, clip: Clip, now: int, size, rendered, out: Path) -> int:
+async def render(controller, clip: Clip, now: int, size, rendered, label: str, out: Path) -> int:
     """Save one clip, starting from game frame `now`. Returns the game frame it ends on."""
     targets, distances = plan_view(clip, size[0] / size[1])
     cameras, camera_distances = plan_camera(targets, distances, size[0] / size[1])
@@ -356,6 +364,7 @@ async def render(controller, clip: Clip, now: int, size, rendered, out: Path) ->
         view = View(*shot, rendered, size)
         image = view.crop(np.frombuffer(pixels, np.uint8).reshape(rendered[1], rendered[0], 3))
         draw_health(image, view, clip.fight, clip.first + i)
+        draw_version(image, label)
         ffmpeg.stdin.write(image.tobytes())
     ffmpeg.stdin.close()
     if ffmpeg.wait():
@@ -392,8 +401,8 @@ def choose_clips(fights: list[Fight], args) -> list[Clip]:
 
 
 async def main(args):
-    replay = find_replay(args.replay)
-    print(f"Replay {replay}", flush=True)
+    replay, label = find_replay(args.replay), version()
+    print(f"Replay {replay}  MicroDRL {label}", flush=True)
     async with SC2Process(render=True) as controller:
         clips = choose_clips(await find_fights(controller, replay), args)
         out = args.out or replay.with_name(f"{replay.stem}_clips")
@@ -406,7 +415,7 @@ async def main(args):
             fight = clip.fight
             part = "full" if args.full else f"{clip.first / FPS:04.1f}s"
             name = f"fight_{fight.number:02d}_{part}_{fight.result.replace(' ', '_')}.mp4"
-            now = await render(controller, clip, now, size, rendered, out / name)
+            now = await render(controller, clip, now, size, rendered, label, out / name)
             names.append(name)
             shown = fight.frames[clip.first : clip.last + 1]
             x, y, _ = np.mean([state.position for states in shown for state in states.values()], axis=0)
