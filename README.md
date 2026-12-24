@@ -26,7 +26,7 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
     python build_zip.py
 
 - `--envs` is the number of parallel games. Each one is a full StarCraft II process of about 1.1 GB, so memory is the limit.
-- `eval` plays 100 fights of each kind with random actions, with attacking only, and with the model.
+- `eval` plays 100 test fights of each fight kind with random actions, with attacking only, and with the model.
 - `train --curriculum` starts with easy fights and makes them harder as the model wins them. Five mixes of enemies
   (`TRACKS` in `curriculum.py`) each grow by one unit once 80% of the last 30 fights at that level are won. Half of the
   fights are at the current level, the rest repeat earlier ones. The levels reached are in `curriculum.json` in the run's
@@ -34,12 +34,12 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   Beating 1 Zealot, 3 Zerglings or 1 Marine also opens fights where those gain upgrades one by one, ending with Charge,
   Zergling speed or Stimpack, and fights against 1 to 6 fast Zerglings.
 - `eval --curriculum` tests every level of the curriculum instead of the usual fights.
-- `--without walls` hides a group of inputs, to measure what it is worth. The groups are named in `micro.py`. Give
-  `eval` the same groups as the training. The ladder bot always sees everything.
+- `--without walls` hides an input group, to measure what it is worth. The input groups are named in `micro.py`. Give
+  `eval` the same ones as the training. The ladder bot always sees everything.
 - `--without-actions targets throws` leaves out the choice of which enemy to attack, or of where to throw a grenade.
 - Changing the inputs or actions in `micro.py` makes older models unusable: they have to be trained again.
 - The latest model is `runs/reaper/model.zip`.
-- Every `--replay-every` steps, 20 test fights are saved as one replay in `runs/reaper/replays/`. The newest `--keep-replays` are kept.
+- Every `--replay-every` decisions, 20 test fights are saved as one replay in `runs/reaper/replays/`. The newest `--keep-replays` are kept.
 - To watch replays, copy `Tier1MicroAIArena_v3_training.SC2Map` from the replays folder into the `Maps` folder of your
   StarCraft II. Replays are from version 4.10, so the game has to download that version's data first.
 - `runs/reaper/best/` keeps the `--keep-best` best results of all time, each as a replay plus its model, ranked in

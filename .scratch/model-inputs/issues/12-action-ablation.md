@@ -7,7 +7,7 @@ Blocked by: 08, 10, 11
 
 ## Question
 
-Train with all actions, without target choice, without the new throws, and without both (the actions of [the first ablation](08-input-ablation.md)). 3 seeds each, scored as in [Which fights do we judge inputs on?](02-benchmark-fights.md).
+Train with all actions, without target choice, without the new throws, and without both (the actions of [the first ablation](08-input-ablation.md)). 3 runs each, scored as in [Which fights do we judge inputs on?](02-benchmark-fights.md).
 
 The version without both is trained again instead of reusing the first ablation, because the **targeted** input is new.
 

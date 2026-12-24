@@ -20,7 +20,7 @@ LEFT, BOTTOM, RIGHT, TOP = 12, 16, 60, 40  # walls of the arena, the same on bot
 KEEP, MOVE, ATTACK = 0, 1, 9
 GRENADE, GRENADE_AHEAD, GRENADE_HERE = (ATTACK + N_ENEMIES + i for i in range(3))
 N_ACTIONS = GRENADE_HERE + 1
-# Training can leave out a group of actions to measure what it is worth
+# Training can leave out an action group to measure what it is worth
 ACTION_GROUPS = {"targets": range(ATTACK + 1, GRENADE), "throws": (GRENADE_AHEAD, GRENADE_HERE)}
 MOVE_DISTANCE = 3.0
 GRENADE_RANGE = 5.0
@@ -28,8 +28,8 @@ GRENADE_COOLDOWN, GRENADE_LIFE = 320, 24  # game frames, measured
 GRENADE_DELAY = 34  # game frames from the order to the explosion, measured
 FRAMES_PER_SECOND = 16  # the game's unit data counts in these seconds
 
-# What the policy sees: every number by name, with the group it belongs to. Training can hide a group
-# to measure what it is worth; the ungrouped ones are always there.
+# What the policy sees: every input by name, with its input group. Training can hide an input group to measure what it
+# is worth; inputs without one are always there.
 OWN_INPUTS = {
     "health": "health",
     "cooldown": None,
@@ -64,7 +64,7 @@ ENEMY_INPUTS = {
     "reload": "reload",  # estimated time until it can hit us again
     "targeted": "own",  # our current order is to attack it
 }
-GROUPS = sorted({g for g in [*OWN_INPUTS.values(), *ENEMY_INPUTS.values()] if g})
+INPUT_GROUPS = sorted({g for g in [*OWN_INPUTS.values(), *ENEMY_INPUTS.values()] if g})
 OWN_SIZE, ENEMY_SIZE = len(OWN_INPUTS), len(ENEMY_INPUTS)
 OBS_SIZE = OWN_SIZE + ENEMY_SIZE * N_ENEMIES
 
@@ -102,16 +102,16 @@ def own_grenades(units) -> list:
 
 
 def visible_inputs(hidden_groups=()) -> np.ndarray:
-    """1 for every input to keep, 0 for those in a hidden group."""
-    unknown = set(hidden_groups) - set(GROUPS)
+    """1 for every input to keep, 0 for those in a hidden input group."""
+    unknown = set(hidden_groups) - set(INPUT_GROUPS)
     if unknown:
-        raise ValueError(f"Unknown input groups {sorted(unknown)}, choose from {GROUPS}")
+        raise ValueError(f"Unknown input groups {sorted(unknown)}, choose from {INPUT_GROUPS}")
     groups = [*OWN_INPUTS.values(), *list(ENEMY_INPUTS.values()) * N_ENEMIES]
     return np.array([g not in hidden_groups for g in groups], dtype=np.float32)
 
 
 def available_actions(hidden_groups=()) -> list[int]:
-    """The actions that are left without those of the hidden groups."""
+    """The actions that are left without those of the hidden action groups."""
     hidden = {action for group in hidden_groups for action in ACTION_GROUPS[group]}
     return [action for action in range(N_ACTIONS) if action not in hidden]
 

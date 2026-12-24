@@ -28,7 +28,7 @@ LADDER_MAP = Path(__file__).parent / "maps/Tier1MicroAIArena_v3.SC2Map"
 TRAINING_MAP = "Tier1MicroAIArena_v3_training"  # replays look for a map with this name
 UPGRADES_MAP = "Tier1MicroAIArena_v3_upgrades"  # the same, but fights can have upgrades
 MAX_STEPS = 960 // micro.GAME_STEP  # the ladder map's round timer, in game frames
-EPISODES_PER_GAME = 200  # start a fresh game now and then
+FIGHTS_PER_GAME = 200  # start a fresh game now and then
 OWN_DAMAGE_WEIGHT = 0.5  # below 1, so trading hits beats never fighting
 TIME_COST = 1.0  # spread over a full fight, so running away until time is up is not free
 STIM_RANGE = 8  # how close an enemy Marine with Stimpack gets before using it
@@ -61,8 +61,8 @@ class ReaperEnv(gym.Env):
         hidden_actions=(),
         upgrades: dict | None = None,
     ):
-        """in_order: play the kinds of fight in turn, starting over at every seed, instead of at random.
-        hidden_groups, hidden_actions: groups of inputs and of actions to leave out.
+        """in_order: play the fight kinds in turn, starting over at every seed, instead of at random.
+        hidden_groups, hidden_actions: input groups and action groups to leave out.
         upgrades: the enemy's upgrades by kind of fight, as names from the game's data."""
         self.in_order, self.upgrades = in_order, upgrades or {}
         self.map = UPGRADES_MAP if self.upgrades else TRAINING_MAP
@@ -77,7 +77,7 @@ class ReaperEnv(gym.Env):
         temporary.replace(Paths.MAPS / f"{self.map}.SC2Map")
         self.loop = asyncio.new_event_loop()
         self.process = None
-        self.episodes = 0
+        self.fights_this_game = 0
 
     def set_fights(self, fights: dict, weights: list[float] | None = None):
         """Choose the kinds of fight from the next reset on. weights: how often to play each, equal by default."""
@@ -123,8 +123,8 @@ class ReaperEnv(gym.Env):
         await self.client.debug_show_map()  # the micro ladder has no fog of war
         await self.client.debug_control_enemy()  # lets us give the enemies orders
         self.unit_data = (await self.client.get_game_data()).units
-        self.episodes = 0
-        self.researched = set()  # upgrades the enemy has now
+        self.fights_this_game = 0
+        self.enemy_upgrades = set()  # upgrades the enemy has now
 
     async def _observe_units(self):
         response = await self.client.observation()
@@ -136,9 +136,9 @@ class ReaperEnv(gym.Env):
         self.dead = set(raw.event.dead_units)
 
     async def _reset(self, new_game: bool = False):
-        if new_game or self.process is None or self.episodes >= EPISODES_PER_GAME:
+        if new_game or self.process is None or self.fights_this_game >= FIGHTS_PER_GAME:
             await self._start_game()
-        self.episodes += 1
+        self.fights_this_game += 1
         self.steps = 0
 
         await self._observe_units()
@@ -152,8 +152,8 @@ class ReaperEnv(gym.Env):
         in_turn = self.played % len(kinds)
         self.kind = kinds[in_turn if self.in_order else self.np_random.choice(len(kinds), p=self.weights)]
         self.played += 1
-        await self._research(set(self.upgrades.get(self.kind, ())))
-        group = [
+        await self._set_upgrades(set(self.upgrades.get(self.kind, ())))
+        enemy_group = [
             unit_type
             for unit_type, fewest, most in self.fights[self.kind]
             for _ in range(self.np_random.integers(fewest, most + 1))
@@ -163,14 +163,14 @@ class ReaperEnv(gym.Env):
         zones = self.np_random.permutation(SPAWN_CENTERS + self.np_random.uniform(-ZONE_SHIFT, ZONE_SHIFT, (2, 2)))
         await self.client.debug_create_unit(
             [(UnitTypeId.REAPER, 1, self._place(zones[0]), 1)]
-            + [(unit_type, 1, self._place(zones[1]), 2) for unit_type in group]
+            + [(unit_type, 1, self._place(zones[1]), 2) for unit_type in enemy_group]
         )
         for _ in range(10):
             await self.client.step(2)
             await self._observe_units()
             own = self._find(micro.SELF, {UnitTypeId.REAPER.value}, old)
-            enemies = self._find(micro.ENEMY, {t.value for t in group}, old)
-            if own and len(enemies) == len(group):
+            enemies = self._find(micro.ENEMY, {t.value for t in enemy_group}, old)
+            if own and len(enemies) == len(enemy_group):
                 break
         else:
             raise RuntimeError("Units did not spawn")
@@ -181,14 +181,14 @@ class ReaperEnv(gym.Env):
         await self._refresh()
         self.score = self._score()
 
-    async def _research(self, wanted: set[str]):
+    async def _set_upgrades(self, wanted: set[str]):
         """Give the enemy exactly these upgrades."""
-        changed = sorted(wanted ^ self.researched)
+        changed = sorted(wanted ^ self.enemy_upgrades)
         for name in changed:
             await self.client.chat_send(f"upgrade 2 {name} {int(name in wanted)}", team_only=False)
         if changed:
             await self.client.step(2)
-        self.researched = wanted
+        self.enemy_upgrades = wanted
 
     def _place(self, zone) -> Point2:
         """A random spot in a spawn zone."""
@@ -235,7 +235,7 @@ class ReaperEnv(gym.Env):
     async def _step(self, action: int):
         # Without orders, the built-in AI walks its units home instead of fighting
         chase = [micro.command(micro.ATTACK, e, [self.unit], False, {}) for e in self.targets]
-        stim = [self._stim(e) for e in self.targets if "Stimpack" in self.researched]
+        stim = [self._stim(e) for e in self.targets if "Stimpack" in self.enemy_upgrades]
         action = self.actions[action]
         order = micro.command(action, self.unit, self.targets, self.grenade, self.observer.velocities)
         await micro.send(self.client, [order, *stim, *chase])

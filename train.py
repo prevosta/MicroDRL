@@ -206,12 +206,12 @@ if __name__ == "__main__":
     parser.add_argument("command", choices=["check", "train", "eval"])
     parser.add_argument("--envs", type=int, default=2, help="parallel SC2 games")
     parser.add_argument("--steps", type=int, default=500_000, help="training decisions")
-    parser.add_argument("--episodes", type=int, default=100, help="fights for check, and of each kind for eval")
+    parser.add_argument("--episodes", type=int, default=100, help="fights for check, and of each fight kind for eval")
     parser.add_argument("--out", default="runs/reaper")
-    parser.add_argument("--replay-every", type=int, default=25_000, help="training steps between replays, 0 for none")
+    parser.add_argument("--replay-every", type=int, default=25_000, help="decisions between replays, 0 for none")
     parser.add_argument("--keep-replays", type=int, default=20, help="how many recent replays to keep")
     parser.add_argument("--keep-best", type=int, default=10, help="how many all-time best replays and models to keep")
-    parser.add_argument("--without", nargs="+", default=[], choices=micro.GROUPS, help="input groups to hide")
+    parser.add_argument("--without", nargs="+", default=[], choices=micro.INPUT_GROUPS, help="input groups to hide")
     parser.add_argument(
         "--without-actions", nargs="+", default=[], choices=micro.ACTION_GROUPS, help="action groups to leave out"
     )

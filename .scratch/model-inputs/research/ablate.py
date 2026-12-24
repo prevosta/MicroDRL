@@ -1,4 +1,4 @@
-"""Measure what groups of inputs or actions are worth: train without them, and compare with everything.
+"""Measure what input groups and action groups are worth: train without them, and compare with everything.
 
 Runs in Docker next to `code`, a frozen copy of the project. Finished runs are skipped, so starting it again
 continues where it stopped.
@@ -27,7 +27,7 @@ VARIANTS = {
     **{f"without-{g}": ["--without", g] for g in "grenade velocity reload walls own type health".split()},
 }
 SEEDS = [0, 1, 2]
-STEPS, ENVS, PARALLEL = 500_000, 4, 2  # each training needs about 5 GB of memory
+STEPS, ENVS, PARALLEL = 500_000, 4, 2  # decisions per run, games per run, runs at a time. Each run needs about 5 GB of memory
 
 
 def folder(variant: str, seed: int) -> Path:
@@ -71,7 +71,7 @@ def result(path: Path) -> dict:
 
 def table():
     kinds = ["average", "zealot", "zerglings", "zealot+zerglings", "marine", "marine+zergling", "reaper", "health"]
-    print("| Variant | Seeds | " + " | ".join(kinds) + " | Steps to 90% |\n" + "|---" * (len(kinds) + 3) + "|")
+    print("| Variant | Seeds | " + " | ".join(kinds) + " | Decisions to 90% |\n" + "|---" * (len(kinds) + 3) + "|")
     for variant in VARIANTS:
         paths = [folder(variant, s) for s in SEEDS]
         results = [result(p) for p in paths if (p / "eval.json").exists()]

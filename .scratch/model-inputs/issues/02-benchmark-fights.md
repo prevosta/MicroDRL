@@ -8,11 +8,11 @@ Status: resolved
 
 Reaper against one Zealot is won 10 of 10, so it can no longer separate good inputs from useless ones. Which enemy types and counts form the benchmark fights, such that one Reaper can win but does not always?
 
-Also settle what is recorded: steps to reach 90% wins, health left, and what to compare if 90% is never reached. See [facts](../facts.md) for the enemies Reapers meet on the ladder.
+Also settle what is recorded: decisions to reach 90% wins, health left, and what to compare if 90% is never reached. See [facts](../facts.md) for the enemies Reapers meet on the ladder.
 
 ## Answer
 
-**Benchmark fights.** One Reaper against one of five kinds of enemy group:
+**Benchmark fights.** One Reaper in one of five fight kinds, each with its own enemy group:
 
 1. 1 Zealot
 2. 3 to 7 Zerglings
@@ -28,8 +28,8 @@ They need different tactics: a scripted Reaper beats Zerglings only by kiting, b
 
 **Score**, in this order:
 
-1. Win rate after 500,000 steps: 100 test fights per kind, averaged over the five kinds. The held-out fight is reported separately.
-2. Steps to reach 90% wins, where that happens.
+1. Win rate after 500,000 decisions: 100 test fights per fight kind, averaged over the five. The held-out fight is reported separately.
+2. Decisions to reach 90% wins, where that happens.
 3. Health left.
 
 3 seeds each. A difference counts only if it is larger than the spread between seeds.
