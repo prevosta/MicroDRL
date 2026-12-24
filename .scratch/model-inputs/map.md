@@ -30,6 +30,7 @@ A spec of the observation and the actions: the exact list of inputs and actions 
 - [How do we describe what kind of enemy it is?](issues/05-enemy-type.md): stats (reach, speed, damage, period, armor), no label.
 - [Which remembered numbers do we add?](issues/06-memory-inputs.md): velocity, and estimated time until each enemy can hit us again.
 - [How should the model see live grenades?](issues/07-grenade-inputs.md): the nearest live one of our side, with its remaining life.
+- [Measure which inputs earn their place](issues/08-input-ablation.md): keep all for now. Memory and walls are proven, health, own and type likely, grenade showed no benefit and is tested again with the new throws.
 - [Which enemies can the model choose to attack?](issues/10-target-choice.md): any of the 7 enemy slots, and it sees which one it is attacking.
 - [Where can the model throw a grenade?](issues/11-grenade-throws.md): at the nearest enemy, ahead of it, or at our own feet. Throws at a chasing enemy almost never hit.
 
