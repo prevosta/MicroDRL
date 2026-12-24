@@ -36,7 +36,8 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 - `eval --curriculum` tests every level of the curriculum instead of the usual fights.
 - `--without walls` hides a group of inputs, to measure what it is worth. The groups are named in `micro.py`. Give
   `eval` the same groups as the training. The ladder bot always sees everything.
-- Changing the inputs in `micro.py` makes older models unusable: they have to be trained again.
+- `--without-actions targets throws` leaves out the choice of which enemy to attack, or of where to throw a grenade.
+- Changing the inputs or actions in `micro.py` makes older models unusable: they have to be trained again.
 - The latest model is `runs/reaper/model.zip`.
 - Every `--replay-every` steps, 20 test fights are saved as one replay in `runs/reaper/replays/`. The newest `--keep-replays` are kept.
 - To watch replays, copy `Tier1MicroAIArena_v3_training.SC2Map` from the replays folder into the `Maps` folder of your

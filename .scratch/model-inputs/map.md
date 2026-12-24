@@ -4,7 +4,7 @@ Label: wayfinder:map
 
 ## Destination
 
-A spec of the observation: the exact list of inputs for one Reaper against varied enemy types and counts, each with its scaling and reason.
+A spec of the observation and the actions: the exact list of inputs and actions for one Reaper against varied enemy types and counts, each with its reason.
 
 ## Notes
 
@@ -15,6 +15,7 @@ A spec of the observation: the exact list of inputs for one Reaper against varie
   - Derived memory is allowed as a few explicit numbers. No frame stacking or recurrent network.
   - An input earns its place by ablation: one group at a time, 3 seeds each.
 - The user asked for implementation too (2026-12-24), so this map also covers building the inputs, not only the spec.
+- Target choice and grenade throws were out of scope at first. The user added them on 2026-12-24.
 - Every input must be available to the ladder bot, computed by the same code as in training.
 - Research findings go in `research/` next to this map instead of a branch.
 
@@ -29,6 +30,8 @@ A spec of the observation: the exact list of inputs for one Reaper against varie
 - [How do we describe what kind of enemy it is?](issues/05-enemy-type.md): stats (reach, speed, damage, period, armor), no label.
 - [Which remembered numbers do we add?](issues/06-memory-inputs.md): velocity, and estimated time until each enemy can hit us again.
 - [How should the model see live grenades?](issues/07-grenade-inputs.md): the nearest live one of our side, with its remaining life.
+- [Which enemies can the model choose to attack?](issues/10-target-choice.md): any of the 7 enemy slots, and it sees which one it is attacking.
+- [Where can the model throw a grenade?](issues/11-grenade-throws.md): at the nearest enemy, ahead of it, or at our own feet. Throws at a chasing enemy almost never hit.
 
 ## Not yet specified
 
@@ -40,6 +43,6 @@ A spec of the observation: the exact list of inputs for one Reaper against varie
 
 - Allies and squad coordination: a separate effort. This matters soon, because the ladder never fields a lone Reaper (see [facts](facts.md)).
 - Units other than the Reaper as the controlled unit.
-- Reward and action changes.
+- Reward changes.
 - A terrain grid: the arena is an empty, flat rectangle, so wall distances describe it fully.
 - Dodging enemy grenades: no benchmark or held-out fight contains them (see [Which fights do we judge inputs on?](issues/02-benchmark-fights.md)).

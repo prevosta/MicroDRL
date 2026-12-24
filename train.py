@@ -32,13 +32,18 @@ def make_envs(n: int, seed: int, **options) -> VecMonitor:
     return envs
 
 
+def hidden(args) -> dict:
+    """The options of ReaperEnv that leave out inputs and actions."""
+    return {"hidden_groups": args.without, "hidden_actions": args.without_actions}
+
+
 class ReplayCallback(BaseCallback):
     """Regularly play test fights, save them as a replay, and keep the best models."""
 
-    def __init__(self, out: Path, every: int, keep: int, keep_best: int, hidden_groups=(), fights: int = 20):
+    def __init__(self, out: Path, every: int, keep: int, keep_best: int, hidden: dict, fights: int = 20):
         super().__init__()
         self.replays, self.best_dir = out / "replays", out / "best"
-        self.hidden_groups = hidden_groups
+        self.hidden = hidden  # options of ReaperEnv
         self.every, self.keep, self.keep_best, self.fights = every, keep, keep_best, fights
 
     def _on_training_start(self):
@@ -48,7 +53,7 @@ class ReplayCallback(BaseCallback):
         (self.replays / f"{TRAINING_MAP}.SC2Map").write_bytes(without_rounds(LADDER_MAP))
         self.scores = self.best_dir / "scores.json"
         self.best = json.loads(self.scores.read_text()) if self.scores.exists() else []
-        self.env = make_envs(1, seed=0, in_order=True, hidden_groups=self.hidden_groups)
+        self.env = make_envs(1, seed=0, in_order=True, **self.hidden)
         self.next = self.num_timesteps  # play the first test fights right away
 
     def _on_step(self) -> bool:
@@ -121,7 +126,7 @@ def train(args):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     upgrades = UPGRADES if args.curriculum else None
-    envs = make_envs(args.envs, args.seed, hidden_groups=args.without, upgrades=upgrades)
+    envs = make_envs(args.envs, args.seed, upgrades=upgrades, **hidden(args))
     try:
         if args.resume:
             model = PPO.load(out / "model.zip", env=envs, device="cpu")
@@ -134,7 +139,7 @@ def train(args):
         if args.curriculum:
             callbacks.append(CurriculumCallback(out / "curriculum.json", args.resume))
         if args.replay_every:
-            callbacks.append(ReplayCallback(out, args.replay_every, args.keep_replays, args.keep_best, args.without))
+            callbacks.append(ReplayCallback(out, args.replay_every, args.keep_replays, args.keep_best, hidden(args)))
         try:
             model.learn(args.steps, callback=callbacks, reset_num_timesteps=not args.resume)
         finally:
@@ -148,15 +153,15 @@ def evaluate(args):
     model = PPO.load(Path(args.out) / "model.zip", device="cpu")
     rng = np.random.default_rng(args.seed)
     policies = {
-        "random": lambda obs: rng.integers(micro.N_ACTIONS, size=len(obs)),
+        "random": lambda obs: rng.integers(model.action_space.n, size=len(obs)),
         "attack": lambda obs: np.full(len(obs), micro.ATTACK),
         "model": lambda obs: model.predict(obs, deterministic=True)[0],
     }
     trained = ALL_LEVELS if args.curriculum else FIGHTS
     kinds = [*trained, *HELD_OUT]
     envs = make_envs(
-        args.envs, args.seed, fights=trained | HELD_OUT, in_order=True, hidden_groups=args.without,
-        upgrades=UPGRADES if args.curriculum else None,
+        args.envs, args.seed, fights=trained | HELD_OUT, in_order=True,
+        upgrades=UPGRADES if args.curriculum else None, **hidden(args),
     )
     # Every env plays the same number of fights, so quick fights are not over-counted
     per_env = math.ceil(args.episodes / args.envs) * len(kinds)
@@ -207,6 +212,9 @@ if __name__ == "__main__":
     parser.add_argument("--keep-replays", type=int, default=20, help="how many recent replays to keep")
     parser.add_argument("--keep-best", type=int, default=10, help="how many all-time best replays and models to keep")
     parser.add_argument("--without", nargs="+", default=[], choices=micro.GROUPS, help="input groups to hide")
+    parser.add_argument(
+        "--without-actions", nargs="+", default=[], choices=micro.ACTION_GROUPS, help="action groups to leave out"
+    )
     parser.add_argument("--policies", nargs="+", default=["random", "attack", "model"], help="what eval plays")
     parser.add_argument("--save", help="file for the eval results, as JSON")
     parser.add_argument(

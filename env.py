@@ -52,15 +52,24 @@ HELD_OUT = {"reaper": [(UnitTypeId.REAPER, 1, 1)]}  # never trained on, to test 
 
 class ReaperEnv(gym.Env):
     observation_space = gym.spaces.Box(-5, 5, (micro.OBS_SIZE,), np.float32)
-    action_space = gym.spaces.Discrete(micro.N_ACTIONS)
 
-    def __init__(self, fights: dict = FIGHTS, in_order: bool = False, hidden_groups=(), upgrades: dict | None = None):
+    def __init__(
+        self,
+        fights: dict = FIGHTS,
+        in_order: bool = False,
+        hidden_groups=(),
+        hidden_actions=(),
+        upgrades: dict | None = None,
+    ):
         """in_order: play the kinds of fight in turn, starting over at every seed, instead of at random.
+        hidden_groups, hidden_actions: groups of inputs and of actions to leave out.
         upgrades: the enemy's upgrades by kind of fight, as names from the game's data."""
         self.in_order, self.upgrades = in_order, upgrades or {}
         self.map = UPGRADES_MAP if self.upgrades else TRAINING_MAP
         self.set_fights(fights)
         self.visible = micro.visible_inputs(hidden_groups)
+        self.actions = micro.available_actions(hidden_actions)
+        self.action_space = gym.spaces.Discrete(len(self.actions))
         self.played = 0
         # Every parallel env installs the map, so swap it in whole
         temporary = Paths.MAPS / f"{self.map}.{os.getpid()}"
@@ -225,9 +234,11 @@ class ReaperEnv(gym.Env):
 
     async def _step(self, action: int):
         # Without orders, the built-in AI walks its units home instead of fighting
-        chase = [micro.command(micro.ATTACK, e, [self.unit], False) for e in self.targets]
+        chase = [micro.command(micro.ATTACK, e, [self.unit], False, {}) for e in self.targets]
         stim = [self._stim(e) for e in self.targets if "Stimpack" in self.researched]
-        await micro.send(self.client, [micro.command(action, self.unit, self.targets, self.grenade), *stim, *chase])
+        action = self.actions[action]
+        order = micro.command(action, self.unit, self.targets, self.grenade, self.observer.velocities)
+        await micro.send(self.client, [order, *stim, *chase])
         await self.client.step(micro.GAME_STEP)
         await self._observe_units()
         await self._refresh()

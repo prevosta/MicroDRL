@@ -11,14 +11,21 @@ from sc2.ids.ability_id import AbilityId
 from sc2.ids.unit_typeid import UnitTypeId
 
 GAME_STEP = 4  # game frames per decision
-N_ENEMIES = 7  # enemy slots, nearest first. ATTACK and GRENADE always target the first
+N_ENEMIES = 7  # enemy slots, nearest first
 LEFT, BOTTOM, RIGHT, TOP = 12, 16, 60, 40  # walls of the arena, the same on both micro ladder maps
 
-KEEP, MOVE, ATTACK, GRENADE = 0, 1, 9, 10  # KEEP sends no new order, MOVE covers 1-8, one per direction
-N_ACTIONS = 11
+# KEEP sends no new order, MOVE covers 1-8, one per direction. ATTACK covers one per enemy slot, so ATTACK itself
+# is the nearest enemy. Grenades go to where the nearest enemy is, to where it will be when they explode, or to our
+# feet.
+KEEP, MOVE, ATTACK = 0, 1, 9
+GRENADE, GRENADE_AHEAD, GRENADE_HERE = (ATTACK + N_ENEMIES + i for i in range(3))
+N_ACTIONS = GRENADE_HERE + 1
+# Training can leave out a group of actions to measure what it is worth
+ACTION_GROUPS = {"targets": range(ATTACK + 1, GRENADE), "throws": (GRENADE_AHEAD, GRENADE_HERE)}
 MOVE_DISTANCE = 3.0
 GRENADE_RANGE = 5.0
 GRENADE_COOLDOWN, GRENADE_LIFE = 320, 24  # game frames, measured
+GRENADE_DELAY = 34  # game frames from the order to the explosion, measured
 FRAMES_PER_SECOND = 16  # the game's unit data counts in these seconds
 
 # What the policy sees: every number by name, with the group it belongs to. Training can hide a group
@@ -42,6 +49,7 @@ OWN_INPUTS = {
 }
 ENEMY_INPUTS = {
     "present": None,
+    "targeted": "own",  # our current order is to attack it
     "x": None,
     "y": None,
     "distance": None,
@@ -52,9 +60,9 @@ ENEMY_INPUTS = {
     "damage": "type",
     "period": "type",  # time between its attacks
     "armor": "type",
-    "velocity_x": "memory",
-    "velocity_y": "memory",
-    "reload": "memory",  # estimated time until it can hit us again
+    "velocity_x": "velocity",
+    "velocity_y": "velocity",
+    "reload": "reload",  # estimated time until it can hit us again
 }
 GROUPS = sorted({g for g in [*OWN_INPUTS.values(), *ENEMY_INPUTS.values()] if g})
 OWN_SIZE, ENEMY_SIZE = len(OWN_INPUTS), len(ENEMY_INPUTS)
@@ -102,6 +110,12 @@ def visible_inputs(hidden_groups=()) -> np.ndarray:
     return np.array([g not in hidden_groups for g in groups], dtype=np.float32)
 
 
+def available_actions(hidden_groups=()) -> list[int]:
+    """The actions that are left without those of the hidden groups."""
+    hidden = {action for group in hidden_groups for action in ACTION_GROUPS[group]}
+    return [action for action in range(N_ACTIONS) if action not in hidden]
+
+
 class Observer:
     """Builds the observations of one of our units, and remembers what they need from earlier frames."""
 
@@ -111,6 +125,7 @@ class Observer:
         self.frame = None  # of the previous observation
         self.life = 0.0
         self.positions = {}  # of the enemies in the previous observation
+        self.velocities = {}  # of the enemies now, in distance per second
         self.last_hits = {}  # frame at which each enemy last hit us
         self.grenades = {}  # frame at which each live grenade was first seen
         self.thrown = None  # frame at which our grenade went on cooldown
@@ -119,6 +134,7 @@ class Observer:
         """`enemies` are sorted nearest first, `frame` is the game loop."""
         stats = {e.tag: self._stats(unit, e) for e in enemies}
         self._find_attackers(unit, enemies, stats, frame)
+        self.velocities = {e.tag: self._velocity(e, frame) for e in enemies}
         self.thrown = None if grenade_ready else frame if self.thrown is None else self.thrown
         self.grenades = {g.tag: self.grenades.get(g.tag, frame) for g in grenades}
 
@@ -162,16 +178,20 @@ class Observer:
         age = frame - self.grenades[g.tag]
         return 1, (g.pos.x - unit.pos.x) / 10, (g.pos.y - unit.pos.y) / 10, max(1 - age / GRENADE_LIFE, 0)
 
+    def _velocity(self, e, frame: int) -> tuple[float, float]:
+        if e.tag not in self.positions or frame <= self.frame:
+            return 0.0, 0.0
+        x, y = self.positions[e.tag]
+        seconds = (frame - self.frame) / FRAMES_PER_SECOND
+        return (e.pos.x - x) / seconds, (e.pos.y - y) / seconds
+
     def _enemy(self, unit, e, stats: tuple, frame: int) -> tuple:
         reach, speed, damage, period, armor = stats
-        velocity_x = velocity_y = 0.0
-        if e.tag in self.positions and frame > self.frame:
-            x, y = self.positions[e.tag]
-            seconds = (frame - self.frame) / FRAMES_PER_SECOND
-            velocity_x, velocity_y = (e.pos.x - x) / seconds, (e.pos.y - y) / seconds
+        velocity_x, velocity_y = self.velocities[e.tag]
         reload = max(self.last_hits[e.tag] + period - frame, 0) if e.tag in self.last_hits else 0
         return (
             1,
+            bool(unit.orders) and unit.orders[0].target_unit_tag == e.tag,
             (e.pos.x - unit.pos.x) / 10,
             (e.pos.y - unit.pos.y) / 10,
             distance(unit, e) / 10,
@@ -223,24 +243,40 @@ class Observer:
                 lost -= damage
 
 
-def command(action: int, unit, enemies: list, grenade_ready: bool):
-    """Turn a policy action into a raw unit command. KEEP and illegal actions return None."""
+def command(action: int, unit, enemies: list, grenade_ready: bool, velocities: dict):
+    """Turn a policy action into a raw unit command. KEEP and illegal actions return None.
+
+    `enemies` are sorted nearest first, `velocities` are those of the unit's Observer."""
     cmd = raw_pb2.ActionRawUnitCommand(unit_tags=[unit.tag])
     if MOVE <= action < MOVE + 8:
         angle = (action - MOVE) * math.pi / 4
         cmd.ability_id = AbilityId.MOVE_MOVE.value
         cmd.target_world_space_pos.x = unit.pos.x + MOVE_DISTANCE * math.cos(angle)
         cmd.target_world_space_pos.y = unit.pos.y + MOVE_DISTANCE * math.sin(angle)
-    elif action == ATTACK and enemies:
+    elif ATTACK <= action < ATTACK + min(len(enemies), N_ENEMIES):
         cmd.ability_id = AbilityId.ATTACK_ATTACK.value
-        cmd.target_unit_tag = enemies[0].tag
-    elif action == GRENADE and enemies and grenade_ready and distance(unit, enemies[0]) <= GRENADE_RANGE:
+        cmd.target_unit_tag = enemies[action - ATTACK].tag
+    elif action >= GRENADE and enemies and grenade_ready:
+        spot = _grenade_spot(action, unit, enemies[0], velocities)
+        if spot is None:
+            return None
         cmd.ability_id = AbilityId.KD8CHARGE_KD8CHARGE.value
-        cmd.target_world_space_pos.x = enemies[0].pos.x
-        cmd.target_world_space_pos.y = enemies[0].pos.y
+        cmd.target_world_space_pos.x, cmd.target_world_space_pos.y = spot
     else:
         return None
     return cmd
+
+
+def _grenade_spot(action: int, unit, enemy, velocities: dict) -> tuple[float, float] | None:
+    """Where to throw, or None when it is out of range."""
+    if action == GRENADE_HERE:
+        return unit.pos.x, unit.pos.y
+    x, y = enemy.pos.x, enemy.pos.y
+    if action == GRENADE_AHEAD:
+        velocity_x, velocity_y = velocities.get(enemy.tag, (0.0, 0.0))
+        x += velocity_x * GRENADE_DELAY / FRAMES_PER_SECOND
+        y += velocity_y * GRENADE_DELAY / FRAMES_PER_SECOND
+    return (x, y) if math.hypot(x - unit.pos.x, y - unit.pos.y) <= GRENADE_RANGE else None
 
 
 async def grenades_ready(client, tags: list[int]) -> set[int]:

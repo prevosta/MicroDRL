@@ -1,10 +1,10 @@
-"""Measure what each group of inputs is worth: train without it, and compare with all inputs.
+"""Measure what groups of inputs or actions are worth: train without them, and compare with everything.
 
-Runs in Docker from a frozen copy of the code (see input-ablation.md). Finished runs are skipped, so starting it
-again continues where it stopped.
+Runs in Docker next to `code`, a frozen copy of the project. Finished runs are skipped, so starting it again
+continues where it stopped.
 
-python ablate.py run        train and test everything, then print the table
-python ablate.py table      print the table of what is finished
+python ablate.py run VARIANT...     train and test these, by default all of them, then print the table
+python ablate.py table              print the table of what is finished
 """
 import json
 import re
@@ -16,26 +16,31 @@ from pathlib import Path
 
 import numpy as np
 
-OUT = Path("/ablation")
+OUT = Path(__file__).resolve().parent
 CODE = OUT / "code"
 sys.path.insert(0, str(CODE))
-GROUPS = ["walls", "own", "type", "memory", "grenade", "health"]
+VARIANTS = {
+    "all": [],
+    "without-targets-throws": ["--without-actions", "targets", "throws"],  # the actions of the first ablation
+    "without-targets": ["--without-actions", "targets"],
+    "without-throws": ["--without-actions", "throws"],
+    **{f"without-{g}": ["--without", g] for g in "grenade velocity reload walls own type health".split()},
+}
 SEEDS = [0, 1, 2]
 STEPS, ENVS, PARALLEL = 500_000, 4, 2  # each training needs about 5 GB of memory
 
 
-def folder(group: str | None, seed: int) -> Path:
-    return OUT / f"{'without-' + group if group else 'all'}-{seed}"
+def folder(variant: str, seed: int) -> Path:
+    return OUT / f"{variant}-{seed}"
 
 
 def play(job):
-    group, seed = job
-    out = folder(group, seed)
+    variant, seed = job
+    out = folder(variant, seed)
     if (out / "eval.json").exists():
         return
     out.mkdir(exist_ok=True)
-    hidden = ["--without", group] if group else []
-    common = ["--envs", str(ENVS), "--out", str(out), *hidden]
+    common = ["--envs", str(ENVS), "--out", str(out), *VARIANTS[variant]]
     start = time.time()
     for name, args in (
         ("log.txt", ["train", "--steps", str(STEPS), "--seed", str(seed), "--replay-every", "0"]),
@@ -66,9 +71,9 @@ def result(path: Path) -> dict:
 
 def table():
     kinds = ["average", "zealot", "zerglings", "zealot+zerglings", "marine", "marine+zergling", "reaper", "health"]
-    print("| Inputs | Seeds | " + " | ".join(kinds) + " | Steps to 90% |\n" + "|---" * (len(kinds) + 3) + "|")
-    for group in [None, *GROUPS]:
-        paths = [folder(group, s) for s in SEEDS]
+    print("| Variant | Seeds | " + " | ".join(kinds) + " | Steps to 90% |\n" + "|---" * (len(kinds) + 3) + "|")
+    for variant in VARIANTS:
+        paths = [folder(variant, s) for s in SEEDS]
         results = [result(p) for p in paths if (p / "eval.json").exists()]
         if results:
             cells = []
@@ -77,13 +82,12 @@ def table():
                 spread = f" ({min(values):.0f}-{max(values):.0f})" if k in ("average", "reaper") else ""
                 cells.append(f"{np.mean(values):.0f}%{spread}")
             reached = ", ".join(f"{r['to_90'] // 1000}k" if r["to_90"] else "never" for r in results)
-            name = f"without {group}" if group else "all"
-            print(f"| {name} | {len(results)} | " + " | ".join(cells) + f" | {reached} |")
+            print(f"| {variant} | {len(results)} | " + " | ".join(cells) + f" | {reached} |")
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "run":
-        jobs = [(g, s) for s in SEEDS for g in [None, *GROUPS]]  # a full comparison after every seed
+        jobs = [(v, s) for s in SEEDS for v in sys.argv[2:] or VARIANTS]  # a full comparison after every seed
         with ThreadPoolExecutor(PARALLEL) as pool:
             list(pool.map(play, jobs))
     table()
