@@ -49,7 +49,6 @@ OWN_INPUTS = {
 }
 ENEMY_INPUTS = {
     "present": None,
-    "targeted": "own",  # our current order is to attack it
     "x": None,
     "y": None,
     "distance": None,
@@ -63,6 +62,7 @@ ENEMY_INPUTS = {
     "velocity_x": "velocity",
     "velocity_y": "velocity",
     "reload": "reload",  # estimated time until it can hit us again
+    "targeted": "own",  # our current order is to attack it
 }
 GROUPS = sorted({g for g in [*OWN_INPUTS.values(), *ENEMY_INPUTS.values()] if g})
 OWN_SIZE, ENEMY_SIZE = len(OWN_INPUTS), len(ENEMY_INPUTS)
@@ -191,7 +191,6 @@ class Observer:
         reload = max(self.last_hits[e.tag] + period - frame, 0) if e.tag in self.last_hits else 0
         return (
             1,
-            bool(unit.orders) and unit.orders[0].target_unit_tag == e.tag,
             (e.pos.x - unit.pos.x) / 10,
             (e.pos.y - unit.pos.y) / 10,
             distance(unit, e) / 10,
@@ -205,6 +204,7 @@ class Observer:
             velocity_x / 5,
             velocity_y / 5,
             reload / 20,
+            bool(unit.orders) and unit.orders[0].target_unit_tag == e.tag,
         )
 
     def _stats(self, unit, e) -> tuple:
