@@ -6,7 +6,7 @@ python clip.py reaper-4 --full --fight 3     the third fight of the best replay 
 python clip.py PATH.SC2Replay --clips 5      any replay
 
 The best moments are those where units lose health. Hits close together make one clip, and the clips with the
-most damage are kept, plus highlights.mp4 with all of them in a row. The view stays as close as it can with both
+most damage are kept, plus highlights.mp4 with all of them in a row. The view stays as close as it can with all
 units in it, and shows their health. Needs no GPU or display.
 """
 import argparse
@@ -27,7 +27,7 @@ from sc2.ids.unit_typeid import UnitTypeId
 from sc2.sc2process import SC2Process
 
 from arena import without_rounds
-from env import LADDER_MAP
+from env import FIGHTS, HELD_OUT, LADDER_MAP
 from version import version
 
 logger.disable("sc2")
@@ -55,7 +55,8 @@ MAX_RENDER = 2.0  # largest rendered size, relative to the video
 SHIELD, HEALTH, HURT, EMPTY = (90, 170, 255), (80, 220, 90), (255, 70, 60), (35, 35, 45)  # RGB
 HURT_TIME = 20  # frames a hit stays visible
 RUNS = Path("runs")
-UNITS = {UnitTypeId.REAPER.value: "reaper", UnitTypeId.ZEALOT.value: "zealot"}
+OURS, THEIRS = 1, 2  # player numbers
+UNITS = {UnitTypeId.REAPER.value, *(kind.value for group in (FIGHTS | HELD_OUT).values() for kind, _, _ in group)}
 
 
 @dataclass
@@ -83,10 +84,10 @@ class Hit:
 class Fight:
     number: int
     start: int  # game frame
-    tags: dict[int, str]
+    owners: dict[int, int]  # player number by unit tag
     result: str = ""
     length: int = 0  # frames until it is over
-    frames: list[dict[int, UnitState]] = field(default_factory=list)  # both units, every frame, then HOLD
+    frames: list[dict[int, UnitState]] = field(default_factory=list)  # units by tag, every frame, then HOLD
     hits: list[Hit] = field(default_factory=list)
 
 
@@ -155,31 +156,40 @@ async def find_fights(controller, replay: Path) -> list[Fight]:
         if observation is None:
             return fights
         raw = observation.raw_data
-        units = {u.tag: u for u in raw.units if u.unit_type in UNITS and u.owner in (1, 2)}
+        units = {u.tag: u for u in raw.units if u.unit_type in UNITS and u.owner in (OURS, THEIRS)}
         if fight:
-            died = [tag for tag in fight.tags if tag in raw.event.dead_units]
-            states = {}
+            died = alive & set(raw.event.dead_units)
+            # Out of time: training removes every unit at once, which is not a kill
+            removed = died == alive
+            alive -= died
+            now, states = len(fight.frames), {}
             for tag, before in fight.frames[-1].items():
+                if tag not in alive and tag not in died:
+                    if now - deaths[tag] < HURT_TIME:
+                        states[tag] = before
+                    continue
                 states[tag] = _state(units[tag]) if tag in units else before
-                # Out of time: training removes both units at once, which is not a kill
-                if len(died) == 1 and tag in died:
+                if tag in died and not removed:
                     states[tag] = replace(before, health=0, shield=0)
+                    deaths[tag] = now
                 if states[tag].total < before.total:
                     damage = before.total - states[tag].total
-                    fight.hits.append(Hit(len(fight.frames), tag, damage, tag in died))
+                    fight.hits.append(Hit(now, tag, damage, tag in died))
             fight.frames.append(states)
-            if died:
-                fight.result = "time up" if len(died) == 2 else "won" if fight.tags[died[0]] == "zealot" else "lost"
+            sides = {fight.owners[tag] for tag in alive}
+            if len(sides) < 2:
+                fight.result = "time up" if removed else "won" if OURS in sides else "lost"
                 # The next fight starts right away, so stay on the last frame instead of playing on
                 fight.length = len(fight.frames)
                 fight.frames += [states] * HOLD
                 fights.append(fight)
                 fight = None
-        fresh = {tag: UNITS[u.unit_type] for tag, u in units.items() if tag not in seen}
-        if not fight and len(fresh) == 2:
+        fresh = {tag: u.owner for tag, u in units.items() if tag not in seen}
+        if not fight and set(fresh.values()) == {OURS, THEIRS}:
             fight = Fight(len(fights) + 1, observation.game_loop, fresh)
             fight.frames.append({tag: _state(units[tag]) for tag in fresh})
             seen |= fresh.keys()
+            alive, deaths = set(fresh), {}  # deaths: frame of the fight, by tag
 
 
 def _state(u) -> UnitState:
@@ -230,8 +240,11 @@ def relative(points: np.ndarray, target: np.ndarray) -> tuple[np.ndarray, np.nda
 def plan_view(clip: Clip, aspect: float) -> tuple[np.ndarray, np.ndarray]:
     """The ground point to look at and the distance to look from, for every frame of the clip."""
     # Frames around the clip count too, so the camera is already moving when it starts
-    positions = np.array([[state.position for state in states.values()] for states in clip.fight.frames])
-    targets = smooth(positions[:, :, :2].mean(axis=1))
+    frames = [[state.position for state in states.values()] for states in clip.fight.frames]
+    # Units die, so repeat one where some are missing: that does not change the view
+    most = max(map(len, frames))
+    positions = np.array([points + points[:1] * (most - len(points)) for points in frames])
+    targets = smooth((positions.min(axis=1) + positions.max(axis=1))[:, :2] / 2)
     right, up, away = relative(positions, targets[:, None])
     wide = (np.abs(right) + MARGIN) / (SLOPE * aspect) - away
     high = (np.abs(up) + MARGIN) / SLOPE - away
@@ -284,7 +297,8 @@ class View:
 def draw_health(image: np.ndarray, view: View, fight: Fight, frame: int):
     """A bar over each unit: shield, then health. What a hit just took is red, with the damage next to it."""
     unit = view.size[1] / 720
-    width, height = 110 * unit, 11 * unit
+    size = 1 if len(fight.owners) == 2 else 0.6  # smaller bars overlap less
+    width, height = 110 * size * unit, 11 * size * unit
     for tag, state in fight.frames[frame].items():
         # Straight above the body on screen: a point at head height would lean outwards near the edges
         x, y = view.locate(np.array([*state.position[:2], GROUND + 0.8]))
@@ -299,10 +313,10 @@ def draw_health(image: np.ndarray, view: View, fight: Fight, frame: int):
             length = min(width * amount / full, left + width - x)
             _box(image, x, top, length, height, color)
             x += length
-        _text(image, f"{math.ceil(state.total)}", left, top - 8 * unit, 0.6 * unit, (255, 255, 255))
+        _text(image, f"{math.ceil(state.total)}", left, top - 8 * unit, 0.6 * size**0.5 * unit, (255, 255, 255))
         if recent:
             damage = f"-{sum(h.damage for h in recent):.0f}"
-            _text(image, damage, left + width + 8 * unit, top + height, 0.8 * unit, HURT)
+            _text(image, damage, left + width + 8 * unit, top + height, 0.8 * size**0.5 * unit, HURT)
 
 
 def draw_version(image: np.ndarray, label: str):

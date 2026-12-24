@@ -36,7 +36,7 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   StarCraft II. Replays are from version 4.10, so the game has to download that version's data first.
 - `runs/reaper/best/` keeps the `--keep-best` best results of all time, each as a replay plus its model, ranked in
   `scores.json` by test wins, then reward. `best/model.zip` is always the current number one.
-- `.\video` makes MP4 videos of the best replay of all runs, in a `NAME_clips` folder next to it. The view follows both
+- `.\video` makes MP4 videos of the best replay of all runs, in a `NAME_clips` folder next to it. The view follows all
   units up close and shows their health. The version is in the bottom left corner.
   - `.\video` alone saves the 3 moments with the most damage, plus all of them in a row in `highlights.mp4`.
   - `.\video --full` saves the best fight from start to end. Add `--fight 3` to choose the fight.
