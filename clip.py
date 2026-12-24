@@ -24,6 +24,7 @@ from pathlib import Path
 
 import aiohttp
 import cv2
+import mpyq
 import numpy as np
 from loguru import logger
 from s2clientprotocol import raw_pb2
@@ -33,7 +34,7 @@ from sc2.ids.unit_typeid import UnitTypeId
 from sc2.sc2process import SC2Process
 
 from arena import without_rounds
-from env import FIGHTS, HELD_OUT, LADDER_MAP
+from env import FIGHTS, HELD_OUT, LADDER_MAP, UPGRADES_MAP
 from overlay import MIDDLE, ROOM, SCHEMES, Overlay
 from thoughts import Mind, agreement, recall
 from version import version
@@ -167,6 +168,12 @@ def describe_model(replay: Path, model: Path | None) -> list[str]:
     return facts
 
 
+def map_of(replay: Path) -> bytes:
+    """The map a replay was played on: it only opens on that one."""
+    details = json.loads(mpyq.MPQArchive(str(replay)).read_file("replay.gamemetadata.json"))
+    return without_rounds(LADDER_MAP, upgrades=Path(details["MapName"]).stem == UPGRADES_MAP)
+
+
 async def start_replay(controller, replay: Path, size: tuple[int, int] | None = None):
     options = sc_pb.InterfaceOptions(raw=True)
     if size:
@@ -174,7 +181,7 @@ async def start_replay(controller, replay: Path, size: tuple[int, int] | None = 
         options.render.minimap_resolution.x = options.render.minimap_resolution.y = 64
     request = sc_pb.RequestStartReplay(
         replay_data=replay.read_bytes(),
-        map_data=without_rounds(LADDER_MAP),
+        map_data=map_of(replay),
         observed_player_id=1,
         disable_fog=True,
         options=options,

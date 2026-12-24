@@ -8,10 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from sc2.ids.ability_id import AbilityId
 
 import micro
 
 ACTIONS = ["keep", "move E", "move NE", "move N", "move NW", "move W", "move SW", "move S", "move SE", "attack", "grenade"]
+ATTACK_ORDER = AbilityId.ATTACK_ATTACK.value
 
 
 @dataclass
@@ -102,7 +104,7 @@ def agreement(thoughts: list[Thought]) -> float:
 
 def _recall(mind, unit_data, start, history, tag, enemies, first) -> list[Thought]:
     observer = micro.Observer(unit_data)
-    frames, tags, observations, legal, thrown = [], [], [], [], None
+    frames, tags, observations, traces, thrown = [], [], [], [], None
     for frame, (units, _) in enumerate(history):
         by_tag = {u.tag: u for u in units}
         grenades = micro.own_grenades(units)
@@ -118,8 +120,10 @@ def _recall(mind, unit_data, start, history, tag, enemies, first) -> list[Though
         targets.sort(key=lambda e: micro.distance(unit, e))
         ready = thrown is None or frame - thrown >= micro.GRENADE_COOLDOWN
         observations.append(observer.observe(unit, targets, grenades, ready, start + frame))
-        # Orders that cannot be given leave no trace in the replay, just like "keep"
-        legal.append([micro.command(a, unit, targets, ready) is not None for a in range(micro.N_ACTIONS)])
+        # Orders that cannot be given, or that repeat the current attack, leave no trace in the replay, like "keep"
+        traces.append([micro.command(a, unit, targets, ready) is not None for a in range(micro.N_ACTIONS)])
+        if any(o.ability_id == ATTACK_ORDER and o.target_unit_tag == targets[0].tag for o in unit.orders):
+            traces[-1][micro.ATTACK] = False
         frames.append(frame)
         tags.append([e.tag for e in targets[: mind.inputs.enemies]])
     if not frames:
@@ -132,7 +136,7 @@ def _recall(mind, unit_data, start, history, tag, enemies, first) -> list[Though
         # An order shows up in the frame after the decision
         orders = [a for _, actions in history[frame + 1 : frame + 1 + micro.GAME_STEP] for a in actions]
         recorded = _recorded(orders, history[frame][0], tag)
-        if recorded == micro.KEEP and not legal[i][action]:
+        if recorded == micro.KEEP and not traces[i][action]:
             recorded = action
         parts = [layer[i] for layer in layers]
         thoughts.append(Thought(frame, tags[i], observations[i], parts, chances[i], float(values[i]), action, recorded))
