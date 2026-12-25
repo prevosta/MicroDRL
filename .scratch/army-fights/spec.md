@@ -11,6 +11,10 @@ The project's objective since 2026-12-25, set by the user. It replaces training 
    maps. Only the fighting: no base, no production.
 2. **A bot that competes in micro arena matches** on aiarena: the map's own rounds, 10 per match, against real bots.
 
+**Goal 1 decides** (the user, 2026-12-25): winning battles as they happen in a real ladder game, on a real map. The micro
+arena is only a benchmark. When the two pull apart, in design, training or time spent, goal 1 wins, and nothing is
+built or trained for the micro arena alone.
+
 ## What is known
 
 - A policy must control many units of several types at once, and see its allies.
@@ -75,7 +79,8 @@ To settle in the design: how much a unit may leave its place to fight or dodge, 
    - Every test writes one line of JSON per fight or round, one file per session: model, commit, opponent, map, round,
      side, both armies, won, time ran out, seed. `KEYS` in `dashboard/collect.py` is the full list. The dashboard reads
      these (Dashboard).
-2. **Then the first training,** on the smallest fight that the tests show is winnable but not won by attack-moving.
+2. **Then the first training,** on real maps, on the smallest fight that the goal 1 test shows is winnable but not won by
+   attack-moving.
    Inputs and actions (Inputs), training loop (Curriculum), video tool for armies (Viewer).
 
 ## The red team
