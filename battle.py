@@ -242,18 +242,21 @@ class Game:
         if not ai:
             await self.client.debug_control_enemy()
         data = await self.client._execute(data=sc2api_pb2.RequestData(unit_type_id=True))
-        self.types = UnitTypes(data.data.units)
+        self.unit_data = data.data.units
+        self.types = UnitTypes(self.unit_data)
         await self.client.step(2)
         await self._observe()  # the pathing grid is only complete after an observation
-        self.ground = Ground.of_game((await self.client.get_game_info())._proto.start_raw)
+        self.start_raw = (await self.client.get_game_info())._proto.start_raw
+        self.ground = Ground.of_game(self.start_raw)
 
     async def _observe(self):
         response = await self.client.observation()
         if self.client._game_result:
             raise RuntimeError(f"The game ended unexpectedly: {self.client._game_result}")
-        raw = response.observation.observation.raw_data
+        self.observation = response.observation.observation
+        raw = self.observation.raw_data
         self.units, self.dead = raw.units, set(raw.event.dead_units)
-        self.frame = response.observation.observation.game_loop
+        self.frame = self.observation.game_loop
 
     def stage(self, ours: Army, theirs: Army, place: Place, side: int, seed: int):
         """Clear the map and set up a fight. side: 1 or 2, the end of the place where our army starts."""
