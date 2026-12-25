@@ -66,7 +66,7 @@ One run of each is a screening, not proof: another seed could turn out different
 
 ## 3. Start from the kiting rule's play
 
-**Not built. The user decides.**
+**Built, no training run. The user decides.** What the first tries showed, and what they change in this plan, is in section 6.
 
 **Why:** the first model runs before contact, and training cannot lead it out by small steps. Inputs overruled the early running for one Marine only (576 fights each, drawn actions; 95% ranges; details in `research/retreat.md`):
 
@@ -166,7 +166,7 @@ They do not exclude each other: the copy can be trained with hidden enemies late
 
 ## 5. Change the reward
 
-**Not built. The user decides.** Meant as the step after hidden enemies, one change at a time.
+**Built (`--own-part 0`), no training run. The user decides.** Meant as the step after hidden enemies, one change at a time.
 
 **Why:** with today's reward, running early pays for one Marine while the other nine stand, because they take the hits. Inputs measured what one Marine gains, 576 fights per variant, 95% ranges, all enemies visible:
 
@@ -181,3 +181,33 @@ They do not exclude each other: the copy can be trained with hidden enemies late
 
 - It makes running neutral, not costly, and it does not free an army that already runs: stopping alone still loses. So from scratch it may not be enough, and the kiting rule's play as the start is the likely step after it, or together with it if the user prefers.
 - A unit no longer sees directly what its own shots did, so learning gets noisier. Not measured. It should matter more with forty units than with ten.
+
+## 6. What copying the kiting rule gave, and a new plan for it
+
+`python train.py NAME --copy kiting --lessons 2 --decisions 0` teaches a new policy the rule and stops. Lesson 1: the rule plays. Lesson 2: the pupil plays, and learns what the rule would have done there. Then the pupil plays once more to learn what its own play earns.
+
+Small tries on 2026-12-25, taught only on 10 Marines against 20 Zerglings, all enemies visible, four training maps, 96 fights each, most likely action:
+
+| | 20 Zerglings | 25 Zerglings | 4 Zealots + 1 Stalker |
+|---|---|---|---|
+| Copy, 2 lessons of 60 fights | 99% | | |
+| Copy, 2 lessons of 120 fights, about 2 minutes | 100% | 9% | 58% |
+| First model, average of its last five snapshots | 67% | not tested | not tested |
+| First model, the same with hidden enemies | 71% | 21% | 9% |
+
+- **The second lesson matters.** After the first one the pupil won 15% to 50% with drawn actions, after the second 92% to 98%: small mistakes lead to situations that the rule never shows.
+- **Normal training goes on from there without damage,** at least for 100,000 decisions with `--own-part 0`: 96% of the latest 143 training fights, and 98% of 96 in the test. That is far too short to see a drift back to running.
+- **It is a copy, not something the training found.** These numbers say nothing about how well our training learns.
+
+**So the limits in section 3 no longer fit:** the copy already wins 100% of what it was taught, so training on 20 Zerglings can not add anything. The question is now whether training makes the copy better at fights the rule does not solve.
+
+**Proposal:** copy, then train for 5,000,000 decisions on 20 Zerglings and 4 Zealots + 1 Stalker together, with `--own-part 0`. 25 Zerglings stay a test only. The comparison is the copy itself, tested before the training, so the training is the only difference:
+
+| Average of the last five snapshots | Success |
+|---|---|
+| 4 Zealots + 1 Stalker | at least 10 points above the copy |
+| 20 Zerglings | at least 90% |
+| 25 Zerglings (not trained) | not more than 5 points below the copy |
+| Habits (Inputs' probe) | nearer to the copy than to the first model |
+
+Stopped early if 20 Zerglings fall below 80% in two snapshots in a row. About 5 minutes to copy, 45 to train, 35 for the tests.
