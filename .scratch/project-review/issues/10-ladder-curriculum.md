@@ -67,6 +67,14 @@ Share: **none** in ladder training. No round has a mineral line, and in the firs
 - The first run may finish, as it is almost done. Its tests show whether a policy can learn raids and fights together.
 - The short run without raids is still worth its 25 minutes: it checks that the new inputs do no harm in fights, before more is built on them.
 
+## Agreed between Curriculum and Inputs
+
+- **Inputs:** the ladder test on v6, the inputs for allies, side and time left, and several units sharing one policy in `micro.py` and the bot.
+- **Curriculum:** `env.py` with several own units, allied Hellions, the attacker and defender rule and the restarting timer; the levels, scripts to compare with, and tests.
+- Each of our units is its own row in the training batch, as the bot already decides for each unit on its own. The number of rows is fixed, so the row of a dead unit waits for the end of the round. Those steps must not count as decisions to learn from.
+- The reward mixes that of the whole group with the damage the unit dealt and took itself. With only a shared reward, a unit hardly sees what its own action did.
+- Nothing of this is built before the user has chosen.
+
 ## Not known
 
 - How often each race is met. With equal shares, Reapers are in 13% of rounds.
