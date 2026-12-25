@@ -7,7 +7,7 @@ Training a policy to control StarCraft II units in small battles, and playing it
 ### Battles
 
 **Fight**:
-One training or test battle, from spawn until a side is dead or time runs out. It is won when every enemy is dead and our unit is alive.
+One training or test battle, from spawn until a side is dead, neither side has dealt damage for a while, or time runs out. It is won when every enemy is dead and our unit is alive.
 _Avoid_: Episode, match, game (a game holds many fights)
 
 **Round**:

@@ -22,7 +22,7 @@ from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor
 import micro
 from arena import without_rounds
 from curriculum import ALL_LEVELS, UPGRADES, CurriculumCallback
-from env import FIGHTS, HELD_OUT, LADDER_MAP, TRAINING_MAP, ReaperEnv
+from env import FIGHTS, HELD_OUT, LADDER_MAP, LADDER_STEPS, TRAINING_MAP, ReaperEnv
 
 
 def make_envs(n: int, seed: int, **options) -> VecMonitor:
@@ -181,11 +181,17 @@ def evaluate(args):
             for kind, s in scores[name].items():
                 error = 1.96 * math.sqrt(s["wins"] * (1 - s["wins"]) / s["fights"])
                 print(
-                    f"{name:7} {kind:20} win rate {s['wins']:6.1%} +/- {error:5.1%}  health left {s['health']:4.0%}  "
+                    f"{name:7} {kind:20} win rate {s['wins']:6.1%} +/- {error:5.1%}  "
+                    f"in ladder time {s['wins_in_ladder_time']:6.1%}  health left {s['health']:4.0%}  "
                     f"reward {s['reward']:+.2f}  fights {s['fights']}{'  (held out)' if kind in HELD_OUT else ''}"
                 )
-            average = np.mean([scores[name][kind]["wins"] for kind in trained])
-            print(f"{name:7} {'average':20} win rate {average:6.1%}  without the held-out fight", flush=True)
+            average, in_time = (
+                np.mean([scores[name][kind][wins] for kind in trained]) for wins in ("wins", "wins_in_ladder_time")
+            )
+            print(
+                f"{name:7} {'average':20} win rate {average:6.1%}  in ladder time {in_time:6.1%}  "
+                "without the held-out fight", flush=True,
+            )
     finally:
         envs.close()
     if args.save:
@@ -196,6 +202,8 @@ def _summary(fights: list[dict]) -> dict:
     return {
         "fights": len(fights),
         "wins": float(np.mean([f["is_success"] for f in fights])),
+        "wins_in_ladder_time": float(np.mean([f["is_success"] and f["episode"]["l"] <= LADDER_STEPS for f in fights])),
+        "decisions": float(np.mean([f["episode"]["l"] for f in fights])),
         "health": float(np.mean([f["health"] for f in fights])),
         "reward": float(np.mean([f["episode"]["r"] for f in fights])),
     }

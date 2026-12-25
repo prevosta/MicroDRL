@@ -27,10 +27,16 @@ logger.disable("sc2")
 LADDER_MAP = Path(__file__).parent / "maps/Tier1MicroAIArena_v3.SC2Map"
 TRAINING_MAP = "Tier1MicroAIArena_v3_training"  # replays look for a map with this name
 UPGRADES_MAP = "Tier1MicroAIArena_v3_upgrades"  # the same, but fights can have upgrades
-MAX_STEPS = 960 // micro.GAME_STEP  # the ladder map's round timer, in game frames
+# How long fights last, in decisions. They go on past the ladder map's round timer while there is fighting
+LADDER_STEPS = 960 // micro.GAME_STEP  # the ladder map's round timer
+MAX_STEPS = 4 * LADDER_STEPS
+# A fight without damage to either side for this long ends as avoided. Longer than from one grenade hit to the next
+QUIET_STEPS = 400 // micro.GAME_STEP
 FIGHTS_PER_GAME = 200  # start a fresh game now and then
 OWN_DAMAGE_WEIGHT = 0.5  # below 1, so trading hits beats never fighting
-TIME_COST = 1.0  # spread over a full fight, so running away until time is up is not free
+TIME_COST = 1.0  # spread over MAX_STEPS, so that even the latest win is worth more than avoiding the fight
+AVOID_COST = 1.0  # for a fight that ends without a winner because it went quiet. Dying costs more, own health included
+STIM_HEALTH = 10  # what Stimpack costs a Marine
 STIM_RANGE = 8  # how close an enemy Marine with Stimpack gets before using it
 # The two spawn zones of the ladder map. As on the ladder, each army's zone shifts at random every
 # round, then its units appear at random inside it.
@@ -139,7 +145,7 @@ class ReaperEnv(gym.Env):
         if new_game or self.process is None or self.fights_this_game >= FIGHTS_PER_GAME:
             await self._start_game()
         self.fights_this_game += 1
-        self.steps = 0
+        self.steps = self.quiet = 0
 
         await self._observe_units()
         # Remove what is left of the previous fight
@@ -179,7 +185,7 @@ class ReaperEnv(gym.Env):
         self.enemy_total = sum(e.health + e.shield for e in enemies)
         self.observer = micro.Observer(self.unit_data)
         await self._refresh()
-        self.score = self._score()
+        self.score, self.lives = self._score(), self._lives()
 
     async def _set_upgrades(self, wanted: set[str]):
         """Give the enemy exactly these upgrades."""
@@ -221,12 +227,28 @@ class ReaperEnv(gym.Env):
         enemy = sum(e.health + e.shield for e in self.enemies.values()) / self.enemy_total
         return OWN_DAMAGE_WEIGHT * self._own_health() - enemy
 
+    def _lives(self) -> dict[int, tuple[float, bool]]:
+        """Health plus shields of every living unit, and whether it is on Stimpack."""
+        units = [*self.enemies.values(), *([self.unit] if self.alive else [])]
+        return {u.tag: (u.health + u.shield, BuffId.STIMPACK.value in u.buff_ids) for u in units}
+
+    def _damaged(self, before: dict, now: dict) -> bool:
+        """Whether any unit was hit. Regeneration does not count, nor does the health a Marine pays for Stimpack."""
+        for tag, (life, stimmed) in before.items():
+            if tag not in now:
+                return True
+            life_now, stimmed_now = now[tag]
+            paid = STIM_HEALTH if stimmed_now and not stimmed else 0
+            if life - life_now > paid:
+                return True
+        return False
+
     def _stim(self, enemy):
         """The order for an enemy Marine to use Stimpack, if it makes sense now. Charge needs no order."""
         if (
             enemy.unit_type != UnitTypeId.MARINE.value
             or BuffId.STIMPACK.value in enemy.buff_ids
-            or enemy.health <= 20  # it costs 10
+            or enemy.health <= 2 * STIM_HEALTH
             or micro.distance(self.unit, enemy) > STIM_RANGE
         ):
             return None
@@ -243,6 +265,9 @@ class ReaperEnv(gym.Env):
         await self._observe_units()
         await self._refresh()
         self.steps += 1
+        lives = self._lives()
+        self.quiet = 0 if self._damaged(self.lives, lives) else self.quiet + 1
+        self.lives = lives
 
         score = self._score()
         reward = score - self.score - TIME_COST / MAX_STEPS
@@ -251,6 +276,9 @@ class ReaperEnv(gym.Env):
         terminated = not self.alive or not self.enemies
         if terminated:
             reward += 1.0 if won else -1.0
+        elif self.quiet >= QUIET_STEPS:
+            terminated = True
+            reward -= AVOID_COST
         truncated = not terminated and self.steps >= MAX_STEPS
         info = {}
         if terminated or truncated:

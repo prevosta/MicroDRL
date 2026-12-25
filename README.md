@@ -34,6 +34,8 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   with Charge, Zergling speed or Stimpack. 3 Zerglings also open a track of 1 to 6 fast Zerglings.
   The levels reached are in `curriculum.json` in the run's folder. With `--resume`, give `--curriculum` again to
   continue from there. The replays still show the benchmark fights.
+- A fight goes on while there is fighting, up to 4 times the ladder's round timer. It ends as avoided after 400 game
+  frames without damage. `eval` also counts the wins within the ladder's round timer (960 frames).
 - `eval --curriculum` tests every level of the curriculum instead of the benchmark fights.
 - `--without walls` hides an input group, to measure what it is worth. The input groups are named in `micro.py`. Give
   `eval` the same ones as the training. The ladder bot always sees everything.
