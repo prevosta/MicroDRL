@@ -54,8 +54,7 @@ the branch `reaper-master` (`RESULTS.md` there has every number). Ladder and gam
 
 - `seats.py`: any number of units in one game learn as one policy, and a unit that dies still learns how the fight
   ended. Tested on a stand-in game, never in StarCraft.
-- `ladder_test.py`: plays a bot zip on the ladder's map with its own rounds, also against another bot's zip. It counts
-  only Reaper rounds so far, and playing against a real opponent was never tried.
+- `ladder_test.py`: plays a bot zip on the ladder's map with its own rounds, also against another bot's zip.
 - `aiarena.py`, `youtube.py`, `ladder.py`, `version.py`, `dashboard/collect.py`, the Dockerfile.
 - On `reaper-master`, to bring back when needed: the video tools (`clip.py`, `overlay.py`, `video.py`), the training
   loop with parallel games and freeze detection (`train.py`, `env.py`), `build_zip.py`, the curriculum.

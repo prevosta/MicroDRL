@@ -33,7 +33,7 @@ A Reaper never fights alone, and never meets a Zealot.
 
 ## All rounds of the micro arena
 
-Read from the script inside `Tier1MicroAIArena_v6`. Only the rounds with Reapers have been played here: confirm the other rows in the game before relying on them.
+Read from the script inside `Tier1MicroAIArena_v6`. All 30 rounds were seen in the game on 2026-12-25, with these armies. The upgrades were not checked there.
 
 - A match has 10 rounds. Each setup is played twice in a row, once as attacker and once as defender.
 - We get units of our own race; the opponent's race decides the setups.
