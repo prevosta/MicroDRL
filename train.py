@@ -62,7 +62,7 @@ def learn(options):
     seats = max(sum(f.ours.values()) for f in fights.values())
     maps = [Path(f"/maps/{name}.SC2Map") for name in options.maps]
     # Forked processes share the memory of the libraries. PyTorch must not have started its threads before
-    makers = [partial(ArmyEnv, fights, maps, seats, number=n) for n in range(options.games)]
+    makers = [partial(ArmyEnv, fights, maps, seats, number=n, fog=options.fog) for n in range(options.games)]
     games = ParallelGames(makers, start_method="fork")
     torch.set_num_threads(options.threads)
     reason = "done"
@@ -188,6 +188,8 @@ def main():
     parser.add_argument("--from", dest="start", type=Path, help="model to start from")
     parser.add_argument("--fall-from", type=float, metavar="PART", help="let the learning rate fall to a tenth, from "
                         "this part of the run (0 to below 1) to its end. Default: constant")
+    parser.add_argument("--fog", action="store_true", help="hide from the units the enemies that they could not "
+                        "see in a real game, in training and in its tests")
     parser.add_argument("--quick", action="store_true", help="skip the tests after the training")
     parser.add_argument("--resume", action="store_true", help="go on with this run, with the fights it had")
     parser.add_argument("--snapshots", type=int, default=10, help="how many to save and test")
@@ -203,7 +205,8 @@ def main():
 
     out = (options.runs / "army" / options.name).resolve()
     if options.resume:
-        options.fights = json.loads((out / "run.json").read_text())["fights"]
+        run = json.loads((out / "run.json").read_text())
+        options.fights, options.fog = run["fights"], run.get("fog", False)
     elif out.exists():
         parser.error(f"{out} exists. Use --resume to go on with it, or another name")
     elif not options.fights:
@@ -221,7 +224,8 @@ def main():
             "run": f"army/{options.name}", "at": now(),
             "commit": git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain")),
             "seed": options.seed, "decisions_planned": options.decisions, "fights": options.fights,
-            "maps": options.maps, "opponent": "attack-move", "variant": options.variant or options.name,
+            "maps": options.maps, "fog": options.fog, "opponent": "attack-move",
+            "variant": options.variant or options.name,
             "from": options.start.as_posix() if options.start else None,
             "settings": SETTINGS | {"network": NETWORK, "games": options.games, "fall_from": options.fall_from},
         }, indent=2))
@@ -238,9 +242,9 @@ def main():
     for option in ("decisions", "games", "threads", "seed", "snapshots"):
         command += [f"--{option}", str(getattr(options, option))]
     command += ["--fall-from", str(options.fall_from)] if options.fall_from is not None else []
-    command += ["--fights", *options.fights] + ["--resume"] * options.resume
+    command += ["--fights", *options.fights] + ["--resume"] * options.resume + ["--fog"] * options.fog
     command += ["--from", "/from.zip"] if options.start else []
-    tests, policy = options.runs / "tests/army-fights", f"army/{options.name}"
+    tests, policy = options.runs / "tests/army-fights", f"army/{options.name}" + "+fog" * options.fog
     tested = set((out / "snapshots").glob("[0-9]*.zip"))
     subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
     print(f"Training in {out}", flush=True)
@@ -319,7 +323,7 @@ def _test(out: Path, model: Path, options, fights: list[str], *more: str):
             sys.executable, "-B", str(ROOT / "army_test.py"), "--policy", str(model),
             "--fights", *fights, "--maps", *options.maps, "--kinds", "open", "choke", "ramp",
             "--out", str(options.runs / "tests/army-fights"), "--map-folder", str(options.map_folder),
-            "--image", options.image, *more,
+            "--image", options.image, *["--fog"] * options.fog, *more,
         ], stdout=log, stderr=log)
 
 

@@ -105,6 +105,10 @@ class FakeGame:
         self.frames += battle.GAME_STEP
 
     @property
+    def units(self):
+        return [*self.ours.values(), *self.theirs.values()]
+
+    @property
     def over(self):
         return not (self.ours and self.theirs)
 
@@ -122,9 +126,11 @@ class FakeView:
     def reset(self):
         self.asked = None
 
-    async def observe(self, client, observation, ours, missions, time_left):
+    kinds = terrain = None
+
+    async def observe(self, client, observation, ours, missions, time_left, hidden):
         assert self.asked is None and len(missions) == len(ours) and 0 <= time_left <= 1
-        self.asked = len(ours)
+        self.asked, self.hidden, self.missions = len(ours), hidden, missions
         return np.ones((len(ours), N_INPUTS), np.float32), np.ones((len(ours), N_ACTIONS), bool)
 
     def orders(self, actions):
@@ -212,6 +218,25 @@ def test_the_last_snapshots_play_what_they_did_not_train_on(tmp_path):
     played = [{"decisions": n, "fight": name} for n in range(3, 7) for name in (second, third)]
     assert [(int(p.stem), f) for p, f in train.untrained(tmp_path, [first], played)] == [(7, [second, third])]
     assert not train.untrained(tmp_path, [first, second, third], [])
+
+
+def test_units_do_not_know_about_hidden_enemies(monkeypatch):
+    class HalfSeen:
+        def __init__(self, theirs):
+            self.seen = min(u.tag for u in theirs)
+
+        def look(self, units, kinds, terrain):
+            return frozenset(u.tag for u in units if u.tag > self.seen and u.alliance == 4), "where one is"
+
+    monkeypatch.setattr(army_env, "Sight", HalfSeen)
+    env = army_env.ArmyEnv(FIGHT, [Path("m")], seats=3, game=FakeGame(), fog=True)
+    env.reset(seed=0)
+    assert env.view.hidden == {102, 103, 104} and env.view.missions == ["where one is"] * 3
+    clear = army_env.ArmyEnv(FIGHT, [Path("m")], seats=3, game=FakeGame())
+    clear.reset(seed=0)
+    assert not clear.view.hidden
+    # The reward still counts every enemy
+    assert np.allclose(env.step([0] * 3)[1], clear.step([0] * 3)[1])
 
 
 def test_the_learning_rate_falls():

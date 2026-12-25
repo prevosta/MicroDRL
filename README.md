@@ -47,8 +47,9 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   four training maps, and tests its snapshots with `army_test.py`. Everything goes to `runs/army/NAME/`; `result.json` says how
   much it wins: the average of its last five snapshots, because a policy swings from one to the next. `model.zip` is the
   final model, tested with three times as many fights, with its most likely actions and with drawn ones (`--draw`).
-  The last five snapshots also play the fights of the first trainings that the run did not train on. `docker stop -t 60 microdrl-training` ends it early and saves it, `--resume` goes on with it, and `--from
-  MODEL.zip` starts from another model. Six games need about 7 GB of memory.
+  The last five snapshots also play the fights of the first trainings that the run did not train on. `docker stop -t 60 microdrl-training` ends it early and saves it, `--resume` goes on with it, `--from MODEL.zip`
+  starts from another model, and `--fog` hides the enemies that the units could not see in a real game. Six
+  games need about 7 GB of memory.
 - `army_env.py`: the fights a policy trains in and their reward. `policy.py`: a policy that never picks an impossible
   action. `parallel_games.py`: several games at once; a game that fails or freezes ends the training with an error.
 - `seats.py`: lets several units in one game learn as one policy.
