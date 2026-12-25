@@ -7,8 +7,9 @@ the branch `reaper-master` (`RESULTS.md` there has every number). Ladder and gam
 
 - **The design assumed one unit, alone.** Inputs, actions, rewards and curriculum all did. On the ladder no unit fights
   alone.
-- **It did not carry over.** In our only ladder match (aiarena match 5234617, against sharpy-micro-T), 6 Reapers and
-  3 Hellions were wiped out in 11 and 15 seconds and killed 1 Reaper.
+- **It did not carry over.** In the one ladder match our bot played (aiarena match 5234617, against sharpy-micro-T;
+  the match before it crashed at start-up), 6 Reapers and 3 Hellions were wiped out in 11 and 15 seconds and killed
+  1 Reaper.
 - **Reapers are a small part of the ladder.** A Terran bot commands Reapers in 4 of 30 rounds, Marines in 20.
 - Locally, against enemies that only attack the nearest unit, the last model won 3 of 10, 1 of 10 and 0 of 20 of the
   three Reaper rounds. It was never compared with plain attack-moving, so we do not know whether it beats that.
@@ -29,9 +30,9 @@ the branch `reaper-master` (`RESULTS.md` there has every number). Ladder and gam
 - **Very likely:** a memory of the last decisions. Health, own state and enemy type also scored lower when hidden, but
   varied too much to say by how much.
 - **No benefit seen:** inputs about grenades, more throw actions, choosing the target.
-- **A curriculum** took one model through 46 levels. Mixing in another kind of battle hurt: with raids, mastering
-  1 Zealot took 1,698,000 decisions instead of 357,000 (one training each; raids were 30% of battles but about 70% of
-  decisions).
+- **A curriculum** took one model through 46 levels. The last training, with raids, enemy Reapers and new inputs
+  added together, was much slower: mastering 1 Zealot took 1,698,000 decisions instead of 357,000. The cause was not
+  isolated (one training each; raids were 30% of battles but about 70% of decisions). Change one thing at a time.
 - **The game hides** an enemy's weapon cooldown and orders. Only our own are visible.
 
 ## Building and running
@@ -43,7 +44,7 @@ the branch `reaper-master` (`RESULTS.md` there has every number). Ladder and gam
 - **Never write a map's numbers into the code.** The arena of the ladder's v6 map is shifted by 7 to 9 against v3, and
   our fixed walls were wrong there. Read them from the map.
 - **Test the packed bot as aiarena runs it**, before uploading: as user 65532, who has no name, through the ladder
-  protocol, on the ladder's map. Our first match was lost to exactly that at start-up.
+  protocol, on the ladder's map. Our first match crashed at start-up for exactly that reason.
 - A bot's own attributes can clash with python-sc2's (`self.actions` is emptied every step).
 - aiarena gives 30 match requests per 30 days, and the Micro ladder is closed: matches are requested one by one. Seven
   real opponents can be downloaded and run here instead (see facts.md).
