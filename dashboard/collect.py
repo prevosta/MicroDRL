@@ -2,9 +2,10 @@
 
     python dashboard/collect.py [FOLDER]     by default runs/dashboard
 
-Tests write one line of JSON per fight or round to runs/tests/<test>/<name>.jsonl. KEYS says what is in it. This only
-reads them, so it can be used while a test goes on, and needs nothing but Python. It writes one JSON file per dataset,
-each with its rows and how they were made.
+Tests write one line of JSON per fight or round to runs/tests/<test>/<name>.jsonl. KEYS says what is in it. Trainings
+write run.json, fights.jsonl and end.json to runs/army/<name>/: see read_runs. This only reads them, so it can be used
+while a test or training goes on, and needs nothing but Python. It writes one JSON file per dataset, each with its rows
+and how they were made.
 """
 import argparse
 import json
@@ -42,8 +43,32 @@ KEYS = {
     "seed": "null when the game's randomness was not fixed",
     "held_out": "whether this map or army is kept out of training",
     "problem": "null, or why the result cannot be trusted",
-}  # army-fights adds "fight", a readable name for the pair of armies, and where to find the replay
+}
+# army-fights adds "fight", a name for the pair of armies, "set", the fixed set of fights it belongs to, and where to
+# find the replay. A test of a model that is still in training adds "decisions": how many it had learned from
 REFERENCE = "attack-move"  # the policy that every other one is compared with
+# The goal 1 test, version 1: these armies at 12 places without a base on each of six maps, from both sides. It never
+# changes, so that its win rate can show progress. Another set of fights is another version
+VERSION_1 = {
+    ("10 Marine", "10 Marine"),
+    ("20 Marine", "20 Marine"),
+    ("10 Marine + 5 Marauder", "10 Marine + 5 Marauder"),
+    ("14 Marine + 3 Marauder", "14 Marine + 3 Marauder"),
+    ("16 Marine", "34 Zergling"),
+    ("16 Marine", "14 Zergling + 5 Roach"),
+    ("12 Marine + 4 Marauder", "16 Zergling + 7 Roach"),
+    ("12 Marine + 4 Marauder", "18 Zergling + 7 Baneling"),
+    ("16 Marine", "8 Zealot"),
+    ("16 Marine", "5 Zealot + 3 Stalker"),
+    ("12 Marine + 4 Marauder", "7 Zealot + 3 Stalker"),
+    ("12 Marine + 4 Marauder", "7 Adept + 3 Stalker"),
+}
+VERSION_1_SETTINGS = len(VERSION_1) * 6 * 12 * 2
+FIRST_TRAINING = {("10 Marine", enemy) for enemy in ("20 Zergling", "25 Zergling", "4 Zealot + 1 Stalker")}
+SETS = {"v1": "version 1", "first-training": "first training", "base-v1": "at a base", None: "other"}
+WINDOW = 200  # training fights in each win rate of a curve
+POINTS = 100  # of a curve
+SILENT = 600  # seconds without a new fight, after which a training no longer counts as running
 TICKET_STATES = {"resolved": "Done", "claimed": "In progress", "open": "Not started", "wontfix": "Dropped"}
 
 
@@ -72,9 +97,20 @@ def army(units: dict) -> str:
     return " + ".join(f"{count} {unit}" for unit, count in sorted(units.items(), key=lambda u: (-u[1], u[0])))
 
 
-def ground(record: dict) -> str | None:
-    """Whether one of the armies stood in its base. None in the micro arena."""
-    return record["place"] and ("base" if record["place"].endswith(" base") else "no base")
+def fight_set(record: dict) -> str:
+    """The fixed set of fights that this one belongs to. Win rates over different sets cannot be compared."""
+    if record["test"] == "micro-arena":
+        return "micro arena"
+    if "set" in record:
+        return SETS.get(record["set"], record["set"])
+    # Records from before the key
+    number, kind = record["place"].split()
+    armies = army(record["ours"]), army(record["theirs"])
+    if kind == "base":
+        return "at a base" if armies in VERSION_1 else "other"
+    if armies in FIRST_TRAINING:
+        return "first training"
+    return "version 1" if armies in VERSION_1 and int(number) <= 12 else "other"
 
 
 def setting(record: dict) -> tuple:
@@ -89,7 +125,7 @@ def _without_repeats(records: list[dict]) -> list[dict]:
     """The same policy, setting and seed give the same fight again, which is no new evidence. Keeps the latest."""
     kept = {}
     for n, record in enumerate(sorted(records, key=lambda r: r["at"])):
-        same = record["policy"], setting(record), record["side"], record["seed"]
+        same = record["policy"], record.get("decisions"), setting(record), record["side"], record["seed"]
         kept[n if record["seed"] is None else same] = record
     return list(kept.values())
 
@@ -128,30 +164,33 @@ def value_left(records: list[dict]) -> float:
 def results(records: list[dict]) -> list[dict]:
     """How often each policy won against each opponent, next to the reference on the settings that both played.
 
-    Once for all fights together, once for each race of the enemy, and once for each kind of ground.
+    For each set of fights: once for all races of the enemy together and once for each, and for each of these once with
+    all maps and armies and once with only those open to training or kept out of it (held_out).
 
     "conclusive" is about this one policy. That a way of training is better also takes 3 trainings of each.
     """
     groups = defaultdict(list)
     for record in records:
-        parts = [("All", "All"), (record["enemy_race"], "All")]
-        if ground(record):
-            parts.append(("All", ground(record)))
-        for part in parts:
-            groups[record["test"], record["opponent"], *part, record["held_out"], record["policy"]].append(record)
+        for race in ("All", record["enemy_race"]):
+            for held_out in ("all", "yes" if record["held_out"] else "no"):
+                key = record["test"], fight_set(record), record["opponent"], race, held_out, record["policy"]
+                groups[key].append(record)
     rows = []
-    for (test, opponent, race, where, held_out, policy), played in sorted(groups.items()):
+    for (test, fights, opponent, race, held_out, policy), played in sorted(groups.items()):
         rate, low, high = win_rate(played)
+        settings = len({setting(r) for r in played})
+        whole = race == "All" and held_out == "all" and fights == "version 1"
         row = {
-            "test": test, "policy": policy, "opponent": opponent, "enemy_race": race,
-            "ground": where, "held_out": "yes" if held_out else "no", "played": len(played),
-            "settings": len({setting(r) for r in played}), "win_rate": rate, "low": low,
-            "high": high, "value_left": value_left(played), "time_up": sum(r["end"] == "time" for r in played),
+            "test": test, "fights": fights, "policy": policy, "opponent": opponent, "enemy_race": race,
+            "held_out": held_out, "played": len(played), "settings": settings,
+            "complete": ("yes" if settings == VERSION_1_SETTINGS else "no") if whole else None,
+            "win_rate": rate, "low": low, "high": high, "value_left": value_left(played),
+            "time_up": sum(r["end"] == "time" for r in played),
             "last": max(r["at"] for r in played), "commits": ", ".join(sorted({r["commit"] for r in played})),
             "shared_settings": 0, "shared_win_rate": None, "reference_win_rate": None, "difference": None,
             "difference_low": None, "difference_high": None, "conclusive": None,
         }
-        reference = groups.get((test, opponent, race, where, held_out, REFERENCE), [])
+        reference = groups.get((test, fights, opponent, race, held_out, REFERENCE), [])
         shared = {setting(r) for r in played} & {setting(r) for r in reference}
         if policy != REFERENCE and shared:
             ours, theirs = (win_rate([r for r in side if setting(r) in shared]) for side in (played, reference))
@@ -168,16 +207,85 @@ def matchups(records: list[dict]) -> list[dict]:
     keys = ("test", "policy", "opponent", "enemy_race", "round")
     groups = defaultdict(list)
     for r in records:
-        groups[*(r[key] for key in keys), ground(r), army(r["ours"]), army(r["theirs"])].append(r)
+        groups[*(r[key] for key in keys), fight_set(r), army(r["ours"]), army(r["theirs"])].append(r)
     rows = []
-    for (*values, where, ours, theirs), played in sorted(groups.items(), key=lambda g: [str(v).zfill(2) for v in g[0]]):
+    in_order = sorted(groups.items(), key=lambda group: [str(value).zfill(2) for value in group[0]])
+    for (*values, fights, ours, theirs), played in in_order:
         rate, low, high = win_rate(played)
         held_out = {r["held_out"] for r in played}  # the same armies may meet on both kinds of maps
-        rows.append({**dict(zip(keys, values)), "ground": where, "ours": ours,
+        rows.append({**dict(zip(keys, values)), "fights": fights, "ours": ours,
                      "held_out": "partly" if len(held_out) == 2 else "yes" if True in held_out else "no",
                      "theirs": theirs, "mirrored": "yes" if ours == theirs else "no", "played": len(played),
                      "win_rate": rate, "low": low, "high": high, "value_left": value_left(played),
                      "time_up": sum(r["end"] == "time" for r in played)})
+    return rows
+
+
+def read_runs(folder: Path, now: datetime) -> tuple[list[dict], list[dict], list[dict]]:
+    """Every training, its win rate over the latest fights as it learned, and what its units chose to do.
+
+    folder/<name>/run.json says what is trained and is there from the start, fights.jsonl gets a line for each fight
+    that ended, and end.json says why the training ended. Without end.json it goes on, unless it has fallen silent.
+    """
+    runs, curves, picks = [], [], []
+    for path in sorted(folder.glob("*/run.json")):
+        run = json.loads(path.read_text(encoding="utf-8"))
+        file, end = path.with_name("fights.jsonl"), path.with_name("end.json")
+        *lines, unfinished = file.read_text(encoding="utf-8").split("\n") if file.exists() else [""]
+        fights = [json.loads(line) for line in lines]
+        latest = fights[-1] if fights else {"at": run["at"], "decisions": 0}
+        silent = (now - datetime.fromisoformat(latest["at"])).total_seconds()
+        if end.exists():
+            state = json.loads(end.read_text(encoding="utf-8"))["reason"]
+        else:
+            state = "running" if silent < SILENT else "stopped without a reason"
+        runs.append({"run": run["run"], "variant": run["variant"], "state": state, "started": run["at"],
+                     "last": latest["at"], "decisions": latest["decisions"], "planned": run["decisions_planned"],
+                     "fights": len(fights), "trained_on": ", ".join(run["fights"]), "opponent": run["opponent"],
+                     "seed": run["seed"], "commit": run["commit"], "from": run["from"],
+                     "settings": json.dumps(run["settings"])})
+        for name in run["fights"]:
+            played = [f for f in fights if f["fight"] == name]
+            for end_at in _spread(min(WINDOW, len(played)), len(played)):
+                window = played[max(end_at - WINDOW, 0):end_at]
+                curves.append({"run": run["run"], "fight": name, "decisions": window[-1]["decisions"],
+                               "win_rate": sum(f["won"] for f in window) / len(window), "over": len(window),
+                               "value_left": value_left(window)})
+        for part, some in (("first", fights[:WINDOW]), ("latest", fights[-WINDOW:])):
+            counts = sum((Counter(f["picked"]) for f in some), Counter())
+            picks += [{"run": run["run"], "part": part, "action": action, "share": count / counts.total()}
+                      for action, count in counts.most_common()]
+    return runs, curves, picks
+
+
+def _spread(first: int, last: int) -> list[int]:
+    """At most POINTS + 1 whole numbers from first to last, evenly apart."""
+    return sorted({first + (last - first) * n // POINTS for n in range(POINTS + 1)}) if last else []
+
+
+def snapshots(records: list[dict]) -> list[dict]:
+    """Tests of models still in training, and what other policies reached in exactly those fights (decisions: null)."""
+    groups, others = defaultdict(list), defaultdict(list)
+    for record in records:
+        if "decisions" in record:
+            groups[record["policy"], record["fight"], record["opponent"], record["decisions"]].append(record)
+        else:
+            others[setting(record)].append(record)
+    rows, tested = [], defaultdict(set)
+    for (policy, fight, opponent, decisions), played in sorted(groups.items()):
+        tested[policy, fight, opponent] |= {setting(r) for r in played}
+        rate, low, high = win_rate(played)
+        rows.append({"run": policy, "fight": fight, "opponent": opponent, "policy": policy, "decisions": decisions,
+                     "played": len(played), "win_rate": rate, "low": low, "high": high})
+    for (run, fight, opponent), settings in tested.items():
+        policies = defaultdict(list)
+        for record in (r for s in settings for r in others[s] if r["policy"] != run):
+            policies[record["policy"]].append(record)
+        for policy, played in sorted(policies.items()):
+            if {setting(r) for r in played} == settings:
+                rate, low, high = win_rate(played)
+                rows.append({"run": run, "fight": fight, "opponent": opponent, "policy": policy, "decisions": None,
+                             "played": len(played), "win_rate": rate, "low": low, "high": high})
     return rows
 
 
@@ -198,14 +306,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("out", nargs="?", type=Path, default=ROOT / "runs/dashboard", help="folder for the datasets")
     parser.add_argument("--tests", type=Path, default=ROOT / "runs/tests", help="folder with the records")
+    parser.add_argument("--trainings", type=Path, default=ROOT / "runs/army", help="folder with the trainings")
     options = parser.parse_args()
     options.out.mkdir(parents=True, exist_ok=True)
     records, problems = read_records(options.tests)
+    finished = [r for r in records if "decisions" not in r]  # not those of models still in training
+    runs, curves, picks = read_runs(options.trainings, datetime.now(timezone.utc))
     code = Path(__file__).read_text(encoding="utf-8")
     for name, rows, source in (
-        ("results", results(records), "runs/tests/"),
-        ("matchups", matchups(records), "runs/tests/"),
+        ("results", results(finished), "runs/tests/"),
+        ("matchups", matchups(finished), "runs/tests/"),
         ("problems", problems, "runs/tests/"),
+        ("runs", runs, "runs/army/"),
+        ("curves", curves, "runs/army/"),
+        ("picks", picks, "runs/army/"),
+        ("snapshots", snapshots(records), "runs/tests/"),
         ("tickets", read_tickets(ROOT / ".scratch"), ".scratch/"),
     ):
         meta = [{"label": "collect.py", "value": code, "type": "code", "lang": "python"},

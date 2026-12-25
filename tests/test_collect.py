@@ -1,9 +1,11 @@
 """What the dashboard makes of the tests' records."""
 import json
+from datetime import datetime, timezone
 
 import pytest
 
-from dashboard.collect import KEYS, difference, likely, matchups, read_records, results, win_rate
+from dashboard import collect
+from dashboard.collect import KEYS, difference, likely, matchups, read_records, read_runs, results, snapshots, win_rate
 
 
 def record(**changes):
@@ -66,7 +68,7 @@ def test_a_small_difference_is_not_conclusive():
 
 
 def test_without_a_reference_nothing_is_compared():
-    row, _ = results([record(policy="army-1")])
+    row = results([record(policy="army-1")])[0]
     assert row["difference"] is None and row["conclusive"] is None
 
 
@@ -79,13 +81,14 @@ def test_difference_of_known_rates():
 def test_sides_matter_in_army_fights_only():
     """In the micro arena the side is only the player number."""
     for test, shared in (("micro-arena", 1), ("army-fights", 0)):
-        rows = results([record(test=test, side=1), record(test=test, side=2, policy="army-1")])
-        assert [r["shared_settings"] for r in rows if r["policy"] == "army-1"] == [shared, shared]
+        rows = results([record(test=test, place="1 open", side=1),
+                        record(test=test, place="1 open", side=2, policy="army-1")])
+        assert [r["shared_settings"] for r in rows if r["policy"] == "army-1"] == [shared] * 4
 
 
 def test_results_for_each_race_and_all_together():
     rows = results([record(), record(enemy_race="Protoss", won=False), record(enemy_race="Protoss", won=False)])
-    assert {r["enemy_race"]: (r["played"], r["win_rate"]) for r in rows} == {
+    assert {r["enemy_race"]: (r["played"], r["win_rate"]) for r in rows if r["held_out"] == "all"} == {
         "All": (3, 0.5), "Protoss": (2, 0), "Zerg": (1, 1)}
 
 
@@ -101,9 +104,75 @@ def test_the_same_armies_are_one_matchup_on_all_maps():
     assert (row["held_out"], row["played"]) == ("partly", 3)
 
 
-def test_fights_at_a_base_are_shown_apart():
-    fight = {"test": "army-fights", "round": None, "defends": None}
-    records = [record(**fight, place="1 open"), record(**fight, place="1 base", won=False)]
-    assert {(r["enemy_race"], r["ground"]): r["win_rate"] for r in results(records)} == {
-        ("All", "All"): 0.5, ("Zerg", "All"): 0.5, ("All", "no base"): 1, ("All", "base"): 0}
-    assert {r["ground"]: r["win_rate"] for r in matchups(records)} == {"no base": 1, "base": 0}
+def army_fight(place="1 open", **changes):
+    return record(**{"test": "army-fights", "round": None, "defends": None, "place": place, "ours": {"Marine": 16},
+                     "theirs": {"Zergling": 34}} | changes)
+
+
+def test_added_fights_do_not_move_the_headline():
+    first = {"ours": {"Marine": 10}, "theirs": {"Zergling": 20}}
+    added = [army_fight("1 base", won=False), army_fight(**first, won=False), army_fight("13 open", won=False),
+             army_fight(ours={"Marine": 11}, won=False)]
+    rates = {r["fights"]: r["win_rate"] for r in results([army_fight(), *added]) if r["held_out"] == "all"}
+    assert rates == {"version 1": 1, "at a base": 0, "first training": 0, "other": 0}
+
+
+def test_the_headline_needs_the_whole_set(monkeypatch):
+    monkeypatch.setattr(collect, "VERSION_1_SETTINGS", 2)
+
+    def complete(*records):
+        return next(r for r in results(records) if (r["enemy_race"], r["held_out"]) == ("All", "all"))["complete"]
+    assert complete(army_fight(), army_fight()) == "no"
+    assert complete(army_fight(), army_fight(side=2, held_out=True)) == "yes"
+
+
+def test_the_records_own_set_counts():
+    assert {r["fights"] for r in results([army_fight(set="v2")])} == {"v2"}
+    assert {r["fights"] for r in results([army_fight(set=None)])} == {"other"}
+
+
+def training(folder, fights, ended=None):
+    folder.mkdir()
+    (folder / "run.json").write_text(json.dumps({
+        "run": "army/first", "at": "2026-12-25T15:00:00Z", "commit": "abc1234", "seed": 0, "decisions_planned": 9000,
+        "fights": ["A"], "maps": [], "opponent": "attack-move", "variant": "first", "from": None, "settings": {}}))
+    lines = [json.dumps({"at": "2026-12-25T15:10:00Z", "decisions": 10 * (n + 1), "fight": "A", "won": won,
+                         "ours_value": 100, "ours_value_left": 100 * won, "theirs_value": 100, "theirs_value_left": 0,
+                         "picked": {"attack": 1, "move": 3}}) for n, won in enumerate(fights)]
+    (folder / "fights.jsonl").write_text("".join(line + "\n" for line in lines) + '{"at": "20')
+    if ended:
+        (folder / "end.json").write_text(json.dumps({"at": "2026-12-25T15:11:00Z", "decisions": 1, "reason": ended}))
+
+
+def test_a_training_as_it_learns(tmp_path):
+    training(tmp_path / "first", [False] * 200 + [True] * 200)
+    soon, later = (datetime(2026, 12, 25, 15, minute, tzinfo=timezone.utc) for minute in (15, 25))
+    (run,), curve, picks = read_runs(tmp_path, soon)
+    assert (run["state"], run["decisions"], run["fights"]) == ("running", 4000, 400)
+    assert (curve[0]["decisions"], curve[0]["win_rate"]) == (2000, 0)
+    assert (curve[-1]["decisions"], curve[-1]["win_rate"], len(curve)) == (4000, 1, 101)
+    assert [(p["part"], p["action"], p["share"]) for p in picks[:2]] == [
+        ("first", "move", 0.75), ("first", "attack", 0.25)]
+    assert read_runs(tmp_path, later)[0][0]["state"] == "stopped without a reason"
+
+
+def test_a_training_that_ended_or_has_no_fights_yet(tmp_path):
+    training(tmp_path / "a", [], ended="done")
+    (run,), curve, picks = read_runs(tmp_path, datetime(2026, 12, 25, 15, 1, tzinfo=timezone.utc))
+    assert (run["state"], run["decisions"], curve, picks) == ("done", 0, [], [])
+
+
+def test_snapshots_next_to_scripts_in_the_same_fights():
+    snapshot = {"policy": "army/first", "fight": "A"}
+    rows = snapshots([
+        army_fight(**snapshot, decisions=100, won=False), army_fight(**snapshot, decisions=200), army_fight(),
+        army_fight("2 open", won=False), army_fight("2 open", policy="focus-fire"),
+    ])
+    assert [(r["policy"], r["decisions"], r["win_rate"]) for r in rows] == [
+        ("army/first", 100, 0), ("army/first", 200, 1), ("attack-move", None, 1)]
+
+
+def test_the_same_fight_at_two_points_of_a_training_is_kept(tmp_path):
+    lines = [record(seed=1, decisions=100), record(seed=1, decisions=200), record(seed=1, decisions=200)]
+    write(tmp_path, "\n".join(map(json.dumps, lines)) + "\n")
+    assert len(read_records(tmp_path)[0]) == 2
