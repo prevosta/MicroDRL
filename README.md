@@ -36,12 +36,19 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 - `attack_move.py`: the bot that only attack-moves.
 - `python army_test.py`: the test of goal 1. Two armies fight at 16 places on each of six real maps, twice with the sides
   swapped, at 4 of them with one army inside its base: our Marines and Marauders against Terran, Zerg and Protoss armies. `--policy` and `--opponent` choose who
-  commands: `attack-move`, the reference, or `focus-fire`. Results go to `runs/tests/army-fights/`, one line per fight.
+  commands: `attack-move`, the reference, `focus-fire`, or the `.zip` of a trained model. `--set first-training` plays
+  only the fights of the first trainings, `--set base-v1` those at bases. Results go to `runs/tests/army-fights/`, one line per fight.
   `--replays` saves replays, which open only next to the copy of the map that is saved with them.
 - `battlefield.py`, `battle.py`: real maps without bases and the places on them; staging a fight, and the two scripts.
 - `view.py`: what each of our units sees and can do, the same in training, tests and the bot. It uses `terrain.py` (walls,
   heights, chokes, ways to a place), `abilities.py` (the table of all abilities) and `missions.py` (what units are told to
   do, and the script that decides it).
+- `python train.py NAME --fights "10 Marine vs 20 Zergling"`: trains one policy that commands each unit of an army, on the
+  four training maps, and tests its snapshots with `army_test.py`. Everything goes to `runs/army/NAME/`; `best.zip` is the
+  model to use. `docker stop -t 60 microdrl-training` ends it early and saves it, `--resume` goes on with it, and `--from
+  MODEL.zip` starts from another model. Six games need about 7 GB of memory.
+- `army_env.py`: the fights a policy trains in and their reward. `policy.py`: a policy that never picks an impossible
+  action. `parallel_games.py`: several games at once; a game that fails or freezes ends the training with an error.
 - `seats.py`: lets several units in one game learn as one policy.
 - `ladder.py`: joins a game the way the ladder starts it.
 - `.\video PATH.SC2Replay`: makes a video of every fight between two armies in a replay, in Docker and with the game's

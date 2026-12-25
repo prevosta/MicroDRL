@@ -254,3 +254,14 @@ and 4.3 ms. Asking about abilities costs 0.5 ms of it, and is left out while non
 A rule that knows only the inputs, and picks only from the allowed actions, shoots the weakest enemy in range and steps
 away from Zerglings between shots. With 10 Marines against 20 Zerglings it won 18 of 18 fights at 9 places on Pylon, with 3
 to 8 Marines left. Attack-moving wins 11% of such fights.
+
+## What the training's reward says about policies we know
+
+Played through `army_env.py` with the real inputs on Pylon, 24 fights each, on 2026-12-25. The mean reward of a unit in a fight ranks the policies as their wins do, and running away earns less than fighting:
+
+| Policy | 20 Zerglings: won | reward | 4 Zealots + 1 Stalker: won | reward |
+|---|---|---|---|---|
+| Kite: shoot when ready, else step away (hand-written, in `tests/test_view_in_game.py`) | 100% | +2.09 | 67% | +1.21 |
+| Always attack-move | 25% | +0.17 | 12% | -0.19 |
+| Always walk away | 17% | -0.12 | 0% | -0.78 |
+| Random | 0% | -0.85 | 0% | -1.03 |
