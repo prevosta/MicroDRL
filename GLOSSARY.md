@@ -15,7 +15,7 @@ One battle staged by the ladder map itself, with armies chosen by its script.
 _Avoid_: Fight (for ladder battles)
 
 **Arena**:
-The flat, walled rectangle in which every **Fight**, **Raid** and **Round** takes place.
+The flat, walled rectangle in which every **Fight** and **Round** takes place.
 
 **Enemy group**:
 The enemy units our unit faces in one **Fight**.
@@ -35,23 +35,8 @@ A **Fight kind** never used in training, played only to test whether the **Polic
 **Test fight**:
 A **Fight** played to measure a **Policy**, which learns nothing from it. It can be of any **Fight kind**.
 
-**Raid**:
-A timed attack by our unit on the workers of a defended mineral line. It ends when time runs out, our unit is dead or no worker is left, and is judged by its **Net value** instead of won or lost.
-_Avoid_: Fight (for raids), harassment, rush
-
-**Defender**:
-An enemy unit in a **Raid** that is not a worker. Some are there from the start, others arrive during the raid.
-_Avoid_: Guard, enemy group (for raids)
-
-**Net value**:
-What a **Raid** was worth, in workers: those killed, minus 3 if our unit died. Never attacking is worth 0.
-_Avoid_: Score, economic damage
-
 **Wall**:
 Ground that our unit cannot cross.
-
-**Cliff**:
-Ground that walking units cannot cross. Our unit jumps some of them, which are then no **Wall** to it.
 
 ### Playing
 
@@ -101,9 +86,6 @@ _Avoid_: Group (unqualified)
 What a unit is currently carrying out in the game. Most **Actions** give our unit a new one; keeping lets the current one continue.
 _Avoid_: Action (for what the unit is doing)
 
-**Throw**:
-An **Action** that sends a grenade to a spot: at an enemy, ahead of it, or at our own feet.
-
 **Reload**:
 The estimated time until an enemy can hit us again. The game hides the real value.
 _Avoid_: Cooldown (which is known, and only for our own unit)
@@ -115,23 +97,19 @@ One training from start to finish, with the **Model** and results it leaves behi
 _Avoid_: Experiment, session
 
 **Curriculum**:
-A way of training in which **Fights** and **Raids** get harder as the **Policy** succeeds in them.
+A way of training in which **Fights** get harder as the **Policy** succeeds in them.
 
 **Track**:
 A line of **Levels** in the **Curriculum** that advances separately from the others. It is open once its **Levels** can be played.
 _Avoid_: Path, branch, unlocked (say open)
 
 **Level**:
-One **Fight kind**, or one **Raid** with a given defense, in a **Track**. It is slightly harder than the one before it.
+One **Fight kind** in a **Track**. It is slightly harder than the one before it.
 _Avoid_: Step, stage
 
 **Mastered**:
-Said of a **Level** whose latest **Fights** were won, or **Raids** reached their **Raid goal**, often enough for its **Track** to move on.
+Said of a **Level** whose latest **Fights** were won often enough for its **Track** to move on.
 _Avoid_: Beaten, passed
-
-**Raid goal**:
-The **Net value** from which a **Raid** counts as a success in the **Curriculum**.
-_Avoid_: Won (for raids)
 
 **Upgrade**:
 An improvement from the game's research that all enemies of a type have during a **Fight**.

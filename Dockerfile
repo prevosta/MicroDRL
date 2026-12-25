@@ -18,4 +18,4 @@ COPY maps/ /root/StarCraftII/Maps/
 ENV SC2PATH=/root/StarCraftII
 WORKDIR /app
 ENTRYPOINT []
-CMD ["python", "train.py", "--help"]
+CMD ["python", "-m", "pytest"]

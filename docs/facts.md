@@ -1,4 +1,6 @@
-# Facts measured while charting (2026-12-24)
+# Facts measured during the Reaper work (2026-12-24 and 25)
+
+The scripts and result files named here are on the branch `reaper-master` or in `runs/`, which is not in git.
 
 ## Raw unit data (StarCraft II 4.10, one Reaper against one Zealot)
 
@@ -15,7 +17,7 @@ Walkable area is x 12-60, y 16-40: an empty 48 x 24 rectangle at a single height
 
 ## Evidence on walls
 
-Wall distances took a model from 0 to 10 wins of 10 against 1 Zealot: see [RESULTS.md](../../RESULTS.md#wall-distances-first-look).
+Wall distances took a model from 0 to 10 wins of 10 against 1 Zealot: see `RESULTS.md` on `reaper-master`.
 
 ## Reapers on the ladder
 
@@ -31,7 +33,7 @@ A Reaper never fights alone, and never meets a Zealot.
 
 ## Which fights one Reaper can win (scripted probe)
 
-One Reaper controlled by a script, against enemies ordered to attack it, on the ladder's spawn zones, with the training time limit. **Kite** shoots when ready, backs off otherwise, avoids walls and throws grenades. **Attack** only attacks. These are baselines, not the best possible play. Script: [fight_probe.py](research/fight_probe.py).
+One Reaper controlled by a script, against enemies ordered to attack it, on the ladder's spawn zones, with the training time limit. **Kite** shoots when ready, backs off otherwise, avoids walls and throws grenades. **Attack** only attacks. These are baselines, not the best possible play. Script: `.scratch/model-inputs/research/fight_probe.py` on `reaper-master`.
 
 | Enemies | Kite wins | Attack wins | How kiting failed |
 |---|---|---|---|

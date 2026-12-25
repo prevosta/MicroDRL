@@ -19,4 +19,4 @@ If the concept isn't in the glossary yet, either you're inventing language the p
 
 If your output contradicts an existing ADR, say so explicitly instead of silently overriding it:
 
-> _Contradicts ADR-0001 (fights last as long as on the ladder), but worth reopening because…_
+> _Contradicts ADR-0003 (the version is the number of commits), but worth reopening because…_
