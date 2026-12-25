@@ -149,6 +149,20 @@ def available_actions(hidden_groups=()) -> list[int]:
     return [action for action in range(N_ACTIONS) if action not in hidden]
 
 
+# Models can lack some of today's actions. How many they have tells which: older ones have no action for workers
+ACTION_SETS = {
+    len(actions): actions
+    for older in ((), ("workers",))
+    for hidden in ((), ("targets",), ("throws",), ("targets", "throws"))
+    for actions in [available_actions(older + hidden)]
+}
+
+
+def hidden_groups(model) -> tuple[str, ...]:
+    """The input groups that a loaded model was trained without. Models from before v46 do not tell."""
+    return tuple(getattr(model, "hidden_groups", ()))
+
+
 class Terrain:
     """Where units can walk and jump on a map. Points are (x, y) in map coordinates."""
 

@@ -4,9 +4,9 @@ from pathlib import Path
 from loguru import logger
 from sc2.bot_ai import BotAI
 from sc2.ids.unit_typeid import UnitTypeId
-from stable_baselines3 import PPO
 
 import micro
+from player import Player
 
 MODEL = Path(__file__).parent / "model.zip"
 TRAINED = {UnitTypeId.REAPER.value}
@@ -16,9 +16,7 @@ ENGAGE_RANGE = 45  # training fights start up to this far apart
 class MicroBot(BotAI):
     def __init__(self):
         super().__init__()
-        self.policy = PPO.load(MODEL, device="cpu")
-        if self.policy.observation_space.shape != (micro.OBS_SIZE,) or self.policy.action_space.n != micro.N_ACTIONS:
-            raise ValueError(f"{MODEL} was trained with other inputs or actions than those of this micro.py")
+        self.player = Player(MODEL)
         self.observers = {}  # by unit tag
 
     async def on_start(self):
@@ -50,8 +48,7 @@ class MicroBot(BotAI):
             grenade = unit.tag in ready
             observer = self.observers[unit.tag]
             obs = observer.observe(unit, enemies, grenades, grenade, self.state.game_loop, jumps=jumps[unit.tag])
-            action, _ = self.policy.predict(obs, deterministic=True)
-            commands.append(micro.command(int(action), unit, enemies, grenade, observer.velocities))
+            commands.append(micro.command(self.player.decide(obs), unit, enemies, grenade, observer.velocities))
             handled.add(unit.tag)
         await micro.send(self.client, commands)
         self.attack_move(self.units.tags_not_in(handled))

@@ -25,6 +25,8 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
     .\video
     python build_zip.py
     python dashboard/collect.py
+    docker run --rm --init -v "${PWD}:/app" microdrl python -m pytest
+    docker run --rm --init -v "${PWD}:/app" microdrl python -m pytest -m game
 
 - `--envs` is the number of parallel games. Each one is a full StarCraft II process of about 1.1 GB, so memory is the limit.
 - `eval` plays 100 test fights of each fight kind with random actions, with attacking only, and with the model.
@@ -44,7 +46,7 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   raid counts as won when its net value reaches its goal (`RAID_TRACKS` in `raids.py`). `eval --raids --curriculum`
   tests each of those levels.
 - `--without walls` hides an input group, to measure what it is worth. The input groups are named in `micro.py`. Give
-  `eval` the same ones as the training. The ladder bot always sees everything.
+  `eval` the same ones as the training. The model remembers them for the ladder bot and the videos.
 - `--without-actions targets throws` leaves out the choice of which enemy to attack, or of where to throw a grenade.
 - Changing the inputs or actions in `micro.py` makes older models unusable: they have to be trained again.
 - The latest model is `runs/reaper/model.zip`.
@@ -68,7 +70,15 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
     `.\video PATH.mp4 --post "TITLE"` uploads a video you already made. This needs a "Desktop app" OAuth client from the
     Google Cloud console, saved as `.env.youtube.json`. The first upload opens your browser to sign in.
   - It only opens replays recorded on the current training map.
-- `build_zip.py` writes `bot.zip`, ready to upload to aiarena.
+- `build_zip.py` writes `bot.zip`, ready to upload to aiarena. It first checks in Docker that the bot can load the model,
+  `runs/reaper/model.zip` or the one you name. The bot plays models trained with `--without` or `--without-actions` as
+  they were trained. Models trained before v46 do not remember their hidden input groups: name them again, as in
+  `python build_zip.py PATH.zip --without cliffs`.
+- `pytest` runs the fast tests, which need no game. Run them before every commit. `pytest -m game` plays the real game for
+  about a minute.
+- `bash experiment.sh FOLDER NAME SEED`, in Git Bash, trains one model with `--curriculum --raids` and runs its four
+  tests, from a copy of the code. It waits until enough memory is free, and stops when nothing happens anymore.
+- Training and `eval` end with an error when a game gives no answer for 2 minutes.
 - `dashboard/collect.py` gathers the numbers of the project's dashboard: runs, test fights, curriculum levels and
   tickets. It writes them as JSON to `runs/dashboard/`, or to the folder you name. It only reads the runs, so it can be
   used while they go on, and needs no Docker. It does not update the dashboard page itself.
@@ -90,6 +100,9 @@ the one that trained the model. Commit first: uncommitted changes do not count.
 | `thoughts.py`, `overlay.py` | What the model thought during a replay, and how `--explain` draws it |
 | `video.cmd`, `video.py`, `youtube.py` | The `.\video` command and the YouTube upload |
 | `bot.py`, `run.py`, `ladder.py` | The ladder bot |
+| `player.py` | A trained model with the inputs and actions it was trained with |
+| `tests/` | Automated tests |
+| `experiment.sh` | One training with all its tests |
 | `build_zip.py` | Packaging |
 | `dashboard/collect.py` | The numbers of the project's dashboard |
 | `version.py` | The version: `v` and the number of git commits |

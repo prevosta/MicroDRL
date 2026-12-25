@@ -13,6 +13,7 @@ RUN shaders=StarCraftII/Versions/Shaders41359/OpenGL2/baselineCache.bin; \
     curl -fsS -r 0-59999999 http://blzdistsc2-a.akamaihd.net/Linux/SC2.4.10.zip \
     | bsdtar -xqf - -C /root --passphrase iagreetotheeula $shaders; \
     python -c "import sys, zlib; sys.exit(zlib.crc32(open(sys.argv[1], 'rb').read()) != 0xdd9fe510)" /root/$shaders
+RUN pip install --no-cache-dir pytest==8.3.4
 COPY maps/ /root/StarCraftII/Maps/
 ENV SC2PATH=/root/StarCraftII
 WORKDIR /app

@@ -17,13 +17,6 @@ ACTIONS = [
     "keep", "move E", "move NE", "move N", "move NW", "move W", "move SW", "move S", "move SE",
     *(f"attack {i + 1}" for i in range(micro.N_ENEMIES)), *THROWS.values(), "attack worker",
 ]
-# Models can lack some of today's actions, which their number tells
-ACTION_SETS = {
-    len(actions): actions
-    for older in ((), ("workers",))
-    for hidden in ((), ("targets",), ("throws",), ("targets", "throws"))
-    for actions in [micro.available_actions(older + hidden)]
-}
 ATTACK_ORDER, THROW_ORDER = AbilityId.ATTACK_ATTACK.value, AbilityId.KD8CHARGE_KD8CHARGE.value
 
 
@@ -71,13 +64,14 @@ class Mind:
 
         if not model.is_file():
             raise SystemExit(f"No model at {model}. Only replays in a best folder have theirs, for others add --model.")
-        self.policy = PPO.load(model, device="cpu").policy
+        loaded = PPO.load(model, device="cpu")
+        self.policy, self.visible = loaded.policy, micro.visible_inputs(micro.hidden_groups(loaded))
         size = self.policy.observation_space.shape[0]
         self.inputs = next((i for i in INPUTS if i.size == size), None)
         if not self.inputs:
             raise SystemExit(f"{model} has {size} inputs. Only models with {' or '.join(str(i.size) for i in INPUTS)} work.")
         linear = [m for m in self.policy.mlp_extractor.policy_net if hasattr(m, "weight")]
-        self.actions = ACTION_SETS.get(self.policy.action_space.n)
+        self.actions = micro.ACTION_SETS.get(self.policy.action_space.n)
         if not self.actions:
             raise SystemExit(f"{model} has {self.policy.action_space.n} actions, which matches no known set of them.")
         self.weights = [m.weight.detach().numpy() for m in [*linear, self.policy.action_net]]
@@ -153,7 +147,7 @@ def _recall(mind, unit_data, terrain, start, history, tag, enemies, first) -> li
         tags.append([e.tag for e in micro.in_slots(targets)[: mind.inputs.enemies]])
     if not frames:
         return []
-    observations = mind.inputs.pick(np.array(observations))
+    observations = mind.inputs.pick(mind.visible * np.array(observations))
     layers, chances, values = mind.think(observations)
     thoughts = []
     for i, frame in enumerate(frames):
