@@ -51,7 +51,7 @@ def test_every_setting_counts_the_same():
 def test_compared_only_on_shared_settings():
     reference = [record(round=1, won=False)] * 20 + [record(round=2, won=True)] * 20
     model = [record(policy="army-1", round=1, won=True)] * 20 + [record(policy="army-1", round=3, won=False)] * 20
-    row = next(r for r in results(reference + model) if r["policy"] == "army-1")
+    row = next(r for r in results(reference + model) if (r["policy"], r["enemy_race"]) == ("army-1", "All"))
     assert (row["win_rate"], row["shared_settings"]) == (0.5, 1)
     assert (row["shared_win_rate"], row["reference_win_rate"], row["difference"]) == (1, 0, 1)
     assert row["conclusive"] == "yes"
@@ -60,13 +60,13 @@ def test_compared_only_on_shared_settings():
 def test_a_small_difference_is_not_conclusive():
     reference = [record(won=n < 5) for n in range(10)]
     model = [record(policy="army-1", won=n < 6) for n in range(10)]
-    row = next(r for r in results(reference + model) if r["policy"] == "army-1")
+    row = next(r for r in results(reference + model) if (r["policy"], r["enemy_race"]) == ("army-1", "All"))
     assert row["difference"] == pytest.approx(0.1) and row["conclusive"] == "no"
     assert row["difference_low"] < 0 < row["difference_high"]
 
 
 def test_without_a_reference_nothing_is_compared():
-    row, = results([record(policy="army-1")])
+    row, _ = results([record(policy="army-1")])
     assert row["difference"] is None and row["conclusive"] is None
 
 
@@ -80,7 +80,13 @@ def test_sides_matter_in_army_fights_only():
     """In the micro arena the side is only the player number."""
     for test, shared in (("micro-arena", 1), ("army-fights", 0)):
         rows = results([record(test=test, side=1), record(test=test, side=2, policy="army-1")])
-        assert [r["shared_settings"] for r in rows] == [shared, 0]
+        assert [r["shared_settings"] for r in rows if r["policy"] == "army-1"] == [shared, shared]
+
+
+def test_results_for_each_race_and_all_together():
+    rows = results([record(), record(enemy_race="Protoss", won=False), record(enemy_race="Protoss", won=False)])
+    assert {r["enemy_race"]: (r["played"], r["win_rate"]) for r in rows} == {
+        "All": (3, 0.5), "Protoss": (2, 0), "Zerg": (1, 1)}
 
 
 def test_matchups_show_the_armies():
