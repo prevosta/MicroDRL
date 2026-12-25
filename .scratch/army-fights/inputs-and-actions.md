@@ -171,6 +171,75 @@ takes any number of units when one of these shows, each with 3 trainings:
 
 It costs speed and a network of our own, so it needs a reason.
 
+## Fog: the change after the first training
+
+Status: proposal, by Inputs. Nothing is switched on yet.
+
+The first training shows the whole map, so units always know where every enemy is. In a real game they do not.
+
+**Recommendation: keep the map shown in the game, and hide from the policy the enemies that our units could not see.** The
+number of inputs and actions stays the same, so a trained model can go on learning. The scripts, the reward and the
+references in `docs/facts.md` stay as they are.
+
+### Why not the game's own fog
+
+One program plays both sides, and gets only what our side sees. Measured with [fog_probe.py](research/fog_probe.py):
+
+| With the game's fog, an enemy out of sight | What breaks |
+|---|---|
+| is missing from the data | the enemy script does not know its own units. `stage` waits for both armies to appear, and fails |
+| refuses orders (code 2) | the enemy script cannot move it. The armies start 20 to 27 apart, and Marines see 9 far: nobody would come |
+| dies without being reported | the reward misses it, and a fight can go on after its last enemy died |
+
+- **Switching the fog on and off within a decision does not work:** each switch takes 3 frames to show, and a decision is 4.
+- **A second program for the enemy** would solve all this and give real fog, but takes about 1.2 GB more for each game. That is
+  half as many games at once.
+
+### The rule for what we see
+
+An enemy is visible when one of our units is near enough, and not too far below it:
+
+- distance up to the unit's sight range (in the game's data, 9 for a Marine) plus 0.6;
+- the ground there at most 1.4 higher than under our unit. For flying units the height does not matter.
+
+Compared with the game's own fog for one Marine at 72 spots on Pylon and Ley Lines ([sight_probe.py](research/sight_probe.py)):
+
+| Ground | Seen in the game |
+|---|---|
+| Level, up to 0.5 beyond the sight range | 96% to 100% |
+| Level, 0.75 or more beyond it | 0% to 1% |
+| Up to 1 higher | 100% |
+| 1 to 1.75 higher, such as a ramp | 62% to 84% |
+| 1.75 or more higher, such as a cliff | 0% |
+
+Medivacs, tried at 48 spots, saw all ground in range, whatever its height.
+
+### What to build
+
+| Where | Change |
+|---|---|
+| `battle.py` | After each observation, work out the tags of the hidden enemies with the rule. The scripts and `theirs` keep everything |
+| `view.py` | `observe` gets these tags and treats the enemies as out of sight. Their deaths are not told either. The memory of 5 seconds and the blocked attack on an unseen enemy exist already. The bot passes no tags, as its game has real fog |
+| `missions.py` | **The commander must not know more than the units.** Today the mission's place is the true middle of the enemy army, which gives it away. With fog: the middle of the enemies that are visible or remembered, otherwise where they were last seen, and at the start the other end of the place |
+| `army_env.py` | The reward keeps using the full data: it only judges, the policy never sees it. "Closer than ever before" follows the new mission's place |
+| `army_test.py` | An option for it, and a field in every record, as results with and without fog must not be mixed |
+| Buildings | The same rule. Buildings seen once stay known, as in the game |
+
+### How to judge it
+
+1. **First without training:** play the first model in the same test fights with and without hiding. That shows what fog costs a
+   model that never met it, at the price of two tests.
+2. **Then train with it,** changing nothing else, and compare in the test fights with fog. A claim needs 3 trainings of each.
+
+### What stays different from a real game
+
+- The game itself still shows our units everything. On attack-move they may shoot an enemy on a cliff that they could not
+  see. In the one case tried it made no difference: with real fog our Marauder could shoot back at the Marine above it too.
+- The scripts know more than the policy: attack-moving walks straight to an enemy that it cannot see. So the references are
+  slightly too strong, never too weak.
+- The enemy always knows where we are. An enemy that has to search comes later.
+- Smoke, cloaked units and detection are not covered.
+
 ## Checked in the game, and assumed
 
 Checked on 2026-12-25 in StarCraft II 4.10 (scripts in [research](research/)):
