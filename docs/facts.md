@@ -294,3 +294,13 @@ The differences of the final model and of the snapshot at 1,505,186 are beyond c
 ### A snapshot can fall into a dip
 
 The 2,006,136 snapshot won 22% in its test, while the training fights within 150,000 decisions were won 46% of the time. The test was not wrong: `policy.py` and `army_env.py` gave identical inputs and orders in 1,914 decisions. The policy itself had a dip when it was saved. Training fights won: 70% at 1.90 to 1.95 million decisions, 27% at 2.00 to 2.05 million, 76% at 2.15 to 2.20 million.
+
+### Changing maps costs speed
+
+Loading a map takes 3 to 6 seconds, and the other games wait for it. Six games, 600,000 decisions from the same model, one run each on 2026-12-25 with nothing else running. Speed is from 50,000 decisions on:
+
+| Maps | Decisions a second | Fights on each map |
+|---|---|---|
+| Drawn at random, 100 fights each | 2,346 | 16 to 323 |
+| In turn, 50 fights each (chosen) | 2,168 | 143 to 218 |
+| In turn, 25 fights each | 1,813 | 165 to 185 |

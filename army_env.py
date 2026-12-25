@@ -12,7 +12,7 @@ import battle
 from missions import attack_the_enemy
 from view import ACTION_KINDS, N_ACTIONS, N_INPUTS, View
 
-FIGHTS_PER_GAME = 25  # then the next map
+FIGHTS_PER_GAME = 50  # then the next map. A change takes about 4 seconds, in which the other games wait
 PLACES = 8  # of each kind, on each map. Chosen anew for every game
 
 OWN_PART = 0.5  # share of the reward for damage that is for what a unit did itself. The rest is for the whole army
