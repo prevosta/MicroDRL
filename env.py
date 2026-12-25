@@ -43,6 +43,7 @@ STIM_RANGE = 8  # how close an enemy Marine with Stimpack gets before using it
 HOME = 6.0  # how far from the town hall the defenders of a raid wait
 MAX_CREEP_STEPS = 30  # of 100 frames
 OWN_PLAYER, ENEMY_PLAYER, NEUTRAL_PLAYER = 1, 2, 0
+NEUTRAL = 3  # raw_pb2.Alliance
 # The two spawn zones of the ladder map. As on the ladder, each army's zone shifts at random every
 # round, then its units appear at random inside it.
 SPAWN_CENTERS = np.array([(20.0, 28.0), (52.0, 28.0)])
@@ -188,11 +189,8 @@ class ReaperEnv(gym.Env):
             await self.client.step(2)
         if self.raid and self.raid.hall == UnitTypeId.HATCHERY:
             # It leaves Broodlings, and creep on which the next town hall cannot stand
-            await self.client.step(20)
-            await self._observe_units()
-            broodlings = [u.tag for u in self.units if u.alliance == micro.ENEMY]
-            if broodlings:
-                await self.client.debug_kill_unit(broodlings)
+            await self._remove([])
+            await self._remove([u.tag for u in self.units if u.alliance == micro.ENEMY])
             for _ in range(MAX_CREEP_STEPS):
                 await self.client.step(100)
                 if not (await self._creep()).any():
@@ -237,6 +235,8 @@ class ReaperEnv(gym.Env):
         self.workers = raids.Workers(self.np_random)
         self.arrivals = raid.arrivals(self.np_random)
         self.killed = 0
+        # A critter walks around the arena and could stand where something has to be built
+        await self._remove([u.tag for u in self.units if u.alliance == NEUTRAL])
         await self._build([(raid.hall, self.base.hall, ENEMY_PLAYER)])
         await self._build([(UnitTypeId.MINERALFIELD, spot, NEUTRAL_PLAYER) for spot in self.base.minerals])
         self.minerals = [u.tag for u in self.units if u.mineral_contents]
@@ -275,11 +275,16 @@ class ReaperEnv(gym.Env):
             built = [u for u in self.units if u.unit_type in types]
             if {(u.pos.x, u.pos.y) for u in built} == wanted:
                 return
-            # Also remove what may be in the way, such as a critter
-            await self.client.debug_kill_unit([u.tag for u in self.units if u.tag not in keep])
-            await self.client.step(40)
-            await self._observe_units()
+            # Remove these and what was in the way. Twice, as a Hatchery leaves Broodlings, which would be next in the way
+            for _ in range(2):
+                await self._remove([u.tag for u in self.units if u.tag not in keep])
         raise RuntimeError(f"No room for {buildings}")
+
+    async def _remove(self, tags: list[int]):
+        if tags:
+            await self.client.debug_kill_unit(tags)
+        await self.client.step(20)
+        await self._observe_units()
 
     def _raid_enemies(self) -> list:
         types = self.raid.unit_types()

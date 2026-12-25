@@ -38,6 +38,10 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 - A fight goes on while there is fighting, up to 4 times the ladder's round timer. It ends as avoided after 400 game
   frames without damage. `eval` also counts the wins within the ladder's round timer (960 frames).
 - `eval --curriculum` tests every level of the curriculum instead of the benchmark fights.
+- `eval --raids` plays raids on a defended mineral line of each race for 60 seconds, instead of fights. It reports the
+  workers killed, how often our Reaper survives, its health left, and the net value: workers killed, minus 3 if it dies.
+  A Reaper that never attacks is worth 0. `--policies simple careful` plays two scripts to compare with. Training does
+  not use raids yet.
 - `--without walls` hides an input group, to measure what it is worth. The input groups are named in `micro.py`. Give
   `eval` the same ones as the training. The ladder bot always sees everything.
 - `--without-actions targets throws` leaves out the choice of which enemy to attack, or of where to throw a grenade.
@@ -76,9 +80,10 @@ the one that trained the model. Commit first: uncommitted changes do not count.
 | File | Purpose |
 |---|---|
 | `micro.py` | Observations and actions, shared by training and the bot |
-| `env.py` | The training fight, as a Gymnasium environment |
+| `env.py` | Fights and raids, as a Gymnasium environment |
 | `arena.py` | Loads the micro ladder map without its round script |
 | `curriculum.py` | Fights that get harder during training |
+| `raids.py` | How raids are set up, and the scripts to beat in them |
 | `train.py` | PPO training and evaluation |
 | `clip.py` | Videos of the fights in a replay |
 | `thoughts.py`, `overlay.py` | What the model thought during a replay, and how `--explain` draws it |
