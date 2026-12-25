@@ -68,4 +68,12 @@ aiarena plays requested micro matches on `Tier1MicroAIArena_v6`, not the v3 we t
 | Rounds with Reapers | 6 with 3 Hellions against the same, 10 or 8 against Zerglings | still 6, 10 and 8 Reapers |
 | Round script | in `MapScript.galaxy` | in `scripts/*.galaxy` inside the map |
 
-The v6 maps are in `runs/ladder/maps/`, downloaded with the API. The walkable area and the spawn zones of v6 are not measured yet.
+Measured in the game by Inputs (`runs/terrain-comparison/v6/v6.py`, one game of 10 rounds, none with Reapers):
+
+| | v3 | v6 |
+|---|---|---|
+| Walkable | x 12-60, y 16-40 (48 x 24) | x 19-69, y 23-49 (50 x 26), 4 of its 1,300 cells are not |
+| Units start around | x 20 and 52, y 28 | x about 28 and 60, y about 36 |
+| Ground | flat | flat, the same height |
+
+So v6 is nearly the same arena, shifted by 7 to 9. Code that has the v3 walls as fixed numbers is wrong there; code that reads them from the map is not. The v6 maps are in `runs/ladder/maps/`, downloaded with the API.
