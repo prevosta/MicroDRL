@@ -149,6 +149,7 @@ def test_a_training_as_it_learns(tmp_path):
     soon, later = (datetime(2026, 12, 25, 15, minute, tzinfo=timezone.utc) for minute in (15, 25))
     (run,), curve, picks = read_runs(tmp_path, soon)
     assert (run["state"], run["decisions"], run["fights"]) == ("running", 4000, 400)
+    assert run["fog"] is False  # trainings from before there was a choice do not say
     assert (curve[0]["decisions"], curve[0]["win_rate"]) == (2000, 0)
     assert (curve[-1]["decisions"], curve[-1]["win_rate"], len(curve)) == (4000, 1, 101)
     assert [(p["part"], p["action"], p["share"]) for p in picks[:2]] == [
@@ -171,6 +172,14 @@ def test_snapshots_next_to_scripts_in_the_same_fights():
     ], [])
     assert [(r["policy"], r["decisions"], r["win_rate"]) for r in rows] == [
         ("army/first", 100, 0), ("army/first", 200, 1), ("attack-move", None, 1)]
+
+
+def test_a_snapshot_tested_with_hidden_enemies_belongs_to_its_run():
+    snapshot = {"fight": "A", "decisions": 100}
+    rows = snapshots([army_fight(**snapshot, policy="army/first"), army_fight(),
+                      army_fight(**snapshot, policy="army/first+fog", won=False)], [])
+    assert [(r["run"], r["policy"], r["win_rate"]) for r in rows] == [
+        ("army/first", "army/first", 1), ("army/first", "army/first+fog", 0), ("army/first", "attack-move", 1)]
 
 
 def test_scripts_are_shown_before_the_first_snapshot():
