@@ -129,6 +129,9 @@ def test_the_headline_needs_the_whole_set(monkeypatch):
 def test_the_records_own_set_counts():
     assert {r["fights"] for r in results([army_fight(set="v2")])} == {"v2"}
     assert {r["fights"] for r in results([army_fight(set=None)])} == {"other"}
+    repeated = {"ours": {"Marine": 10}, "theirs": {"Zergling": 20}, "set": None}
+    assert {r["fights"] for r in results([army_fight(**repeated)])} == {"first training"}
+    assert {r["fights"] for r in results([army_fight("1 base", **repeated)])} == {"other"}
 
 
 def training(folder, fights, ended=None):
@@ -183,11 +186,31 @@ def test_a_snapshot_tested_with_hidden_enemies_belongs_to_its_run():
 
 
 def test_scripts_are_shown_before_the_first_snapshot():
-    run = {"run": "army/first", "trained_on": "A", "opponent": "kiss", "maps": ["Tier1MicroAIArena_v6"]}
+    run = {"run": "army/first", "trained_on": "A", "opponent": "kiss", "maps": ["Tier1MicroAIArena_v6"], "start": None,
+           "fog": False}
     rows = snapshots([army_fight(fight="A"), army_fight("1 base", fight="A", won=False),
                       army_fight(fight="A", map="Other", won=False),
                       army_fight(fight="B", ours={"Marine": 10}, won=False)], [run])
     assert [(r["run"], r["policy"], r["played"], r["win_rate"]) for r in rows] == [("army/first", "attack-move", 1, 1)]
+
+
+def test_a_training_is_shown_next_to_the_model_it_started_from():
+    run = {"run": "army/third", "trained_on": "A", "opponent": "kiss", "maps": ["Tier1MicroAIArena_v6"],
+           "start": "army/copy", "fog": False}
+    tests = [army_fight(fight="A", policy=policy) for policy in ("army/copy", "army/copy+fog", "army/first")]
+    for more in ([], [army_fight(fight="A", policy="army/third", decisions=100)]):  # before and after its first test
+        rows = snapshots(tests + more, [run])
+        assert [r["policy"] for r in rows if r["decisions"] is None] == ["army/copy"]
+    assert [r["policy"] for r in snapshots(tests, [run | {"fog": True}])] == ["army/copy+fog"]
+
+
+def test_the_model_that_a_training_started_from(tmp_path):
+    training(tmp_path / "third", [], ended="done")
+    file = tmp_path / "third/run.json"
+    for model, start in ((None, None), ("C:/x/runs/army/copy/model.zip", "army/copy"),
+                         ("runs/army/first/best.zip", "army/first/best"), ("runs/army/first/snapshots/1.zip", None)):
+        file.write_text(json.dumps(json.loads(file.read_text()) | {"from": model}))
+        assert read_runs(tmp_path, datetime.now(timezone.utc))[0][0]["start"] == start
 
 
 def test_the_same_fight_at_two_points_of_a_training_is_kept(tmp_path):
