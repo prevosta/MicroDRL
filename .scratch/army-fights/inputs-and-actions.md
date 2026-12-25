@@ -3,7 +3,7 @@
 Status: needs-triage (the user reviews this before any training)
 
 One policy controls every unit of ours, one unit at a time ([the plan](spec.md), decision 3). At each decision, each unit
-gets its own 347 inputs and picks 1 of 61 actions. The design is for battles on real maps. The micro arena uses the
+gets its own 379 inputs and picks 1 of 61 actions. The design is for battles on real maps. The micro arena uses the
 same inputs: flat ground and no buildings are just the simplest case.
 
 Units, buildings and abilities are described by what they do, never by name. So a new unit type, building or ability
@@ -41,20 +41,22 @@ our units an ability that has no row, so none can be forgotten.
 | **Our grenade** (later EMP, or the tank's change of form) | Its slot: ready, range, radius, damage, aimed at a spot. Per enemy, how many others stand close to it | "Slot 1 at enemy 3" throws it at that enemy's position. The most crowded enemy is the best target |
 | **Stepping out of a storm or bile** | A danger slot: direction, distance to its edge (negative when inside), damage, time until it hits | One of the 8 moves. The same slot serves storms, biles and grenades. A Baneling is an enemy slot with area damage and short range |
 
-## Inputs: 347 per unit
+## Inputs: 379 per unit
 
 | Block | Each | Inputs |
 |---|---|---|
-| **The unit itself** | 14 | Health as a share and in points, energy, weapon cooldown, time between shots, range, speed, armour, health lost in the last second, flying; current order (attacking, moving, direction x and y) |
+| **The unit itself** | 16 | Cost, is a worker, health as a share and in points, energy, weapon cooldown, time between shots, range, speed, armour, health lost in the last second, flying; current order (attacking, moving, direction x and y) |
 | **Terrain** | 19 | In 8 directions: distance to the nearest wall, and how much higher or lower the ground is 5 away. Chokes: width of the passage here, width at the narrowest point ahead on the way to the mission's place, distance to that point |
-| **Mission** | 10 | Attack, defend, retreat (one of them is 1); direction of the walking path to the place (x, y); walking distance to the edge of its area, 0 inside; straight line to its centre (x, y); radius of the area; time left |
-| **Armies** | 3 x 5 | For the units that share this unit's mission, for all of ours and for the enemy, without harmless buildings: number of units, total health, total damage per second, direction of the centre (x, y) |
+| **Mission** | 11 | Attack, defend, retreat, raid (one of them is 1); direction of the walking path to the place (x, y); walking distance to the edge of its area, 0 inside; straight line to its centre (x, y); radius of the area; time left |
+| **Armies** | 3 x 6 | For the units that share this unit's mission, for all of ours and for the enemy, without harmless buildings: number of units, total cost, total health, total damage per second, direction of the centre (x, y) |
 | **Ability slots** | 3 x 15 | Ready, active now, share of the cooldown left, cost in health, cost in energy, range, radius, damage, heals, speeds up, changes form, duration, aimed at itself, at a unit, at a spot |
-| **Enemy slots**, nearest first | 8 x 21 | Present, x, y, distance, health in points, damage of our hit on it, damage of its hit on us, its reach, time between its shots, speed, velocity (x, y), is our target, allies attacking it, others close to it, how much higher or lower it stands, time since we last saw it; its area ability: damage, range, radius, looks ready |
-| **Ally slots**, nearest first | 4 x 10 | Present, shares this unit's mission, x, y, health as a share and in points, range, weapon cooldown, energy, how much higher or lower it stands |
-| **Building slots**, nearest first | 2 x 6 | Enemy buildings that cannot shoot: present, x, y, distance to its edge, health in points, damage of our hit on it |
+| **Enemy slots**, nearest first | 8 x 23 | Present, cost, is a worker, x, y, distance, health in points, damage of our hit on it, damage of its hit on us, its reach, time between its shots, speed, velocity (x, y), is our target, allies attacking it, others close to it, how much higher or lower it stands, time since we last saw it; its area ability: damage, range, radius, looks ready |
+| **Ally slots**, nearest first | 4 x 12 | Present, cost, is a worker, shares this unit's mission, x, y, health as a share and in points, range, weapon cooldown, energy, how much higher or lower it stands |
+| **Building slots**, nearest first | 2 x 7 | Enemy buildings that cannot shoot: present, cost, x, y, distance to its edge, health in points, damage of our hit on it |
 | **Danger slots**, nearest first | 3 x 8 | Present, x, y, distance to its edge, radius, damage, time until it hits, time until it is gone |
 
+Cost is minerals plus gas. It tells which target is worth more, in every fight.  
+Workers take at most 4 of the 8 enemy slots, so that a mineral line does not push out its defenders.  
 Distances to units and buildings are measured to their edge, as a Planetary Fortress is 5.5 wide.  
 The damage of a hit is worked out for each pair of units, with armour and bonus damage. It is 0 when the unit cannot hit
 the other at all, such as a Marauder and an air unit.
@@ -105,7 +107,7 @@ the other at all, such as a Marauder and an air unit.
 
 ## Missions
 
-The [commander](spec.md) gives each unit a mission: attack, defend or retreat, and a place, which is a point with a
+The [commander](spec.md) gives each unit a mission: attack, defend, retreat or raid, and a place, which is a point with a
 radius. One unit can be sent somewhere alone; usually several share a mission. The reward below is agreed with
 Curriculum. Its numbers are guesses to start from.
 
@@ -123,6 +125,7 @@ result of the mission, so leaving only costs when the place is lost by it. We do
 |---|---|
 | Attack | share of the enemy's value that is dead, buildings included, of all that were in the area at any time |
 | Defend | 1 when one of ours lives and no enemy is in the area, otherwise 0. The enemy must really come, or doing nothing wins |
+| Raid (later) | economic damage done, minus the cost of our units lost. Set by the raids section of the [plan](spec.md) |
 | Retreat | share of our army value that reached the area alive. Damage dealt pays half as much, or units stay and shoot |
 
 - The fight itself stays the largest part of the reward. A mission's result counts for about 0.3 of a won fight.
@@ -142,6 +145,10 @@ result of the mission, so leaving only costs when the place is lost by it. We do
 | Micro arena, we defend | Defend the place where our army started, radius 8. The enemy has to come, as we get the point when time runs out |
 | Test fights, to be won by killing everyone | Attack the centre of the enemy army, or where it was last seen |
 | Test fights for missions | Fixed per fight: attack, defend or retreat, at a given place |
+
+**A raid is a fourth kind of mission:** "raid there", with the enemy's mineral line as the place. That alone tells a unit
+that workers and buildings are the goal and that getting out alive counts. The inputs are there from the start, but no raid
+is trained at first, so that input stays 0.
 
 The micro arena never needs a retreat. Units with different missions in one fight come after one shared mission works.
 
