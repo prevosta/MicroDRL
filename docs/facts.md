@@ -196,3 +196,40 @@ From `army_test.py`: 72 places on six maps, both sides, 144 fights of each kind.
 ### The game's own AI without a base
 
 It walks its army away, to 65 to 78 from us, about where its start position is, and fights only when it is caught. Ours was 10 Marines that stood still or attack-moved, against small armies of each race on Ley Lines, at VeryEasy, Medium, Hard, VeryHard and CheatInsane, 6 fights each. While we stood still, our units were hurt in 7 of 90 fights. The difficulty made no visible difference. With a base it was not tried.
+
+## Abilities (measured on 2026-12-25)
+
+These are the values in `abilities.py`. `tests/test_view_in_game.py` measures them again. Times are in game frames.
+
+| Ability | Cost | Hits | Lasts | Damage | Circle |
+|---|---|---|---|---|---|
+| Stimpack | 10 health for a Marine, 20 for a Marauder | | 239 | | |
+| KD8 Charge | 320 cooldown | 24 after it lies on the ground | | 5 | 2 |
+| Psionic Storm | 75 energy | at once | 64, its sign only 54 | 80 | 1.5 |
+| Corrosive Bile | 112 cooldown (not measured) | 50 after its sign appears, which is gone after 32 | | 60 | 0.5 |
+| Baneling | its life | on contact | | 16, and 19 more to light units | 2.2 (not measured) |
+
+- **All of them hurt units whose body touches the circle,** not only those whose middle is inside. For the Baneling this was
+  not measured.
+- **KD8 Charge, storm and bile hurt their own side too.**
+- A storm or a bile still hurts after its sign is gone from the data, so units have to remember it.
+
+### Speed of the inputs
+
+Time to build the inputs of all our units for one decision, on Pylon, with the question to the game about ready
+abilities. Our units acted at random. Other programs were running on the computer.
+
+| Our units | Enemies | Building the inputs | Orders | The game's own step |
+|---|---|---|---|---|
+| 10 Marines | 20 Zerglings | 1.8 to 2.0 ms | 0.2 ms | 6 ms |
+| 10 Marines, 10 Marauders | 8 Zealots, 6 Stalkers | 1.9 to 2.1 ms | 0.2 ms | 7 ms |
+| 30 Marines, 10 Marauders | 40 Zerglings, 8 Roaches | 2.2 to 2.9 ms | 0.4 to 0.5 ms | 9 to 11 ms |
+
+These are medians of whole fights, in which units die. The first ten decisions, with nearly full armies, took up to 2.2, 2.5
+and 4.3 ms. Asking about abilities costs 0.5 ms of it, and is left out while none is researched.
+
+### The inputs and actions are enough to kite
+
+A rule that knows only the inputs, and picks only from the allowed actions, shoots the weakest enemy in range and steps
+away from Zerglings between shots. With 10 Marines against 20 Zerglings it won 18 of 18 fights at 9 places on Pylon, with 3
+to 8 Marines left. Attack-moving wins 11% of such fights.
