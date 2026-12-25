@@ -26,7 +26,7 @@ MINERALS = ((-0.5, -6), (0.5, -7), (2.5, -6), (5.5, -5), (6.5, -4), (6.5, -2), (
 HALL = np.array([48.5, 28.5])  # on the right side of the arena
 ARENA_CENTER_X = 36.0
 
-# What workers do when one of them is hit, drawn for every raid
+# What workers do when one of them is hit
 REACTIONS = ("mine", "flee", "fight")
 FLEE_RADIUS, FLEE_DISTANCE, FLEE_STEPS = 6.0, 8.0, 12
 FIGHTERS, FIGHT_STEPS = 6, 22
@@ -38,7 +38,8 @@ class Raid:
     worker: UnitTypeId
     # Each defender as (seconds after the start, {type: how likely})
     defenders: tuple[tuple[float, dict[UnitTypeId, float]], ...]
-    goal: float = 1.0  # the net value from which a raid counts as a success, in workers
+    goal: float = 1.0  # the raid goal: the net value to reach, in workers
+    reactions: tuple[str, ...] = REACTIONS  # one is drawn for every raid
 
     def arrivals(self, rng) -> list[tuple[int, UnitTypeId]]:
         """The decision at which each defender arrives. Those that are there from the start are at 0."""
@@ -74,10 +75,15 @@ RAIDS = {
 
 
 def _track(race: str, *defenders: int) -> dict[str, Raid]:
-    """Levels of a raid with only the first defenders of RAIDS, starting without any."""
+    """Levels of a raid with only the first defenders of RAIDS, starting without any.
+
+    Workers that only mine come first: a beginner learns to kill those long before it copes with the other reactions."""
     raid = RAIDS[race]
-    levels = {f"{race} 1:workers": replace(raid, defenders=(), goal=2.0)}
-    for level, count in enumerate(defenders, 2):
+    levels = {
+        f"{race} 1:miners": replace(raid, defenders=(), goal=2.0, reactions=("mine",)),
+        f"{race} 2:workers": replace(raid, defenders=(), goal=2.0),
+    }
+    for level, count in enumerate(defenders, 3):
         name = f"{count} defender{'s' * (count > 1)}"
         levels[f"{race} {level}:{name}"] = replace(raid, defenders=raid.defenders[:count])
     return levels
@@ -112,8 +118,8 @@ class Base:
 class Workers:
     """Decides which workers stop mining when some are hit, and when they go back."""
 
-    def __init__(self, rng):
-        self.reaction = REACTIONS[rng.integers(len(REACTIONS))]
+    def __init__(self, rng, reactions: tuple[str, ...] = REACTIONS):
+        self.reaction = reactions[rng.integers(len(reactions))]
         self.busy = {}  # the step at which each worker that is not mining goes back
 
     def react(self, step: int, reaper, workers: list, hit: set[int]) -> tuple[list[int], list]:
