@@ -100,6 +100,38 @@ reward. Worked out from the same fights, for other shares of a unit's own part (
 Only without an own part does the gain disappear, and then nothing speaks against running either. Nearly all of these fights are
 won, so a harm to the army would hardly show. In harder fights it may.
 
+**Which reward would stop that?** Two candidates, worked out from the same fights: "army only" gives a unit no part of its own
+(`OWN_PART` 0). "Damage taken shared" lets a unit keep its own part for the damage it deals, while the army shares all damage
+taken. 576 fights for each variant, 95% ranges:
+
+| What one Marine gains by | Today | Damage taken shared | Army only |
+|---|---|---|---|
+| Running while nine stand by the kiting rule | +0.13 (+0.11 to +0.14) | +0.05 (+0.04 to +0.06) | -0.00 (-0.01 to +0.00) |
+| Stopping its early runs while nine play the model | -0.43 (-0.48 to -0.37) | -0.35 (-0.41 to -0.30) | -0.17 (-0.22 to -0.11) |
+
+- **Sharing the damage taken is not enough.** The limit, fixed before the test, was a gain all below zero. The runner lives
+  longer, so it also deals more damage.
+- **Army only takes the gain away, but does not punish running.**
+- **From an army that runs, no reward here leads out by single steps.** Stopping alone also costs the army: 72% of fights won
+  instead of 83%. So a training that has learned to run can stay there even with "army only".
+
+The runner's fights are the same as in the reverse test above, played again to split the reward, so they are no second proof.
+
+## The habits with hidden enemies
+
+For trainings with hidden enemies, 18,000 situations for each habit are kept in `runs/army/first/habits/first-hidden.npz`, from
+fights of the 2.5, 4.0 and 5.0 million snapshots, 144 each, on Pylon. Mean probability in the same situations, weapon loaded:
+
+| Snapshot | Early | Loaded | Unseen: no enemy known, moves away from the mission |
+|---|---|---|---|
+| 2.5 million | 47% | 56% | 60% |
+| 4.0 million | 36% | 47% | 21% |
+| 5.0 million | 40% | 56% | 15% |
+| Average, the start value for comparisons | 41% | 53% | 32% |
+| Any possible action at random | 11% | 50% | 18% |
+
+`habit_curve.py SNAPSHOTS --ask first-hidden.npz --fog` measures the snapshots of another training, without a game.
+
 **Limits of the test with one Marine.** It was overruled for the whole fight, not for one decision, and only for this model.
 The test began again after 5 of 12 rounds, because a game of about 1,100 fights ended by itself. Both parts agree.
 
