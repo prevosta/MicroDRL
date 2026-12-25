@@ -18,7 +18,7 @@ Pick a spot on a more complex map, place both teams close to it, and send them a
 - `maps/` already holds six full ladder maps: LeyLines, Magannatha, Persephone, Pylon, Torches and Ultralove.
 - `env.py`, `train.py` and `clip.py` all assume the single arena map. `without_rounds` in `arena.py` only suits the micro maps. Full maps may also need their starting bases and mineral fields handled.
 - A model that runs away also causes "no progress". Stop early only when there is no path, or the model learns to escape losing fights.
-- Keep the flat arena in the mix: it is what the micro ladder uses.
+- Keep training on the flat arena too: it is what the micro ladder uses.
 
 ## Done when
 

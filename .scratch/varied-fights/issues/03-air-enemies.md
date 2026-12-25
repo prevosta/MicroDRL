@@ -16,7 +16,7 @@ Add air units to groups of ground enemies, even though a Reaper cannot attack th
 
 ## Notes
 
-- Start with one weak air unit next to a ground group that is already won. Many air units will simply kill a lone Reaper: probe first with a script, like `fight_probe.py`.
+- Start with one weak air unit next to a ground enemy group that is already won. Many air units will simply kill a lone Reaper: probe first with a script, like `fight_probe.py`.
 - Fits the curriculum as a new track in `curriculum.py`.
 - Changes the inputs, so do it together with ticket 01 to retrain only once.
 

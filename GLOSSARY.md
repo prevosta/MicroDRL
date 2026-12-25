@@ -4,27 +4,106 @@ Training a policy to control StarCraft II units in small battles, and playing it
 
 ## Language
 
+### Battles
+
 **Fight**:
-One training battle, from spawn until a side is dead or time runs out.
-_Avoid_: Episode, match
+One training or test battle, from spawn until a side is dead or time runs out. It is won when every enemy is dead and our unit is alive.
+_Avoid_: Episode, match, game (a game holds many fights)
 
 **Round**:
 One battle staged by the ladder map itself, with armies chosen by its script.
 _Avoid_: Fight (for ladder battles)
 
-**Observation**:
-Everything the policy is told about the battle at one **Decision**.
-_Avoid_: State, features
+**Arena**:
+The flat, walled rectangle in which every **Fight** and **Round** takes place.
+
+**Enemy group**:
+The enemy units our unit faces in one **Fight**.
+_Avoid_: Mix, army, group (unqualified)
+
+**Fight kind**:
+A named **Fight** setup: which **Enemy group** appears, and with which **Upgrades**.
+_Avoid_: Fight type, scenario
+
+**Benchmark fight**:
+A **Fight kind** used to train and compare **Models**, hard enough that winning is not guaranteed.
+_Avoid_: Usual fight, normal fight
+
+**Held-out fight**:
+A **Fight kind** never used in training, played only to test whether the **Policy** copes with an unfamiliar enemy.
+
+**Test fight**:
+A **Fight** played to measure a **Policy**, which learns nothing from it. It can be of any **Fight kind**.
+
+### Playing
+
+**Policy**:
+Anything that picks an **Action** at every **Decision**: a **Model**, or a simple rule such as always attacking.
+_Avoid_: Agent, AI
+
+**Model**:
+A **Policy** learned in a **Run**, which can be saved and loaded.
+_Avoid_: Network, brain
 
 **Decision**:
-One moment at which the policy reads an **Observation** and picks an action.
+One moment at which the **Policy** reads an **Observation** and picks an **Action**. The length of a training is counted in these.
 _Avoid_: Step, tick
+
+**Observation**:
+Everything the **Policy** is told about the battle at one **Decision**.
+_Avoid_: State, features
+
+**Input**:
+One number in the **Observation**.
+_Avoid_: Feature
 
 **Enemy slot**:
 A fixed place in the **Observation** that describes one enemy, or is marked empty.
 
-**Benchmark fight**:
-A **Fight** setup used to compare **Observations**, hard enough that winning is not guaranteed.
+**Input group**:
+**Inputs** that are hidden together to measure what they are worth.
+_Avoid_: Group (unqualified)
 
-**Held-out fight**:
-A **Fight** setup never used in training, played only to test whether the policy copes with an unfamiliar enemy.
+**Action**:
+One of the fixed choices the **Policy** has at a **Decision**.
+_Avoid_: Command, move (for actions in general)
+
+**Action group**:
+**Actions** that are left out together to measure what they are worth.
+_Avoid_: Group (unqualified)
+
+**Order**:
+What a unit is currently carrying out in the game. Most **Actions** give our unit a new one; keeping lets the current one continue.
+_Avoid_: Action (for what the unit is doing)
+
+**Throw**:
+An **Action** that sends a grenade to a spot: at an enemy, ahead of it, or at our own feet.
+
+**Reload**:
+The estimated time until an enemy can hit us again. The game hides the real value.
+_Avoid_: Cooldown (which is known, and only for our own unit)
+
+### Training
+
+**Run**:
+One training from start to finish, with the **Model** and results it leaves behind.
+_Avoid_: Experiment, session
+
+**Curriculum**:
+A way of training in which **Fights** get harder as the **Policy** wins them.
+
+**Track**:
+A line of **Levels** in the **Curriculum** that advances separately from the others. It is open once its **Levels** can be played.
+_Avoid_: Path, branch, unlocked (say open)
+
+**Level**:
+One **Fight kind** in a **Track**, slightly harder than the one before it.
+_Avoid_: Step, stage
+
+**Mastered**:
+Said of a **Level** whose latest **Fights** were won often enough for its **Track** to move on.
+_Avoid_: Beaten, passed
+
+**Upgrade**:
+An improvement from the game's research that all enemies of a type have during a **Fight**.
+_Avoid_: Research, ability
