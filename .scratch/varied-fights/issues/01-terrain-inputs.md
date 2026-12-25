@@ -46,7 +46,9 @@ On branch `terrain`, started from `actions`. Written and tested without the game
 
 - On a made-up arena, the four old wall distances are the same at 2,000 random spots.
 - A made-up map with a cliff, a ramp and a wall gives the right distances and detours.
-- An older model gives the same decisions as in its replay, 99.5% of 1,658.
+- An older model decides exactly as before the change: on 1,658 recorded decisions, every input and every decision is
+  identical. 9 of them (0.5%) do not match the orders in the replay, the same 9 with the code from before the change. In
+  all 9 the model wants a move or a throw, and the replay shows no order. Why is not known, but it is not the inputs.
 - Cost per decision on a large made-up map: 0.15 ms for walls and cliffs, 2 ms for detours, and those only when something is in the way. A decision takes about 7 ms now.
 
 **To check in the game**
