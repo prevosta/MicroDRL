@@ -193,11 +193,25 @@ def test_the_result_is_the_average_of_the_last_snapshots(tmp_path):
         return json.dumps({"policy": policy, "fight": "x", "decisions": decisions, "won": won, "problem": problem})
 
     lines = [fight(n, n > 3) for n in range(1, 8) for _ in range(2)]
-    lines += [fight(7, False), fight(7, False), fight(9, True, "army/b"), fight(9, True, problem="frozen"), fight(None, True)]
+    lines += [fight(7, False), fight(7, False), fight(9, True, "army/b")]
+    lines += [fight(9, True, problem="frozen"), fight(None, True)]
     (tmp_path / "one.jsonl").write_text("\n".join(lines))
-    result = train.average_of_last(train.records(tmp_path, "army/a"))
-    assert result == {"x": {"won": 0.7, "lowest": 0.0, "highest": 1.0,
+    result = train.average_of_last(train.records(tmp_path, "army/a"), ["x"])
+    assert result == {"x": {"trained": True, "won": 0.7, "lowest": 0.0, "highest": 1.0,
                             "snapshots": {3: 0.0, 4: 1.0, 5: 1.0, 6: 1.0, 7: 0.5}}}
+
+
+def test_the_last_snapshots_play_what_they_did_not_train_on(tmp_path):
+    (tmp_path / "snapshots").mkdir()
+    for n in range(1, 8):
+        (tmp_path / "snapshots" / f"{n:010}.zip").touch()
+    first, second, third = army_test.FIRST
+    todo = train.untrained(tmp_path, [first], [])
+    assert [(int(path.stem), fights) for path, fights in todo] == [(n, [second, third]) for n in range(3, 8)]
+    # After a run went on, only what is missing
+    played = [{"decisions": n, "fight": name} for n in range(3, 7) for name in (second, third)]
+    assert [(int(p.stem), f) for p, f in train.untrained(tmp_path, [first], played)] == [(7, [second, third])]
+    assert not train.untrained(tmp_path, [first, second, third], [])
 
 
 class Choices:
