@@ -157,14 +157,16 @@ def results(records: list[dict]) -> list[dict]:
 
 def matchups(records: list[dict]) -> list[dict]:
     """How often each policy won with each pair of armies: which fights and rounds to work on."""
-    keys = ("test", "policy", "opponent", "enemy_race", "round", "fight", "held_out")
+    keys = ("test", "policy", "opponent", "enemy_race", "round", "fight")
     groups = defaultdict(list)
     for r in records:
         groups[*(r.get(key) for key in keys), army(r["ours"]), army(r["theirs"])].append(r)
     rows = []
     for (*values, ours, theirs), played in sorted(groups.items(), key=lambda g: [str(v).zfill(2) for v in g[0]]):
         rate, low, high = win_rate(played)
-        rows.append({**dict(zip(keys, values)), "held_out": "yes" if values[-1] else "no", "ours": ours,
+        held_out = {r["held_out"] for r in played}  # the same armies may meet on both kinds of maps
+        rows.append({**dict(zip(keys, values)), "ours": ours,
+                     "held_out": "partly" if len(held_out) == 2 else "yes" if True in held_out else "no",
                      "theirs": theirs, "mirrored": "yes" if ours == theirs else "no", "played": len(played),
                      "win_rate": rate, "low": low, "high": high, "value_left": value_left(played),
                      "time_up": sum(r["end"] == "time" for r in played)})

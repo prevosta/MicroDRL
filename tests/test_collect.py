@@ -94,3 +94,8 @@ def test_matchups_show_the_armies():
     assert [r["round"] for r in rows] == [2, 10]
     assert rows[0]["ours"] == "8 Marine + 2 Marauder" and rows[0]["time_up"] == 1
     assert rows[1]["value_left"] == 0.5
+
+
+def test_the_same_armies_are_one_matchup_on_all_maps():
+    row, = matchups([record(held_out=True), record(), record(won=False)])
+    assert (row["held_out"], row["played"]) == ("partly", 3)
