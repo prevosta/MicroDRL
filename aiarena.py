@@ -43,17 +43,19 @@ def token() -> str:
 
 
 def send(url: str, body: bytes | None = None, content_type: str = "application/json", method: str | None = None) -> bytes:
-    if not url.startswith(SITE):
-        raise SystemExit(f"Not sending the token to {url}")
-    headers = {"Authorization": f"Token {token()}", "User-Agent": "python-client", "Content-Type": content_type}
+    headers = {"User-Agent": "python-client", "Content-Type": content_type}
+    if url.startswith(SITE + "/"):  # files are stored elsewhere, behind links that need no token
+        headers["Authorization"] = f"Token {token()}"
+    elif body is not None:
+        raise SystemExit(f"Not sending anything to {url.split('?')[0]}")
     request = urllib.request.Request(url, body, headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=120) as response:
             return response.read()
     except urllib.error.HTTPError as error:
-        raise SystemExit(f"{url} answered {error.code}: {error.read().decode(errors='replace')[:300]}")
+        raise SystemExit(f"{url.split('?')[0]} answered {error.code}: {error.read().decode(errors='replace')[:300]}")
     except (urllib.error.URLError, TimeoutError) as error:
-        raise SystemExit(f"{url} gave no answer: {error}")
+        raise SystemExit(f"{url.split('?')[0]} gave no answer: {error}")
 
 
 def get(path: str, **query) -> dict:
