@@ -61,6 +61,8 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
     Google Cloud console, saved as `.env.youtube.json`. The first upload opens your browser to sign in.
   - It only opens replays recorded on the current training map.
 - `build_zip.py` writes `bot.zip`, ready to upload to aiarena.
+- `python aiarena.py --help` lists what it does on aiarena.net with the token in `.env`: upload a bot, enter a
+  competition, ask for a match, download replays, and show a bot or a ranking. It needs no Docker.
 - `dashboard/collect.py` gathers the numbers of the project's dashboard: runs, test fights, curriculum levels and
   tickets. It writes them as JSON to `runs/dashboard/`, or to the folder you name. It only reads the runs, so it can be
   used while they go on, and needs no Docker. It does not update the dashboard page itself.
@@ -86,6 +88,7 @@ the one that trained the model. Commit first: uncommitted changes do not count.
 | `video.cmd`, `video.py`, `youtube.py` | The `.\video` command and the YouTube upload |
 | `bot.py`, `run.py`, `ladder.py` | The ladder bot |
 | `build_zip.py` | Packaging |
+| `aiarena.py` | Upload a bot to aiarena.net, enter competitions, ask for matches, fetch replays and results |
 | `dashboard/collect.py` | The numbers of the project's dashboard |
 | `version.py` | The version: `v` and the number of git commits |
 
