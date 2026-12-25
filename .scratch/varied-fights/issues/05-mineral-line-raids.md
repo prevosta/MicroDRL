@@ -45,3 +45,51 @@ On raids against each race, the model does more economic damage on average than 
 - Losing the Reaper costs as much as 3 workers.
 - A raid lasts 60 seconds at normal game speed, with the Reaper starting at the edge of the base.
 - Stage 1 starts once the two curriculum runs with the new throws (old and longer time limit) have their results.
+
+## Timings, with sources (2026-12-25)
+
+Times are game clock at "Faster" (22.4 frames per second). Build times come from the game data in [sc2-techtree](https://github.com/BurnySc2/sc2-techtree) (`data/data.json`). The rest are build orders written down from games or by players, patches 4.11 and 5.0.11. We play 4.10, so check the build times against our own game.
+
+**The first Reaper arrives at about 2:25.**
+
+- Its production starts at 1:28 in a professional game: [Astrea v jheffe](https://lotv.spawningtool.com/build/126471/). It takes 32 s, so it is out at 2:00. A Protoss guide says the same: [Trap's opening](https://lotv.spawningtool.com/build/149968/).
+- The start locations of the six full maps in `maps/` are 111 to 146 apart in a straight line. At 5.25 per second that takes 21 to 28 s, so it arrives between 2:21 and 2:28. The real path is longer: treat this as the earliest.
+- No source gave an arrival time. This one is calculated.
+
+**What the defender has.** Seconds are counted from the start of the raid at 2:25. "Calculated" means order time plus build time.
+
+| Race | At the start | During the raid | Source |
+|---|---|---|---|
+| Zerg | 4 Zerglings | 2 Queens at 18 s, one per base. The third comes only at 71 s, after the raid | [16/18/17](https://lotv.spawningtool.com/build/124625/): 4 Zerglings ordered 2:09, Queens 2:07 and 3:00. [BassetYT](https://lotv.spawningtool.com/build/178850/): "4 lings and 2 queens" as soon as the pool is ready |
+| Protoss | nothing, or an Adept just finishing | Adept at 3 to 6 s, earlier with Chrono Boost. Stalker, or a second Adept, at 22 to 26 s, also earlier with Chrono Boost | Adept ordered 1:58 to 2:01, Stalker 2:20 to 2:24: [Trap](https://lotv.spawningtool.com/build/149968/), [Parting](https://lotv.spawningtool.com/build/140634/), [3 gate Colossi](https://lotv.spawningtool.com/build/163793/) |
+| Terran | 1 Marine | second Marine at 14 s, Bunker at 22 s | [Astrea v jheffe](https://lotv.spawningtool.com/build/126471/): Marines ordered 2:00 and 2:21, Bunker 2:18. This is a game against Protoss: no Terran against Terran build could be read |
+
+- **No Protoss build we read makes a Zealot.** All those with an army start with an Adept.
+- Two Protoss builds also put a Shield Battery in the mineral line, done at 2:35 to 2:38. Trap's guide calls it "safe vs Reapers", but optional.
+- Zergling speed is ordered at 2:09 and takes 79 s, so it is not ready during the raid.
+- **Workers:** a Zerg has 22 to 24 Drones at 2:40 ([BassetYT](https://lotv.spawningtool.com/build/178850/)). Protoss is at 27 supply at 2:24 ([3 gate Colossi](https://lotv.spawningtool.com/build/163793/)), about 23 of it Probes. Two workers for each of the 8 mineral fields makes 16 in one mineral line.
+
+**The most one Reaper can kill.** It deals 8 damage per volley, one volley every 17.6 frames. A Drone or Probe (40 health and shields) takes 5 volleys, an SCV (45) takes 6. Shooting without a pause for 60 s kills at most 15 Drones or Probes, or 12 SCVs, plus what grenades add.
+
+## Plan for stage 1
+
+Nothing is built or tested yet. A raid lasts 1,344 frames, or 336 decisions.
+
+1. **Probe the game first**, because the rest depends on it. Can debug commands create a town hall, mineral fields and creep on the arena? Do workers ordered to gather really mine? Do Queens get creep to walk on (they are very slow without it)? If mining fails, walk the workers between two spots.
+2. **Setup.** Town hall and a line of 8 mineral fields at one side of the arena, 16 workers, the Reaper about 20 away. Sides swapped at random. Defenders appear at the town hall at the times above, shifted by a few seconds at random.
+3. **Workers.** Most mine. When a worker is hit, those near it react in a way drawn per raid: keep mining, flee, or up to 6 fight back for a few seconds.
+4. **End.** After 336 decisions, or when the Reaper dies. No end for quiet periods.
+5. **Reward.** In worker values: 1 per kill, of which 0.2 is paid as damage is dealt, and -3 for losing the Reaper. Scaled so that a good raid is worth about as much as a won fight.
+6. **Results in `eval`.** Workers killed, Reaper survived, health left and net value, each on its own.
+7. **Inputs and actions**, to agree with the owner of `micro.py`:
+   - whether this is a raid, and time left (both zero in a fight);
+   - whether an enemy is a worker, per slot;
+   - defenders fill the slots first, but at least 3 slots are kept for the nearest workers;
+   - an action to attack the nearest worker, so `ATTACK` can keep meaning the nearest enemy. Grenades probably need the same choice.
+8. **Script to beat.** Attack the nearest worker, retreat below 20 health, come back once healed. 100 raids per race.
+9. **Curriculum**, later: workers only, one defender, then the full defence. The Mastered rule needs a target other than a win, for example a net value above the script's.
+
+### To decide
+
+- Protoss: use an Adept, as in the builds, and a Zealot only in some raids for variety?
+- Terran: add the Bunker, or Marines only? Protoss: add the Shield Battery? Suggestion: leave both out of stage 1.
