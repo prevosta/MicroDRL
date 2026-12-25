@@ -72,7 +72,7 @@ class FakeGame:
         self.types = SimpleNamespace(
             army_value=lambda army: sum({"Marine": 50, "Zergling": 25}[name] * count for name, count in army.items())
         )
-        self.unit_data, self.start_raw, self.client = [SimpleNamespace(unit_id=105, weapons=[])], None, None
+        self.unit_data = self.start_raw = self.client = self.observation = None
 
     def start(self, path, seed):
         self.maps.append(path)
@@ -84,17 +84,12 @@ class FakeGame:
             {t: self._unit(t, kind, alliance) for t in range(first, first + sum(army.values()))}
             for army, first, kind, alliance in ((ours, 1, 48, 1), (theirs, 101, 105, 4))
         )
-        self._look()
 
     def _unit(self, tag, kind, alliance):
-        position = SimpleNamespace(x=float(tag), y=float(kind))
         return SimpleNamespace(
-            tag=tag, unit_type=kind, alliance=alliance, pos=position, health=40, shield=0, weapon_cooldown=0,
-            engaged_target_tag=0, is_flying=False, radius=0.4,
+            tag=tag, unit_type=kind, alliance=alliance, pos=SimpleNamespace(x=float(tag), y=float(kind)), health=40,
+            shield=0, weapon_cooldown=0, engaged_target_tag=0, radius=0.4,
         )
-
-    def _look(self):
-        self.observation = SimpleNamespace(raw_data=SimpleNamespace(units=[*self.ours.values(), *self.theirs.values()]))
 
     def run(self, work):
         with pytest.raises(StopIteration) as end:
@@ -107,7 +102,6 @@ class FakeGame:
         del side[min(side)]
         self.ours, self.theirs = dict(self.ours), dict(self.theirs)
         self.frames += battle.GAME_STEP
-        self._look()
 
     @property
     def over(self):
@@ -116,6 +110,34 @@ class FakeGame:
     def result(self):
         return {"ours_left": {"Marine": len(self.ours)}, "theirs_left": {"Zergling": len(self.theirs)},
                 "won": not self.theirs, "end": "kills", "frames": self.frames}
+
+
+class FakeView:
+    """Sees nothing but that a unit lives."""
+
+    def __init__(self, unit_data, start_raw):
+        pass
+
+    def reset(self):
+        self.asked = None
+
+    async def observe(self, client, observation, ours, missions, time_left):
+        assert self.asked is None and len(missions) == len(ours) and 0 <= time_left <= 1
+        self.asked = len(ours)
+        return np.ones((len(ours), N_INPUTS), np.float32), np.ones((len(ours), N_ACTIONS), bool)
+
+    def orders(self, actions):
+        assert len(actions) == self.asked
+        self.asked = None
+        return []
+
+    def way(self):
+        return np.ones(self.asked)
+
+
+@pytest.fixture(autouse=True)
+def fake_view(monkeypatch):
+    monkeypatch.setattr(army_env, "View", FakeView)
 
 
 FIGHT = {"a": army_test.Fight({"Marine": 3}, {"Zergling": 4}, "Zerg")}

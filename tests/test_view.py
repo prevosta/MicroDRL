@@ -53,6 +53,7 @@ def seeing(walkable=GROUND, height=None) -> view.View:
     return view.View(KINDS, raw_pb2.StartRaw(
         map_size=size, playable_area={"p0": {"x": 0, "y": 0}, "p1": size},
         pathing_grid={"data": np.packbits(walkable).tobytes()},
+        placement_grid={"data": np.packbits(walkable).tobytes()},
         terrain_height={"data": ((height + 16) * 8).astype(np.uint8).tobytes()},
     ))
 
