@@ -15,6 +15,11 @@ The project's objective since 2026-12-25, set by the user. It replaces training 
 arena is only a benchmark. When the two pull apart, in design, training or time spent, goal 1 wins, and nothing is
 built or trained for the micro arena alone.
 
+**Out of scope** (the user, 2026-12-25): everything of a standard game that is not the battle, such as building a base,
+economy, production, scouting and choosing when to attack. We do not play full games, not even as a test. Battles are
+staged to look like those of real games: uneven armies, reinforcements that arrive during the battle, buildings, and
+real places. The commander only gives missions inside a battle.
+
 ## What is known
 
 - A policy must control many units of several types at once, and see its allies.
