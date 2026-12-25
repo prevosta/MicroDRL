@@ -77,3 +77,19 @@ Measured in the game by Inputs (`runs/terrain-comparison/v6/v6.py`, one game of 
 | Ground | flat | flat, the same height |
 
 So v6 is nearly the same arena, shifted by 7 to 9. Code that has the v3 walls as fixed numbers is wrong there; code that reads them from the map is not. The v6 maps are in `runs/ladder/maps/`, downloaded with the API.
+
+### Opponents we can run ourselves
+
+Of the 129 bots of the two closed micro competitions, 16 publish their zip (list with elo and win rate: `runs/ladder/opponents/downloadable.json`). The seven worth playing are downloaded to `runs/ladder/opponents/`, not yet run here:
+
+| Bot | Race | Elo | Wins | Kind |
+|---|---|---|---|---|
+| Nani-Z | Zerg | 1993 | 64% | Python |
+| sharpy-micro-P | Protoss | 1944 | 65% | Python |
+| sharpy-micro-T | Terran | 1880 | 50% | Python, the one we lost to |
+| angler | Protoss | 1742 | 40% | Python |
+| kiss | Random | 1694 | 33% | Linux program |
+| sharpy-micro-Z | Zerg | 1599 | 33% | Python |
+| a_move_bot | Terran | 1463 | 17% | Python, attacks blindly: the floor |
+
+The sharpy zips bring their own libraries, built for Python 3.11 to 3.13; our image has 3.12.
