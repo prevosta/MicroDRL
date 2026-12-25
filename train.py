@@ -8,7 +8,8 @@ A run is a folder in runs/army: run.json and end.json say how it began and ended
 log.txt what is printed. model.zip is the newest model. Snapshots play the goal 1 test on the trained fights during the
 training. A policy swings from one snapshot to the next, so result.json holds the average over the last five, and the
 lowest and highest of them. The final model plays three times as many fights, once with its most likely actions and once
-with drawn ones. `docker stop -t 60 microdrl-training` ends a run early and saves it.
+with drawn ones. The last five snapshots also play the fights of the first trainings that this run did not train on.
+`docker stop -t 60 microdrl-training` ends a run early and saves it.
 """
 import argparse
 import json
@@ -21,7 +22,7 @@ from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 
-from army_test import FIGHTS, HELD_OUT_MAPS, MAPS, ROOT
+from army_test import FIGHTS, FIRST, HELD_OUT_MAPS, MAPS, ROOT
 from ladder_test import git
 
 CONTAINER = "microdrl-training"
@@ -224,6 +225,7 @@ def main():
         command += [f"--{option}", str(getattr(options, option))]
     command += ["--fights", *options.fights] + ["--resume"] * options.resume
     command += ["--from", "/from.zip"] if options.start else []
+    tests, policy = options.runs / "tests/army-fights", f"army/{options.name}"
     tested = set((out / "snapshots").glob("[0-9]*.zip"))
     subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
     print(f"Training in {out}", flush=True)
@@ -234,8 +236,11 @@ def main():
     if end["reason"] == "done" and options.snapshots:
         print("Testing the final model, with its most likely actions and with drawn ones", flush=True)
         for more in ([], ["--draw"]):
-            _test(out, out / "model.zip", options, "--repeat", "3", *more)
-    result = average_of_last(records(options.runs / "tests/army-fights", f"army/{options.name}"))
+            _test(out, out / "model.zip", options, options.fights, "--repeat", "3", *more)
+        print("Testing the last snapshots on fights they did not train on", flush=True)
+        for snapshot, fights in untrained(out, options.fights, records(tests, policy)):
+            _test(out, snapshot, options, fights, "--decisions", str(int(snapshot.stem)))
+    result = average_of_last(records(tests, policy), options.fights)
     if result:
         (out / "result.json").write_text(json.dumps(result, indent=2))
         print(f"Average of the last snapshots: {json.dumps(result)}")
@@ -249,7 +254,17 @@ def records(folder: Path, policy: str) -> list[dict]:
     return [f for f in fights if f["policy"] == policy and f.get("decisions") and not f["problem"]]
 
 
-def average_of_last(fights: list[dict]) -> dict:
+def untrained(out: Path, trained: list[str], played: list[dict]) -> list[tuple[Path, list[str]]]:
+    """The last snapshots, each with the fights that it neither trained on nor played yet."""
+    done = {(f["decisions"], f["fight"]) for f in played}
+    todo = [
+        (path, [name for name in FIRST if name not in trained and (int(path.stem), name) not in done])
+        for path in sorted((out / "snapshots").glob("[0-9]*.zip"))[-LAST:]
+    ]
+    return [(path, fights) for path, fights in todo if fights]
+
+
+def average_of_last(fights: list[dict], trained: list[str]) -> dict:
     """By fight: the share won by each of the last snapshots, their average, and the lowest and highest."""
     result = {}
     for name in sorted({f["fight"] for f in fights}):
@@ -259,6 +274,7 @@ def average_of_last(fights: list[dict]) -> dict:
                 won.setdefault(f["decisions"], []).append(f["won"])
         shares = {n: round(sum(won[n]) / len(won[n]), 3) for n in sorted(won)[-LAST:]}
         result[name] = {
+            "trained": name in trained,
             "won": round(sum(shares.values()) / len(shares), 3), "lowest": min(shares.values()),
             "highest": max(shares.values()), "snapshots": shares,
         }
@@ -276,17 +292,17 @@ def _test_new(out: Path, tested: set, options) -> bool:
     if not new:
         return False
     tested.add(new[0])
-    _test(out, new[0], options, "--decisions", str(int(new[0].stem)))
+    _test(out, new[0], options, options.fights, "--decisions", str(int(new[0].stem)))
     return True
 
 
-def _test(out: Path, model: Path, options, *more: str):
+def _test(out: Path, model: Path, options, fights: list[str], *more: str):
     with open(out / "tests.txt", "a", encoding="utf8") as log:
         log.write(f"\n{model.name} {' '.join(more)}\n")
         log.flush()
         subprocess.run([
             sys.executable, "-B", str(ROOT / "army_test.py"), "--policy", str(model),
-            "--fights", *options.fights, "--maps", *options.maps, "--kinds", "open", "choke", "ramp",
+            "--fights", *fights, "--maps", *options.maps, "--kinds", "open", "choke", "ramp",
             "--out", str(options.runs / "tests/army-fights"), "--map-folder", str(options.map_folder),
             "--image", options.image, *more,
         ], stdout=log, stderr=log)
