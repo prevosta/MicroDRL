@@ -229,7 +229,7 @@ class ReaperEnv(gym.Env):
 
     async def _stage_raid(self):
         raid, self.base = self.raid, raids.Base(self.np_random)
-        self.workers = raids.Workers(self.np_random)
+        self.workers = raids.Workers(self.np_random, raid.reactions)
         self.arrivals = raid.arrivals(self.np_random)
         self.killed = 0
         # A critter walks around the arena and could stand where something has to be built

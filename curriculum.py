@@ -14,6 +14,7 @@ from raids import RAID_TRACKS
 
 WINDOW = 30  # latest fights of a level that decide whether it is mastered
 MASTERED = 0.8  # share of them to win
+RAID_SHARE = 0.3  # of a raid track, next to 1 for a track of fights. A raid takes about 3 times the decisions of a fight
 NEWEST = 0.5  # share of a track's fights at its current level. The rest repeats earlier levels, against forgetting
 
 
@@ -121,14 +122,15 @@ class Curriculum:
         return None
 
     def weights(self) -> dict[str, float]:
-        """How often to play each level of the open tracks. Every open track gets the same share."""
+        """How often to play each level of the open tracks. All tracks of fights get the same share, those of raids less."""
         weights = {}
-        tracks = [t for t in self.tracks if self.is_open(t)]
-        for track in tracks:
+        shares = {t: RAID_SHARE if t in RAID_TRACKS else 1.0 for t in self.tracks if self.is_open(t)}
+        for track, share in shares.items():
+            share /= sum(shares.values())
             *earlier, newest = list(self.tracks[track])[: self.levels[track] + 1]
-            weights[newest] = (NEWEST if earlier else 1) / len(tracks)
+            weights[newest] = (NEWEST if earlier else 1) * share
             for name in earlier:
-                weights[name] = (1 - NEWEST) / len(earlier) / len(tracks)
+                weights[name] = (1 - NEWEST) / len(earlier) * share
         return weights
 
 
