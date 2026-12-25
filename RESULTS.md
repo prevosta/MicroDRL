@@ -27,7 +27,7 @@ not a conclusion.
 
 ## Wall distances, first look
 
-1 Zealot, 10 test fights at a time, 1 training each. From [facts.md](.scratch/model-inputs/facts.md).
+1 Zealot, 10 test fights at a time, 1 training each.
 
 | Model | Walls | Wins |
 |---|---|---|
