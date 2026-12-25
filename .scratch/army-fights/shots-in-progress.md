@@ -1,7 +1,19 @@
 # Do units break off their own shots?
 
-Status: needs-info. A proposal by Inputs: nothing is built. A new block or input changes what the user approved, so it needs
-their yes.
+Status: resolved on 2026-12-25: hardly ever, so nothing is changed.
+
+**Answer.** The 4.0 million snapshot, 10 Marines against 20 Zerglings on Pylon, 48 fights for each way of choosing
+([shot_probe.py](research/shot_probe.py)):
+
+| | Shots fired | Moves while an attack was under way | Share of both |
+|---|---|---|---|
+| Always its first choice | 5,868 | 46 | 1% |
+| By chance, as in training | 5,981 | 97 | 2% |
+
+Even if each of these moves lost a shot, that is far below the limit of 1 in 10. How long a shot takes was not measured: that
+part of the test did not work, and the decision does not need it. When units move with a loaded weapon, they were nearly
+always moving already: they do not break off attacks, they do not begin them. What that costs is in
+[retreat.md](research/retreat.md). The rest of this page is the proposal as it was.
 
 **The question.** After 4 million decisions, units with a ready weapon and an enemy in range (none near) still move in 45% of
 decisions. If an attack had just begun, the move breaks it off and the shot is lost. The kiting rule never does this: it
