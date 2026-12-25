@@ -265,3 +265,31 @@ Played through `army_env.py` with the real inputs on Pylon, 24 fights each, on 2
 | Always attack-move | 25% | +0.17 | 12% | -0.19 |
 | Always walk away | 17% | -0.12 | 0% | -0.78 |
 | Random | 0% | -0.85 | 0% | -1.03 |
+
+## The first training: 10 Marines against 20 Zerglings
+
+`army/first`, 5,000,015 decisions in 42 minutes on 2026-12-25, from commit 8aee1ef, 6 games. Its result, the average of the last five snapshots on the four training maps, is 67%, with single snapshots from 57% to 82% (96 fights each).
+
+`best.zip`, saved at about 4,350,000 decisions, on all six maps with its most likely actions, 144 fights each:
+
+| Enemies | Model | Attack-moving | Focus-fire |
+|---|---|---|---|
+| 20 Zerglings (trained) | 67% (65% of 48 on the two held-out maps) | 11% | 100% |
+| 25 Zerglings | 20% | 3% | 16% |
+| 4 Zealots + 1 Stalker | 16% | 6% | 40% |
+
+### Drawn actions win more than the most likely ones
+
+Same places and starts on the four training maps, 288 fights each, with 95% ranges:
+
+| Model | Most likely action | Drawn by probability |
+|---|---|---|
+| Final | 64.9% ± 5.5 | 77.8% ± 4.8 |
+| Snapshot at 2,006,136 | 23.6% ± 4.9 | 28.8% ± 5.2 |
+| The same, played through `army_env.py` at other places | 19.1% ± 4.5 | 24.3% ± 5.0 |
+
+Only the final model's difference is beyond chance by itself. The goal 1 test and the bot use the most likely action. Every training now tests its final model both ways.
+
+### A snapshot can fall into a dip
+
+The 2,006,136 snapshot won 22% in its test, while the training fights within 150,000 decisions were won 46% of the time. The test was not wrong: `policy.py` and `army_env.py` gave identical inputs and orders in 1,914 decisions. The policy itself had a dip when it was saved. Training fights won: 70% at 1.90 to 1.95 million decisions, 27% at 2.00 to 2.05 million, 76% at 2.15 to 2.20 million.

@@ -101,7 +101,7 @@ def play(options):
             if options.model:
                 from policy import ModelPolicy
 
-                policy = ModelPolicy(game, options.model, options.fog)
+                policy = ModelPolicy(game, options.model, options.fog, options.draw)
             else:
                 policy = scripts[options.policy](game.types)
             value = game.types.army_value
@@ -190,6 +190,8 @@ def main():
     parser.add_argument("--decisions", type=int, help="how long the model was trained, for a snapshot of a training")
     parser.add_argument("--fog", action="store_true", help="hide from a model the enemies that its units could not see "
                         "in a real game. Its results get a name of their own")
+    parser.add_argument("--draw", action="store_true", help="a model draws its actions by their probability, as in "
+                        "training, instead of the most likely one. Its results get a name of their own")
     for hidden in ("--name", "--commit", "--model"):  # set for the container
         parser.add_argument(hidden, help=argparse.SUPPRESS)
     options = parser.parse_args()
@@ -204,11 +206,13 @@ def main():
     if model:
         if not model.is_file():
             parser.error(f"no file {model}")
-        options.policy = name_of(model) + "+fog" * options.fog
+        options.policy = name_of(model) + "+fog" * options.fog + "+drawn" * options.draw
     elif options.policy not in SCRIPTS:
         parser.error(f"unknown policy {options.policy}")
     elif options.fog:
         parser.error("--fog is only for models: the scripts always know where every enemy is")
+    elif options.draw:
+        parser.error("--draw is only for models")
     name = f"{datetime.now():%Y%m%d-%H%M%S}-{options.policy.replace('/', '-')}-{options.opponent}"
     commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
     options.out.mkdir(parents=True, exist_ok=True)
@@ -221,7 +225,7 @@ def main():
         command += [f"--{option}", str(getattr(options, option))]
     command += ["--maps", *options.maps, "--kinds", *options.kinds, "--fights", *options.fights]
     command += ["--replays"] * options.replays + ["--model", "/model.zip"] * bool(model)
-    command += ["--fog"] * options.fog
+    command += ["--fog"] * options.fog + ["--draw"] * options.draw
     command += ["--decisions", str(options.decisions)] if options.decisions is not None else []
 
     records = []

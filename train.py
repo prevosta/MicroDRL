@@ -5,10 +5,10 @@
     python train.py second --from runs/army/first/model.zip --fights "10 Marine vs 4 Zealot + 1 Stalker"
 
 A run is a folder in runs/army: run.json and end.json say how it began and ended, fights.jsonl has a line per fight,
-log.txt what is printed. model.zip is the newest model.
-Snapshots play the goal 1 test on the trained fights during the training. A policy swings from one snapshot to the next,
-so result.json holds the average over the last five, and the lowest and highest of them. `docker stop microdrl-training` ends a run
-early and saves it.
+log.txt what is printed. model.zip is the newest model. Snapshots play the goal 1 test on the trained fights during the
+training. A policy swings from one snapshot to the next, so result.json holds the average over the last five, and the
+lowest and highest of them. The final model plays three times as many fights, once with its most likely actions and once
+with drawn ones. `docker stop -t 60 microdrl-training` ends a run early and saves it.
 """
 import argparse
 import json
@@ -61,7 +61,8 @@ def learn(options):
     seats = max(sum(f.ours.values()) for f in fights.values())
     maps = [Path(f"/maps/{name}.SC2Map") for name in options.maps]
     # Forked processes share the memory of the libraries. PyTorch must not have started its threads before
-    games = ParallelGames([partial(ArmyEnv, fights, maps, seats, number=n) for n in range(options.games)], start_method="fork")
+    makers = [partial(ArmyEnv, fights, maps, seats, number=n) for n in range(options.games)]
+    games = ParallelGames(makers, start_method="fork")
     torch.set_num_threads(options.threads)
     reason = "done"
     model = None
@@ -230,6 +231,10 @@ def main():
         time.sleep(10)
     end = json.loads((out / "end.json").read_text()) if (out / "end.json").exists() else {"reason": "no reason given"}
     print(f"The training ended: {end}")
+    if end["reason"] == "done" and options.snapshots:
+        print("Testing the final model, with its most likely actions and with drawn ones", flush=True)
+        for more in ([], ["--draw"]):
+            _test(out, out / "model.zip", options, "--repeat", "3", *more)
     result = average_of_last(records(options.runs / "tests/army-fights", f"army/{options.name}"))
     if result:
         (out / "result.json").write_text(json.dumps(result, indent=2))
@@ -271,17 +276,20 @@ def _test_new(out: Path, tested: set, options) -> bool:
     if not new:
         return False
     tested.add(new[0])
+    _test(out, new[0], options, "--decisions", str(int(new[0].stem)))
+    return True
+
+
+def _test(out: Path, model: Path, options, *more: str):
     with open(out / "tests.txt", "a", encoding="utf8") as log:
-        log.write(f"\n{new[0].name}\n")
+        log.write(f"\n{model.name} {' '.join(more)}\n")
         log.flush()
         subprocess.run([
-            sys.executable, "-B", str(ROOT / "army_test.py"), "--policy", str(new[0]),
-            "--decisions", str(int(new[0].stem)),
+            sys.executable, "-B", str(ROOT / "army_test.py"), "--policy", str(model),
             "--fights", *options.fights, "--maps", *options.maps, "--kinds", "open", "choke", "ramp",
             "--out", str(options.runs / "tests/army-fights"), "--map-folder", str(options.map_folder),
-            "--image", options.image,
+            "--image", options.image, *more,
         ], stdout=log, stderr=log)
-    return True
 
 
 if __name__ == "__main__":

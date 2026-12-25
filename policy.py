@@ -39,11 +39,13 @@ class PossibleActions(ActorCriticPolicy):
 class ModelPolicy:
     """A trained model as a script, for battle.Game.fight."""
 
-    def __init__(self, game: battle.Game, path, fog: bool = False):
-        """fog: keep enemies from the model that its units could not see in a real game."""
+    def __init__(self, game: battle.Game, path, fog: bool = False, draw: bool = False):
+        """fog: keep enemies from the model that its units could not see in a real game. draw: choose actions by their
+        probability, as in training, instead of the most likely one."""
         torch.set_num_threads(1)  # More are not faster for so few units, and would slow a training next to it
         self.game, self.model = game, PPO.load(path, device="cpu")
         self.view, self.fog = View(game.unit_data, game.start_raw), fog
+        self.draw = draw
 
     def reset(self):
         self.view.reset()
@@ -59,4 +61,4 @@ class ModelPolicy:
             self.view.observe(self.game.client, self.game.observation, ours, missions, time_left, hidden)
         )
         rows = np.concatenate([inputs, allowed], axis=1).astype(np.float32)
-        return self.view.orders(self.model.predict(rows, deterministic=True)[0])
+        return self.view.orders(self.model.predict(rows, deterministic=not self.draw)[0])
