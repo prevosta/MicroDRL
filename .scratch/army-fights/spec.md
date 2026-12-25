@@ -47,6 +47,22 @@ reviewed by the user before any training) must show how, and must be tried on at
 health), a thrown or placed area ability of ours, and an enemy area ability to step out of (Baneling, Psionic Storm or
 Corrosive Bile).
 
+## Missions (approved by the user on 2026-12-25)
+
+A layer above the units, the commander, looks at the whole battle and gives each group of units a **mission**: what to
+do **and where**, such as "attack there" or "defend there". The units keep deciding for themselves how to do it.
+
+- **From the first training on,** every unit has its mission among its inputs: the kind (attack, defend, retreat) and
+  the place, as direction and distance from the unit, with the size of the area. Adding this later would mean
+  retraining every model.
+- **A script is the commander at first,** with few and obviously right missions. In the micro arena: attack the enemy as
+  attacker, defend a place as defender. Training varies kinds and places, so that units learn to follow them, and the
+  reward must include following the mission.
+- **A learned commander comes later,** once the test fights show that units fight well and that group decisions lose
+  fights.
+
+To settle in the design: how much a unit may leave its place to fight or dodge, and how following is measured.
+
 ## Order of work
 
 1. **Measure, without any training:**
