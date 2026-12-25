@@ -22,8 +22,8 @@ from loguru import logger
 from s2clientprotocol import sc2api_pb2 as sc_pb
 from sc2.sc2process import SC2Process
 
-from camera import Ground, Layout, View, main_groups, plan_camera, plan_view, render_size
-from replays import HOLD, PLAYERS, Fight, find_fights, observe, start_replay, step
+from camera import REACH, Ground, Layout, View, main_groups, plan_camera, plan_view, render_size
+from replays import HOLD, PLAYERS, Fight, UnitState, find_fights, observe, start_replay, step
 from version import version
 
 logger.disable("sc2")
@@ -43,11 +43,11 @@ BLOCK, MAX_BLOCKS = 10, 20  # health per block of a bar, and the most blocks
 FEW = 8  # with more units than this, the damage of every hit would hide the fight
 
 
-def draw_health(image: np.ndarray, view: View, units: dict):
+def draw_health(image: np.ndarray, view: View, units: list[UnitState]):
     """Bars like the game's own over each unit that is hurt: shield above health, in blocks."""
     unit = min(view.size) / 720
     gap = max(unit, 1)
-    for state in sorted(units.values(), key=lambda state: -state.position[1]):  # those in front last
+    for state in sorted(units, key=lambda state: -state.position[1]):  # those in front last
         if not state.hurt:
             continue
         width = min(max(2.6 * state.radius * view.unit, 22 * unit), 110 * unit)
@@ -74,11 +74,12 @@ def draw_health(image: np.ndarray, view: View, units: dict):
 
 
 def draw_score(image: np.ndarray, fight: Fight, frame: int, player: int, title: str):
-    """What both armies are still worth, each on the side where it started, with a bar that shrinks to the middle."""
+    """What both armies are still worth, each on the side where it started, with a bar that shrinks to the middle and
+    grows with reinforcements."""
     height, width = image.shape[:2]
     unit = min(height, width) / 720
     middle, margin, top, thick = width / 2, 16 * unit, 14 * unit, 16 * unit
-    most = max(value for value, _ in fight.armies[0].values())
+    most = max(value for armies in fight.armies for value, _ in armies.values())  # reinforcements can come later
     length = middle - margin - 4 * unit
     for side, direction in zip(from_left(fight), (-1, 1)):
         value, count = fight.armies[frame][side]
@@ -131,13 +132,17 @@ def _text(image, text, x, y, scale, color):
 
 
 def followed(fight: Fight) -> list[np.ndarray]:
-    """The places of the units that the view follows, for every frame of the video."""
+    """The places of the units that the view follows, for every frame of the video. Also of the buildings under attack
+    near them."""
     frames = []
-    for units in fight.frames:
+    for units, buildings in zip(fight.frames, fight.buildings):
         states = list(units.values())
         positions = np.array([state.position for state in states])
         sides, values = np.array([s.owner for s in states]), np.array([s.value for s in states])
-        frames.append(positions[main_groups(positions, sides, values)])
+        shown = positions[main_groups(positions, sides, values)]
+        attacked = [b.position for b in buildings.values() if b.hit]
+        near = [b for b in attacked if np.hypot(*(shown - b)[:, :2].T).min() < REACH]
+        frames.append(np.vstack([shown, *near]))
     return frames + frames[-1:] * HOLD
 
 
@@ -191,7 +196,7 @@ async def render(replay: Path, fight: Fight, ground: Ground, layout: Layout, fps
                 raise RuntimeError("StarCraft II rendered nothing. Rebuild the Docker image to get its shaders.")
             view, frame = View(*shot, rendered, layout), min(i, last)
             image = view.crop(np.frombuffer(pixels, np.uint8).reshape(rendered[1], rendered[0], 3))
-            draw_health(image, view, fight.frames[frame])
+            draw_health(image, view, [*fight.buildings[frame].values(), *fight.frames[frame].values()])
             draw_score(image, fight, frame, player, title)
             if facts:
                 draw_footer(image, facts)

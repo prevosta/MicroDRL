@@ -36,7 +36,7 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   own graphics. `--fight 3` picks one, `--reel` makes it vertical, `--list` only lists the fights. The top shows what
   each army is still worth. `--beside OTHER.SC2Replay "Attack-moving"` shows the same fight of another replay next to it,
   and `--post "TITLE"` shows you the video, asks, then uploads it. Give the paths from the project folder. The map must
-  be in `maps/` or `runs/ladder/maps/`. The code is in `clip.py`, `camera.py` and `replays.py`.
+  be in `maps/`, `runs/ladder/maps/` or next to the replay, byte for byte the one it was played on. The code is in `clip.py`, `camera.py` and `replays.py`.
 - `youtube.py`: uploads a video to YouTube. It needs a "Desktop app" OAuth client saved as `.env.youtube.json`.
 - `python dashboard/collect.py`: gathers the numbers of the project's dashboard from the records that every test writes
   to `runs/tests/`. `KEYS` in it says what a record holds.

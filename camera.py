@@ -9,15 +9,16 @@ from scipy.sparse.csgraph import connected_components
 # The game's camera: it looks at a point on the ground, tilted down, from some distance
 PITCH = math.radians(56)
 SLOPE = math.tan(math.radians(27.8 / 2))  # half the view's height, per unit of distance
-# It refuses to look at points closer to the sides of the map than this, measured on the micro arena. Rendering a wider
-# view and cropping it does the rest.
-CAMERA_INSET = np.array([12.0, 3.0])
+# It refuses to look at points closer to the sides of the map than this, measured on four ladder maps. The micro arena
+# allows 3 at the top and bottom. Rendering a wider view and cropping it does the rest.
+CAMERA_INSET = np.array([12.0, 4.0])
 MARGIN = 2.0  # game units to keep around the units
 CLOSEST = 11.0  # nearest the view gets, in distance
 SMOOTHING = 67  # frames the camera motion is averaged over
 MAX_PIXELS = 1920 * 1080  # largest rendered frame: larger ones are sharper, but need more memory
 
 TOGETHER = 8.0  # units closer than this, or linked by others in between, are in one group
+REACH = 14.0  # groups closer to an enemy than this are fighting: a Tank shoots 13 far
 STRAGGLERS = 0.2  # a group with less than this share of its army's value is not worth a wider view
 
 
@@ -60,18 +61,26 @@ class Ground:
 
 
 def main_groups(positions: np.ndarray, sides: np.ndarray, values: np.ndarray) -> np.ndarray:
-    """Which units the view follows: the largest group of each army, and others that are not just stragglers.
+    """Which units the view follows: the groups that fight. While no large ones do, the largest group of each army and
+    others that are not just stragglers.
 
     positions: [unit, coordinate]. sides, values: of each unit."""
-    keep = np.zeros(len(positions), dtype=bool)
+    spots = positions[:, :2]
+    gaps = np.hypot(*(spots[:, None] - spots[None]).transpose(2, 0, 1))
+    enemies = sides[:, None] != sides[None]
+    count, group = connected_components((gaps < TOGETHER) & ~enemies, directed=False)
+    worth = np.bincount(group, values, count)
+    fighting = np.bincount(group, ((gaps < REACH) & enemies).any(axis=1), count) > 0
+    large, largest = np.zeros((2, count), dtype=bool)
     for side in np.unique(sides):
-        army = np.flatnonzero(sides == side)
-        spots = positions[army, :2]
-        near = np.hypot(*(spots[:, None] - spots[None]).transpose(2, 0, 1)) < TOGETHER
-        count, group = connected_components(near, directed=False)
-        worth = np.bincount(group, values[army], count)
-        keep[army] = np.isin(group, np.flatnonzero(worth >= min(STRAGGLERS * worth.sum(), worth.max())))
-    return keep
+        army = np.unique(group[sides == side])
+        large[army] = worth[army] >= STRAGGLERS * worth[army].sum()
+        largest[army] = worth[army] == worth[army].max()
+    fight = fighting & large
+    # Reinforcements that are still far away must not pull the view off the fight
+    if len(np.unique(sides[fight[group]])) == 2:
+        return fight[group]
+    return (large | largest)[group]
 
 
 def smooth(values: np.ndarray) -> np.ndarray:

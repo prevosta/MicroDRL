@@ -47,6 +47,8 @@ class Fight:
     start: int  # game frame
     frames: list[dict[int, UnitState]] = field(default_factory=list)  # the units in sight by tag, for every game frame
     armies: list[dict[int, tuple[float, int]]] = field(default_factory=list)  # by player: value and units still alive
+    # The buildings in sight that were damaged since the start, by tag, for every game frame. They are no part of an army
+    buildings: list[dict[int, UnitState]] = field(default_factory=list)
     winner: int | None = None  # the player whose army is left, None if both are
 
     def result(self, player: int) -> str:
@@ -55,11 +57,11 @@ class Fight:
 
 class Fights:
     """Follows a game frame by frame. A fight goes from when both players get an army until one army is dead, or until
-    everything is removed or the game is over."""
+    everything is removed or the game is over. Units that arrive in the meantime join it."""
 
-    def __init__(self, values: dict[int, float]):
-        """values: minerals and gas of every unit type that counts as part of an army."""
-        self.values = values
+    def __init__(self, values: dict[int, float], structures: set[int] = frozenset()):
+        """values: minerals and gas of every unit type that counts as part of an army. structures: the building types."""
+        self.values, self.structures = values, structures
         self.finished: list[Fight] = []
         self.fight = None
         self.seen = set()  # units that already were in a fight
@@ -69,19 +71,20 @@ class Fights:
         here = {
             u.tag: u for u in units if u.owner in PLAYERS and u.unit_type in self.values and not u.is_hallucination
         }
+        buildings = {u.tag: u for u in units if u.owner in PLAYERS and u.unit_type in self.structures}
         if self.fight:
-            self._go_on(here, dead)
+            self._go_on(here, buildings, dead)
         fresh = {tag: u.owner for tag, u in here.items() if tag not in self.seen}
         if self.fight:
-            self.alive |= fresh  # an army can appear bit by bit
+            self.alive |= fresh  # an army can appear bit by bit, or get reinforcements
             self.seen |= fresh.keys()
         elif set(fresh.values()) == {*PLAYERS}:
             self.fight = Fight(len(self.finished) + 1, frame)
             self.alive, self.hits = fresh, {}  # hits: (count of the frame, damage) by tag
-            self.worth = {}
+            self.worth, self.lives = {}, {}  # lives: of the buildings, in the last frame
             self.seen |= fresh.keys()
         if self.fight:
-            self._record(here)
+            self._record(here, buildings)
 
     def finish(self):
         """The game is over."""
@@ -89,7 +92,7 @@ class Fights:
             self.finished.append(self.fight)
             self.fight = None
 
-    def _go_on(self, here: dict, dead: set[int]):
+    def _go_on(self, here: dict, buildings: dict, dead: set[int]):
         left = {tag: owner for tag, owner in self.alive.items() if tag not in dead}
         # Both armies vanish at once, dead or not, when a fight is stopped. Units inside others are out of sight too
         if not left or not here.keys() & left.keys():
@@ -98,26 +101,33 @@ class Fights:
         self.alive = left
         if len(set(left.values())) == 1:
             self.fight.winner = next(iter(left.values()))
-            self._record(here)
+            self._record(here, buildings)
             self.finish()
 
-    def _record(self, here: dict):
-        fight, now = self.fight, len(self.fight.frames)
-        before = fight.frames[-1] if fight.frames else {}
+    def _record(self, here: dict, buildings: dict):
+        fight = self.fight
+        before = {tag: state.total for tag, state in fight.frames[-1].items()} if fight.frames else {}
         states = {}
         for tag in self.alive.keys() & here.keys():
-            u = here[tag]
-            state = states[tag] = UnitState(
-                u.owner, self.values[u.unit_type], np.array([u.pos.x, u.pos.y, u.pos.z]), u.radius,
-                u.health, u.shield, u.health_max, u.shield_max,
-            )
-            self.worth[tag] = state.value
-            if tag in before and state.total < before[tag].total:
-                self.hits.setdefault(tag, []).append((now, before[tag].total - state.total))
-            state.hit = sum(damage for frame, damage in self.hits.get(tag, ()) if now - frame < HURT_TIME)
+            states[tag] = self._state(here[tag], self.values[here[tag].unit_type], before.get(tag))
+            self.worth[tag] = states[tag].value
+        damaged = {tag: self._state(u, 0, self.lives.get(tag)) for tag, u in buildings.items()}
+        self.lives = {tag: state.total for tag, state in damaged.items()}
         fight.frames.append(states)
+        fight.buildings.append({tag: state for tag, state in damaged.items() if tag in self.hits})
         armies = {player: [self.worth[tag] for tag, owner in self.alive.items() if owner == player] for player in PLAYERS}
         fight.armies.append({player: (sum(worth), len(worth)) for player, worth in armies.items()})
+
+    def _state(self, u, value: float, before: float | None) -> UnitState:
+        """before: the health and shield it had in the last frame, None if it was not in sight."""
+        now = len(self.fight.frames)
+        state = UnitState(
+            u.owner, value, np.array([u.pos.x, u.pos.y, u.pos.z]), u.radius, u.health, u.shield, u.health_max, u.shield_max
+        )
+        if before is not None and state.total < before:
+            self.hits.setdefault(u.tag, []).append((now, before - state.total))
+        state.hit = sum(damage for frame, damage in self.hits.get(u.tag, ()) if now - frame < HURT_TIME)
+        return state
 
 
 def army_values(unit_data: dict) -> dict[int, float]:
@@ -132,15 +142,20 @@ def army_values(unit_data: dict) -> dict[int, float]:
     return values
 
 
+def structures(unit_data: dict) -> set[int]:
+    """The types of units that are buildings. unit_data: as above."""
+    return {kind for kind, data in unit_data.items() if Attribute.Structure.value in data._proto.attributes}
+
+
 def map_of(replay: Path) -> bytes:
-    """The map a replay was played on: it only opens on that one."""
+    """The map a replay was played on: it only opens on that one, byte for byte."""
     details = json.loads(mpyq.MPQArchive(str(replay)).read_file("replay.gamemetadata.json"))
     name = Path(details["MapName"]).stem
-    for folder in MAP_FOLDERS:
+    for folder in (replay.parent, *MAP_FOLDERS):  # a changed map is kept next to its replays
         path = folder / f"{name}.SC2Map"
         if path.is_file():
             return path.read_bytes()
-    raise SystemExit(f"{replay.name} was played on {name}. Put {name}.SC2Map in maps/ to open it.")
+    raise SystemExit(f"{replay.name} was played on {name}. Put {name}.SC2Map in maps/ or next to it.")
 
 
 async def start_replay(controller, replay: Path, size: tuple[int, int] | None = None):
@@ -172,7 +187,8 @@ async def find_fights(controller, replay: Path) -> tuple[list[Fight], Ground]:
     """Play a replay without graphics, and return its fights and its map."""
     await start_replay(controller, replay)
     client = Client(controller._ws)  # its data is not available once the replay is over
-    fights = Fights(army_values((await client.get_game_data()).units))
+    unit_data = (await client.get_game_data()).units
+    fights = Fights(army_values(unit_data), structures(unit_data))
     ground = Ground((await client.get_game_info())._proto.start_raw)
     while (observation := await observe(controller)) is not None:
         raw = observation.raw_data

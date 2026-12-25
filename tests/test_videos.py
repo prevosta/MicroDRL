@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from camera import SLOPE, Ground, Layout, View, main_groups, plan_camera, plan_view, render_size
-from clip import from_left
+from clip import draw_score, followed, from_left
 from replays import HURT_TIME, Fights
 
 MARINE, TANK, DEPOT = 48, 33, 19
@@ -22,7 +22,7 @@ def unit(tag, owner, kind=MARINE, x=0.0, y=0.0, health=45.0):
 
 def follow(*frames):
     """Each frame is its units and the tags that died."""
-    fights = Fights(VALUES)
+    fights = Fights(VALUES, {DEPOT})
     for frame, (units, dead) in enumerate(frames):
         fights.update(frame, units, set(dead))
     fights.finish()
@@ -67,13 +67,47 @@ def test_hits_stay_visible_for_a_while():
     assert [fight.frames[i][1].hit for i in (0, 1, 2, HURT_TIME, HURT_TIME + 1, HURT_TIME + 2)] == [0, 6, 12, 12, 6, 0]
 
 
+def test_reinforcements_join_the_fight():
+    ours, theirs = unit(1, 1), unit(2, 2)
+    wave = [unit(3, 1, TANK, x=60), unit(4, 2, x=60)]
+    fight, = follow(([ours, theirs], []), ([ours, theirs, *wave], []), ([*wave], [1, 2]), ([wave[0]], [4]))
+    assert (len(fight.frames), fight.winner) == (4, 1)
+    assert [army[1] for army in fight.armies] == [(50, 1), (325, 2), (275, 1), (275, 1)]
+    # The bar of an army that grew still fits
+    image = np.zeros((720, 1280, 3), np.uint8)
+    draw_score(image, fight, 1, 1, "")
+    assert not image[14:30, :12].any() and image[20, 20].any()
+
+
+def test_damaged_buildings_are_shown_but_are_no_army():
+    armies = [unit(1, 1, x=20), unit(2, 2, x=25)]
+    near, old, far = (unit(tag, 2, DEPOT, x=x, health=h) for tag, x, h in ((7, 30, 45), (8, 30, 20), (9, 90, 45)))
+    hit = [unit(7, 2, DEPOT, x=30, health=39), old, unit(9, 2, DEPOT, x=90, health=39)]
+    fight, = follow(([*armies, near, old, far], []), ([*armies, *hit], []), *[([*armies, *hit], [])] * HURT_TIME)
+    assert [set(buildings) for buildings in fight.buildings[:2]] == [set(), {7, 9}]
+    assert fight.buildings[1][7].hit == 6 and fight.armies[1] == {1: (50, 1), 2: (50, 1)}
+    # The view follows a building while it is attacked, but not to the other side of the map
+    places = followed(fight)
+    assert [sorted(p[:, 0]) for p in (places[0], places[1], places[HURT_TIME + 1])] == [[20, 25], [20, 25, 30], [20, 25]]
+
+
+def test_the_view_stays_on_the_fight_until_reinforcements_get_there():
+    def kept(reinforcements_at):
+        spots = [(20.0 + i, 20.0) for i in range(3)] + [(reinforcements_at + i, 20.0) for i in range(8)] + [(30.0, 20.0)] * 4
+        return main_groups(np.array(spots), np.array([1] * 11 + [2] * 4), np.full(15, 50.0))
+
+    assert kept(70.0).tolist() == [True] * 3 + [False] * 8 + [True] * 4
+    assert kept(42.0).all()
+
+
 def test_the_view_leaves_out_stragglers():
     ours = [(20 + i, 20.0) for i in range(10)] + [(80, 80)]
     theirs = [(30.0, 25.0)]
     positions, sides = np.array(ours + theirs, dtype=float), np.array([1] * 11 + [2])
     keep = main_groups(positions, sides, np.full(12, 50.0))
     assert keep.tolist() == [True] * 10 + [False, True]
-    # A split army is no straggler, and neither is one expensive unit
+    # Before the fight, a split army is no straggler, and neither is one expensive unit
+    positions[-1] = 30, 60
     assert main_groups(positions, sides, np.array([50.0] * 10 + [300, 50])).all()
 
 
