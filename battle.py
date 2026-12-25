@@ -1,6 +1,7 @@
 """Fights between two armies in headless StarCraft II, and the scripts that can command an army."""
 import asyncio
 import math
+import shutil
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,6 +31,9 @@ PATIENCE = 120  # seconds of real time before a game counts as frozen
 SELF, ENEMY = 1, 4  # raw_pb2.Alliance
 ATTACK_MOVE = AbilityId.ATTACK_ATTACK, None  # toward the nearest enemy, but shoot at what it meets first
 FRAMES_PER_SECOND = 16  # the game's unit data counts in these seconds
+
+# Units that cannot kill anything. An army of only these has lost
+SUPPORT = {"Medivac", "Observer", "Overlord", "Overseer", "WarpPrism"}
 
 Army = dict[str, int]  # how many of each unit type, by the game's names
 
@@ -219,7 +223,8 @@ class Game:
 
     async def _start(self, map_file: Path, enemy_race: str, ai: str | None, seed: int):
         name = f"{map_file.stem}_{'ai' if ai else 'empty'}"
-        (Paths.MAPS / f"{name}.SC2Map").write_bytes(without_bases(map_file, ai=bool(ai)))
+        self.map = Paths.MAPS / f"{name}.SC2Map"
+        self.map.write_bytes(without_bases(map_file, ai=bool(ai)))
         if self.process is None:
             self.process = SC2Process()
             self.controller = await self.process.__aenter__()
@@ -311,11 +316,20 @@ class Game:
         for script in (policy, enemy):
             if script:
                 script.reset()
-        while self.ours and self.theirs and self.frames < TIME_LIMIT:
+        while self._can_fight(self.ours) and self._can_fight(self.theirs) and self.frames < TIME_LIMIT:
             ours, theirs = list(self.ours.values()), list(self.theirs.values())
             self.step(policy(ours, theirs) + (enemy(theirs, ours) if enemy else []))
+        ours, theirs = self._can_fight(self.ours), self._can_fight(self.theirs)
         ours_left, theirs_left = self.armies()
         return {
-            "ours_left": ours_left, "theirs_left": theirs_left, "won": bool(ours_left) and not theirs_left,
-            "end": "time" if ours_left and theirs_left else "kills", "frames": self.frames,
+            "ours_left": ours_left, "theirs_left": theirs_left, "won": ours and not theirs,
+            "end": "time" if ours and theirs else "kills", "frames": self.frames,
         }
+
+    def _can_fight(self, side: dict) -> bool:
+        return any(self.types.name[u.unit_type] not in SUPPORT for u in side.values())
+
+    def save_replay(self, path: Path):
+        """Save every fight since `start`. It opens only next to a copy of the map that was played."""
+        self.run(self.client.save_replay(str(path)))
+        shutil.copy(self.map, path.parent)
