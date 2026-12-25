@@ -35,6 +35,18 @@ A **Fight kind** never used in training, played only to test whether the **Polic
 **Test fight**:
 A **Fight** played to measure a **Policy**, which learns nothing from it. It can be of any **Fight kind**.
 
+**Raid**:
+A battle against the enemy's economy: workers and buildings, usually with **Defenders**. It is judged by its **Net value** instead of won or lost.
+_Avoid_: Fight (for raids), harassment, rush
+
+**Defender**:
+An enemy unit or building in a **Raid** that can fight back.
+_Avoid_: Guard, enemy group (for raids)
+
+**Net value**:
+What a **Raid** was worth: the economic damage done, minus the cost of our units lost. Never attacking is worth 0.
+_Avoid_: Score, economic damage (which is only the first half)
+
 **Wall**:
 Ground that our unit cannot cross.
 
@@ -85,6 +97,14 @@ _Avoid_: Group (unqualified)
 **Order**:
 What a unit is currently carrying out in the game. Most **Actions** give our unit a new one; keeping lets the current one continue.
 _Avoid_: Action (for what the unit is doing)
+
+**Mission**:
+What one of our units is told to do, and where, such as attacking or defending a place. Units of a group usually share it. Each unit decides for itself how.
+_Avoid_: Order (which is what one unit is carrying out), command, objective
+
+**Commander**:
+Whatever gives the **Missions**: a script, or later a **Model**.
+_Avoid_: Strategic layer, brain
 
 **Reload**:
 The estimated time until an enemy can hit us again. The game hides the real value.
