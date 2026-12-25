@@ -45,8 +45,9 @@ We are a Terran bot and can face any race.
    - the goal 1 test with its two scripted enemies (Curriculum);
    - the goal 2 test: every micro arena round against all three races, with attack-moving, then against the seven
      downloaded opponents in `runs/ladder/opponents/` (Inputs). It first confirms the round table of `docs/facts.md`.
-   - Every test writes one JSON file per fight or round: model, commit, opponent, map, round, side, both armies, won,
-     time ran out, seed. The dashboard reads these (Dashboard).
+   - Every test writes one line of JSON per fight or round, one file per session: model, commit, opponent, map, round,
+     side, both armies, won, time ran out, seed. `KEYS` in `dashboard/collect.py` is the full list. The dashboard reads
+     these (Dashboard).
 2. **Then the first training,** on the smallest fight that the tests show is winnable but not won by attack-moving.
    Inputs and actions (Inputs), training loop (Curriculum), video tool for armies (Viewer).
 

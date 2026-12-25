@@ -33,7 +33,8 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 - `seats.py`: lets several units in one game learn as one policy.
 - `ladder.py`: joins a game the way the ladder starts it.
 - `youtube.py`: uploads a video to YouTube. It needs a "Desktop app" OAuth client saved as `.env.youtube.json`.
-- `dashboard/collect.py`: gathers the numbers of the project's dashboard. It still expects the Reaper project's files.
+- `python dashboard/collect.py`: gathers the numbers of the project's dashboard from the records that every test writes
+  to `runs/tests/`. `KEYS` in it says what a record holds.
 - `docker run --rm --init -v "${PWD}:/app" microdrl python -m pytest`: the fast tests, which need no game. Run them
   before every commit.
 
