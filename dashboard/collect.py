@@ -102,11 +102,13 @@ def fight_set(record: dict) -> str:
     """The fixed set of fights that this one belongs to. Win rates over different sets cannot be compared."""
     if record["test"] == "micro-arena":
         return "micro arena"
-    if "set" in record:
-        return SETS.get(record["set"], record["set"])
-    # Records from before the key
     number, kind = record["place"].split()
     armies = army(record["ours"]), army(record["theirs"])
+    if "set" in record:
+        # Playing a fight again gives it no set. That keeps version 1 fixed, but here more fights only tell more
+        repeated = record["set"] is None and armies in FIRST_TRAINING and kind != "base"
+        return "first training" if repeated else SETS.get(record["set"], record["set"])
+    # Records from before the key
     if kind == "base":
         return "at a base" if armies in VERSION_1 else "other"
     if armies in FIRST_TRAINING:
@@ -244,6 +246,7 @@ def read_runs(folder: Path, now: datetime) -> tuple[list[dict], list[dict], list
                      "last": latest["at"], "decisions": latest["decisions"], "planned": run["decisions_planned"],
                      "fights": len(fights), "trained_on": ", ".join(run["fights"]), "maps": run["maps"],
                      "opponent": run["opponent"], "fog": run.get("fog", False),
+                     "start": _policy_of(run["from"]), "copy": run.get("copy"),
                      "seed": run["seed"], "commit": run["commit"], "from": run["from"],
                      "settings": json.dumps(run["settings"])})
         for name in run["fights"]:
@@ -260,16 +263,23 @@ def read_runs(folder: Path, now: datetime) -> tuple[list[dict], list[dict], list
     return runs, curves, picks
 
 
+def _policy_of(model: str | None) -> str | None:
+    """How tests call a model file: .../runs/army/copy/model.zip is army/copy. Snapshots have no name of their own."""
+    *_, kind, run, file = ("", "", *(model or "").split("/"))
+    return {"model.zip": f"{kind}/{run}", "best.zip": f"{kind}/{run}/best"}.get(file)
+
+
 def _spread(first: int, last: int) -> list[int]:
     """At most POINTS + 1 whole numbers from first to last, evenly apart."""
     return sorted({first + (last - first) * n // POINTS for n in range(POINTS + 1)}) if last else []
 
 
 def snapshots(records: list[dict], runs: list[dict]) -> list[dict]:
-    """Tests of models still in training, and what the scripts reached in exactly those fights (decisions: null).
+    """Tests of models still in training, and what the scripts and the model that the training started from reached in
+    exactly those fights (decisions: null).
 
     A policy is its run, followed by how it was tested: army/first+fog is a test of the run army/first.
-    Before a run's first test, the scripts are shown on all fights it may be tested on.
+    Before a run's first test, these are shown on all fights it may be tested on.
     """
     finished = [r for r in records if "decisions" not in r]
     groups, others = defaultdict(list), defaultdict(list)
@@ -277,8 +287,8 @@ def snapshots(records: list[dict], runs: list[dict]) -> list[dict]:
         if "decisions" in record:
             groups[record["policy"], record["fight"], record["opponent"], record["decisions"]].append(record)
     for record in finished:
-        if "/" not in record["policy"]:  # that is a model
-            others[setting(record)].append(record)
+        others[setting(record)].append(record)
+    starts = {run["run"]: run["start"] + "+fog" * run["fog"] for run in runs if run["start"]}
     rows, tested = [], defaultdict(set)
     for (policy, fight, opponent, decisions), played in sorted(groups.items()):
         run = policy.split("+")[0]
@@ -295,7 +305,8 @@ def snapshots(records: list[dict], runs: list[dict]) -> list[dict]:
     for (run, fight, opponent), settings in tested.items():
         policies = defaultdict(list)
         for record in (r for s in settings for r in others[s]):
-            policies[record["policy"]].append(record)
+            if "/" not in record["policy"] or record["policy"] == starts.get(run):  # models have a "/"
+                policies[record["policy"]].append(record)
         for policy, played in sorted(policies.items()):
             if {setting(r) for r in played} == settings:
                 rate, low, high = win_rate(played)
