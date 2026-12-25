@@ -56,3 +56,16 @@ One Reaper controlled by a script, against enemies ordered to attack it, on the 
 | 2 Marines, or 1 Hellion, Roach, Adept, Marauder or Stalker | 0 of 54 or more each | 0 of 17 or more each | died |
 
 Zerglings had no speed upgrade; on the ladder, those facing Reapers do. The enemy Reaper only attacked and threw no grenades.
+
+## The map aiarena plays on now (read on 2026-12-25)
+
+aiarena plays requested micro matches on `Tier1MicroAIArena_v6`, not the v3 we train on. The Micro ladder itself closed on 2026-03-17. Read from the map files, not yet checked in the game:
+
+| | v3 (training) | v6 (aiarena) |
+|---|---|---|
+| Map size | 72 x 56 | 88 x 72 |
+| Round timer | 60 game seconds, 960 frames | the same, but it starts again whenever a unit is killed by the other side |
+| Rounds with Reapers | 6 with 3 Hellions against the same, 10 or 8 against Zerglings | still 6, 10 and 8 Reapers |
+| Round script | in `MapScript.galaxy` | in `scripts/*.galaxy` inside the map |
+
+The v6 maps are in `runs/ladder/maps/`, downloaded with the API. The walkable area and the spawn zones of v6 are not measured yet.
