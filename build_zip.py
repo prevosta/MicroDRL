@@ -11,12 +11,13 @@ from version import version
 
 ROOT = Path(__file__).parent
 FILES = ["run.py", "ladder.py", "bot.py", "player.py", "micro.py"]  # only these are shipped, never .env
-# Unpacks bot.zip away from the project, so that only its own files count, and starts the bot without a game
+# Unpacks bot.zip away from the project, so that only its own files count, and starts the bot as run.py does, but
+# without a game
 CHECK = """
 import sys, zipfile
 zipfile.ZipFile("/bot.zip").extractall("/tmp/bot")
 sys.path.insert(0, "/tmp/bot")
-from bot import MicroBot
+from run import MicroBot
 player = MicroBot().player
 print(len(player.actions), "actions,", int((player.visible == 0).sum()), "inputs hidden")
 """
@@ -49,7 +50,9 @@ with zipfile.ZipFile(ROOT / "bot.zip", "w", zipfile.ZIP_DEFLATED) as z:
 
 size = (ROOT / "bot.zip").stat().st_size / 1e6
 assert size < 50, f"bot.zip is {size:.1f} MB, aiarena allows 50 MB"
-command = ["docker", "run", "--rm", "--network", "none", "-v", f"{ROOT / 'bot.zip'}:/bot.zip:ro", args.image]
+# aiarena runs bots as this user, which has no name and no home folder
+USER = "65532:65532"
+command = ["docker", "run", "--rm", "--network", "none", "--user", USER, "-w", "/tmp", "-v", f"{ROOT / 'bot.zip'}:/bot.zip:ro", args.image]
 check = subprocess.run([*command, "python", "-c", CHECK], capture_output=True, text=True)
 if check.returncode:
     (ROOT / "bot.zip").unlink()

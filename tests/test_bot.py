@@ -1,5 +1,7 @@
 """The ladder bot gives the same orders as training for the same units, whatever the model was trained without."""
+import ast
 import asyncio
+from pathlib import Path
 from types import SimpleNamespace
 
 import gymnasium as gym
@@ -7,6 +9,7 @@ import numpy as np
 import pytest
 from conftest import make_unit
 from s2clientprotocol import query_pb2, sc2api_pb2
+from sc2.bot_ai import BotAI
 from sc2.ids.ability_id import AbilityId
 from sc2.ids.unit_typeid import UnitTypeId
 from stable_baselines3 import PPO
@@ -116,3 +119,16 @@ def test_refuses_a_model_with_other_inputs(tmp_path, monkeypatch):
     monkeypatch.setattr(bot, "MODEL", tmp_path / "model.zip")
     with pytest.raises(ValueError, match="120 inputs"):
         bot.MicroBot()
+
+
+def test_attributes_do_not_clash_with_those_of_python_sc2():
+    """BotAI empties its own `actions` every step, for example."""
+    names = {
+        node.attr for node in ast.walk(ast.parse(Path(bot.__file__).read_text(encoding="utf8")))
+        if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store) and getattr(node.value, "id", "") == "self"
+    }
+    base = BotAI()
+    base._initialize_variables()
+    assert {"player", "terrain"} <= names
+    assert "actions" in {*dir(BotAI), *vars(base)}  # so that this test would notice
+    assert not names & {*dir(BotAI), *vars(base)}

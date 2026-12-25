@@ -1,5 +1,10 @@
 """Entry point. aiarena starts this with --LadderServer; without it, play a local test game."""
+import os
 import sys
+
+# aiarena runs bots as a user without a name, and loading a model asks for it. This has to come before the other imports
+os.environ.setdefault("USER", "bot")
+os.environ.setdefault("TORCHINDUCTOR_CACHE_DIR", "/tmp/torch")
 
 from sc2 import maps
 from sc2.data import Difficulty, Race
