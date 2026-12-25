@@ -129,6 +129,7 @@ class ReaperEnv(gym.Env):
         await self.client.debug_show_map()  # the micro ladder has no fog of war
         await self.client.debug_control_enemy()  # lets us give the enemies orders
         self.unit_data = (await self.client.get_game_data()).units
+        self.terrain = micro.Terrain((await self.client.get_game_info())._proto.start_raw)
         self.fights_this_game = 0
         self.enemy_upgrades = set()  # upgrades the enemy has now
 
@@ -183,7 +184,7 @@ class ReaperEnv(gym.Env):
         self.unit, self.alive = own[0], True
         self.enemies = {e.tag: e for e in enemies}
         self.enemy_total = sum(e.health + e.shield for e in enemies)
-        self.observer = micro.Observer(self.unit_data)
+        self.observer = micro.Observer(self.unit_data, self.terrain)
         await self._refresh()
         self.score, self.lives = self._score(), self._lives()
 

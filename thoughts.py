@@ -15,13 +15,14 @@ import micro
 THROWS = {micro.GRENADE: "throw at it", micro.GRENADE_AHEAD: "throw ahead", micro.GRENADE_HERE: "throw at feet"}
 ACTIONS = [
     "keep", "move E", "move NE", "move N", "move NW", "move W", "move SW", "move S", "move SE",
-    *(f"attack {i + 1}" for i in range(micro.N_ENEMIES)), *THROWS.values(),
+    *(f"attack {i + 1}" for i in range(micro.N_ENEMIES)), *THROWS.values(), "attack worker",
 ]
 # Models can lack some of today's actions, which their number tells
 ACTION_SETS = {
     len(actions): actions
+    for older in ((), ("workers",))
     for hidden in ((), ("targets",), ("throws",), ("targets", "throws"))
-    for actions in [micro.available_actions(hidden)]
+    for actions in [micro.available_actions(older + hidden)]
 }
 ATTACK_ORDER, THROW_ORDER = AbilityId.ATTACK_ATTACK.value, AbilityId.KD8CHARGE_KD8CHARGE.value
 
@@ -45,7 +46,7 @@ class Inputs:
         return np.hstack([observations[:, : self.own], enemies])
 
 
-INPUTS = [Inputs(micro.OWN_SIZE, micro.ENEMY_SIZE, micro.N_ENEMIES), Inputs(15, 14, 7), Inputs(7, 6, 3)]
+INPUTS = [Inputs(micro.OWN_SIZE, micro.ENEMY_SIZE, micro.N_ENEMIES), Inputs(15, 15, 7), Inputs(15, 14, 7), Inputs(7, 6, 3)]
 
 
 @dataclass
@@ -109,13 +110,17 @@ class Mind:
         return self.weights[layer] * [thought.observation, *thought.layers][layer]
 
 
-def recall(mind: Mind, unit_data: dict, start: int, history: list, tag: int, enemies: set[int]) -> list[Thought]:
+def recall(
+    mind: Mind, unit_data: dict, terrain: micro.Terrain, start: int, history: list, tag: int, enemies: set[int]
+) -> list[Thought]:
     """The model's thoughts during one fight.
 
     history: the raw units and the actions of every game frame, starting at game frame `start`.
     tag, enemies: our unit and its opponents."""
     # The model decides every few frames, but the replay does not say on which: take what fits its orders best
-    options = [_recall(mind, unit_data, start, history, tag, enemies, first) for first in range(micro.GAME_STEP)]
+    options = [
+        _recall(mind, unit_data, terrain, start, history, tag, enemies, first) for first in range(micro.GAME_STEP)
+    ]
     return max(options, key=agreement)
 
 
@@ -124,8 +129,8 @@ def agreement(thoughts: list[Thought]) -> float:
     return sum(t.action == t.recorded for t in thoughts) / len(thoughts) if thoughts else 0.0
 
 
-def _recall(mind, unit_data, start, history, tag, enemies, first) -> list[Thought]:
-    observer = micro.Observer(unit_data)
+def _recall(mind, unit_data, terrain, start, history, tag, enemies, first) -> list[Thought]:
+    observer = micro.Observer(unit_data, terrain)
     frames, tags, observations, states, thrown = [], [], [], [], None
     for frame, (units, actions) in enumerate(history):
         by_tag = {u.tag: u for u in units}
@@ -145,7 +150,7 @@ def _recall(mind, unit_data, start, history, tag, enemies, first) -> list[Though
         commands = [micro.command(a, unit, targets, ready, observer.velocities) for a in range(micro.N_ACTIONS)]
         states.append((unit, targets, commands))
         frames.append(frame)
-        tags.append([e.tag for e in targets[: mind.inputs.enemies]])
+        tags.append([e.tag for e in micro.in_slots(targets)[: mind.inputs.enemies]])
     if not frames:
         return []
     observations = mind.inputs.pick(np.array(observations))
@@ -186,7 +191,10 @@ def _untraced(unit, command, action: int) -> int:
 def _recorded(order, unit, targets: list, spots: dict, action: int) -> int:
     """The policy action behind the order our unit got. Of throws that go to the same spot, the model's `action`."""
     if order.ability_id == ATTACK_ORDER:
-        tags = [e.tag for e in targets[: micro.N_ENEMIES]]
+        worker = next((e.tag for e in targets if e.unit_type in micro.WORKERS), None)
+        if action == micro.ATTACK_WORKER and order.target_unit_tag == worker:
+            return action
+        tags = [e.tag for e in micro.in_slots(targets)]
         return micro.ATTACK + tags.index(order.target_unit_tag) if order.target_unit_tag in tags else micro.KEEP
     spot = _spot(order)
     if order.ability_id == THROW_ORDER:

@@ -24,6 +24,7 @@ class MicroBot(BotAI):
     async def on_start(self):
         self.client.game_step = micro.GAME_STEP
         self.structure_ids = micro.structure_types(self.game_data)
+        self.terrain = micro.Terrain(self.game_info._proto.start_raw)
 
     async def on_step(self, iteration: int):
         try:
@@ -37,7 +38,9 @@ class MicroBot(BotAI):
         own = [u for u in raw if u.alliance == micro.SELF and u.unit_type in TRAINED]
         ready = await micro.grenades_ready(self.client, [u.tag for u in own])
         grenades = micro.own_grenades(raw)
-        self.observers = {u.tag: self.observers.get(u.tag) or micro.Observer(self.game_data.units) for u in own}
+        self.observers = {
+            u.tag: self.observers.get(u.tag) or micro.Observer(self.game_data.units, self.terrain) for u in own
+        }
         commands, handled = [], set()
         for unit in own:
             enemies = micro.nearest_enemies(unit, raw, self.structure_ids)

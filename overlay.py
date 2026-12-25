@@ -27,6 +27,8 @@ SHORT_NAMES = {f"live_grenade{end}": f"live gren.{end.replace('_', ' ')}" for en
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans{}.ttf"
 TABLE_TOP, TABLE_HEIGHT = 66, 405
 LANES = ("move", "attack", "grenade")
+THROWS = range(micro.GRENADE, micro.GRENADE_HERE + 1)
+COMPASS = 118  # height of the drawing of walls and cliffs
 MARKS = {micro.GRENADE: "AT IT", micro.GRENADE_AHEAD: "AHEAD", micro.GRENADE_HERE: "AT FEET"}  # where a grenade goes
 NODE, COLUMNS = 24, 22  # size of a neuron, and how many are in a row
 LAYER_TOPS = (824, 624)  # first and second layer: the thoughts go up
@@ -92,10 +94,15 @@ class Overlay:
             cv2.rectangle(self.image, *corners, [float(c) for c in color], cv2.FILLED, cv2.LINE_AA, shift=4)
 
     def _own(self, now: Thought):
-        count = self.mind.inputs.own
-        row = min(TABLE_HEIGHT / count, 44)
+        values = dict(zip(micro.OWN_INPUTS, now.observation[: self.mind.inputs.own]))
+        height = TABLE_HEIGHT
+        if "cliff_e" in values:  # too many distances for a list, so draw them
+            height -= COMPASS
+            self._compass(values, 230, TABLE_TOP + height + COMPASS / 2 + 4)
+            values = {k: v for k, v in values.items() if not k.startswith(("wall_", "cliff_"))}
+        row = min(height / len(values), 44)
         size = min(row * 0.72, 25)
-        for i, (name, value) in enumerate(zip(micro.OWN_INPUTS, now.observation[:count])):
+        for i, (name, value) in enumerate(values.items()):
             y = TABLE_TOP + (i + 0.5) * row
             quiet = abs(value) < 0.005
             self._text(SHORT_NAMES.get(name, name.replace("_", " ")), 34, y, size, "off" if quiet else "soft")
@@ -103,6 +110,19 @@ class Overlay:
             self._box(288 - (length if value < 0 else 0), y - row * 0.28, length, row * 0.56, "bad" if value < 0 else "good")
             self._box(287, y - row / 2, 2, row, "faint")
             self._text(f"{value:.2f}", 419, y, size, "off" if quiet else "ink", "rm")
+
+    def _compass(self, values: dict[str, float], x: float, y: float):
+        """How far it is to walls, and to cliffs, which it can jump, in the 8 directions."""
+        radius = COMPASS / 2 - 6
+        for kind, color, width in (("cliff", "bad", 9), ("wall", "ink", 3)):
+            ends = []
+            for i, name in enumerate(micro.DIRECTIONS):
+                length = radius * min(values[f"{kind}_{name}"] / 1.5, 1)  # 15 away is the edge of the drawing
+                ends.append((x + length * math.cos(i * math.pi / 4), y - length * math.sin(i * math.pi / 4)))
+            for start, end in zip(ends, ends[1:] + ends[:1]):
+                self.ink.line(start, end, self.colors[color], 0.9, width)
+        self._text("walls", 34, y - 14, 18, "ink")
+        self._text("cliffs", 34, y + 14, 18, "bad")
 
     def _enemies(self, now: Thought):
         inputs = self.mind.inputs
@@ -141,8 +161,8 @@ class Overlay:
             self._text(name, left - 14, top + curve + (lane + 0.5) * row, 19, ink, "rm", True)
         for i, thought in enumerate(self.thoughts):
             # A throw does nothing while the grenade is not ready
-            if thought.action != micro.KEEP and (thought.action < micro.GRENADE or thought.thrown):
-                lane = 0 if thought.action < micro.ATTACK else 1 if thought.action < micro.GRENADE else 2
+            if thought.action != micro.KEEP and (thought.action not in THROWS or thought.thrown):
+                lane = 2 if thought.action in THROWS else 0 if thought.action < micro.ATTACK else 1
                 color = inks[lane] if i <= index else "faint"
                 self._box(xs[i], top + curve + lane * row + 3, width * micro.GAME_STEP / end + 0.5, row - 6, color)
         self._box(left + width * min(frame / end, 1) - 2, top, 4, curve + 3 * row, "ink")

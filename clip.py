@@ -35,6 +35,7 @@ from sc2.sc2process import SC2Process
 
 from arena import without_rounds
 from env import FIGHTS, HELD_OUT, LADDER_MAP, UPGRADES_MAP
+from micro import Terrain
 from overlay import MIDDLE, ROOM, SCHEMES, Overlay
 from thoughts import Mind, agreement, recall
 from version import version
@@ -210,16 +211,18 @@ def _history(observation) -> tuple[list, list]:
     ]
 
 
-async def find_fights(controller, replay: Path) -> tuple[list[Fight], dict]:
-    """Play the replay without graphics and record every finished fight. Also returns the game's unit data."""
+async def find_fights(controller, replay: Path) -> tuple[list[Fight], dict, Terrain]:
+    """Play the replay without graphics and record every finished fight. Also returns the game's unit data and map."""
     await start_replay(controller, replay)
-    unit_data = (await Client(controller._ws).get_game_data()).units  # not available once the replay is over
+    client = Client(controller._ws)  # its data is not available once the replay is over
+    unit_data = (await client.get_game_data()).units
+    terrain = Terrain((await client.get_game_info())._proto.start_raw)
     fights, fight, seen = [], None, set()
     while True:
         await step(controller)
         observation = await observe(controller)
         if observation is None:
-            return fights, unit_data
+            return fights, unit_data, terrain
         raw = observation.observation.raw_data
         units = {u.tag: u for u in raw.units if u.unit_type in UNITS and u.owner in (OURS, THEIRS)}
         if fight:
@@ -518,10 +521,10 @@ def choose_clips(fights: list[Fight], args) -> list[Clip]:
     return sorted(clips, key=lambda c: c.fight.start + c.first)  # in the order they happened
 
 
-def explain(fight: Fight, mind: Mind, unit_data: dict, colors: str):
+def explain(fight: Fight, mind: Mind, unit_data: dict, terrain: Terrain, colors: str):
     """Recompute what the model thought during a fight, to draw it."""
     [ours] = [tag for tag, owner in fight.owners.items() if owner == OURS]
-    thoughts = recall(mind, unit_data, fight.start, fight.history, ours, set(fight.owners) - {ours})
+    thoughts = recall(mind, unit_data, terrain, fight.start, fight.history, ours, set(fight.owners) - {ours})
     share = agreement(thoughts)
     print(f"Fight {fight.number}: {share:.0%} of {len(thoughts)} recomputed decisions match the replay's orders", flush=True)
     if share < 0.8:
@@ -539,11 +542,11 @@ async def main(args):
     print(f"Replay {replay}\n{' | '.join(facts)}", flush=True)
     # A game for each step: rendering in the one that searched the replay takes much more memory
     async with SC2Process() as controller:
-        fights, unit_data = await find_fights(controller, replay)
+        fights, unit_data, terrain = await find_fights(controller, replay)
     clips = choose_clips(fights, args)
     if mind:
         for fight in {c.fight.number: c.fight for c in clips}.values():
-            explain(fight, mind, unit_data, args.colors)
+            explain(fight, mind, unit_data, terrain, args.colors)
     async with SC2Process(render=True) as controller:
         out = args.out or replay.with_name(f"{replay.stem}_{'reel' if args.reel else 'clips'}")
         out.mkdir(parents=True, exist_ok=True)

@@ -1,6 +1,6 @@
 # Let the model see terrain
 
-Status: needs-triage
+Status: ready-for-agent
 
 ## Why
 
@@ -20,3 +20,39 @@ Replace the four wall distances with inputs that work on any map. Suggestion: th
 ## Done when
 
 A model trained with the new inputs on the benchmark fights wins as often as one with the wall distances, within the spread between seeds.
+
+## Comments
+
+### Design, 2026-12-25
+
+On branch `terrain`, started from `actions`. Written and tested without the game. Not checked in the game yet, and no model is trained with it.
+
+**Inputs.** 120 become 155, and 19 actions become 20.
+
+| Input | Per | What it says |
+|---|---|---|
+| `wall_*`, 8 directions | us | Distance to ground that a Reaper cannot cross. Four of them replace the old wall distances, with the same values on the arena |
+| `cliff_*`, 8 directions | us | Distance to ground that walking units cannot cross. A wall farther away than the cliff means we can jump there |
+| `above` | enemy | How much higher the ground below it is than below us |
+| `detour` | enemy | How much farther it has to walk to us than on open ground. 0 on the arena and for units that cross cliffs |
+| `raid`, `raid_time` | us | For raids, see ticket 05. 0 in a fight |
+| `worker` | enemy | The same |
+
+- Distances and paths come from the pathing grid and height map that the game sends at the start, so there are no extra requests during a fight.
+- Unwalkable ground counts as a cliff when it is at most 5 wide and the ground behind it is at least 1 higher or lower. **These two limits are assumptions, to be checked in the game.**
+- Input groups `walls`, `cliffs` and `raid`, and action group `workers`, can be left out to measure what they are worth.
+
+**Checked without the game**
+
+- On a made-up arena, the four old wall distances are the same at 2,000 random spots.
+- A made-up map with a cliff, a ramp and a wall gives the right distances and detours.
+- An older model gives the same decisions as in its replay, 99.5% of 1,658.
+- Cost per decision on a large made-up map: 0.15 ms for walls and cliffs, 2 ms for detours, and those only when something is in the way. A decision takes about 7 ms now.
+
+**To check in the game**
+
+- Whether the pathing grid of the arena has its walls at the same places as before.
+- Which cliffs a Reaper really jumps, how wide and how high, with path requests and by ordering it across.
+- Whether a move order of 3 is enough to jump, or stops at the edge.
+- Whether minerals, town halls and destructible rocks are in the grid, also after they are gone.
+- The cost per decision on the arena and on a full map.

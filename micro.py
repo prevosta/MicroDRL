@@ -9,24 +9,40 @@ from s2clientprotocol import data_pb2, query_pb2, raw_pb2, sc2api_pb2
 from sc2.data import Attribute
 from sc2.ids.ability_id import AbilityId
 from sc2.ids.unit_typeid import UnitTypeId
+from scipy.sparse import csr_array
+from scipy.sparse.csgraph import dijkstra
 
 GAME_STEP = 4  # game frames per decision
-N_ENEMIES = 7  # enemy slots, nearest first
-LEFT, BOTTOM, RIGHT, TOP = 12, 16, 60, 40  # walls of the arena, the same on both micro ladder maps
+N_ENEMIES = 7  # enemy slots: defenders first, then workers, each nearest first
+WORKER_SLOTS = 2  # that defenders leave to workers, if there are any
+WORKERS = {UnitTypeId.SCV.value, UnitTypeId.DRONE.value, UnitTypeId.PROBE.value}
 
-# KEEP sends no new order, MOVE covers 1-8, one per direction. ATTACK covers one per enemy slot, so ATTACK itself
-# is the nearest enemy. Grenades go to where the nearest enemy is, to where it will be when they explode, or to our
-# feet.
+# KEEP sends no new order, MOVE covers 1-8, one per direction. ATTACK covers one per enemy slot, so ATTACK itself is
+# the enemy in the first slot. Grenades go to where that one is, to where it will be when they explode, or to our feet.
+# ATTACK_WORKER is the nearest worker.
 KEEP, MOVE, ATTACK = 0, 1, 9
 GRENADE, GRENADE_AHEAD, GRENADE_HERE = (ATTACK + N_ENEMIES + i for i in range(3))
-N_ACTIONS = GRENADE_HERE + 1
+ATTACK_WORKER = GRENADE_HERE + 1
+N_ACTIONS = ATTACK_WORKER + 1
 # Training can leave out an action group to measure what it is worth
-ACTION_GROUPS = {"targets": range(ATTACK + 1, GRENADE), "throws": (GRENADE_AHEAD, GRENADE_HERE)}
+ACTION_GROUPS = {
+    "targets": range(ATTACK + 1, GRENADE),
+    "throws": (GRENADE_AHEAD, GRENADE_HERE),
+    "workers": (ATTACK_WORKER,),
+}
 MOVE_DISTANCE = 3.0
 GRENADE_RANGE = 5.0
 GRENADE_COOLDOWN, GRENADE_LIFE = 320, 24  # game frames, measured
 GRENADE_DELAY = 34  # game frames from the order to the explosion, measured
 FRAMES_PER_SECOND = 16  # the game's unit data counts in these seconds
+
+DIRECTIONS = ("e", "ne", "n", "nw", "w", "sw", "s", "se")  # as MOVE counts them
+SIGHT = 50.0  # how far the inputs look for walls and cliffs
+JUMP_WIDTH = 5.0  # widest cliff face that a Reaper jumps
+JUMP_HEIGHT = 1.0  # smallest difference in height that makes unwalkable ground a cliff, not a wall
+WALK_LIMIT = 40.0  # longest way on foot that the inputs tell apart from no way at all
+# These cross cliffs, so they never have to walk around
+JUMPERS = {UnitTypeId.REAPER.value, UnitTypeId.COLOSSUS.value}
 
 # What the policy sees: every input by name, with its input group. Training can hide an input group to measure what it
 # is worth; inputs without one are always there.
@@ -34,10 +50,10 @@ OWN_INPUTS = {
     "health": "health",
     "cooldown": None,
     "grenade_ready": None,
-    "wall_left": "walls",
-    "wall_right": "walls",
-    "wall_bottom": "walls",
-    "wall_top": "walls",
+    "wall_w": "walls",  # distance to ground that a Reaper cannot cross
+    "wall_e": "walls",
+    "wall_s": "walls",
+    "wall_n": "walls",
     "grenade_wait": "own",  # share of the grenade cooldown still to go
     "attacking": "own",  # the current order, which KEEP continues
     "order_x": "own",
@@ -46,6 +62,11 @@ OWN_INPUTS = {
     "live_grenade_x": "grenade",
     "live_grenade_y": "grenade",
     "live_grenade_time": "grenade",  # share of its life left before it explodes
+    # New inputs go last, so that thoughts.py can still read older models
+    **{f"wall_{d}": "walls" for d in ("ne", "nw", "sw", "se")},
+    **{f"cliff_{d}": "cliffs" for d in DIRECTIONS},  # distance to ground that walking units cannot cross
+    "raid": "raid",
+    "raid_time": "raid",  # share of the raid still to go
 }
 ENEMY_INPUTS = {
     "present": None,
@@ -63,6 +84,9 @@ ENEMY_INPUTS = {
     "velocity_y": "velocity",
     "reload": "reload",  # estimated time until it can hit us again
     "targeted": "own",  # our current order is to attack it
+    "above": "cliffs",  # how much higher the ground below it is than below us
+    "detour": "cliffs",  # how much farther it has to walk to us than on open ground
+    "worker": "raid",
 }
 INPUT_GROUPS = sorted({g for g in [*OWN_INPUTS.values(), *ENEMY_INPUTS.values()] if g})
 OWN_SIZE, ENEMY_SIZE = len(OWN_INPUTS), len(ENEMY_INPUTS)
@@ -97,6 +121,13 @@ def nearest_enemies(unit, units, structures: set[int]) -> list:
     return sorted(enemies, key=lambda e: distance(unit, e))
 
 
+def in_slots(enemies: list) -> list:
+    """The enemies that get an enemy slot. `enemies` are sorted nearest first."""
+    workers = [e for e in enemies if e.unit_type in WORKERS]
+    defenders = [e for e in enemies if e.unit_type not in WORKERS]
+    return [*defenders[: N_ENEMIES - min(len(workers), WORKER_SLOTS)], *workers][:N_ENEMIES]
+
+
 def own_grenades(units) -> list:
     return [u for u in units if u.alliance == SELF and u.unit_type == UnitTypeId.KD8CHARGE.value]
 
@@ -116,12 +147,130 @@ def available_actions(hidden_groups=()) -> list[int]:
     return [action for action in range(N_ACTIONS) if action not in hidden]
 
 
+class Terrain:
+    """Where units can walk and jump on a map. Points are (x, y) in map coordinates."""
+
+    def __init__(self, start_raw):
+        """start_raw: of the game info that the game sends about its map."""
+        size, area = start_raw.map_size, start_raw.playable_area
+        bits = np.unpackbits(np.frombuffer(start_raw.pathing_grid.data, np.uint8))
+        walkable = bits.reshape(size.y, size.x).astype(bool)
+        inside = np.zeros_like(walkable)
+        inside[area.p0.y : area.p1.y, area.p0.x : area.p1.x] = True
+        levels = np.frombuffer(start_raw.terrain_height.data, np.uint8).reshape(size.y, size.x)
+        self.walkable = walkable & inside  # [y, x]
+        self.height = levels.astype(np.float32) / 8 - 16
+        # Samples along the 8 directions, close enough to miss no more than the corner of a cell
+        self.steps = np.arange(0, SIGHT, 0.25)
+        angles = np.arange(8) * math.pi / 4
+        self.rays = np.stack([np.cos(angles), np.sin(angles)], axis=1).round(9)
+        self.graph = None
+
+    def level(self, x: float, y: float) -> float:
+        """The height of the ground at a point."""
+        column, row = self._cells(x, y)
+        return float(self.height[row, column])
+
+    def look(self, x: float, y: float) -> tuple[np.ndarray, np.ndarray]:
+        """Distances in the 8 directions to ground that a Reaper cannot cross, and that walking units cannot."""
+        columns, rows = self._cells(x + self.rays[:, :1] * self.steps, y + self.rays[:, 1:] * self.steps)
+        free = self.walkable[rows, columns]
+        walls, cliffs = np.full(8, SIGHT), np.full(8, SIGHT)
+        for i in np.flatnonzero(~free.all(axis=1)):
+            # Indexes at which walkable ground starts or ends
+            changes = np.flatnonzero(np.diff(free[i], prepend=True))
+            starts, ends = changes[::2], changes[1::2]
+
+            def edge(sample: int) -> float:
+                return self._edge(x, y, i, columns[i, sample], rows[i, sample])
+
+            cliffs[i] = edge(starts[0])
+            for start, end in zip(starts, [*ends, None][: len(starts)]):
+                if end is None or not self._jumpable(rows[i], columns[i], start, end):
+                    walls[i] = edge(start)
+                    break
+        return walls, cliffs
+
+    def _jumpable(self, rows, columns, start: int, end: int) -> bool:
+        """Whether a Reaper gets over the unwalkable samples from `start` to before `end`."""
+        if start == 0:
+            return True  # it is in the middle of a jump
+        before, after = (self.height[rows[i], columns[i]] for i in (start - 1, end))
+        return (end - start) * 0.25 <= JUMP_WIDTH and abs(after - before) >= JUMP_HEIGHT
+
+    def _edge(self, x: float, y: float, direction: int, column: int, row: int) -> float:
+        """Exact distance to where a ray enters a cell."""
+        distances = [0.0]
+        for position, cell, step in ((x, column, self.rays[direction, 0]), (y, row, self.rays[direction, 1])):
+            if step:
+                distances.append((cell + (step < 0) - position) / step)
+        return max(distances)
+
+    def _cells(self, x, y) -> tuple:
+        """The columns and rows of the cells at these points, or the nearest ones on the map."""
+        rows, columns = self.walkable.shape
+        return np.clip(np.floor(x), 0, columns - 1).astype(int), np.clip(np.floor(y), 0, rows - 1).astype(int)
+
+    def detours(self, x: float, y: float, points: list[tuple[float, float]]) -> list[float]:
+        """How much farther units at these points have to walk to (x, y) than on open ground, up to WALK_LIMIT."""
+        blocked = [i for i, point in enumerate(points) if not self._clear(x, y, *point)]
+        detours = [0.0] * len(points)
+        if blocked:
+            start = self._nearest_walkable(x, y)
+            if self.graph is None:
+                self.graph = self._paths()
+            index = start[1] * self.walkable.shape[1] + start[0]
+            lengths = dijkstra(self.graph, directed=False, indices=index, limit=WALK_LIMIT)
+            for i in blocked:
+                end = self._nearest_walkable(*points[i])
+                far, near = sorted((abs(end[0] - start[0]), abs(end[1] - start[1])), reverse=True)
+                open_ground = far + (math.sqrt(2) - 1) * near  # in steps to neighboring cells, as `lengths`
+                length = lengths[end[1] * self.walkable.shape[1] + end[0]]
+                detours[i] = min(max(float(length) - open_ground, 0.0), WALK_LIMIT)
+        return detours
+
+    def _clear(self, x: float, y: float, to_x: float, to_y: float) -> bool:
+        """Whether the straight line between two points is walkable."""
+        count = int(max(abs(to_x - x), abs(to_y - y)) * 4) + 2
+        columns, rows = self._cells(np.linspace(x, to_x, count), np.linspace(y, to_y, count))
+        return bool(self.walkable[rows, columns].all())
+
+    def _nearest_walkable(self, x: float, y: float) -> tuple[int, int]:
+        """The column and row of a walkable cell close to a point, which may be on a cliff face."""
+        column, row = (int(v) for v in self._cells(x, y))
+        if self.walkable[row, column]:
+            return column, row
+        top, left = max(row - 4, 0), max(column - 4, 0)
+        rows, columns = np.nonzero(self.walkable[top : row + 5, left : column + 5])
+        if not len(rows):
+            return column, row
+        best = np.argmin((rows + top + 0.5 - y) ** 2 + (columns + left + 0.5 - x) ** 2)
+        return int(columns[best] + left), int(rows[best] + top)
+
+    def _paths(self) -> csr_array:
+        """The walkable cells, each linked to its walkable neighbors by how far they are."""
+        free, (rows, columns) = self.walkable, self.walkable.shape
+        ids = np.arange(rows * columns).reshape(rows, columns)
+        right, up = free[:, :-1] & free[:, 1:], free[:-1] & free[1:]
+        # Diagonal steps need all four cells, as units do not fit through corners
+        square = right[:-1] & right[1:]
+        links = [
+            (ids[:, :-1][right], ids[:, 1:][right], 1.0),
+            (ids[:-1][up], ids[1:][up], 1.0),
+            (ids[:-1, :-1][square], ids[1:, 1:][square], math.sqrt(2)),
+            (ids[:-1, 1:][square], ids[1:, :-1][square], math.sqrt(2)),
+        ]
+        a, b = (np.concatenate([link[i] for link in links]) for i in (0, 1))
+        lengths = np.concatenate([np.full(len(link[0]), link[2]) for link in links])
+        return csr_array((lengths, (a, b)), shape=(rows * columns,) * 2)
+
+
 class Observer:
     """Builds the observations of one of our units, and remembers what they need from earlier frames."""
 
-    def __init__(self, unit_data: dict):
+    def __init__(self, unit_data: dict, terrain: Terrain):
         """unit_data: the `units` of python-sc2's GameData."""
-        self.unit_data = unit_data
+        self.unit_data, self.terrain = unit_data, terrain
         self.frame = None  # of the previous observation
         self.life = 0.0
         self.positions = {}  # of the enemies in the previous observation
@@ -130,17 +279,32 @@ class Observer:
         self.grenades = {}  # frame at which each live grenade was first seen
         self.thrown = None  # frame at which our grenade went on cooldown
 
-    def observe(self, unit, enemies: list, grenades: list, grenade_ready: bool, frame: int) -> np.ndarray:
-        """`enemies` are sorted nearest first, `frame` is the game loop."""
+    def observe(
+        self, unit, enemies: list, grenades: list, grenade_ready: bool, frame: int, raid_time: float | None = None
+    ) -> np.ndarray:
+        """`enemies` are all of them, workers too, sorted nearest first. `frame` is the game loop.
+        raid_time: the share of a raid still to go, None in a fight."""
         stats = {e.tag: self._stats(unit, e) for e in enemies}
         self._find_attackers(unit, enemies, stats, frame)
         self.velocities = {e.tag: self._velocity(e, frame) for e in enemies}
         self.thrown = None if grenade_ready else frame if self.thrown is None else self.thrown
         self.grenades = {g.tag: self.grenades.get(g.tag, frame) for g in grenades}
 
-        values = [*self._own(unit, grenade_ready, frame), *self._live_grenade(unit, grenades, frame)]
-        for e in enemies[:N_ENEMIES]:
-            values += self._enemy(unit, e, stats[e.tag], frame)
+        walls, cliffs = (dict(zip(DIRECTIONS, d / 10)) for d in self.terrain.look(unit.pos.x, unit.pos.y))
+        values = [
+            *self._own(unit, grenade_ready, frame, walls),
+            *self._live_grenade(unit, grenades, frame),
+            *(walls[d] for d in ("ne", "nw", "sw", "se")),
+            *cliffs.values(),
+            raid_time is not None,
+            raid_time or 0,
+        ]
+        slots = in_slots(enemies)
+        walkers = [e for e in slots if e.unit_type not in JUMPERS]
+        detours = self.terrain.detours(unit.pos.x, unit.pos.y, [(e.pos.x, e.pos.y) for e in walkers])
+        detours = {e.tag: detour for e, detour in zip(walkers, detours)}
+        for e in slots:
+            values += self._enemy(unit, e, stats[e.tag], frame, detours.get(e.tag, 0))
         obs = np.zeros(OBS_SIZE, dtype=np.float32)
         obs[: len(values)] = values
 
@@ -148,7 +312,7 @@ class Observer:
         self.positions = {e.tag: (e.pos.x, e.pos.y) for e in enemies}
         return np.clip(obs, -5, 5)
 
-    def _own(self, unit, grenade_ready: bool, frame: int) -> tuple:
+    def _own(self, unit, grenade_ready: bool, frame: int, walls: dict[str, float]) -> tuple:
         attacking, order_x, order_y = 0, 0.0, 0.0
         if unit.orders:
             order = unit.orders[0]
@@ -161,10 +325,10 @@ class Observer:
             unit.health / unit.health_max,
             unit.weapon_cooldown / 20,
             grenade_ready,
-            (unit.pos.x - LEFT) / 10,
-            (RIGHT - unit.pos.x) / 10,
-            (unit.pos.y - BOTTOM) / 10,
-            (TOP - unit.pos.y) / 10,
+            walls["w"],
+            walls["e"],
+            walls["s"],
+            walls["n"],
             0 if grenade_ready else max(1 - (frame - self.thrown) / GRENADE_COOLDOWN, 0),
             attacking,
             order_x,
@@ -185,7 +349,7 @@ class Observer:
         seconds = (frame - self.frame) / FRAMES_PER_SECOND
         return (e.pos.x - x) / seconds, (e.pos.y - y) / seconds
 
-    def _enemy(self, unit, e, stats: tuple, frame: int) -> tuple:
+    def _enemy(self, unit, e, stats: tuple, frame: int, detour: float) -> tuple:
         reach, speed, damage, period, armor = stats
         velocity_x, velocity_y = self.velocities[e.tag]
         reload = max(self.last_hits[e.tag] + period - frame, 0) if e.tag in self.last_hits else 0
@@ -205,6 +369,9 @@ class Observer:
             velocity_y / 5,
             reload / 20,
             bool(unit.orders) and unit.orders[0].target_unit_tag == e.tag,
+            (self.terrain.level(e.pos.x, e.pos.y) - self.terrain.level(unit.pos.x, unit.pos.y)) / 5,
+            detour / 10,
+            e.unit_type in WORKERS,
         )
 
     def _stats(self, unit, e) -> tuple:
@@ -253,11 +420,20 @@ def command(action: int, unit, enemies: list, grenade_ready: bool, velocities: d
         cmd.ability_id = AbilityId.MOVE_MOVE.value
         cmd.target_world_space_pos.x = unit.pos.x + MOVE_DISTANCE * math.cos(angle)
         cmd.target_world_space_pos.y = unit.pos.y + MOVE_DISTANCE * math.sin(angle)
-    elif ATTACK <= action < ATTACK + min(len(enemies), N_ENEMIES):
+    elif ATTACK <= action < GRENADE:
+        slots = in_slots(enemies)
+        if action - ATTACK >= len(slots):
+            return None
         cmd.ability_id = AbilityId.ATTACK_ATTACK.value
-        cmd.target_unit_tag = enemies[action - ATTACK].tag
-    elif action >= GRENADE and enemies and grenade_ready:
-        spot = _grenade_spot(action, unit, enemies[0], velocities)
+        cmd.target_unit_tag = slots[action - ATTACK].tag
+    elif action == ATTACK_WORKER:
+        worker = next((e for e in enemies if e.unit_type in WORKERS), None)
+        if worker is None:
+            return None
+        cmd.ability_id = AbilityId.ATTACK_ATTACK.value
+        cmd.target_unit_tag = worker.tag
+    elif GRENADE <= action <= GRENADE_HERE and enemies and grenade_ready:
+        spot = _grenade_spot(action, unit, in_slots(enemies)[0], velocities)
         if spot is None:
             return None
         cmd.ability_id = AbilityId.KD8CHARGE_KD8CHARGE.value
