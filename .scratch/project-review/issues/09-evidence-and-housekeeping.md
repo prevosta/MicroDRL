@@ -1,6 +1,6 @@
 # One results table, three trainings per claim, and stale docs
 
-Status: ready-for-agent
+Status: resolved
 
 ## What
 

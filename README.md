@@ -51,11 +51,12 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 - Add new inputs in `micro.py` after the existing ones of the same kind, and add the old sizes to `INPUT_SETS`: then the
   ladder bot and the videos can still use older models. `eval` and further training cannot. Any other change to the
   inputs or actions makes older models unusable.
-- The latest model is `runs/reaper/model.zip`.
-- Every `--replay-every` decisions, 20 test fights are saved as one replay in `runs/reaper/replays/`. The newest `--keep-replays` are kept.
+- A run goes to `runs/reaper` unless you name a folder with `--out`. Its model is `model.zip` in that folder, and a new
+  run in the same folder replaces it. The folders below are inside the run's folder.
+- Every `--replay-every` decisions, 20 test fights are saved as one replay in `replays/`. The newest `--keep-replays` are kept.
 - To watch replays, copy `Tier1MicroAIArena_v3_training.SC2Map` from the replays folder into the `Maps` folder of your
   StarCraft II. Replays are from version 4.10, so the game has to download that version's data first.
-- `runs/reaper/best/` keeps the `--keep-best` best results of all time, each as a replay plus its model, ranked in
+- `best/` keeps the `--keep-best` best results of all time, each as a replay plus its model, ranked in
   `scores.json` by test wins, then reward. `best/model.zip` is always the current number one.
 - `.\video` makes MP4 videos of the best replay of all runs, in a `NAME_clips` folder next to it. The view follows all
   units up close and shows their health. The footer names the model, its training and the version.

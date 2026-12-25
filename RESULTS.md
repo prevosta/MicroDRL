@@ -23,7 +23,7 @@ not a conclusion.
 | [Input groups](#input-groups) | 3 | Walls help. Memory very likely. Grenades: no benefit seen | Keep all |
 | [New actions](#new-actions) | 3 | No difference shown | The user kept the throws and dropped target choice |
 | [Throws and time limit, with the curriculum](#throws-and-time-limit-with-the-curriculum) | 1 | Not conclusive | [Fights last 960 frames](docs/adr/0001-fights-last-as-long-as-on-the-ladder.md), the enemy Reaper is trained on |
-| Terrain inputs | 3 planned | Running since 2026-12-25 | Open |
+| [Terrain inputs](#terrain-inputs) | 1, only with them | Not compared: the user cancelled the other trainings on 2026-12-25 | None |
 
 ## Wall distances, first look
 
@@ -99,6 +99,14 @@ Files: `runs/curriculum/long-limit`, `runs/curriculum/long-limit/run1` and `runs
 `eval-levels.json` and `eval-usual.json`. The first two models were trained in `runs/curriculum` and
 `runs/curriculum-actions`.
 
+## Terrain inputs
+
+Planned as 3 trainings with the cliff inputs and 3 without. Only one with them was trained, on fights and raids together
+for 2,000,000 decisions, and its tests were stopped before they gave a result. So nothing is known about what these
+inputs are worth.
+
+Files: `runs/terrain-comparison/all-inputs-0`.
+
 ## Measurements without training
 
 Decisions also rest on these. They compare scripts or check the game, so the rule of 3 trainings does not apply.
@@ -106,9 +114,9 @@ Decisions also rest on these. They compare scripts or check the game, so the rul
 | Measured | Used to decide | Where |
 |---|---|---|
 | Which enemies a kiting script beats | The benchmark fights and the curriculum's levels | [facts.md](.scratch/model-inputs/facts.md) |
-| How often each throw hits a chasing enemy | The new throws | Ticket model-inputs 11, branch `raids` |
-| Which cliffs a Reaper jumps | Asking the game instead of measuring cliffs | Ticket varied-fights 01, branch `raids` |
-| Which enemies the older models sometimes beat | The new held-out fight, 1 Marine with 2 Banelings | Ticket varied-fights 06, branch `raids` |
-| What the careful script reaches in raids | The score a raid model has to beat | Ticket varied-fights 06, branch `raids` |
+| How often each throw hits a chasing enemy | The new throws | [Ticket model-inputs 11](.scratch/model-inputs/issues/11-grenade-throws.md) |
+| Which cliffs a Reaper jumps | Asking the game instead of measuring cliffs | [Ticket varied-fights 01](.scratch/varied-fights/issues/01-terrain-inputs.md) |
+| Which enemies the older models sometimes beat | The new held-out fight, 1 Marine with 2 Banelings | [Ticket varied-fights 06](.scratch/varied-fights/issues/06-training-settings.md) |
+| What the careful script reaches in raids | The score a raid model has to beat | [Ticket varied-fights 06](.scratch/varied-fights/issues/06-training-settings.md) |
 
 For the last four, no result files were found in `runs/`: their numbers are only in the tickets.
