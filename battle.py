@@ -212,8 +212,8 @@ class Game:
         """ai: the difficulty of a computer player that commands the enemies. None if we command them."""
         self.run(self._start(map_file, enemy_race, ai, seed))
 
-    def places(self, each: int) -> list[Place]:
-        return self.ground.places(each)
+    def places(self, each: int, seed: int = 0) -> list[Place]:
+        return self.ground.places(each, seed)
 
     def close(self):
         if self.process:
@@ -242,18 +242,21 @@ class Game:
         if not ai:
             await self.client.debug_control_enemy()
         data = await self.client._execute(data=sc2api_pb2.RequestData(unit_type_id=True))
-        self.types = UnitTypes(data.data.units)
+        self.unit_data = data.data.units
+        self.types = UnitTypes(self.unit_data)
         await self.client.step(2)
         await self._observe()  # the pathing grid is only complete after an observation
-        self.ground = Ground.of_game((await self.client.get_game_info())._proto.start_raw)
+        self.start_raw = (await self.client.get_game_info())._proto.start_raw
+        self.ground = Ground.of_game(self.start_raw)
 
     async def _observe(self):
         response = await self.client.observation()
         if self.client._game_result:
             raise RuntimeError(f"The game ended unexpectedly: {self.client._game_result}")
-        raw = response.observation.observation.raw_data
+        self.observation = response.observation.observation
+        raw = self.observation.raw_data
         self.units, self.dead = raw.units, set(raw.event.dead_units)
-        self.frame = response.observation.observation.game_loop
+        self.frame = self.observation.game_loop
 
     def stage(self, ours: Army, theirs: Army, place: Place, side: int, seed: int):
         """Clear the map and set up a fight. side: 1 or 2, the end of the place where our army starts."""
@@ -316,9 +319,17 @@ class Game:
         for script in (policy, enemy):
             if script:
                 script.reset()
-        while self._can_fight(self.ours) and self._can_fight(self.theirs) and self.frames < TIME_LIMIT:
+        while not self.over:
             ours, theirs = list(self.ours.values()), list(self.theirs.values())
             self.step(policy(ours, theirs) + (enemy(theirs, ours) if enemy else []))
+        return self.result()
+
+    @property
+    def over(self) -> bool:
+        return not (self._can_fight(self.ours) and self._can_fight(self.theirs) and self.frames < TIME_LIMIT)
+
+    def result(self) -> dict:
+        """How a fight that is over went."""
         ours, theirs = self._can_fight(self.ours), self._can_fight(self.theirs)
         ours_left, theirs_left = self.armies()
         return {

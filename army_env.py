@@ -1,0 +1,160 @@
+"""Fights to learn from: our units are commanded by a policy, the enemy attack-moves.
+
+ArmyEnv is one game. Each unit of ours has a seat, and gets its own observation and reward: seats.py makes a row of its
+own for each. An observation is what view.py tells about a unit, followed by a 1 for every action it can do now.
+"""
+from pathlib import Path
+
+import gymnasium as gym
+import numpy as np
+
+import battle
+from missions import attack_the_enemy
+from view import ACTION_KINDS, N_ACTIONS, N_INPUTS, View
+
+FIGHTS_PER_GAME = 100  # then the next map
+PLACES = 8  # of each kind, on each map. Chosen anew for every game
+
+OWN_PART = 0.5  # share of the reward for damage that is for what a unit did itself. The rest is for the whole army
+TAKEN = 0.5  # what losing our life costs, next to 1 for the same share of the enemy's. Below 1, so that fighting pays
+WON = 1.0
+MISSION = 0.3  # for killing every enemy, less for a part of their value
+CLOSER = 0.1  # for walking all the way to the place of the mission
+
+
+def life(unit) -> float:
+    return unit.health + unit.shield if unit else 0.0
+
+
+def damage_dealt(before: dict, now: dict, lost: dict[int, float]) -> dict[int, float]:
+    """The damage that each of our units dealt with its weapon, by tag.
+
+    before, now: our living units by tag, one decision apart. lost: the life each enemy lost in between, by tag. Units
+    that shot at the same enemy share its loss. Damage by abilities and splash belongs to nobody."""
+    shooters = {}
+    for tag, unit in before.items():
+        # The weapon was used if its cooldown went up. A unit that died may have shot, but its cooldown is unknown
+        if tag in now and now[tag].weapon_cooldown > unit.weapon_cooldown:
+            target = now[tag].engaged_target_tag or unit.engaged_target_tag
+            if lost.get(target, 0) > 0:
+                shooters.setdefault(target, []).append(tag)
+    return {tag: lost[target] / len(tags) for target, tags in shooters.items() for tag in tags}
+
+
+class Reward:
+    """What each decision was worth for each seat, during one fight."""
+
+    def __init__(self, seats: list[int], ours: dict, theirs: dict, ways: np.ndarray):
+        """seats: the tags of our units. ways: how far each of them is from the place of its mission."""
+        self.seats, self.ours, self.theirs = seats, ours, theirs
+        self.our_life, self.their_life = (sum(map(life, side.values())) for side in (ours, theirs))
+        self.full = {tag: life(unit) for tag, unit in ours.items()}
+        self.first = dict(zip(seats, np.maximum(ways, 1.0)))
+        self.nearest = dict(zip(seats, ways))
+
+    def step(self, ours: dict, theirs: dict) -> np.ndarray:
+        """For damage. ours, theirs: the units that live now."""
+        lost = {tag: life(unit) - life(theirs.get(tag)) for tag, unit in self.theirs.items()}
+        taken = {tag: life(unit) - life(ours.get(tag)) for tag, unit in self.ours.items()}
+        dealt = damage_dealt(self.ours, ours, lost)
+        army = sum(lost.values()) / self.their_life - TAKEN * sum(taken.values()) / self.our_life
+        # Scaled so that the units' own parts are on average what the army gets
+        own = np.array([
+            len(self.seats) * dealt.get(tag, 0) / self.their_life - TAKEN * taken.get(tag, 0) / self.full[tag]
+            for tag in self.seats
+        ])
+        self.ours, self.theirs = ours, theirs
+        return (1 - OWN_PART) * army + OWN_PART * own
+
+    def closer(self, ways: np.ndarray) -> np.ndarray:
+        """For being closer to the place of the mission than ever before. ways: of the living units, by seat."""
+        reward = np.zeros(len(self.seats))
+        living = [i for i, tag in enumerate(self.seats) if tag in self.ours]
+        for i, way in zip(living, ways):
+            tag = self.seats[i]
+            reward[i] = CLOSER * max(self.nearest[tag] - way, 0) / self.first[tag]
+            self.nearest[tag] = min(self.nearest[tag], way)
+        return reward
+
+    @staticmethod
+    def end(won: bool, killed: float) -> float:
+        """For how the fight ended, the same for every seat. killed: the share of the enemy's value that died."""
+        return (WON if won else -WON) + MISSION * killed
+
+
+class ArmyEnv(gym.Env):
+    """Observations are [seat, input], actions and rewards [seat]. Seats without a living unit see only zeros."""
+
+    # Of one seat, as seats.py makes rows of them
+    observation_space = gym.spaces.Box(-np.inf, np.inf, (N_INPUTS + N_ACTIONS,), np.float32)
+    action_space = gym.spaces.Discrete(N_ACTIONS)
+
+    def __init__(self, fights: dict, maps: list[Path], seats: int, game=None):
+        """fights: from army_test.py, by name. One is picked at random for each battle, and so are maps and places."""
+        self.fights, self.maps, self.seats = fights, maps, seats
+        self.game = game or battle.Game()
+        self.played = 0
+
+    def reset(self, *, seed=None, options=None):
+        super().reset(seed=seed)
+        rng = self.np_random
+        if self.played % FIGHTS_PER_GAME == 0:
+            self.map = self.maps[rng.integers(len(self.maps))]
+            self.game.start(self.map, seed=int(rng.integers(2**31)))
+            self.places = self.game.places(PLACES, seed=int(rng.integers(2**31)))
+            self.view = View(self.game.unit_data, self.game.start_raw)
+            self.enemy = battle.AttackMove(self.game.types)
+        self.played += 1
+        self.kind = str(rng.choice(list(self.fights)))
+        self.fight, self.place = self.fights[self.kind], self.places[rng.integers(len(self.places))]
+        side, start = int(rng.integers(1, 3)), int(rng.integers(2**31))
+        self.game.stage(self.fight.ours, self.fight.theirs, self.place, side, start)
+        self.view.reset()
+        self.enemy.reset()
+        self.tags = sorted(self.game.ours)
+        self.picked = np.zeros(N_ACTIONS, dtype=int)
+        observation = self._observe()
+        self.reward = Reward(self.tags, self.game.ours, self.game.theirs, self.view.way())
+        return observation, {}
+
+    def _observe(self) -> np.ndarray:
+        living = [self.game.ours[tag] for tag in self.tags if tag in self.game.ours]
+        mission = attack_the_enemy(list(self.game.theirs.values()))
+        time_left = 1 - self.game.frames / battle.TIME_LIMIT
+        inputs, allowed = self.game.run(
+            self.view.observe(self.game.client, self.game.observation, living, [mission] * len(living), time_left)
+        )
+        self.living = [i for i, tag in enumerate(self.tags) if tag in self.game.ours]
+        observation = np.zeros((self.seats, N_INPUTS + N_ACTIONS), dtype=np.float32)
+        observation[self.living] = np.concatenate([inputs, allowed], axis=1)
+        return observation
+
+    def step(self, actions):
+        actions = np.asarray(actions)[self.living]
+        np.add.at(self.picked, actions, 1)
+        enemies = self.enemy(list(self.game.theirs.values()), list(self.game.ours.values()))
+        self.game.step(self.view.orders(actions) + enemies)
+        rewards = np.zeros(self.seats, dtype=np.float32)
+        used = slice(len(self.tags))
+        rewards[used] = self.reward.step(self.game.ours, self.game.theirs)
+        if not self.game.over:
+            observation = self._observe()
+            rewards[used] += self.reward.closer(self.view.way())
+            return observation, rewards, False, False, {}
+        info = self._info()
+        rewards[used] += self.reward.end(info["is_success"], 1 - info["theirs_left"])
+        return np.zeros((self.seats, N_INPUTS + N_ACTIONS), dtype=np.float32), rewards, True, False, info
+
+    def _info(self) -> dict:
+        """How the fight went. The shares of actions are of all decisions of all units in it."""
+        result, value = self.game.result(), self.game.types.army_value
+        return {
+            "is_success": result["won"], "fight": self.kind, "map": self.map.stem, "place": self.place.kind,
+            "ours_left": value(result["ours_left"]) / value(self.fight.ours),
+            "theirs_left": value(result["theirs_left"]) / value(self.fight.theirs),
+            "time_up": result["end"] == "time", "decisions": result["frames"] // battle.GAME_STEP,
+            "picked": {kind: int(self.picked[list(numbers)].sum()) for kind, numbers in ACTION_KINDS.items()},
+        }
+
+    def close(self):
+        self.game.close()

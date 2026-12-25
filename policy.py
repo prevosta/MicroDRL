@@ -1,0 +1,55 @@
+"""The network that commands each unit, and its use in a game."""
+import numpy as np
+import torch
+from stable_baselines3 import PPO
+from stable_baselines3.common.policies import ActorCriticPolicy
+from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
+
+import battle
+from missions import attack_the_enemy
+from view import N_ACTIONS, View
+
+BLOCKED = -1e8  # the score of an action that is impossible now
+
+
+class InputsOnly(BaseFeaturesExtractor):
+    """Takes the flags of the possible actions off the end of each observation, and remembers them."""
+
+    def __init__(self, observation_space, actions: int = N_ACTIONS):
+        super().__init__(observation_space, observation_space.shape[0] - actions)
+        self.possible = None
+
+    def forward(self, observations: torch.Tensor) -> torch.Tensor:
+        self.possible = observations[:, self.features_dim :] > 0.5
+        return observations[:, : self.features_dim]
+
+
+class PossibleActions(ActorCriticPolicy):
+    """Never picks an action that is impossible now."""
+
+    def __init__(self, *args, **options):
+        super().__init__(*args, features_extractor_class=InputsOnly, **options)
+
+    def _get_action_dist_from_latent(self, latent: torch.Tensor):
+        scores = self.action_net(latent).masked_fill(~self.features_extractor.possible, BLOCKED)
+        return self.action_dist.proba_distribution(action_logits=scores)
+
+
+class ModelPolicy:
+    """A trained model as a script, for battle.Game.fight."""
+
+    def __init__(self, game: battle.Game, path):
+        self.game, self.model = game, PPO.load(path, device="cpu")
+        self.view = View(game.unit_data, game.start_raw)
+
+    def reset(self):
+        self.view.reset()
+
+    def __call__(self, ours: list, theirs: list) -> list:
+        time_left = 1 - self.game.frames / battle.TIME_LIMIT
+        missions = [attack_the_enemy(theirs)] * len(ours)
+        inputs, allowed = self.game.run(
+            self.view.observe(self.game.client, self.game.observation, ours, missions, time_left)
+        )
+        rows = np.concatenate([inputs, allowed], axis=1).astype(np.float32)
+        return self.view.orders(self.model.predict(rows, deterministic=True)[0])
