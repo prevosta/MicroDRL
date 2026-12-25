@@ -12,7 +12,7 @@ import battle
 from missions import attack_the_enemy
 from view import ACTION_KINDS, N_ACTIONS, N_INPUTS, View
 
-FIGHTS_PER_GAME = 100  # then the next map
+FIGHTS_PER_GAME = 50  # then the next map. A change takes about 4 seconds, in which the other games wait
 PLACES = 8  # of each kind, on each map. Chosen anew for every game
 
 OWN_PART = 0.5  # share of the reward for damage that is for what a unit did itself. The rest is for the whole army
@@ -89,17 +89,19 @@ class ArmyEnv(gym.Env):
     observation_space = gym.spaces.Box(-np.inf, np.inf, (N_INPUTS + N_ACTIONS,), np.float32)
     action_space = gym.spaces.Discrete(N_ACTIONS)
 
-    def __init__(self, fights: dict, maps: list[Path], seats: int, game=None):
-        """fights: from army_test.py, by name. One is picked at random for each battle, and so are maps and places."""
+    def __init__(self, fights: dict, maps: list[Path], seats: int, game=None, number: int = 0):
+        """fights: from army_test.py, by name. One is picked at random for each battle, and so are
+        places. The maps come in turn. number: of this game among those side by side, which start on different maps."""
         self.fights, self.maps, self.seats = fights, maps, seats
         self.game = game or battle.Game()
-        self.played = 0
+        self.played, self.turn = 0, number
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
         rng = self.np_random
         if self.played % FIGHTS_PER_GAME == 0:
-            self.map = self.maps[rng.integers(len(self.maps))]
+            self.map = self.maps[self.turn % len(self.maps)]
+            self.turn += 1
             self.game.start(self.map, seed=int(rng.integers(2**31)))
             self.places = self.game.ground.places(PLACES, seed=int(rng.integers(2**31)))
             self.view = View(self.game.unit_data, self.game.start_raw)

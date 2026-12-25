@@ -2,12 +2,13 @@
 
     python train.py first --fights "10 Marine vs 20 Zergling"
     python train.py first --resume --decisions 6000000              train the same run for longer
-    python train.py second --from runs/army/first/best.zip --fights "10 Marine vs 4 Zealot + 1 Stalker"
+    python train.py second --from runs/army/first/model.zip --fights "10 Marine vs 4 Zealot + 1 Stalker"
 
 A run is a folder in runs/army: run.json and end.json say how it began and ended, fights.jsonl has a line per fight,
-log.txt what is printed. model.zip is the newest model, best.zip the one that won the most of its latest fights.
-Snapshots play the goal 1 test on the trained fights during the training. `docker stop microdrl-training` ends a run
-early and saves it.
+log.txt what is printed. model.zip is the newest model. Snapshots play the goal 1 test on the trained fights during the
+training. A policy swings from one snapshot to the next, so result.json holds the average over the last five, and the
+lowest and highest of them. The final model plays three times as many fights, once with its most likely actions and once
+with drawn ones. `docker stop -t 60 microdrl-training` ends a run early and saves it.
 """
 import argparse
 import json
@@ -31,6 +32,7 @@ SETTINGS = {
 }
 NETWORK = [256, 256]
 RECENT = 200  # fights over which the win rate counts
+LAST = 5  # snapshots whose average is the result of a run
 GB_PER_GAME, GB_FOR_LEARNING = 1.6, 2.0
 
 
@@ -59,7 +61,8 @@ def learn(options):
     seats = max(sum(f.ours.values()) for f in fights.values())
     maps = [Path(f"/maps/{name}.SC2Map") for name in options.maps]
     # Forked processes share the memory of the libraries. PyTorch must not have started its threads before
-    games = ParallelGames([partial(ArmyEnv, fights, maps, seats)] * options.games, start_method="fork")
+    makers = [partial(ArmyEnv, fights, maps, seats, number=n) for n in range(options.games)]
+    games = ParallelGames(makers, start_method="fork")
     torch.set_num_threads(options.threads)
     reason = "done"
     model = None
@@ -79,7 +82,7 @@ def learn(options):
             network = {"net_arch": NETWORK}
             model = make_policy(rows, PossibleActions, policy_kwargs=network, seed=options.seed, **SETTINGS)
         if not options.resume:
-            model.decisions, model.best_wins = 0, -1.0
+            model.decisions = 0
         progress = _progress(out, options, seats)
         model.learn(10**12, callback=progress, reset_num_timesteps=not options.resume)
         if options.snapshots:
@@ -146,9 +149,6 @@ def _progress(out: Path, options, seats: int):
             if not self.recent:
                 return
             wins = sum(f["won"] for f in self.recent) / len(self.recent)
-            if len(self.recent) == RECENT and wins > self.model.best_wins:
-                self.model.best_wins = wins
-                _save(self.model, out / "best.zip")
             ours, theirs = (
                 sum(f[f"{side}_value_left"] / f[f"{side}_value"] for f in self.recent) / len(self.recent)
                 for side in ("ours", "theirs")
@@ -231,7 +231,38 @@ def main():
         time.sleep(10)
     end = json.loads((out / "end.json").read_text()) if (out / "end.json").exists() else {"reason": "no reason given"}
     print(f"The training ended: {end}")
+    if end["reason"] == "done" and options.snapshots:
+        print("Testing the final model, with its most likely actions and with drawn ones", flush=True)
+        for more in ([], ["--draw"]):
+            _test(out, out / "model.zip", options, "--repeat", "3", *more)
+    result = average_of_last(records(options.runs / "tests/army-fights", f"army/{options.name}"))
+    if result:
+        (out / "result.json").write_text(json.dumps(result, indent=2))
+        print(f"Average of the last snapshots: {json.dumps(result)}")
     sys.exit(end["reason"] not in ("done", "stopped"))
+
+
+def records(folder: Path, policy: str) -> list[dict]:
+    """Every fight that the snapshots of a run played in the goal 1 test."""
+    lines = (line for path in sorted(folder.glob("*.jsonl")) for line in path.read_text("utf8").splitlines())
+    fights = (json.loads(line) for line in lines if f'"{policy}"' in line)
+    return [f for f in fights if f["policy"] == policy and f.get("decisions") and not f["problem"]]
+
+
+def average_of_last(fights: list[dict]) -> dict:
+    """By fight: the share won by each of the last snapshots, their average, and the lowest and highest."""
+    result = {}
+    for name in sorted({f["fight"] for f in fights}):
+        won = {}
+        for f in fights:
+            if f["fight"] == name:
+                won.setdefault(f["decisions"], []).append(f["won"])
+        shares = {n: round(sum(won[n]) / len(won[n]), 3) for n in sorted(won)[-LAST:]}
+        result[name] = {
+            "won": round(sum(shares.values()) / len(shares), 3), "lowest": min(shares.values()),
+            "highest": max(shares.values()), "snapshots": shares,
+        }
+    return result
 
 
 def _runs() -> bool:
@@ -245,17 +276,20 @@ def _test_new(out: Path, tested: set, options) -> bool:
     if not new:
         return False
     tested.add(new[0])
+    _test(out, new[0], options, "--decisions", str(int(new[0].stem)))
+    return True
+
+
+def _test(out: Path, model: Path, options, *more: str):
     with open(out / "tests.txt", "a", encoding="utf8") as log:
-        log.write(f"\n{new[0].name}\n")
+        log.write(f"\n{model.name} {' '.join(more)}\n")
         log.flush()
         subprocess.run([
-            sys.executable, "-B", str(ROOT / "army_test.py"), "--policy", str(new[0]),
-            "--decisions", str(int(new[0].stem)),
+            sys.executable, "-B", str(ROOT / "army_test.py"), "--policy", str(model),
             "--fights", *options.fights, "--maps", *options.maps, "--kinds", "open", "choke", "ramp",
             "--out", str(options.runs / "tests/army-fights"), "--map-folder", str(options.map_folder),
-            "--image", options.image,
+            "--image", options.image, *more,
         ], stdout=log, stderr=log)
-    return True
 
 
 if __name__ == "__main__":

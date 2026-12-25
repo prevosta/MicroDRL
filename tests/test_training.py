@@ -1,4 +1,5 @@
 """Learning from fights between armies, without the game."""
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -174,13 +175,29 @@ def test_the_seats_of_dead_units_stay_empty():
 
 def test_maps_places_and_sides_vary(monkeypatch):
     monkeypatch.setattr(army_env, "FIGHTS_PER_GAME", 3)
-    env = army_env.ArmyEnv(FIGHT, [Path("m"), Path("n")], seats=3, game=FakeGame())
-    env.reset(seed=0)
-    for _ in range(59):
-        env.reset()
-    assert len(env.game.maps) == 20 and len(set(env.game.maps)) == 2
-    assert {(kind, side) for kind, side, _ in env.game.stages} == {(k, s) for k in ("open", "ramp") for s in (1, 2)}
-    assert len({seed for _, _, seed in env.game.stages}) == 60
+    maps = [Path(name) for name in "mnop"]
+    games = [army_env.ArmyEnv(FIGHT, maps, seats=3, game=FakeGame(), number=n) for n in range(6)]
+    for number, env in enumerate(games):
+        env.reset(seed=number)
+        for _ in range(59):
+            env.reset()
+        assert {(kind, side) for kind, side, _ in env.game.stages} == {(k, s) for k in ("open", "ramp") for s in (1, 2)}
+        assert len({seed for _, _, seed in env.game.stages}) == 60
+    for now in zip(*(env.game.maps for env in games), strict=True):
+        assert sorted(now.count(m) for m in maps) == [1, 1, 2, 2]  # at every moment
+    assert all(env.game.maps.count(m) == 5 for env in games for m in maps)
+
+
+def test_the_result_is_the_average_of_the_last_snapshots(tmp_path):
+    def fight(decisions, won, policy="army/a", problem=None):
+        return json.dumps({"policy": policy, "fight": "x", "decisions": decisions, "won": won, "problem": problem})
+
+    lines = [fight(n, n > 3) for n in range(1, 8) for _ in range(2)]
+    lines += [fight(7, False), fight(7, False), fight(9, True, "army/b"), fight(9, True, problem="frozen"), fight(None, True)]
+    (tmp_path / "one.jsonl").write_text("\n".join(lines))
+    result = train.average_of_last(train.records(tmp_path, "army/a"))
+    assert result == {"x": {"won": 0.7, "lowest": 0.0, "highest": 1.0,
+                            "snapshots": {3: 0.0, 4: 1.0, 5: 1.0, 6: 1.0, 7: 0.5}}}
 
 
 class Choices:
