@@ -242,7 +242,8 @@ def read_runs(folder: Path, now: datetime) -> tuple[list[dict], list[dict], list
             state = "running" if silent < SILENT else "stopped without a reason"
         runs.append({"run": run["run"], "variant": run["variant"], "state": state, "started": run["at"],
                      "last": latest["at"], "decisions": latest["decisions"], "planned": run["decisions_planned"],
-                     "fights": len(fights), "trained_on": ", ".join(run["fights"]), "opponent": run["opponent"],
+                     "fights": len(fights), "trained_on": ", ".join(run["fights"]), "maps": run["maps"],
+                     "opponent": run["opponent"],
                      "seed": run["seed"], "commit": run["commit"], "from": run["from"],
                      "settings": json.dumps(run["settings"])})
         for name in run["fights"]:
@@ -264,20 +265,30 @@ def _spread(first: int, last: int) -> list[int]:
     return sorted({first + (last - first) * n // POINTS for n in range(POINTS + 1)}) if last else []
 
 
-def snapshots(records: list[dict]) -> list[dict]:
-    """Tests of models still in training, and what other policies reached in exactly those fights (decisions: null)."""
+def snapshots(records: list[dict], runs: list[dict]) -> list[dict]:
+    """Tests of models still in training, and what other policies reached in exactly those fights (decisions: null).
+
+    Before a run's first test, the others are shown on all fights it may be tested on.
+    """
+    finished = [r for r in records if "decisions" not in r]
     groups, others = defaultdict(list), defaultdict(list)
     for record in records:
         if "decisions" in record:
             groups[record["policy"], record["fight"], record["opponent"], record["decisions"]].append(record)
-        else:
-            others[setting(record)].append(record)
+    for record in finished:
+        others[setting(record)].append(record)
     rows, tested = [], defaultdict(set)
     for (policy, fight, opponent, decisions), played in sorted(groups.items()):
         tested[policy, fight, opponent] |= {setting(r) for r in played}
         rate, low, high = win_rate(played)
         rows.append({"run": policy, "fight": fight, "opponent": opponent, "policy": policy, "decisions": decisions,
                      "played": len(played), "win_rate": rate, "low": low, "high": high})
+    for run in runs:
+        for fight in run["trained_on"].split(", "):
+            if not tested[run["run"], fight, run["opponent"]]:
+                tested[run["run"], fight, run["opponent"]] = {
+                    setting(r) for r in finished if r.get("fight") == fight and r["opponent"] == run["opponent"]
+                    and r["map"] in run["maps"] and not r["place"].endswith(" base")}
     for (run, fight, opponent), settings in tested.items():
         policies = defaultdict(list)
         for record in (r for s in settings for r in others[s] if r["policy"] != run):
@@ -321,7 +332,7 @@ def main():
         ("runs", runs, "runs/army/"),
         ("curves", curves, "runs/army/"),
         ("picks", picks, "runs/army/"),
-        ("snapshots", snapshots(records), "runs/tests/"),
+        ("snapshots", snapshots(records, runs), "runs/tests/"),
         ("tickets", read_tickets(ROOT / ".scratch"), ".scratch/"),
     ):
         meta = [{"label": "collect.py", "value": code, "type": "code", "lang": "python"},
