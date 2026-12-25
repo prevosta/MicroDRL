@@ -12,7 +12,11 @@ stopping alone. Above zero: it gains. With zero in it: unclear.
 reverse: the other nine play the kiting rule, and the one plays the rule too, or the rule except for early running: with a loaded
 weapon and nothing in range it moves away whenever the model, drawn by chance, would. Does it pay to run while the others stand?
 Fixed before the first run: 12 seeds. The 95% range above zero: running pays, so standing together is not stable. Below zero: stable. With zero in it: unclear.
-The reward is split, so that other values of OWN_PART can be worked out from the same fights."""
+The reward is split, so that other values of OWN_PART can be worked out from the same fights.
+
+shared: a unit keeps its own part for damage dealt, and the army shares all damage taken. Fixed before the first run of it: if the
+runner's gain in the reverse test has a 95% range all below zero, this reward is better than OWN_PART 0. Otherwise OWN_PART 0.
+early: without reverse, only the variant that gives up the early habit."""
 import sys; sys.path[:0] = ["/app", "/app/tests"]
 import json
 from pathlib import Path
@@ -45,20 +49,23 @@ def overruled(row, action, habits):
     return ATTACK_MOVE if "early" in habits and back else action
 
 
+PARTS = {"own": (1.0, army_env.TAKEN), "army": (0.0, army_env.TAKEN), "own dealt": (1.0, 0.0), "army dealt": (0.0, 0.0)}
+
+
 def split(rewards, ours, theirs, who):
-    """The reward for damage of one unit: its own part and the army's, each as if it were all."""
-    parts = []
-    for part, reward in zip((1.0, 0.0), rewards):
-        usual, army_env.OWN_PART = army_env.OWN_PART, part
-        try: parts.append(float(reward.step(ours, theirs)[who]))
-        finally: army_env.OWN_PART = usual
+    """The reward for damage of one unit, by part, each as if it were all."""
+    parts, usual = [], (army_env.OWN_PART, army_env.TAKEN)
+    for some, reward in zip(PARTS.values(), rewards):
+        army_env.OWN_PART, army_env.TAKEN = some
+        parts.append(float(reward.step(ours, theirs)[who]))
+    army_env.OWN_PART, army_env.TAKEN = usual
     return np.array(parts)
 
 
 def fight(place, side, seed, habits, who):
     """The reward of our unit number `who`, from the start of the fight."""
     g.stage(f.ours, f.theirs, place, side, seed); policy.reset(); enemy.reset(); torch.manual_seed(1000 * side + seed)
-    tags, reward, parts, closer, t, changed = sorted(g.ours), None, np.zeros(2), 0.0, 0, 0
+    tags, reward, parts, closer, t, changed = sorted(g.ours), None, np.zeros(len(PARTS)), 0.0, 0, 0
     us, them = dict(g.ours), dict(g.theirs); me = tags[who]
     while not g.over:
         ours, theirs = [g.ours[x] for x in tags if x in g.ours], list(g.theirs.values())
@@ -74,17 +81,18 @@ def fight(place, side, seed, habits, who):
             return actions, None
         policy.model.predict = look
         orders = policy(ours, theirs); ways = policy.view.way()
-        if reward is None: reward = Reward(tags, us, them, ways), Reward(tags, us, them, ways)
+        if reward is None: reward = [Reward(tags, us, them, ways) for _ in PARTS]
         else: closer += float(GAMMA ** (t - 1) * reward[0].closer(ways)[who])
         g.step(orders + enemy(theirs, ours))
         parts += GAMMA ** t * split(reward, dict(g.ours), dict(g.theirs), who); t += 1
     end, value = g.result(), g.types.army_value
     last = GAMMA ** (t - 1) * Reward.end(end["won"], 1 - value(end["theirs_left"]) / value(f.theirs))
-    own, army = map(float, parts); total = army_env.OWN_PART * own + (1 - army_env.OWN_PART) * army + closer + last
-    return {"worth": float(total), "own": own, "army": army, "closer": closer, "end": float(last), "frames": g.frames, "won": bool(end["won"]), "lived": me in g.ours, "changed": int(changed)}
+    p, part = army_env.OWN_PART, dict(zip(PARTS, map(float, parts))); total = p * part["own"] + (1 - p) * part["army"] + closer + last
+    shared = p * part["own dealt"] + (1 - p) * part["army dealt"] + (part["army"] - part["army dealt"]) + closer + last
+    return {"worth": float(total), "shared": float(shared), "army only": float(part["army"] + closer + last), **part, "closer": closer, "end": float(last), "frames": g.frames, "won": bool(end["won"]), "lived": me in g.ours, "changed": int(changed)}
 
 
-arms, results = ("kite", "runs early") if REVERSE else ("", "early", "loaded", "early loaded"), {}
+arms, results = ("kite", "runs early") if REVERSE else ("", "early") if "early" in sys.argv else ("", "early", "loaded", "early loaded"), {}
 for seed in range(int(sys.argv[3]) if len(sys.argv) > 3 else 0, seeds):
     # A game of about 1,100 fights ended by itself: a new one for every seed
     g.start(Path("/maps/PylonAIE_v4.SC2Map")); places, enemy = [p for p in g.places(8) if p.kind != "base"], battle.AttackMove(g.types)
