@@ -1,6 +1,12 @@
 # Decide what the project aims at: the ladder, or showing what one Reaper can learn
 
-Status: needs-info
+Status: ready-for-agent
+
+## Decided
+
+The user chose the ladder (2026-12-25). The "If the ladder" list below is the plan; the showcase part is kept only as the road not taken.
+
+Known since: the micro ladder competitions on aiarena are closed, so the ladder means requested matches on `Tier1MicroAIArena_v6` (30 requests per 30 days), see `facts.md`. The local test must therefore run on v6, whose round script lives inside the map.
 
 ## Why it has to be decided
 
