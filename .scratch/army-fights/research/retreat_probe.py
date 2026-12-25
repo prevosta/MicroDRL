@@ -1,6 +1,7 @@
 """Why units retreat, even before contact: how often, how far, and what it is worth. Compares a model with the kiting rule,
 and with itself when early retreats are overruled, in the same fights.
-Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE MODEL.zip [seeds per place]"""
+Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE MODEL.zip [seeds per place] [loaded]
+loaded: plays only the variants in which units must shoot when they can. Results by fight go to stderr as JSON."""
 import sys; sys.path[:0] = ["/app", "/app/tests"]
 import json
 from collections import Counter, defaultdict
@@ -11,7 +12,7 @@ from army_env import Reward, life
 from policy import ModelPolicy
 from terrain import DIRECTIONS
 from test_view_in_game import kite
-from view import ATTACK_MOVE, INPUTS, MOVE_PLACE, N_INPUTS, STEPS
+from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, MOVE_PLACE, N_INPUTS, STEPS
 
 GAMMA = 0.995
 FIGHT = "10 Marine vs 20 Zergling"
@@ -48,9 +49,15 @@ def play(name, overrule):
         actions = choose(rows, deterministic=True)[0].copy()
         gap, ready = rows[:, at["enemies1.distance"]], rows[:, at["unit.cooldown"]] <= 0
         kind = sort(rows, actions)
-        if overrule:  # nothing in range and the weapon ready: go on instead of back
+        if "loaded" in overrule:  # the weapon ready and enemies in range: shoot the weakest instead of moving or waiting
+            e = rows[:, BLOCKS["enemies"]].reshape(len(rows), 8, -1)
+            can = (rows[:, N_INPUTS + ATTACK_ENEMY : N_INPUTS + ATTACK_ENEMY + 8] > 0) & (e[..., 5] <= rows[:, [at["unit.range"]]])
+            weakest = np.where(can, e[..., 6], np.inf).argmin(axis=1)
+            must = ready & can.any(axis=1) & (kind != "attack")
+            actions[must] = ATTACK_ENEMY + weakest[must]
+        if "early" in overrule:  # nothing in range and the weapon ready: go on instead of back
             actions[(kind == "retreat") & (gap > .5) & ready] = ATTACK_MOVE
-            kind = sort(rows, actions)
+        kind = sort(rows, actions)
         for d, r, k in zip(gap, ready, kind): table[next(n for n, top in GAPS if d <= top), "ready" if r else "reloading"][k] += 1
         if name != "kiting rule" and now["shot"] is None:
             with torch.no_grad(): now["values"].append(float(model.policy.predict_values(torch.as_tensor(rows)).mean()))
@@ -90,7 +97,9 @@ def mean(fights, key): v = [x[key] for x in fights if x.get(key) is not None]; r
 
 
 results = {}
-for name, overrule in (("model", False), ("kiting rule", False), ("model, early retreats overruled", True)):
+variants = (("model", ""), ("kiting rule", ""), ("model, early retreats overruled", "early"))
+if "loaded" in sys.argv: variants = (("model, must shoot when loaded", "loaded"), ("model, both overruled", "early loaded"))
+for name, overrule in variants:
     table, fights = play(name, overrule); results[name] = fights
     print(f"\n=== {name}: won {np.mean([x['won'] for x in fights]):.0%} of {len(fights)}")
     for (gap, _) in GAPS:
@@ -100,6 +109,7 @@ for name, overrule in (("model", False), ("kiting rule", False), ("model, early 
     for key, what in (("shot", "frame of our first shot"), ("back", "distance retreated by then"), ("death", "frame of our first death"), ("dealt", "share of enemy life gone by then"), ("taken", "share of our life gone by then"), ("frames", "frames in all"), ("left", "units left"), ("value", "what the model expected before the first shot"), ("damage", "reward: damage"), ("closer", "reward: closer"), ("end", "reward: end"), ("worth", "reward in all, seen from the start")):
         print(f"  {what:46}{mean(fights, key)}")
     print(json.dumps({"policy": name, "fights": fights}), file=sys.stderr, flush=True)
+if "loaded" in sys.argv: g.close(); sys.exit()
 print("\nMore retreat before the first shot, in the model's fights")
 m = [x for x in results["model"] if "back" in x]; order = sorted(m, key=lambda x: x["back"])
 for part, some in zip(("least", "middle", "most"), np.array_split(np.array(order, dtype=object), 3)):
