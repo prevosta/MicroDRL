@@ -39,6 +39,9 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   commands: `attack-move`, the reference, or `focus-fire`. Results go to `runs/tests/army-fights/`, one line per fight.
   `--replays` saves replays, which open only next to the copy of the map that is saved with them.
 - `battlefield.py`, `battle.py`: real maps without bases and the places on them; staging a fight, and the two scripts.
+- `view.py`: what each of our units sees and can do, the same in training, tests and the bot. It uses `terrain.py` (walls,
+  heights, chokes, ways to a place), `abilities.py` (the table of all abilities) and `missions.py` (what units are told to
+  do, and the script that decides it).
 - `seats.py`: lets several units in one game learn as one policy.
 - `ladder.py`: joins a game the way the ladder starts it.
 - `.\video PATH.SC2Replay`: makes a video of every fight between two armies in a replay, in Docker and with the game's
@@ -53,7 +56,8 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 - `python dashboard/collect.py`: gathers the numbers of the project's dashboard from the records that every test writes
   to `runs/tests/`. `KEYS` in it says what a record holds.
 - `docker run --rm --init -v "${PWD}:/app" microdrl python -m pytest`: the fast tests, which need no game. Run them
-  before every commit.
+  before every commit. `python -m pytest -m game` in the same image, with `-v "${PWD}/maps:/maps:ro"`, checks the inputs and the
+  table of abilities against the real game, in half a minute.
 
 `runs/` holds models, replays and videos. It is not in git.
 

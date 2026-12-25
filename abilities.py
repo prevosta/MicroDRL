@@ -1,0 +1,79 @@
+"""The table of abilities: one row for each, whoever has it. The game does not tell what an ability does, so we do.
+
+Times are in game frames, 16 a second. How each value was checked is in docs/facts.md, "Abilities".
+"""
+from dataclasses import dataclass
+
+from sc2.ids.ability_id import AbilityId as A
+from sc2.ids.buff_id import BuffId
+from sc2.ids.effect_id import EffectId
+from sc2.ids.unit_typeid import UnitTypeId as U
+from sc2.ids.upgrade_id import UpgradeId
+
+
+@dataclass(frozen=True)
+class Ability:
+    name: str
+    users: tuple[int, ...]  # unit types
+    order: int | None = None  # what the game calls it. None if units never get an order for it
+    upgrade: int | None = None  # that has to be researched first
+    aims: frozenset[str] = frozenset()  # any of "self", "enemy", "ally" and "spot"
+    range: float = 0.0
+    radius: float = 0.0
+    damage: float = 0.0  # all of it, to a unit that stays, without the bonus
+    light: float = 0.0  # the bonus against light units
+    health: float = 0.0  # what it costs
+    energy: float = 0.0
+    cooldown: int = 0
+    delay: int = 0  # from when it can be seen until it hits
+    duration: int = 0
+    buff: int | None = None  # that it leaves on the unit
+    effect: int | None = None  # how it shows on the ground
+    thrown: int | None = None  # the unit type that lies on the ground until it hits
+    hurts_friends: bool = False
+    heals: bool = False
+    speeds_up: bool = False
+    changes_form: bool = False
+
+
+ABILITIES = (
+    Ability(
+        "Stimpack (Marine)", (U.MARINE.value,), A.EFFECT_STIM_MARINE.value, UpgradeId.STIMPACK.value,
+        frozenset({"self"}), health=10, duration=239, buff=BuffId.STIMPACK.value, speeds_up=True,
+    ),
+    Ability(
+        "Stimpack (Marauder)", (U.MARAUDER.value,), A.EFFECT_STIM_MARAUDER.value, UpgradeId.STIMPACK.value,
+        frozenset({"self"}), health=20, duration=239, buff=BuffId.STIMPACKMARAUDER.value, speeds_up=True,
+    ),
+    Ability(
+        "KD8 Charge", (U.REAPER.value,), A.KD8CHARGE_KD8CHARGE.value, aims=frozenset({"spot"}), range=5, radius=2,
+        damage=5, cooldown=320, delay=24, thrown=U.KD8CHARGE.value, hurts_friends=True,
+    ),
+    Ability("Explosion", (U.BANELING.value, U.BANELINGBURROWED.value), range=0.25, radius=2.2, damage=16, light=19),
+    Ability(
+        "Psionic Storm", (U.HIGHTEMPLAR.value,), A.PSISTORM_PSISTORM.value, aims=frozenset({"spot"}), range=9, radius=1.5,
+        damage=80, energy=75, duration=64, effect=EffectId.PSISTORMPERSISTENT.value, hurts_friends=True,
+    ),
+    Ability(
+        "Corrosive Bile", (U.RAVAGER.value,), A.EFFECT_CORROSIVEBILE.value, aims=frozenset({"spot"}), range=9, radius=0.5,
+        damage=60, cooldown=112, delay=50, effect=EffectId.RAVAGERCORROSIVEBILECP.value, hurts_friends=True,
+    ),
+)
+
+# What the game offers our units besides: orders that the actions already cover, or that have nothing to do with fighting
+PLAIN = {
+    A[name].value for name in (
+        "SMART", "STOP_STOP", "HOLDPOSITION_HOLD", "MOVE_MOVE", "PATROL_PATROL", "SCAN_MOVE", "ATTACK_ATTACK",
+        "ATTACK", "STOP", "HOLDPOSITION", "PATROL", "MOVE",
+    )
+}
+
+
+def of(unit_type: int) -> list[Ability]:
+    """The abilities that this unit type can be ordered to use."""
+    return [a for a in ABILITIES if unit_type in a.users and a.order is not None]
+
+
+def area_damage(unit_type: int) -> Ability | None:
+    """The ability of this unit type that hurts everyone in a circle."""
+    return next((a for a in ABILITIES if unit_type in a.users and a.damage and a.radius), None)

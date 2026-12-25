@@ -1,6 +1,7 @@
 # What a unit sees and can do
 
-Status: ready-for-agent (approved by the user on 2026-12-25)
+Status: ready-for-agent (approved by the user on 2026-12-25). Built in `view.py`, `terrain.py`, `abilities.py` and
+`missions.py`
 
 One policy controls every unit of ours, one unit at a time ([the plan](spec.md), decision 3). At each decision, each unit
 gets its own 379 inputs and picks 1 of 61 actions. The design is for battles on real maps. The micro arena uses the
@@ -182,7 +183,8 @@ Checked on 2026-12-25 in StarCraft II 4.10 (scripts in [research](research/)):
 - **Storms and biles** show their position and side. The radius is always given as 0 and no time is given: we need the
   table and must remember when we first saw them.
 - **Stepping out pays.** A Marauder that stayed in a storm lost 84 health. One that left after 1 frame lost 30, after 16
-  frames (1 second) 52. A bile lands 30 to 32 frames after it appears, and leaving even after 24 frames avoided it.
+  frames (1 second) 52. A bile lands 50 frames after its sign appears, and the sign is gone after 32. (An earlier version
+  of this page took the end of the sign for the hit.)
 - **A thrown EMP or Fungal Growth is not shown in flight,** so nobody can react to it, only spread out beforehand.
 - **A Baneling has no weapon in the game's data,** so its damage must come from the table.
 - **In the micro arena** we get Stimpack in 4 of the 30 rounds (9-10 against Protoss and Terran, not against Zerg), the
