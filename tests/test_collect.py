@@ -167,9 +167,17 @@ def test_snapshots_next_to_scripts_in_the_same_fights():
     rows = snapshots([
         army_fight(**snapshot, decisions=100, won=False), army_fight(**snapshot, decisions=200), army_fight(),
         army_fight("2 open", won=False), army_fight("2 open", policy="focus-fire"),
-    ])
+    ], [])
     assert [(r["policy"], r["decisions"], r["win_rate"]) for r in rows] == [
         ("army/first", 100, 0), ("army/first", 200, 1), ("attack-move", None, 1)]
+
+
+def test_scripts_are_shown_before_the_first_snapshot():
+    run = {"run": "army/first", "trained_on": "A", "opponent": "kiss", "maps": ["Tier1MicroAIArena_v6"]}
+    rows = snapshots([army_fight(fight="A"), army_fight("1 base", fight="A", won=False),
+                      army_fight(fight="A", map="Other", won=False),
+                      army_fight(fight="B", ours={"Marine": 10}, won=False)], [run])
+    assert [(r["run"], r["policy"], r["played"], r["win_rate"]) for r in rows] == [("army/first", "attack-move", 1, 1)]
 
 
 def test_the_same_fight_at_two_points_of_a_training_is_kept(tmp_path):
