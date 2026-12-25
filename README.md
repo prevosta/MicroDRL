@@ -32,6 +32,11 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   still counts only the rounds with Reapers.
 - `seats.py`: lets several units in one game learn as one policy.
 - `ladder.py`: joins a game the way the ladder starts it.
+- `.\video PATH.SC2Replay`: makes a video of every fight between two armies in a replay, in Docker and with the game's
+  own graphics. `--fight 3` picks one, `--reel` makes it vertical, `--list` only lists the fights. The top shows what
+  each army is still worth. `--beside OTHER.SC2Replay "Attack-moving"` shows the same fight of another replay next to it,
+  and `--post "TITLE"` shows you the video, asks, then uploads it. Give the paths from the project folder. The map must
+  be in `maps/` or `runs/ladder/maps/`. The code is in `clip.py`, `camera.py` and `replays.py`.
 - `youtube.py`: uploads a video to YouTube. It needs a "Desktop app" OAuth client saved as `.env.youtube.json`.
 - `dashboard/collect.py`: gathers the numbers of the project's dashboard. It still expects the Reaper project's files.
 - `docker run --rm --init -v "${PWD}:/app" microdrl python -m pytest`: the fast tests, which need no game. Run them
