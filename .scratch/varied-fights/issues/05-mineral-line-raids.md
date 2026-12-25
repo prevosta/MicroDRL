@@ -81,11 +81,12 @@ Nothing is built or tested yet. A raid lasts 1,344 frames, or 336 decisions.
 4. **End.** After 336 decisions, or when the Reaper dies. No end for quiet periods.
 5. **Reward.** In worker values: 1 per kill, of which 0.2 is paid as damage is dealt, and -3 for losing the Reaper. Scaled so that a good raid is worth about as much as a won fight.
 6. **Results in `eval`.** Workers killed, Reaper survived, health left and net value, each on its own.
-7. **Inputs and actions**, to agree with the owner of `micro.py`:
-   - whether this is a raid, and time left (both zero in a fight);
-   - whether an enemy is a worker, per slot;
-   - defenders fill the slots first, but at least 3 slots are kept for the nearest workers;
-   - an action to attack the nearest worker, so `ATTACK` can keep meaning the nearest enemy. Grenades probably need the same choice.
+7. **Inputs and actions**, discussed with the owner of `micro.py`:
+   - input group "raid": whether this is a raid, time left (1 down to 0), and per slot whether the enemy is a worker. All zero in a fight;
+   - defenders fill the slots first, nearest first, then the nearest workers. Proposed: at least 2 slots stay for workers, so that 5 defenders fit (4 Zerglings and a Queen);
+   - a new action attacks the nearest worker. `ATTACK` and the throws aim at the nearest defender, or at the nearest worker when no defender is left. Nothing changes in fights;
+   - `Observer` gets every enemy, workers too, or it blames worker hits on defenders;
+   - workers are left out of the order to attack our Reaper, unless they fight back.
 8. **Script to beat.** Attack the nearest worker, retreat below 20 health, come back once healed. 100 raids per race.
 9. **Curriculum**, later: workers only, one defender, then the full defence. The Mastered rule needs a target other than a win, for example a net value above the script's.
 
