@@ -31,6 +31,10 @@ Results: `runs/curriculum/long-limit`, `runs/curriculum/long-limit/run1` and `ru
   - Report fights and raids separately. The arena is flat, so in fights the cliff inputs say nothing new, and the question is whether they do harm. In raids they can help around town halls and minerals.
   - Start with one training that has all inputs, and check its log and tests before the other five. Raids mixed with fights have never been trained.
 
+## Cancelled, 2026-12-25
+
+The user chose the ladder as the project's goal and cancelled the comparison. The ladder's ground is flat, so the cliff inputs cannot help there. Only the first of the six runs is finished, `runs/terrain-comparison/all-inputs-0`, plus one short run without raids that shows why it learned fights so slowly. What the cliff inputs are worth stays unknown.
+
 ## Done when
 
 Training and tests run with these settings, and the comparison is recorded in [ticket 01](01-terrain-inputs.md).

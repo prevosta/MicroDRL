@@ -74,6 +74,9 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   `runs/reaper/model.zip` or the one you name. The bot plays models trained with `--without` or `--without-actions` as
   they were trained. Older models, such as those in `runs/terrain-comparison`, do not remember their hidden input groups: name them again, as in
   `python build_zip.py PATH.zip --without cliffs`.
+- `python ladder_test.py` plays `bot.zip` on `Tier1MicroAIArena_v6`, the map aiarena uses, through the ladder protocol and
+  with the map's own rounds. It reports how many of the rounds with Reapers are won. The enemy just attacks. Name another
+  bot with `--opponent PATH.zip`, or see how far plain attacking gets with `--attack-move`. Copy the map into `maps/` first.
 - `pytest` runs the fast tests, which need no game. Run them before every commit. `pytest -m game` plays the real game for
   about a minute.
 - `bash experiment.sh FOLDER NAME SEED`, in Git Bash, trains one model with `--curriculum --raids` and runs its four
@@ -102,6 +105,7 @@ the one that trained the model. Commit first: uncommitted changes do not count.
 | `bot.py`, `run.py`, `ladder.py` | The ladder bot |
 | `player.py` | A trained model with the inputs and actions it was trained with |
 | `tests/` | Automated tests |
+| `ladder_test.py` | Our bot in the rounds of the ladder map, against simple enemies or other bots |
 | `experiment.sh` | One training with all its tests |
 | `build_zip.py` | Packaging |
 | `dashboard/collect.py` | The numbers of the project's dashboard |
