@@ -65,6 +65,10 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   tickets. It writes them as JSON to `runs/dashboard/`, or to the folder you name. It only reads the runs, so it can be
   used while they go on, and needs no Docker. It does not update the dashboard page itself.
 
+## Results
+`RESULTS.md` lists every comparison that a decision rests on, with its numbers and files. Saying that one variant is
+better needs at least 3 trainings of each. Decisions that are hard to reverse are in `docs/adr/`.
+
 ## Version
 The version is the number of git commits, such as `v12`. Videos show the version of the code that made the video, not
 the one that trained the model. Commit first: uncommitted changes do not count.
