@@ -190,6 +190,14 @@ def test_moves_into_walls_are_blocked_and_others_stop_before_them():
     assert [o.target_world_space_pos.x for o in orders] == pytest.approx([5.5, 2.25])
 
 
+def test_a_unit_beyond_the_edge_of_the_walkable_map_can_move_away():
+    walkable = GROUND.copy()
+    walkable[30:, 40:] = False  # as at the corner of a cliff
+    inputs, allowed = look(seeing(walkable), [unit(1, MARINE, 40.3, 35)])
+    assert [view.COMPASS[d] for d in np.flatnonzero(allowed[0, STEPS : STEPS + 8])] == ["n", "nw", "w", "sw", "s"]
+    assert value(inputs, "terrain.wall_e") == 0 and value(inputs, "terrain.wall_w") == 1
+
+
 def test_buildings_have_their_own_slots():
     v = seeing()
     depot = enemy(30, DEPOT, 25, 30, health=400, radius=1.125)
