@@ -81,8 +81,9 @@ class Terrain:
         return self.height[self._cell(points)]
 
     def walls(self, points: np.ndarray) -> np.ndarray:
-        """The distance to the nearest wall: [unit, direction]."""
-        y, x = self._cell(points)
+        """The distance to the nearest wall: [unit, direction]. Units can stand a bit beyond the edge of what the map calls
+        walkable. They look from the nearest walkable cell, or they would see walls all around."""
+        y, x = self._on_foot(points)
         off_center = np.stack([x + 0.5, y + 0.5], axis=1) - points
         distance = (self.free[:, y, x].T - 0.5) * STRIDES + off_center @ DIRECTIONS.T
         return np.clip(distance, 0, LOOK)
