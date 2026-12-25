@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from camera import SLOPE, Ground, Layout, View, main_groups, plan_camera, plan_view, render_size
+from clip import from_left
 from replays import HURT_TIME, Fights
 
 MARINE, TANK, DEPOT = 48, 33, 19
@@ -121,3 +122,8 @@ def test_the_middle_of_the_view_is_the_target():
     # Half the height of the view, one unit per unit of distance
     assert view.place(np.array([21.0, 20, 8]))[0] - 640 == pytest.approx(360 / SLOPE / 20)
     assert math.isclose(view.unit, 360 / SLOPE / 20)
+
+
+def test_scores_are_on_the_side_of_their_army():
+    fight, = follow(([unit(1, 1, x=60), unit(2, 2, x=20)], []), ([unit(1, 1, x=10), unit(2, 2, x=20)], []))
+    assert from_left(fight) == [2, 1]

@@ -74,22 +74,28 @@ def draw_health(image: np.ndarray, view: View, units: dict):
 
 
 def draw_score(image: np.ndarray, fight: Fight, frame: int, player: int, title: str):
-    """What both armies are still worth, ours on the left, with a bar that shrinks towards the middle."""
+    """What both armies are still worth, each on the side where it started, with a bar that shrinks to the middle."""
     height, width = image.shape[:2]
     unit = min(height, width) / 720
     middle, margin, top, thick = width / 2, 16 * unit, 14 * unit, 16 * unit
     most = max(value for value, _ in fight.armies[0].values())
     length = middle - margin - 4 * unit
-    for side, direction in ((player, -1), (3 - player, 1)):
+    for side, direction in zip(from_left(fight), (-1, 1)):
         value, count = fight.armies[frame][side]
         for share, color in ((1, EMPTY), (value / most, TEAMS[side])):
             left = middle + 4 * unit if direction > 0 else middle - 4 * unit - length * share
             _box(image, left, top, length * share, thick, color)
-        text = f"{value:,.0f}  ({count} unit{'s' * (count != 1)})"
+        text = f"{'Ours' if side == player else 'Theirs'} {value:,.0f}  ({count} unit{'s' * (count != 1)})"
         x = margin if direction < 0 else width - margin - _width(text, 0.65 * unit)
         _text(image, text, x, top + thick + 26 * unit, 0.65 * unit, WHITE)
     if title:
         _text(image, title, middle - _width(title, 0.8 * unit) / 2, top + thick + 60 * unit, 0.8 * unit, WHITE)
+
+
+def from_left(fight: Fight) -> list[int]:
+    """The players, in the order in which their armies stand at the start."""
+    places = {p: np.mean([s.position[0] for s in fight.frames[0].values() if s.owner == p]) for p in PLAYERS}
+    return sorted(places, key=places.get)
 
 
 def draw_footer(image: np.ndarray, facts: list[str]):
@@ -207,8 +213,8 @@ def side_by_side(parts: list[Path], stacked: bool, out: Path):
     ]
     subprocess.run(
         ["ffmpeg", "-loglevel", "error", "-y", "-i", str(parts[0]), "-i", str(parts[1])]
-        + ["-filter_complex", f"[0:v]{longer}[a];[1:v]{longer}[b];[a][b]{join}[v]", "-map", "[v]"]
-        + ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-map", "2:a", "-c:a", "aac", "-t", f"{max(lengths):.3f}"]
+        + ["-filter_complex", f"[0:v]{longer}[a];[1:v]{longer}[b];[a][b]{join}[v]", "-map", "[v]", "-map", "0:a"]
+        + ["-af", "apad", "-c:a", "aac", "-t", f"{max(lengths):.3f}"]
         + ["-c:v", "libx264", "-threads", "2", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p"]
         + ["-movflags", "+faststart", str(out)],
         check=True,

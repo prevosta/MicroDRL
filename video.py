@@ -19,7 +19,7 @@ def make_video(arguments: list[str]) -> Path | None:
     """Run clip.py. Returns the last video it saved: the only one, or the last one."""
     if subprocess.run(["docker", "build", "-q", "-t", IMAGE, "."], cwd=HERE, stdout=subprocess.DEVNULL).returncode:
         raise SystemExit("Could not build the Docker image. Is Docker Desktop running?")
-    command = ["docker", "run", "--rm", "--init", "-v", f"{HERE}:/app", IMAGE, "python", "-u", "clip.py", *arguments]
+    command = ["docker", "run", "--rm", "--init", "--memory", "3g", "-v", f"{HERE}:/app", IMAGE, "python", "-u", "clip.py", *arguments]
     video = None
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, encoding="utf-8") as process:
         for line in process.stdout:
