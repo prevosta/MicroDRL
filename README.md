@@ -5,7 +5,7 @@ Training policies that control StarCraft II armies in fights, with deep reinforc
 **Goals,** in this order:
 
 1. A bot that wins complex fights as they happen in standard ladder games: armies of several unit types, on real maps.
-2. A bot that competes in micro arena matches on [aiarena.net](https://aiarena.net).
+2. A bot that competes in micro arena matches on [aiarena.net](https://aiarena.net). This is a benchmark: goal 1 decides.
 
 **State:** a new start, on 2026-12-25. Nothing is trained yet. The objective and its open decisions are in
 [.scratch/army-fights/spec.md](.scratch/army-fights/spec.md).
