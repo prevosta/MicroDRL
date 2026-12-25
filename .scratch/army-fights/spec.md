@@ -102,6 +102,18 @@ To settle in the design: how much a unit may leave its place to fight or dodge, 
    attack-moving.
    Inputs and actions (Inputs), training loop (Curriculum), video tool for armies (Viewer).
 
+## The first training (approved by the user on 2026-12-25)
+
+10 Marines, on real maps, with the mission "attack where the enemy is". The enemy attack-moves. References are in
+`docs/facts.md`.
+
+1. **Against 20 Zerglings:** attack-moving wins 11%, our script 100%. This shows that the setup learns, not that it beats
+   the script.
+2. **Then against 4 Zealots and 1 Stalker:** 6% and 40%. Here a model can beat the script.
+3. **25 Zerglings are only a test,** never trained on: 3% and 16%.
+
+A model is judged by `army_test.py`, next to both scripts. Claims that one variant is better need 3 trainings of each.
+
 ## The red team
 
 The opponents every bot of ours is tested against, as the user asked:
