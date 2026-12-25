@@ -148,20 +148,26 @@ class ReaperEnv(gym.Env):
         self.frame = response.observation.observation.game_loop
         self.dead = set(raw.event.dead_units)
 
-    async def _reset(self, new_game: bool = False):
+    async def _next_game(self, new_game: bool):
+        """Start a new game if it is time for one."""
         if new_game or self.process is None or self.fights_this_game >= FIGHTS_PER_GAME:
             await self._start_game()
         self.fights_this_game += 1
-        self.steps = 0
-        self.hit = set()  # tags of the enemies that lost health in the last step
-
         await self._observe_units()
-        old, was_raid = await self._clear(), self.raid
 
+    def _choose_kind(self):
         kinds = list(self.fights)
         in_turn = self.played % len(kinds)
         self.kind = kinds[in_turn if self.in_order else self.np_random.choice(len(kinds), p=self.weights)]
         self.played += 1
+
+    async def _reset(self, new_game: bool = False):
+        await self._next_game(new_game)
+        self.steps = 0
+        self.hit = set()  # tags of the enemies that lost health in the last step
+
+        old, was_raid = await self._clear(), self.raid
+        self._choose_kind()
         await self._set_upgrades(set(self.upgrades.get(self.kind, ())))
         if isinstance(self.fights[self.kind], raids.Raid):
             self.raid = self.fights[self.kind]
@@ -208,8 +214,7 @@ class ReaperEnv(gym.Env):
             for _ in range(self.np_random.integers(fewest, most + 1))
         ]
 
-        # Opposite sides of the map, swapped at random as the ladder swaps them between rounds
-        zones = self.np_random.permutation(SPAWN_CENTERS + self.np_random.uniform(-ZONE_SHIFT, ZONE_SHIFT, (2, 2)))
+        zones = self._zones()
         await self.client.debug_create_unit(
             [(UnitTypeId.REAPER, 1, self._place(zones[0]), 1)]
             + [(unit_type, 1, self._place(zones[1]), 2) for unit_type in enemy_group]
@@ -302,6 +307,10 @@ class ReaperEnv(gym.Env):
         if changed:
             await self.client.step(2)
         self.enemy_upgrades = wanted
+
+    def _zones(self) -> np.ndarray:
+        """Opposite sides of the map, swapped at random as the ladder swaps them between rounds."""
+        return self.np_random.permutation(SPAWN_CENTERS + self.np_random.uniform(-ZONE_SHIFT, ZONE_SHIFT, (2, 2)))
 
     def _place(self, zone) -> Point2:
         """A random spot in a spawn zone."""
