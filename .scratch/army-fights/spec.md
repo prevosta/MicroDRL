@@ -1,6 +1,6 @@
 # Win army fights
 
-Status: needs-triage
+Status: ready-for-agent
 
 The project's objective since 2026-12-25, set by the user. It replaces training one Reaper, which is kept on the branch
 `reaper-master`. Start from [the lessons](../../docs/lessons.md).
@@ -19,20 +19,35 @@ The project's objective since 2026-12-25, set by the user. It replaces training 
   kill, so a policy needs its side and the time left.
 - Seven real micro arena opponents can be run locally.
 
-## To decide before any training
+## Decided by the user on 2026-12-25
 
-1. **What "wins complex fights" is measured on.** Which armies, on which maps, against what enemy: the game's own AI,
-   scripted play, or other bots. This is the number goal 1 improves, with attack-moving as the reference.
-2. **Which units first.** Marines decide the most micro arena rounds and are the core of Terran armies.
-3. **One policy per unit, shared by all** (as `seats.py` allows), or one policy that commands the whole army.
-4. **What a unit sees and can do** when the unit types differ: abilities, ranges, allies, terrain.
-5. **How goal 1 is shown.** There is no ladder for fights alone: a set of test fights, videos, or fights cut out of
-   full games.
+We are a Terran bot and can face any race.
 
-## First steps
+1. **Goal 1 is measured on test fights** on real maps, at many places, each played twice with the sides swapped.
+   - Mirrored fights, the same Terran army on both sides: equal play gives about 50%.
+   - Fights against Protoss and Zerg armies. There the sides are not equal, so the reference is what attack-moving
+     reaches with the same armies.
+   - Numbers: win rate, then army value left. Enemies: attack-moving first, then a script that focuses fire and steps
+     back. Some maps and armies are kept out of training.
+2. **Marines first,** then Marines with Marauders, then Medivacs or Tanks.
+3. **One policy per unit, shared by all units** (`seats.py`). Each unit also sees totals for its army, and part of its
+   reward comes from the group. Write the ADR when it is built.
+4. **A unit sees** units by their properties (range, speed, damage, health, armour) instead of by type, its side, the
+   time left, and walls read from the map. **It can** move in 8 directions, attack a chosen enemy, attack-move, keep,
+   and use one ability; impossible actions are blocked. Write the ADR when it is built.
+5. **Goal 1 is shown** by the table of test fights. Videos of the same fights, policy next to attack-moving, are picked
+   by a rule (the median result and the clearest loss), never the best one.
 
-1. The test for each goal, with attack-moving and a simple script as references. For goal 2: every round of the
-   micro arena map, against the downloaded opponents.
-2. Answers to the decisions above, each recorded where it belongs: terms in `GLOSSARY.md`, hard-to-reverse choices in
-   `docs/adr/`.
-3. Only then the first training, on the smallest fight that the tests show is winnable but not won by attack-moving.
+## Order of work
+
+1. **Measure, without any training:**
+   - speed and memory with 20, 40 and 80 units in one game (Curriculum);
+   - the goal 1 test with its two scripted enemies (Curriculum);
+   - the goal 2 test: every micro arena round against all three races, with attack-moving, then against the seven
+     downloaded opponents in `runs/ladder/opponents/` (Inputs). It first confirms the round table of `docs/facts.md`.
+   - Every test writes one JSON file per fight or round: model, commit, opponent, map, round, side, both armies, won,
+     time ran out, seed. The dashboard reads these (Dashboard).
+2. **Then the first training,** on the smallest fight that the tests show is winnable but not won by attack-moving.
+   Inputs and actions (Inputs), training loop (Curriculum), video tool for armies (Viewer).
+
+No aiarena match is requested without the user's approval, each time.
