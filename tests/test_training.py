@@ -214,6 +214,15 @@ def test_the_last_snapshots_play_what_they_did_not_train_on(tmp_path):
     assert not train.untrained(tmp_path, [first, second, third], [])
 
 
+def test_the_learning_rate_falls():
+    def rates(fall_from):
+        options = SimpleNamespace(decisions=100, fall_from=fall_from)
+        return [round(train.rate_at(n, options) * 1e4, 3) for n in (0, 50, 75, 100, 101)]
+
+    assert rates(None) == [3, 3, 3, 3, 3] and rates(0.5) == [3, 3, 1.65, 0.3, 0.3]
+    assert rates(0) == [3, 1.65, 0.975, 0.3, 0.3]
+
+
 class Choices:
     """Four games with two seats. Only action 1 or 2 is possible, and action 3 would be best."""
 

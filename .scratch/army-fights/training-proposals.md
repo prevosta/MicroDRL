@@ -29,3 +29,30 @@ One pair of models does not show that the final model of a run is usually worse.
 **What:** constant for the first half, then in a straight line to a tenth.
 
 **Cost:** no extra time. To know whether it helps takes several trainings with and without it, about 45 minutes each: one training proves nothing (see `docs/lessons.md`).
+
+### First step: two continuations of the first model
+
+**Waits for the user's yes.** The final model of `army/first` goes on for 2,000,000 decisions, twice: once with the rate falling from 3e-4 to 3e-5 over the whole continuation, once at the constant 3e-4, to tell the falling rate from training longer. Both get the state of the optimizer, the same seed and the same maps.
+
+    python train.py first-falling --from .../army/first/model.zip --fights "10 Marine vs 20 Zergling" --decisions 2000000 --snapshots 5 --quick --fall-from 0
+    python train.py first-constant  (the same, without --fall-from)
+
+About 20 minutes each, one after the other, and then the habit probe on both. `best.zip` is not used.
+
+**What decides, written before any result.** Both habits are the share of first choices that move away, measured on the same recorded situations for the start model and both continuations:
+
+- *Early running:* weapon loaded, nearest enemy beyond 10. The first model: 72% in its own fights.
+- *Running instead of shooting:* weapon loaded, an enemy in range. The first model: 47% to 53%.
+
+"Better" means that the mean of the two habits is at least 10 points below the start model, with neither habit more than 5 points above it.
+
+| Falling rate | Constant rate | Then |
+|---|---|---|
+| better, and at least 5 points below the constant one | any | full trainings with the falling rate, against constant ones |
+| any other result | better | train longer at the constant rate |
+| not better | not better | start from the kiting rule's play |
+| better, but less than 5 points below the constant one | not better | unclear: repeat both with another seed |
+
+The average of the five snapshots' tests is reported too. If the chosen continuation wins at least 10 points less than the first run's 67%, we do not go on with it, whatever the habits say.
+
+One run of each is a screening, not proof: another seed could turn out differently.
