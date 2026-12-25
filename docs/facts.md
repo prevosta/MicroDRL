@@ -116,3 +116,39 @@ Of the 129 bots of the two closed micro competitions, 16 publish their zip (list
 | a_move_bot | Terran | 1463 | 17% | Python, attacks blindly: the floor |
 
 The sharpy zips bring their own libraries, built for Python 3.11 to 3.13; our image has 3.12.
+
+## Armies on real maps (measured on 2026-12-25)
+
+### Speed and memory
+
+One game, both sides attack-moving with Marines and Marauders, one decision per 4 game frames, on Ley Lines and Pylon. A stand-in network is included, building real inputs and learning are not. A second container ran during part of it.
+
+| Units on the map | Decisions a second, full armies | Decisions a second, whole fights | Our living units, average | Memory |
+|---|---|---|---|---|
+| 20 | 194 to 206 | 221 to 223 | 5 to 6 | 1.2 to 1.3 GB |
+| 40 | 153 to 165 | 186 to 196 | 10 | the same |
+| 80 | 106 to 124 | 145 to 170 | 19 to 20 | the same |
+| 160 | 54 to 56 | 82 to 86 | 41 to 44 | the same |
+
+Setting up a fight takes less than 0.1 seconds.
+
+### How scripts fare against attack-moving
+
+Fights won, 48 of each, at 12 places on Ley Lines and Torches with the sides swapped. Focus fire: every unit shoots the weakest enemy in range.
+
+| Ours | Enemy | Attack-moving | Focus fire | and stepping back from melee units between shots |
+|---|---|---|---|---|
+| 10 Marines | 20 Zerglings | 15% | 21% | 100% |
+| 10 Marines | 4 Zealots, 1 Stalker | 8% | 23% | 44% |
+| 10 Marines, 5 Marauders | 6 Zealots, 3 Stalkers | 81% | 100% | 98% |
+| 10 Marines | the same | 58% | 52% | 75%, although it gives the same orders as focus fire here |
+| 10 Marines, 5 Marauders | the same | 42% | 50% | 50% |
+
+- **48 fights are too few** to tell two policies apart: see the fourth row.
+- **Stepping back when hurt** (below 35% health) won 1 of 48 with 10 Marines on both sides, and 1 of 48 with 5 Marauders more.
+- **Neither player has an advantage:** attack-moving on both sides won 46% and 53% of 192 fights each.
+- **A few units decide:** attack-moving, 16 Marines won 100% against 28 Zerglings, 29% against 34 and 4% against 40 (24 fights each).
+
+### The game's own AI without a base
+
+It walks its army away, to 65 to 78 from us, about where its start position is, and fights only when it is caught. Ours was 10 Marines that stood still or attack-moved, against small armies of each race on Ley Lines, at VeryEasy, Medium, Hard, VeryHard and CheatInsane, 6 fights each. While we stood still, our units were hurt in 7 of 90 fights. The difficulty made no visible difference. With a base it was not tried.

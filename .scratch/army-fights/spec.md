@@ -37,7 +37,8 @@ We are a Terran bot and can face any race.
    - Fights against Protoss and Zerg armies. There the sides are not equal, so the reference is what attack-moving
      reaches with the same armies.
    - Numbers: win rate, then army value left. Enemies: attack-moving first, then a script that focuses fire and steps
-     back. Some maps and armies are kept out of training.
+     back from melee units between shots. (Not when hurt: with 10 Marines on both sides that won 1 of 48 fights
+     against attack-moving, as the enemy just follows.) Some maps and armies are kept out of training.
 2. **Marines first,** then Marines with Marauders, then Medivacs or Tanks.
 3. **One policy per unit, shared by all units** (`seats.py`). Each unit also sees totals for its army, and part of its
    reward comes from the group. Write the ADR when it is built.
@@ -106,9 +107,9 @@ To settle in the design: how much a unit may leave its place to fight or dodge, 
 The opponents every bot of ours is tested against, as the user asked:
 
 - **The game's own AI,** at several difficulties and as each race. On the micro arena map it plays the rounds (seen in
-  local games at the easiest difficulty). Whether it commands a staged army on a real map without a base is not known:
-  try it before relying on it for goal 1.
-- **Our scripts:** attack-moving, and focusing fire while stepping back.
+  local games at the easiest difficulty). On a real map without a base it is no use: it walks its army
+  home and only fights when caught, at every difficulty (`docs/facts.md`). Not tried yet: with a base.
+- **Our scripts:** attack-moving, and focusing fire while stepping back from melee units between shots.
 - **The seven downloaded micro arena bots** in `runs/ladder/opponents/`, covering all three races.
 
 No aiarena match is requested without the user's approval, each time.

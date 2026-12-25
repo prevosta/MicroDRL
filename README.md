@@ -30,6 +30,11 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 - `python ladder_test.py BOT.zip`: plays a bot zip on `Tier1MicroAIArena_v6`, the map aiarena uses, through the ladder
   protocol and with the map's own rounds, as aiarena runs it. `--opponent PATH.zip` names another bot as the enemy. It
   still counts only the rounds with Reapers.
+- `python army_test.py`: the test of goal 1. Two armies fight at 12 places on each of six real maps, twice with the sides
+  swapped: our Marines and Marauders against Terran, Zerg and Protoss armies. `--policy` and `--opponent` choose who
+  commands: `attack-move`, the reference, or `focus-fire`. Results go to `runs/tests/army-fights/`, one line per fight.
+  `--replays` saves replays, which open only next to the copy of the map that is saved with them.
+- `battlefield.py`, `battle.py`: real maps without bases and the places on them; staging a fight, and the two scripts.
 - `seats.py`: lets several units in one game learn as one policy.
 - `ladder.py`: joins a game the way the ladder starts it.
 - `.\video PATH.SC2Replay`: makes a video of every fight between two armies in a replay, in Docker and with the game's
