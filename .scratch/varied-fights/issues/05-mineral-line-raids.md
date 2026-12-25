@@ -1,6 +1,8 @@
 # Raid a defended mineral line
 
-Status: needs-triage
+Status: ready-for-agent
+
+Stage 1 only. Stage 2 is blocked by 01 and 02.
 
 ## What the user asked for
 
@@ -38,7 +40,8 @@ Fight setups where our Reaper does as much economic damage as possible to an ene
 
 On raids against each race, the model does more economic damage on average than a script that attacks the nearest worker and retreats at low health.
 
-## Questions for the user
+## Decided with the user (2026-12-25)
 
-- How much is the Reaper worth? Suggestion: losing it costs as much as 3 workers.
-- How long is a raid? Suggestion: 60 seconds at normal game speed, with the Reaper starting at the edge of the base.
+- Losing the Reaper costs as much as 3 workers.
+- A raid lasts 60 seconds at normal game speed, with the Reaper starting at the edge of the base.
+- Stage 1 starts once the two curriculum runs with the new throws (old and longer time limit) have their results.
