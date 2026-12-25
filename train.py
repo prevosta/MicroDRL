@@ -34,6 +34,7 @@ SETTINGS = {
 NETWORK = [256, 256]
 RECENT = 200  # fights over which the win rate counts
 OWN_PART = 0.5  # as in army_env.py, which needs the game's libraries
+UPDATE_KEYS = ("approx_kl", "clip_fraction", "value_loss", "explained_variance", "learning_rate")
 LAST = 5  # snapshots whose average is the result of a run
 GB_PER_GAME, GB_FOR_LEARNING = 1.6, 2.0
 
@@ -114,7 +115,7 @@ def rate_at(decisions: int, options) -> float:
     """The learning rate: constant, or falling in a straight line to a tenth from a part of the run on."""
     part = decisions / options.decisions
     fallen = 0.0 if options.fall_from is None else min(max((part - options.fall_from) / (1 - options.fall_from), 0), 1)
-    return SETTINGS["learning_rate"] * (1 - 0.9 * fallen)
+    return options.rate * (1 - 0.9 * fallen)
 
 
 def _save(model, path: Path):
@@ -161,7 +162,7 @@ def _progress(out: Path, options, seats: int):
             told = self.model.logger.name_to_value
             if "train/entropy_loss" in told:
                 line = {"decisions": self.model.decisions, "entropy": -told["train/entropy_loss"]}
-                line |= {key: told[f"train/{key}"] for key in ("approx_kl", "explained_variance", "learning_rate")}
+                line |= {key: told[f"train/{key}"] for key in UPDATE_KEYS}
                 with open(out / "updates.jsonl", "a", encoding="utf8") as file:
                     file.write(json.dumps({key: round(float(n), 6) for key, n in line.items()}) + "\n")
 
@@ -204,6 +205,7 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--variant", help="name shared by runs that differ only in their seed. Default: the run's name")
     parser.add_argument("--from", dest="start", type=Path, help="model to start from")
+    parser.add_argument("--rate", type=float, default=SETTINGS["learning_rate"], help="learning rate. Default: 3e-4")
     parser.add_argument("--fall-from", type=float, metavar="PART", help="let the learning rate fall to a tenth, from "
                         "this part of the run (0 to below 1) to its end. Default: constant")
     parser.add_argument("--fog", action="store_true", help="hide from the units the enemies that they could not "
@@ -233,6 +235,7 @@ def main():
         run = json.loads((out / "run.json").read_text())
         options.fights, options.fog = run["fights"], run.get("fog", False)
         options.own_part = run.get("own_part", OWN_PART)
+        options.rate = run["settings"]["learning_rate"]
     elif out.exists():
         parser.error(f"{out} exists. Use --resume to go on with it, or another name")
     elif not options.fights:
@@ -256,7 +259,9 @@ def main():
             "copy": options.copy, "opponent": "attack-move",
             "variant": options.variant or options.name,
             "from": options.start.as_posix() if options.start else None,
-            "settings": SETTINGS | {"network": NETWORK, "games": options.games, "fall_from": options.fall_from},
+            "settings": SETTINGS | {
+                "learning_rate": options.rate, "network": NETWORK, "games": options.games, "fall_from": options.fall_from,
+            },
         }, indent=2))
 
     memory = options.games * GB_PER_GAME + GB_FOR_LEARNING
@@ -268,7 +273,9 @@ def main():
     # exec, so that a request to stop reaches Python
     command += [options.image, "sh", "-c", 'exec python -B train.py "$@" >> /run/log.txt 2>&1', "train"]
     command += [options.name, "--inside"]
-    for option in ("decisions", "games", "threads", "seed", "snapshots", "own_part", "lessons", "lesson_fights"):
+    for option in (
+        "decisions", "games", "threads", "seed", "snapshots", "rate", "own_part", "lessons", "lesson_fights",
+    ):
         command += [f"--{option.replace('_', '-')}", str(getattr(options, option))]
     command += ["--fall-from", str(options.fall_from)] if options.fall_from is not None else []
     command += ["--fights", *options.fights] + ["--resume"] * options.resume + ["--fog"] * options.fog

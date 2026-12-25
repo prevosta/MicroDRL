@@ -52,7 +52,7 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   games need about 7 GB of memory.
   Two more options change how it learns. `--copy kiting` first teaches a new policy to play like the kiting rule in
   `lessons.py`, which shoots and steps back; with `--decisions 0` it stops there. `--own-part 0` rewards every unit only
-  for what the whole army does.
+  for what the whole army does. `--rate 1e-4` learns in smaller steps.
 - `army_env.py`: the fights a policy trains in and their reward. `policy.py`: a policy that never picks an impossible
   action. `parallel_games.py`: several games at once; a game that fails or freezes ends the training with an error.
 - `seats.py`: lets several units in one game learn as one policy.
