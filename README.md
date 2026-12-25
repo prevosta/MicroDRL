@@ -82,9 +82,15 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 - `bash experiment.sh FOLDER NAME SEED`, in Git Bash, trains one model with `--curriculum --raids` and runs its four
   tests, from a copy of the code. It waits until enough memory is free, and stops when nothing happens anymore.
 - Training and `eval` end with an error when a game gives no answer for 2 minutes.
+- `python aiarena.py --help` lists what it does on aiarena.net with the token in `.env`: upload a bot, enter a
+  competition, ask for a match, download replays, and show a bot or a ranking. It needs no Docker.
 - `dashboard/collect.py` gathers the numbers of the project's dashboard: runs, test fights, curriculum levels and
   tickets. It writes them as JSON to `runs/dashboard/`, or to the folder you name. It only reads the runs, so it can be
   used while they go on, and needs no Docker. It does not update the dashboard page itself.
+
+## Results
+`RESULTS.md` lists every comparison that a decision rests on, with its numbers and files. Saying that one variant is
+better needs at least 3 trainings of each. Decisions that are hard to reverse are in `docs/adr/`.
 
 ## Version
 The version is the number of git commits, such as `v12`. Videos show the version of the code that made the video, not
@@ -108,6 +114,7 @@ the one that trained the model. Commit first: uncommitted changes do not count.
 | `ladder_test.py` | Our bot in the rounds of the ladder map, against simple enemies or other bots |
 | `experiment.sh` | One training with all its tests |
 | `build_zip.py` | Packaging |
+| `aiarena.py` | Upload a bot to aiarena.net, enter competitions, ask for matches, fetch replays and results |
 | `dashboard/collect.py` | The numbers of the project's dashboard |
 | `version.py` | The version: `v` and the number of git commits |
 

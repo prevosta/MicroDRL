@@ -15,12 +15,7 @@ Walkable area is x 12-60, y 16-40: an empty 48 x 24 rectangle at a single height
 
 ## Evidence on walls
 
-| Run | Wall distances | Test fights won |
-|---|---|---|
-| `reaper-3` | no | 0 of 10 in every test up to step 500,000 |
-| `reaper-4` | yes | 10 of 10 in every test from step 250,000 to 425,000 (still running when read) |
-
-The saved `micro.py` of `reaper-3` differs from the current one only in the walls. One run each, so this is strong but not conclusive.
+Wall distances took a model from 0 to 10 wins of 10 against 1 Zealot: see [RESULTS.md](../../RESULTS.md#wall-distances-first-look).
 
 ## Reapers on the ladder
 
@@ -61,3 +56,40 @@ One Reaper controlled by a script, against enemies ordered to attack it, on the 
 | 2 Marines, or 1 Hellion, Roach, Adept, Marauder or Stalker | 0 of 54 or more each | 0 of 17 or more each | died |
 
 Zerglings had no speed upgrade; on the ladder, those facing Reapers do. The enemy Reaper only attacked and threw no grenades.
+
+## The map aiarena plays on now (read on 2026-12-25)
+
+aiarena plays requested micro matches on `Tier1MicroAIArena_v6`, not the v3 we train on. The Micro ladder itself closed on 2026-03-17. Read from the map files, not yet checked in the game:
+
+| | v3 (training) | v6 (aiarena) |
+|---|---|---|
+| Map size | 72 x 56 | 88 x 72 |
+| Round timer | 60 game seconds, 960 frames | the same, but it starts again whenever a unit is killed by the other side |
+| Rounds with Reapers | 6 with 3 Hellions against the same, 10 or 8 against Zerglings | still 6, 10 and 8 Reapers |
+| Round script | in `MapScript.galaxy` | in `scripts/*.galaxy` inside the map |
+
+Measured in the game by Inputs (`runs/terrain-comparison/v6/v6.py`, one game of 10 rounds, none with Reapers):
+
+| | v3 | v6 |
+|---|---|---|
+| Walkable | x 12-60, y 16-40 (48 x 24) | x 19-69, y 23-49 (50 x 26), 4 of its 1,300 cells are not |
+| Units start around | x 20 and 52, y 28 | x about 28 and 60, y about 36 |
+| Ground | flat | flat, the same height |
+
+So v6 is nearly the same arena, shifted by 7 to 9. Code that has the v3 walls as fixed numbers is wrong there; code that reads them from the map is not. The v6 maps are in `runs/ladder/maps/`, downloaded with the API.
+
+### Opponents we can run ourselves
+
+Of the 129 bots of the two closed micro competitions, 16 publish their zip (list with elo and win rate: `runs/ladder/opponents/downloadable.json`). The seven worth playing are downloaded to `runs/ladder/opponents/`, not yet run here:
+
+| Bot | Race | Elo | Wins | Kind |
+|---|---|---|---|---|
+| Nani-Z | Zerg | 1993 | 64% | Python |
+| sharpy-micro-P | Protoss | 1944 | 65% | Python |
+| sharpy-micro-T | Terran | 1880 | 50% | Python, the one we lost to |
+| angler | Protoss | 1742 | 40% | Python |
+| kiss | Random | 1694 | 33% | Linux program |
+| sharpy-micro-Z | Zerg | 1599 | 33% | Python |
+| a_move_bot | Terran | 1463 | 17% | Python, attacks blindly: the floor |
+
+The sharpy zips bring their own libraries, built for Python 3.11 to 3.13; our image has 3.12.

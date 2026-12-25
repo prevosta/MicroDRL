@@ -1,4 +1,4 @@
-"""Collect how the project is doing, for the dashboard: runs, test fights, curriculum levels and tickets.
+"""Collect how the project is doing, for the dashboard: runs, test fights, raids, curriculum levels and tickets.
 
 Only reads what the runs leave behind, so it is safe while they go on. Needs nothing but Python. Writes one JSON file
 per dataset, each with its rows and how they were made.
@@ -6,12 +6,14 @@ per dataset, each with its rows and how they were made.
 python dashboard/collect.py [FOLDER]     by default runs/dashboard
 """
 import hashlib
+import importlib
 import json
 import re
 import sys
 import time
 import zipfile
 from datetime import datetime, timezone
+from functools import cache
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -22,8 +24,11 @@ INPUT_GROUPS = {"walls": "Walls", "own": "Own state", "type": "Enemy type", "mem
                 "health": "Health and shield"}
 ACTION_GROUPS = {"targets": "Targets", "throws": "Throws", "targets-throws": "Targets and throws"}
 FIGHT_KINDS = {"zealot": "1 Zealot", "zerglings": "3 to 7 Zerglings", "zealot+zerglings": "1 Zealot + 2 or 3 Zerglings",
-               "marine": "1 Marine", "marine+zergling": "1 Marine + 1 Zergling", "reaper": "1 enemy Reaper"}
-HELD_OUT = "reaper"
+               "marine": "1 Marine", "marine+zergling": "1 Marine + 1 Zergling", "reaper": "1 enemy Reaper",
+               "marine+banelings": "1 Marine + 2 Banelings"}
+# Newest first. Runs that were tested on the first one have the enemy Reaper among their benchmark fights
+HELD_OUT = ("marine+banelings", "reaper")
+COMPARISONS = ("ablation", "actions")  # folders with runs that are read by name, see compare()
 BENCHMARK = "5 benchmark fights"
 SILENT = 600  # seconds without a new log line after which an unfinished run counts as stopped
 CURVE_POINT = 10_000  # decisions between two points of a learning curve
@@ -37,7 +42,7 @@ def load_curriculum():
             return type("Unit", (), {"name": name})()
 
     fake = MagicMock(UnitTypeId=Units(), BaseCallback=object)
-    for package in ("sc2.ids.unit_typeid", "stable_baselines3.common.callbacks"):
+    for package in ("numpy", "sc2.ids.unit_typeid", "stable_baselines3.common.callbacks"):
         parts = package.split(".")
         for n in range(1, len(parts) + 1):
             sys.modules[".".join(parts[:n])] = fake
@@ -47,11 +52,38 @@ def load_curriculum():
     return curriculum
 
 
-curriculum = load_curriculum()
+project_curriculum = load_curriculum()
+
+
+@cache
+def curriculum_in(code: Path):
+    """The curriculum.py of a frozen copy of the project."""
+    for name in ("curriculum", "raids"):
+        sys.modules.pop(name, None)
+    sys.path.insert(0, str(code))
+    try:
+        return importlib.import_module("curriculum")
+    finally:
+        sys.path.remove(str(code))
+
+
+def curriculum_of(folder: Path):
+    """The curriculum a run was trained with, which can differ from the project's."""
+    for code in (folder / "code", folder.parent / "code"):
+        if (code / "curriculum.py").exists():
+            return curriculum_in(code)
+    return project_curriculum
+
+
+def all_tracks(curriculum) -> dict:
+    return curriculum.TRACKS | getattr(curriculum, "RAID_TRACKS", {})
 
 
 def pretty(level: str) -> str:
     """A level's name for people: "zealot+2 zergling" becomes "1 Zealot + 2 Zerglings"."""
+    if level.startswith("raid "):
+        defenders = level.split(":")[1]
+        return "No defenders" if defenders == "workers" else defenders
     if ":" in level:
         return "+ " + level.split(":")[1]
     units = []
@@ -80,6 +112,7 @@ def input_count(folder: Path) -> int | None:
 class Collection:
     def __init__(self):
         self.models, self.fights, self.curves, self.reached, self.level_tests = [], [], [], [], []
+        self.raid_tests, self.tracks = [], all_tracks(project_curriculum)
 
     def add(self, folder: Path, label: str, everything: bool, trained_against: str | None = None) -> dict:
         """Add a run. everything: whether its model has all inputs and actions."""
@@ -89,7 +122,8 @@ class Collection:
         text = "\n".join(texts)
         inputs = input_count(folder)
         if (folder / "curriculum.json").exists():
-            trained_against = "Curriculum"
+            levels = json.loads((folder / "curriculum.json").read_text())
+            trained_against = "Curriculum with raids" if any(t.startswith("raid ") for t in levels) else "Curriculum"
         elif not trained_against and not inputs:  # just started
             trained_against = "Not known yet"
         elif not trained_against:  # the models with few inputs are from before the benchmark fights
@@ -110,8 +144,9 @@ class Collection:
             status = "Running" if time.time() - logs[-1].stat().st_mtime < SILENT else "Stopped"
         row = {"run": run, "label": label, "trained_against": trained_against, "inputs": inputs,
                "decisions": points[-1][0] if points else 0, "status": status, "win_rate": None, "held_out_rate": None,
-               "tests": "Not tested yet", "everything": "Yes" if everything else "No",
-               "curriculum": "Yes" if trained_against == "Curriculum" else "No"}
+               "held_out_fight": None, "benchmark_fights": None, "tests": "Not tested yet",
+               "everything": "Yes" if everything else "No",
+               "curriculum": "Yes" if trained_against.startswith("Curriculum") else "No"}
         self.models.append(row)
         if tested:
             self._add_tests(row, tested)
@@ -120,8 +155,11 @@ class Collection:
             kind = "1 Zealot" if trained_against == "1 Zealot" else "Benchmark fights, mixed"
             row |= {"win_rate": won / played, "tests": f"Latest {played} test fights"}
             self._add_fight(run, kind, False, won / played, None, played)
-        if trained_against == "Curriculum":
+        if row["curriculum"] == "Yes":
             self._add_levels(run, folder, text)
+        for kind, s in (scores(folder, "eval-raids.json") or {}).items():
+            self.raid_tests.append({"run": run, "raid": kind.removeprefix("raid ").capitalize(),
+                                    **{key: round(value, 4) for key, value in s.items() if key != "reward"}})
         return row
 
     def _add_fight(self, run, kind, held_out, win_rate, health, count):
@@ -129,38 +167,51 @@ class Collection:
                             "health_left": health, "fights": count})
 
     def _add_tests(self, row: dict, tested: dict):
-        benchmark = [s for kind, s in tested.items() if kind != HELD_OUT]
+        held_out = next((kind for kind in HELD_OUT if kind in tested), None)
+        benchmark = [s for kind, s in tested.items() if kind != held_out]
         row |= {"win_rate": round(sum(s["wins"] for s in benchmark) / len(benchmark), 4),
+                "benchmark_fights": len(benchmark),
                 "tests": f"{sum(s['fights'] for s in benchmark)} test fights, {len(benchmark)} fight kinds"}
-        if HELD_OUT in tested:
-            row["held_out_rate"] = round(tested[HELD_OUT]["wins"], 4)
+        if held_out:
+            row |= {"held_out_rate": round(tested[held_out]["wins"], 4), "held_out_fight": FIGHT_KINDS[held_out]}
         for kind, s in tested.items():
-            self._add_fight(row["run"], FIGHT_KINDS.get(kind) or pretty(kind), kind == HELD_OUT, s["wins"],
+            self._add_fight(row["run"], FIGHT_KINDS.get(kind) or pretty(kind), kind == held_out, s["wins"],
                             round(s["health"], 4), s["fights"])
 
     def _add_levels(self, run: str, folder: Path, text: str):
         current = json.loads((folder / "curriculum.json").read_text())
-        state = curriculum.Curriculum(current)
+        curriculum = curriculum_of(folder)
+        tracks = {t: levels for t, levels in all_tracks(curriculum).items() if t in current}
+        self.tracks |= {t: levels for t, levels in tracks.items() if t not in self.tracks}
+        raids = {"raids": True} if any(t.startswith("raid ") for t in tracks) else {}
+        state = curriculum.Curriculum(current, **raids)
         since = {track: int(decision) for track, decision in
                  re.findall(r"Curriculum: (.+?) up to .+?, (?:step|decision) (\d+)", text)}
-        tested = scores(folder, "eval-levels.json") or {}
-        for track, levels in curriculum.TRACKS.items():
+        tested = (scores(folder, "eval-levels.json") or {}) | (scores(folder, "eval-raid-levels.json") or {})
+        for track, levels in tracks.items():
             self.reached.append({"run": run, "track": track.capitalize(), "level": state.levels[track] + 1,
                                  "open": "yes" if state.is_open(track) else "no", "since": since.get(track, 0)})
             self.level_tests += [
-                {"run": run, "track": track.capitalize(), "level": n, "win_rate": tested[level]["wins"],
-                 "fights": tested[level]["fights"]}
+                {"run": run, "track": track.capitalize(), "level": n, "win_rate": tested[level].get("wins"),
+                 "goal_rate": tested[level].get("reached_goal"),  # of raids, which nobody wins
+                 "played": tested[level].get("fights") or tested[level]["raids"]}
                 for n, level in enumerate(levels, 1) if level in tested]
 
 
-def curriculum_levels() -> list[dict]:
+def curriculum_levels(tracks: dict) -> list[dict]:
     rows = []
-    for track, levels in curriculum.TRACKS.items():
-        needs = curriculum.OPENS_AFTER.get(track)
+    for track, levels in tracks.items():
+        needs = project_curriculum.OPENS_AFTER.get(track)
         for n, level in enumerate(levels, 1):
             rows.append({"track": track.capitalize(), "level": n, "levels": len(levels), "fight": pretty(level),
                          "opens_after": pretty(needs[1]) if needs else ""})
     return rows
+
+
+def hides_inputs(folder: Path) -> bool:
+    """Whether a run of a comparison left out inputs, from the options its script noted."""
+    notes = folder / "queue.txt"
+    return notes.exists() and bool(re.search(r"options: .*--without ", notes.read_text(errors="replace")))
 
 
 def compare(found: Collection, folder: str, groups: dict, everything: str, without: str) -> list[dict]:
@@ -209,10 +260,13 @@ def summarize(found: Collection, comparisons: dict, tickets: list[dict], package
     # Test fights saved as replays are too few to rank models by
     ranked = [m for m in found.models if m["everything"] == "Yes" and m["trained_against"] != "1 Zealot"
               and m["held_out_rate"] is not None]
+    # Averages over different benchmark fights do not compare, so only the models tested on the newest set count
+    newest = max((m["benchmark_fights"] for m in ranked), default=0)
+    ranked = [m for m in ranked if m["benchmark_fights"] == newest]
     best = max(ranked, key=lambda m: m["win_rate"], default=None)
     if best:
         rows.append({"area": "Fights with one Reaper", "state": "On track" if best["win_rate"] >= 0.9 else "Gap",
-                     "detail": f"The best model wins {best['win_rate']:.1%} of its benchmark fights and "
+                     "detail": f"The best model wins {best['win_rate']:.1%} of its {newest} benchmark fights and "
                                f"{best['held_out_rate']:.0%} of its held-out fights."})
     if packaged is None:
         rows.append({"area": "Packaged bot", "state": "Needs action", "detail": "bot.zip holds none of these models."})
@@ -247,9 +301,10 @@ def main():
     found = Collection()
     inputs = compare(found, "ablation", INPUT_GROUPS, "All inputs", "hidden")
     actions = compare(found, "actions", ACTION_GROUPS, "All actions", "left out")
-    others = [d for d in RUNS.iterdir() if d.is_dir() and any(d.glob("log*.txt"))]
+    groups = [d for d in RUNS.iterdir() if d.is_dir() and d.name not in (*COMPARISONS, "worktrees")]
+    others = [d for group in groups for d in (group, *group.iterdir()) if d.is_dir() and any(d.glob("log*.txt"))]
     for folder in sorted(others, key=lambda d: min(log.stat().st_ctime for log in d.glob("log*.txt"))):
-        found.add(folder, folder.name.capitalize(), True)
+        found.add(folder, ", ".join(folder.relative_to(RUNS).parts).capitalize(), not hides_inputs(folder))
     packaged = packaged_run(found.models)
     for model in found.models:
         model["packaged"] = "Yes" if model is packaged else "No"
@@ -263,9 +318,10 @@ def main():
         ("models", found.models, "logs, test results and saved models in runs/, and bot.zip"),
         ("fights", found.fights, "test results and logs in runs/"),
         ("curves", found.curves, "logs in runs/"),
-        ("levels", curriculum_levels(), "curriculum.py"),
+        ("levels", curriculum_levels(found.tracks), "curriculum.py of the project and of the runs"),
         ("reached", found.reached, "curriculum.json and logs in runs/"),
         ("level_tests", found.level_tests, "eval-levels.json in runs/"),
+        ("raid_tests", found.raid_tests, "eval-raids.json in runs/"),
         ("tickets", tickets, ".scratch/*/issues/"),
         ("status", summarize(found, comparisons, tickets, packaged), "all of the above"),
     ):
