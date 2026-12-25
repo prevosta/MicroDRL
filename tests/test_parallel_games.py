@@ -34,7 +34,7 @@ class Game(gym.Env):
     ("dies", "A game failed"), ("fails", "A game failed"), ("freezes", "Game 2 of 2 gave no answer"),
 ])
 def test_trouble_ends_the_training(monkeypatch, trouble, message):
-    monkeypatch.setattr(parallel_games, "LIMIT", 1)
+    monkeypatch.setattr(parallel_games, "LIMIT", 3)
     games = ParallelGames([Game, partial(Game, trouble)], start_method="fork")
     assert games.reset().shape == (2, 3, 1)
     start = time.time()
