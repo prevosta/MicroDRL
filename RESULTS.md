@@ -34,6 +34,8 @@ not a conclusion.
 | `reaper-3` | no | 0 of 10 in every test up to 500,000 decisions |
 | `reaper-4` | yes | 10 of 10 in every test from 250,000 to 425,000 decisions |
 
+The saved `micro.py` of `reaper-3` differed only in the walls from the one current when this was measured, during the training of `reaper-4`.
+
 Files: `runs/reaper-3`, `runs/reaper-4`.
 
 ## Input groups

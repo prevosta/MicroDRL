@@ -15,12 +15,7 @@ Walkable area is x 12-60, y 16-40: an empty 48 x 24 rectangle at a single height
 
 ## Evidence on walls
 
-| Run | Wall distances | Test fights won |
-|---|---|---|
-| `reaper-3` | no | 0 of 10 in every test up to step 500,000 |
-| `reaper-4` | yes | 10 of 10 in every test from step 250,000 to 425,000 (still running when read) |
-
-The saved `micro.py` of `reaper-3` differs from the current one only in the walls. One run each, so this is strong but not conclusive.
+Wall distances took a model from 0 to 10 wins of 10 against 1 Zealot: see [RESULTS.md](../../RESULTS.md#wall-distances-first-look).
 
 ## Reapers on the ladder
 
