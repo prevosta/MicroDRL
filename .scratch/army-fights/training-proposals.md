@@ -213,11 +213,23 @@ The training is compared with its own copy, so the training is the only differen
 | 4 Zealots + 1 Stalker, won | at least 10 points above the copy |
 | 20 Zerglings, won | at least 90% |
 | 25 Zerglings (not trained) | enemy value killed at most 5 points below the copy. Wins are only reported: near 9% they can hardly fall |
-| Habits against 20 Zerglings (Inputs' probe) | nearer to the copy than to the first model, on situations from the copy's fights and on those from the first model's fights, each by itself |
+| Habits against 20 Zerglings (Inputs' probe): mean of early running and not shooting, average of the last three snapshots | below 0.231 on situations from the first model's fights, and below 0.193 on those from the copy's. These are the middles between the copy (0.026 and 0.023) and the first model (0.435 and 0.363) |
 
 If the copy already wins more than 85% against 4 Zealots + 1 Stalker, 10 more points are hardly possible, and the limit is set again before the training. The habits are not judged against the Stalker: moving away with a loaded weapon can be right there.
 
 Stopped early if 20 Zerglings fall below 80% in two snapshots in a row.
+
+**The copy, measured before the training:** `army/copy` from commit a6be1d0, 480 fights each, most likely action, all enemies visible, four training maps.
+
+| | Won | Enemy value killed | So the training must reach |
+|---|---|---|---|
+| 20 Zerglings | 99.8% | 100% | 90% won |
+| 4 Zealots + 1 Stalker | 46.0% ± 4.5 | 78% | 56% won |
+| 25 Zerglings (never shown) | 10.0% | 73.5% | 68.5% killed |
+
+**Weak point, found by Inputs before the training:** the copy never runs early, not even by chance (probability 0.000). So passing the limit for the habits will not prove that `--own-part 0` keeps the Marines standing, and other play that the copy never tries may be just as hard to discover. `updates.jsonl` therefore records the entropy, which says how much the policy still tries.
+
+If the wins against 4 Zealots + 1 Stalker do not rise by 10 points, and the average entropy of the last 500,000 decisions is at most 1.25 times that of the first 100,000, the next step is more exploration (`ent_coef`, now 0.01), not another reward.
 
 **Time:** about 10 minutes for the copy, 35 for its 1,440 fights, 15 for Inputs' start values, 45 to train and about 35 for the final tests: a bit over two hours.
 

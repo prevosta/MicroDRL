@@ -5,11 +5,11 @@
     python train.py second --from runs/army/first/model.zip --fights "10 Marine vs 4 Zealot + 1 Stalker"
 
 A run is a folder in runs/army: run.json and end.json say how it began and ended, fights.jsonl has a line per fight,
-log.txt what is printed. model.zip is the newest model. Snapshots play the goal 1 test on the trained fights during the
-training. A policy swings from one snapshot to the next, so result.json holds the average over the last five, and the
-lowest and highest of them. The final model plays three times as many fights, once with its most likely actions and once
-with drawn ones. The last five snapshots also play the fights of the first trainings that this run did not train on.
-`docker stop -t 60 microdrl-training` ends a run early and saves it.
+updates.jsonl one per update, log.txt what is printed. model.zip is the newest model. Snapshots play the goal 1 test on
+the trained fights during the training. A policy swings from one snapshot to the next, so result.json holds the average
+over the last five, and the lowest and highest of them. The final model plays three times as many fights, once with its
+most likely actions and once with drawn ones. The last five snapshots also play the fights of the first trainings that
+this run did not train on. `docker stop -t 60 microdrl-training` ends a run early and saves it.
 """
 import argparse
 import json
@@ -156,12 +156,22 @@ def _progress(out: Path, options, seats: int):
             self.recent.append(info)
             self.picked.update(info["picked"])
 
+        def _update(self):
+            """Writes down how the last update went. The entropy says how much the policy still tries: 0 is nothing."""
+            told = self.model.logger.name_to_value
+            if "train/entropy_loss" in told:
+                line = {"decisions": self.model.decisions, "entropy": -told["train/entropy_loss"]}
+                line |= {key: told[f"train/{key}"] for key in ("approx_kl", "explained_variance", "learning_rate")}
+                with open(out / "updates.jsonl", "a", encoding="utf8") as file:
+                    file.write(json.dumps({key: round(float(n), 6) for key, n in line.items()}) + "\n")
+
         def _on_rollout_end(self):
             rate = rate_at(self.model.decisions, options)
             self.model.lr_schedule = lambda _, rate=rate: rate  # for the update that follows
             (then, decisions), self.since = self.since, (time.time(), self.model.decisions)
             speed = (self.model.decisions - decisions) / max(time.time() - then, 1e-9)
             _save(self.model, out / "model.zip")
+            self._update()
             if self.every and self.model.decisions // self.every > decisions // self.every:
                 _save_snapshot(self.model, out)
             if not self.recent:
