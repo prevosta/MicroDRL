@@ -39,6 +39,7 @@ class ModelPolicy:
     """A trained model as a script, for battle.Game.fight."""
 
     def __init__(self, game: battle.Game, path):
+        torch.set_num_threads(1)  # More are not faster for so few units, and would slow a training next to it
         self.game, self.model = game, PPO.load(path, device="cpu")
         self.view = View(game.unit_data, game.start_raw)
 
