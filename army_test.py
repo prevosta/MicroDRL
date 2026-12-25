@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ladder_test import likely
+from ladder_test import git, likely
 
 ROOT = Path(__file__).resolve().parent
 OUT = "runs/tests/army-fights"
@@ -32,27 +32,41 @@ class Fight:
     held_out: bool = False  # never trained on
 
 
+def _name(army: dict[str, int]) -> str:
+    return " + ".join(f"{count} {unit}" for unit, count in army.items())
+
+
+def _named(*fights: Fight) -> dict[str, Fight]:
+    """Fights by their armies, so that no two fights ever have the same name."""
+    return {f"{_name(f.ours)} vs {_name(f.theirs)}": f for f in fights}
+
+
 def _mirrored(held_out: bool = False, **army: int) -> Fight:
     return Fight(army, army, "Terran", held_out)
 
 
 # Two units more or less can turn an attack-moving army from always winning to never winning. The enemies are sized to
 # leave both possible
-MARINES, BIO = {"Marine": 16}, {"Marine": 12, "Marauder": 4}
-FIGHTS = {
-    "10 Marines": _mirrored(Marine=10),
-    "20 Marines": _mirrored(Marine=20),
-    "10 Marines + 5 Marauders": _mirrored(Marine=10, Marauder=5),
-    "Marines, Zerglings": Fight(MARINES, {"Zergling": 34}, "Zerg"),
-    "Marines, Roaches + Zerglings": Fight(MARINES, {"Roach": 5, "Zergling": 14}, "Zerg"),
-    "Bio, Roaches + Zerglings": Fight(BIO, {"Roach": 7, "Zergling": 16}, "Zerg"),
-    "Marines, Zealots": Fight(MARINES, {"Zealot": 8}, "Protoss"),
-    "Marines, Zealots + Stalkers": Fight(MARINES, {"Zealot": 5, "Stalker": 3}, "Protoss"),
-    "Bio, Zealots + Stalkers": Fight(BIO, {"Zealot": 7, "Stalker": 3}, "Protoss"),
-    "14 Marines + 3 Marauders": _mirrored(Marine=14, Marauder=3, held_out=True),
-    "Bio, Banelings + Zerglings": Fight(BIO, {"Baneling": 7, "Zergling": 18}, "Zerg", held_out=True),
-    "Bio, Adepts + Stalkers": Fight(BIO, {"Adept": 7, "Stalker": 3}, "Protoss", held_out=True),
-}
+TEN, MARINES, BIO = {"Marine": 10}, {"Marine": 16}, {"Marine": 12, "Marauder": 4}
+FIRST = _named(  # for the first training
+    Fight(TEN, {"Zergling": 20}, "Zerg"),
+    Fight(TEN, {"Zergling": 25}, "Zerg"),
+    Fight(TEN, {"Zealot": 4, "Stalker": 1}, "Protoss"),
+)
+FIGHTS = FIRST | _named(
+    _mirrored(Marine=10),
+    _mirrored(Marine=20),
+    _mirrored(Marine=10, Marauder=5),
+    Fight(MARINES, {"Zergling": 34}, "Zerg"),
+    Fight(MARINES, {"Roach": 5, "Zergling": 14}, "Zerg"),
+    Fight(BIO, {"Roach": 7, "Zergling": 16}, "Zerg"),
+    Fight(MARINES, {"Zealot": 8}, "Protoss"),
+    Fight(MARINES, {"Zealot": 5, "Stalker": 3}, "Protoss"),
+    Fight(BIO, {"Zealot": 7, "Stalker": 3}, "Protoss"),
+    _mirrored(Marine=14, Marauder=3, held_out=True),
+    Fight(BIO, {"Baneling": 7, "Zergling": 18}, "Zerg", held_out=True),
+    Fight(BIO, {"Adept": 7, "Stalker": 3}, "Protoss", held_out=True),
+)
 
 
 def play(options):
@@ -100,7 +114,7 @@ def table(records: list[dict]) -> str:
     """Win rate and army value left for each kind of fight, and for each kind of place."""
     lines = []
     for title, key in (("fight", lambda r: r["fight"]), ("place", lambda r: r["place"].split()[1])):
-        lines.append(f"{title:32} fights   won  (likely)      value left: ours theirs   time up")
+        lines.append(f"{title:52} fights   won  (likely)      value left: ours theirs   time up")
         groups = {}
         for r in records:
             groups.setdefault(key(r), []).append(r)
@@ -110,15 +124,11 @@ def table(records: list[dict]) -> str:
             ours, theirs = (sum(r[f"{s}_value_left"] / r[f"{s}_value"] for r in played) / n for s in ("ours", "theirs"))
             time_up = sum(r["end"] == "time" for r in played)
             lines.append(
-                f"{name:32} {n:6} {wins / n:5.0%}  ({low:.0%} to {high:.0%})".ljust(62)
+                f"{name:52} {n:6} {wins / n:5.0%}  ({low:.0%} to {high:.0%})".ljust(82)
                 + f"{ours:5.0%} {theirs:6.0%} {time_up:9}"
             )
         lines.append("")
     return "\n".join(lines)
-
-
-def _git(*command: str) -> str:
-    return subprocess.run(["git", *command], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
 
 
 def main():
@@ -142,7 +152,7 @@ def main():
         return
 
     name = f"{datetime.now():%Y%m%d-%H%M%S}-{options.policy}-{options.opponent}"
-    commit = _git("rev-parse", "--short", "HEAD") + "+" * bool(_git("status", "--porcelain"))
+    commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
     options.out.mkdir(parents=True, exist_ok=True)
     command = ["docker", "run", "--rm", "--init", "--name", "microdrl-army-test", "--network", "none", "--memory", "3g"]
     for folder, target in ((ROOT, "/app:ro"), (options.map_folder, "/maps:ro"), (options.out, "/out")):
