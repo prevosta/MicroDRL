@@ -285,10 +285,11 @@ Same places and starts on the four training maps, 288 fights each, with 95% rang
 | Model | Most likely action | Drawn by probability |
 |---|---|---|
 | Final | 64.9% ± 5.5 | 77.8% ± 4.8 |
+| Snapshot at 1,505,186 | 25.7% ± 5.0 | 36.5% ± 5.6 |
 | Snapshot at 2,006,136 | 23.6% ± 4.9 | 28.8% ± 5.2 |
 | The same, played through `army_env.py` at other places | 19.1% ± 4.5 | 24.3% ± 5.0 |
 
-Only the final model's difference is beyond chance by itself. The goal 1 test and the bot use the most likely action. Every training now tests its final model both ways.
+The differences of the final model and of the snapshot at 1,505,186 are beyond chance, those of the other are not by themselves. At 1,505,186 this explains why training fights, which use drawn actions, were won about 40% of the time and the 96 test fights 21%. The goal 1 test and the bot use the most likely action. Every training now tests its final model both ways.
 
 ### A snapshot can fall into a dip
 
