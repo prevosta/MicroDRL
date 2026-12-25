@@ -33,6 +33,7 @@ A spec of the observation and the actions: the exact list of inputs and actions 
 - [Measure which inputs earn their place](issues/08-input-ablation.md): keep all for now. Memory and walls are proven, health, own and type likely, grenade showed no benefit and is tested again with the new throws.
 - [Which enemies can the model choose to attack?](issues/10-target-choice.md): any of the 7 enemy slots, and it sees which one it is attacking.
 - [Where can the model throw a grenade?](issues/11-grenade-throws.md): at the nearest enemy, ahead of it, or at our own feet. Throws at a chasing enemy almost never hit.
+- [Measure what the new actions are worth](issues/12-action-ablation.md): no clear gain after 500,000 decisions. The two best models on harder fights have the new throws, but most models with them do worse.
 
 ## Not yet specified
 
