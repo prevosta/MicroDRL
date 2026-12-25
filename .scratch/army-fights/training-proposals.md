@@ -89,26 +89,26 @@ So it pays only if all stop together. A smaller learning rate does not change th
 
 1. Record the kiting rule (`kite` in `tests/test_view_in_game.py`) in `army_env.py`: 10 Marines against 20 Zerglings on the four training maps, about 300 fights.
 2. Teach a new network to choose the same actions, and its estimate of the coming reward from the same fights. Otherwise bad estimates could undo the copy in the first updates.
-3. Test the copy, 288 fights both ways. If it wins less than 80% with its most likely actions, let the copy play, note what the rule would have done there, and teach it again, once.
+3. Test the copy, 288 fights both ways. If it wins less than 80% with its most likely actions, let the copy play, note what the kiting rule would have done there, and teach it again, once.
 4. Train it as today for 2,000,000 decisions with five snapshots.
 
 **What decides, written before any result:**
 
 - *Drift back:* on the recorded situations, the mean of the two habits, averaged over the last three snapshots, is above the middle between the copy's value and 0.425. Then the plan has failed as it is.
 - *Worth it:* no drift, and the average of the last five snapshots is at least 10 points above the first run's 67%.
-- *Training adds something:* that average is also above the copy's own result. If not, we only have a copy of the rule.
-- The fights it did not train on are reported next to the first model's. The rule is made for melee enemies, so 4 Zealots + 1 Stalker matter most here.
+- *Training adds something:* that average is also above the copy's own result. If not, we only have a copy of the kiting rule.
+- The fights it did not train on are reported next to the first model's. The kiting rule is made for melee enemies, so 4 Zealots + 1 Stalker matter most here.
 
 **Cost:** about 10 minutes to record, a few to teach, 15 to test the copy, 20 to train and 35 for the final tests: about 1.5 hours for one run, one container with a game at a time except during training. One run is a first look; a claim needs three, about 4 hours.
 
 **Fail early:** the copy's own test comes after about half an hour. If it wins less than 80% even after the second lesson, no training starts. The drift can be measured on each snapshot, so a run can be stopped after 800,000 decisions, about 8 minutes, if the habits are already above the limit.
 
-**Zealots and a Stalker from the start? Not in the first run.** It would spoil the comparison with the first model, which saw only Zerglings: we could not tell whether the start or the enemies made the difference. The first run shows what the copy is worth on them as an untrained fight. The rule won 67% of 24 such fights on Pylon in `army_env.py`; the 40% in `docs/facts.md` belong to the focus-fire script. The run after that should train on both, whichever start is chosen: the first model wins only 3% there.
+**Zealots and a Stalker from the start? Not in the first run.** It would spoil the comparison with the first model, which saw only Zerglings: we could not tell whether the start or the enemies made the difference. The first run shows what the copy is worth on them as an untrained fight. The kiting rule won 67% of 24 such fights on Pylon in `army_env.py`; the 40% in `docs/facts.md` belong to the focus-fire script. The run after that should train on both, whichever start is chosen: the first model wins only 3% there.
 
 **Limits:** the model starts from a hand-written habit that suits melee enemies. Whether it can unlearn it against ranged ones is open.
 ## 4. Train from scratch with hidden enemies
 
-**Not built. The user decides.** Suggested by the Orchestrator.
+**Built, not run. The user decides.** Suggested by the Orchestrator.
 
 **Why:** Marines cannot run from enemies they do not see, and that holds for all ten at once, so nobody has to stop alone. It is also how a real game works, so goal 1 needs it anyway. The final model of the first training, never trained this way, wins more with hidden enemies (144 fights each, six maps, most likely action):
 
@@ -118,22 +118,34 @@ So it pays only if all stop together. A smaller learning rate does not change th
 | 25 Zerglings | 15% | 19% |
 | 4 Zealots + 1 Stalker | 3% | 4% |
 
-**What:** `army_env.py` uses `sight.py` as `ModelPolicy` does, and `train.py` gets a `--fog` that also reaches its tests. About 20 lines and a test that both see the same. The reward still counts damage to every enemy. Otherwise as the first training: 5,000,000 decisions against 20 Zerglings.
+**What:** `python train.py second --fights "10 Marine vs 20 Zergling" --fog`. The option is built, off by default, and also reaches all tests of the run. Checked in the real game: training and test see and order exactly the same (1,248 decisions). The reward still counts damage to every enemy. Otherwise as the first training: 5,000,000 decisions against 20 Zerglings, a constant learning rate.
 
-**What decides, written before any result:**
+**What it is compared with:** the last five snapshots of the first run, tested in the same way: hidden enemies, the four training maps, 96 fights for each fight and snapshot, most likely action. The final models of both are also compared with drawn actions.
 
-- *Better:* the average of the last five snapshots, tested with hidden enemies, is at least 10 points above that of the first run's last five snapshots, tested the same way. That comparison takes about 12 minutes of tests first.
-- *Fail early:* the first run won 61% at 2.5 million decisions. If this one averages below 40% over its snapshots at 2.0, 2.5 and 3.0 million, it is stopped.
+**What decides.** Written on 2026-12-25 before the first run's snapshots were tested with hidden enemies. All numbers are averages over the last five snapshots.
 
-**Cost:** about 45 minutes of training and 35 of tests. Working out what is visible makes training a little slower; not measured in training.
+| Measure | Success |
+|---|---|
+| 20 Zerglings (trained) | at least 10 points more wins than the first run |
+| 25 Zerglings, 4 Zealots + 1 Stalker (not trained) | neither more than 5 points below the first run |
+| Early running and not shooting: mean probability on the same recorded situations, last three snapshots | at most 3/4 of the first run's |
+
+- All three: hidden enemies become the normal way to train, and the next run adds Zealots and a Stalker.
+- More wins, but the habits stay: the same, and starting from the kiting rule's play with hidden enemies is tried next.
+- Fewer than 10 points more wins: no success. Then start from the kiting rule's play, with hidden enemies.
+- *Fail early:* the first run won 61% at 2.5 million decisions with all enemies visible. If this one averages below 40% over its snapshots at 2.0, 2.5 and 3.0 million, it is stopped.
+
+The situations for the habits must be recorded with hidden enemies, from the first model's fights. If the first run already wins more than 90% this way, 10 more points are not possible, and the limit has to be set again before the training.
+
+**Cost:** about 45 minutes of training and 35 of tests, plus about 35 once for the first run's snapshots. Working out what is visible makes training a little slower; not measured in training.
 
 **Limits:** it does not touch the second habit, holding fire with an enemy in range. Marines can still run once they see an enemy, about 9 away, with a range of 5. And the maps are dealt out evenly now, unlike in the first run, so part of a difference could come from that.
 
 ## Which first: 3 or 4?
 
-| | 3: copy the rule | 4: hidden enemies |
+| | 3: copy the kiting rule | 4: hidden enemies |
 |---|---|---|
-| New code | recording, copying, preparing the reward estimate | about 20 lines |
+| New code | recording, copying, preparing the reward estimate | none, it is built |
 | First answer after | half an hour (the copy), then about an hour | about 45 minutes, then 35 of tests |
 | Goes at the early running | yes, by starting without it | yes, by taking away most of the chance |
 | Goes at holding fire | yes | no |
