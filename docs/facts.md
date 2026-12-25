@@ -193,6 +193,27 @@ From `army_test.py`: 72 places on six maps, both sides, 144 fights of each kind.
 - **Open ground is hardest:** attack-moving on both sides won 39% there, 57% at chokes and 56% at ramps (576 fights each). With focus fire this difference is gone, 75% to 77%.
 - **The ranges of single fights hold, those of all fights together only for these 72 places.** Results at the same place go together: they vary 2.15 times as much between places as chance gives when both attack-move, 1.51 times when the enemy focuses fire, and 0.93 times when we do. Chance alone gives about 0.7 to 1.3. Why places differ was not looked into.
 
+### At a base with buildings
+
+All 15 fights at 24 bases, 4 on each of six maps, both sides, 48 fights of each kind. The army at the first end stands among a town hall, 2 production and 3 supply buildings of its own race. Commit cdf51b3.
+
+| Our share of wins | Attack-moving | Focus fire |
+|---|---|---|
+| All fights | 50% of 720 | 74% of 720 |
+| The same Terran army on both sides, we stand in our base | 32% of 96 | 29% of 96 |
+| The same, the enemy stands in its base | 75% of 96 | 75% of 96 |
+| Against Zerg, in our base | 58% of 144 | 90% of 144 |
+| Against Zerg, in theirs | 44% of 144 | 87% of 144 |
+| Against Protoss, in our base | 52% of 120 | 81% of 120 |
+| Against Protoss, in theirs | 42% of 120 | 68% of 120 |
+
+- **Standing among buildings is bad against ranged units** and seems good against melee units. Why was not looked into; a likely reason is that buildings pull an army apart but also keep melee units from surrounding it.
+- Buildings are not counted as part of an army, and nobody has to destroy them. None of them shoots.
+
+### Shooting without waste
+
+A version of `focus-fire` that counts the damage already on its way, so that fewer shots hit a dying enemy, against attack-moving, 192 fights each on the four training maps: with 5 Marauders and 10 Marines on both sides 64% instead of 42%, with 4 Marauders and 12 Marines against 7 Zealots and 3 Stalkers 57% instead of 45%, but with 16 Marines against 8 Zealots 58% instead of 79%. With only Marines on both sides it made no difference. Neither is better everywhere, so `focus-fire` stayed as it is.
+
 ### The game's own AI without a base
 
 It walks its army away, to 65 to 78 from us, about where its start position is, and fights only when it is caught. Ours was 10 Marines that stood still or attack-moved, against small armies of each race on Ley Lines, at VeryEasy, Medium, Hard, VeryHard and CheatInsane, 6 fights each. While we stood still, our units were hurt in 7 of 90 fights. The difficulty made no visible difference. With a base it was not tried.
@@ -233,3 +254,14 @@ and 4.3 ms. Asking about abilities costs 0.5 ms of it, and is left out while non
 A rule that knows only the inputs, and picks only from the allowed actions, shoots the weakest enemy in range and steps
 away from Zerglings between shots. With 10 Marines against 20 Zerglings it won 18 of 18 fights at 9 places on Pylon, with 3
 to 8 Marines left. Attack-moving wins 11% of such fights.
+
+## What the training's reward says about policies we know
+
+Played through `army_env.py` with the real inputs on Pylon, 24 fights each, on 2026-12-25. The mean reward of a unit in a fight ranks the policies as their wins do, and running away earns less than fighting:
+
+| Policy | 20 Zerglings: won | reward | 4 Zealots + 1 Stalker: won | reward |
+|---|---|---|---|---|
+| Kite: shoot when ready, else step away (hand-written, in `tests/test_view_in_game.py`) | 100% | +2.09 | 67% | +1.21 |
+| Always attack-move | 25% | +0.17 | 12% | -0.19 |
+| Always walk away | 17% | -0.12 | 0% | -0.78 |
+| Random | 0% | -0.85 | 0% | -1.03 |

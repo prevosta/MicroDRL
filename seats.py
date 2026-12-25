@@ -1,6 +1,6 @@
 """Lets several units of one game learn as one policy with PPO.
 
-Each seat of groups.GroupEnv becomes a row of its own for Stable-Baselines3. Rows whose observation is all 0 have no
+Each seat of army_env.ArmyEnv becomes a row of its own for Stable-Baselines3. Rows whose observation is all 0 have no
 living unit: they are no decisions to learn from, but pass what happens later back to the unit's last decision.
 """
 import numpy as np
@@ -73,8 +73,8 @@ class SeatBuffer(RolloutBuffer):
             yield self._get_samples(order[start : start + (batch_size or len(order))])
 
 
-def make_policy(rows: SeatRows, **options) -> PPO:
+def make_policy(rows: SeatRows, network="MlpPolicy", **options) -> PPO:
     """A new policy that learns from every seat. options: those of PPO."""
-    model = PPO("MlpPolicy", rows, rollout_buffer_class=SeatBuffer, device="cpu", **options)
+    model = PPO(network, rows, rollout_buffer_class=SeatBuffer, device="cpu", **options)
     model.rollout_buffer.rows = rows
     return model
