@@ -202,7 +202,7 @@ An enemy is visible when one of our units is near enough, and not too far below 
 - distance up to the unit's sight range (in the game's data, 9 for a Marine) plus 0.6;
 - the ground there at most 1.4 higher than under our unit. For flying units the height does not matter.
 
-Compared with the game's own fog for one Marine at 72 spots on Pylon and Ley Lines ([sight_probe.py](research/sight_probe.py)):
+Compared with the game's own fog for one Marine at about 144 spots on Pylon and Ley Lines ([sight_probe.py](research/sight_probe.py)):
 
 | Ground | Seen in the game |
 |---|---|
@@ -212,7 +212,7 @@ Compared with the game's own fog for one Marine at 72 spots on Pylon and Ley Lin
 | 1 to 1.75 higher, such as a ramp | 62% to 84% |
 | 1.75 or more higher, such as a cliff | 0% |
 
-Medivacs, tried at 48 spots, saw all ground in range, whatever its height.
+A Medivac, tried at about 72 spots, saw all ground in range, whatever its height.
 
 ### What to build
 
@@ -238,7 +238,7 @@ Medivacs, tried at 48 spots, saw all ground in range, whatever its height.
 - The scripts know more than the policy: attack-moving walks straight to an enemy that it cannot see. So the references are
   slightly too strong, never too weak.
 - The enemy always knows where we are. An enemy that has to search comes later.
-- Smoke, cloaked units and detection are not covered.
+- Cloaked units and detection are not covered.
 
 ## Checked in the game, and assumed
 
