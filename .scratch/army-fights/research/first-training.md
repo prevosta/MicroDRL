@@ -25,7 +25,7 @@ choice in the four snapshots. At 4.0M it is the input that matters most.
 
 - **Units often move when they could shoot.** With a ready weapon, an enemy in range and none near, the first choice is to
   move in 45% of decisions. The kiting rule, which wins all these fights, always shoots then. Some of these moves may break
-  off an attack that has just begun: the inputs do not tell that a shot is on its way.
+  off an attack that has just begun. How to find out, and what to do then: [shots-in-progress.md](../shots-in-progress.md).
 - **It never becomes sure.** The probability of its first choice stays at 44% to 50% (median), from 0.5M to 4.0M.
 
 ## Inputs and blocking
