@@ -45,6 +45,9 @@ On raids against each race, the model does more economic damage on average than 
 - Losing the Reaper costs as much as 3 workers.
 - A raid lasts 60 seconds at normal game speed, with the Reaper starting at the edge of the base.
 - Stage 1 starts once the two curriculum runs with the new throws (old and longer time limit) have their results.
+- Protoss defends with an Adept most of the time, and with a Zealot in some raids for variety.
+- The Bunker and the Shield Battery stay out of stage 1.
+- The raid inputs and the terrain inputs of ticket 01 go in as one change, so that models are trained again only once.
 
 ## Timings, with sources (2026-12-25)
 
@@ -83,14 +86,9 @@ Nothing is built or tested yet. A raid lasts 1,344 frames, or 336 decisions.
 6. **Results in `eval`.** Workers killed, Reaper survived, health left and net value, each on its own.
 7. **Inputs and actions**, discussed with the owner of `micro.py`:
    - input group "raid": whether this is a raid, time left (1 down to 0), and per slot whether the enemy is a worker. All zero in a fight;
-   - defenders fill the slots first, nearest first, then the nearest workers. Proposed: at least 2 slots stay for workers, so that 5 defenders fit (4 Zerglings and a Queen);
+   - defenders fill the slots first, nearest first, then the nearest workers. At least 2 slots stay for workers, so that 5 defenders fit (4 Zerglings and a Queen);
    - a new action attacks the nearest worker. `ATTACK` and the throws aim at the nearest defender, or at the nearest worker when no defender is left. Nothing changes in fights;
    - `Observer` gets every enemy, workers too, or it blames worker hits on defenders;
    - workers are left out of the order to attack our Reaper, unless they fight back.
 8. **Script to beat.** Attack the nearest worker, retreat below 20 health, come back once healed. 100 raids per race.
 9. **Curriculum**, later: workers only, one defender, then the full defence. The Mastered rule needs a target other than a win, for example a net value above the script's.
-
-### To decide
-
-- Protoss: use an Adept, as in the builds, and a Zealot only in some raids for variety?
-- Terran: add the Bunker, or Marines only? Protoss: add the Shield Battery? Suggestion: leave both out of stage 1.
