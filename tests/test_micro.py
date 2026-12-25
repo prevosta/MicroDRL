@@ -8,6 +8,7 @@ from sc2.ids.ability_id import AbilityId
 from sc2.ids.unit_typeid import UnitTypeId
 
 import micro
+from raids import RaidScript
 
 REAPER = make_unit(UnitTypeId.REAPER, 1, 0, 0, micro.SELF)
 WORKERS = [make_unit(UnitTypeId.SCV, 100 + i, 1 + i, 0) for i in range(16)]
@@ -154,8 +155,9 @@ def test_input_groups():
     assert micro.visible_inputs().sum() == micro.OBS_SIZE
     for group in micro.INPUT_GROUPS:
         own = sum(g == group for g in micro.OWN_INPUTS.values())
-        enemy = sum(g == group for g in micro.ENEMY_INPUTS.values())
-        assert micro.OBS_SIZE - micro.visible_inputs([group]).sum() == own + enemy * micro.N_ENEMIES > 0
+        enemy, ally = (sum(g == group for g in i.values()) for i in (micro.ENEMY_INPUTS, micro.ALLY_INPUTS))
+        hidden = micro.OBS_SIZE - micro.visible_inputs([group]).sum()
+        assert hidden == own + enemy * micro.N_ENEMIES + ally * micro.N_ALLIES > 0
     with pytest.raises(ValueError):
         micro.visible_inputs(["no such group"])
 
@@ -189,3 +191,77 @@ def test_observation(arena, unit_data):
     assert (first["present"], first["worker"], first["y"]) == (1, 0, 0.5)  # defenders come first
     assert (second["present"], second["worker"], second["x"]) == (1, 1, pytest.approx(0.2))
     assert not any(third.values())
+
+
+def test_allies(arena, unit_data):
+    unit = make_unit(UnitTypeId.REAPER, 1, 30, 30, micro.SELF)
+    allies = [make_unit(UnitTypeId.REAPER, 2 + i, 38 - i, 30, micro.SELF, health=30) for i in range(7)]
+    enemies = [make_unit(UnitTypeId.ZERGLING, 20 + i, 30, 33 + i) for i in range(9)]
+    for ally in allies[:3]:
+        ally.orders.add(target_unit_tag=21)
+    values = micro.Observer(unit_data, arena).observe(
+        unit, enemies, [], True, 100, jumps=set(), allies=allies, defending=True, time_left=0.25
+    )
+    own = dict(zip(micro.OWN_INPUTS, values))
+    assert (own["allies"], own["enemies"]) == (pytest.approx(0.7), pytest.approx(0.9))
+    assert (own["defending"], own["time_left"]) == (1, 0.25)
+    slots = values[micro.ALLIES_START :].reshape(micro.N_ALLIES, micro.ALLY_SIZE)
+    assert slots[:, 1] == pytest.approx([0.2, 0.3, 0.4, 0.5, 0.6])  # the nearest, nearest first
+    assert dict(zip(micro.ALLY_INPUTS, slots[0])) == pytest.approx(
+        {"present": 1, "x": 0.2, "y": 0, "health": 0.5, "cooldown": 0, "reaper": 1}
+    )
+    column = list(micro.ENEMY_INPUTS).index("attackers")
+    attackers = values[micro.OWN_SIZE : micro.ALLIES_START].reshape(micro.N_ENEMIES, -1)[:, column]
+    assert attackers == pytest.approx([0, 0.6, 0, 0, 0, 0, 0])
+
+
+def test_a_living_unit_never_has_an_empty_row(arena, unit_data):
+    """groups.py tells dead units by their empty rows."""
+    unit = make_unit(UnitTypeId.REAPER, 1, 30, 30, micro.SELF, health=1)
+    values = micro.Observer(unit_data, arena).observe(unit, [], [], False, 100, jumps=set(), time_left=0)
+    for group in micro.INPUT_GROUPS:
+        assert (micro.visible_inputs([group]) * values).any()
+
+
+def test_older_inputs():
+    today = np.arange(micro.OBS_SIZE)[None]
+    names = [
+        *micro.OWN_INPUTS, *(f"enemy {i} {n}" for i in range(micro.N_ENEMIES) for n in micro.ENEMY_INPUTS),
+        *(f"ally {i} {n}" for i in range(micro.N_ALLIES) for n in micro.ALLY_INPUTS),
+    ]
+    assert np.array_equal(micro.INPUT_SETS[micro.OBS_SIZE].pick(today), today)
+    picked = [names[i] for i in micro.INPUT_SETS[155].pick(today)[0]]
+    assert len(picked) == 155
+    assert picked[28:30] == ["raid_time", "enemy 0 present"] and picked[-1] == "enemy 6 worker"
+    assert not {"allies", "time_left", "enemy 0 attackers"} & set(picked)
+
+
+# Rounds of the ladder
+
+
+@pytest.mark.parametrize("player", [1, 2])
+def test_round_clock(player):
+    clock = micro.RoundClock(player)
+    clock.update(100, set(), {5})  # one side appears first
+    clock.update(104, {1, 2}, {5, 6})
+    assert clock.defending == (player == 1)
+    assert clock.time_left(104 + micro.ROUND_FRAMES // 2) == 0.5
+    clock.update(584, {1, 2}, {5, 6})
+    assert clock.time_left(584) == 0.5
+    clock.update(588, {1, 2}, {6})  # a kill starts the timer again
+    assert clock.time_left(588) == 1
+    clock.update(592, {1, 2}, set())
+    clock.update(596, set(), set())
+    clock.update(700, {11}, {12})
+    assert clock.round == 2 and clock.defending == (player == 2) and clock.time_left(700) == 1
+    assert clock.time_left(5000) == 0
+
+
+def test_raid_script_ignores_allies():
+    """It reads the enemy slots only."""
+    script = RaidScript(1, careful=True)
+    obs = np.zeros(micro.OBS_SIZE, dtype=np.float32)
+    obs[list(micro.OWN_INPUTS).index("health")] = 1
+    alone = script(obs[None])
+    obs[micro.ALLIES_START :] = 1
+    assert script(obs[None]) == alone

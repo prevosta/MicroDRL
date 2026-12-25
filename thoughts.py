@@ -21,28 +21,6 @@ ATTACK_ORDER, THROW_ORDER = AbilityId.ATTACK_ATTACK.value, AbilityId.KD8CHARGE_K
 
 
 @dataclass
-class Inputs:
-    """The inputs of a model: older ones know fewer, but always the first of today's."""
-
-    own: int
-    enemy: int
-    enemies: int
-
-    @property
-    def size(self) -> int:
-        return self.own + self.enemy * self.enemies
-
-    def pick(self, observations: np.ndarray) -> np.ndarray:
-        """These inputs out of today's."""
-        enemies = observations[:, micro.OWN_SIZE :].reshape(-1, micro.N_ENEMIES, micro.ENEMY_SIZE)
-        enemies = enemies[:, : self.enemies, : self.enemy].reshape(len(observations), -1)
-        return np.hstack([observations[:, : self.own], enemies])
-
-
-INPUTS = [Inputs(micro.OWN_SIZE, micro.ENEMY_SIZE, micro.N_ENEMIES), Inputs(15, 15, 7), Inputs(15, 14, 7), Inputs(7, 6, 3)]
-
-
-@dataclass
 class Thought:
     frame: int  # of the fight
     enemies: list[int]  # tags, in the order of the inputs
@@ -67,9 +45,9 @@ class Mind:
         loaded = PPO.load(model, device="cpu")
         self.policy, self.visible = loaded.policy, micro.visible_inputs(micro.hidden_groups(loaded))
         size = self.policy.observation_space.shape[0]
-        self.inputs = next((i for i in INPUTS if i.size == size), None)
+        self.inputs = micro.INPUT_SETS.get(size)
         if not self.inputs:
-            raise SystemExit(f"{model} has {size} inputs. Only models with {' or '.join(str(i.size) for i in INPUTS)} work.")
+            raise SystemExit(f"{model} has {size} inputs. Only models with {' or '.join(map(str, micro.INPUT_SETS))} work.")
         linear = [m for m in self.policy.mlp_extractor.policy_net if hasattr(m, "weight")]
         self.actions = micro.ACTION_SETS.get(self.policy.action_space.n)
         if not self.actions:
@@ -140,7 +118,8 @@ def _recall(mind, unit_data, terrain, start, history, tag, enemies, first) -> li
             break
         targets.sort(key=lambda e: micro.distance(unit, e))
         ready = thrown is None or frame - thrown >= micro.GRENADE_COOLDOWN
-        observations.append(observer.observe(unit, targets, grenades, ready, start + frame))
+        time_left = max(1 - frame / micro.ROUND_FRAMES, 0.0)
+        observations.append(observer.observe(unit, targets, grenades, ready, start + frame, time_left=time_left))
         commands = [micro.command(a, unit, targets, ready, observer.velocities) for a in range(micro.N_ACTIONS)]
         states.append((unit, targets, commands))
         frames.append(frame)

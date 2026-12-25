@@ -329,6 +329,7 @@ class ReaperEnv(gym.Env):
         self.observation = self.visible * self.observer.observe(
             self.unit, self.targets, micro.own_grenades(self.units), self.grenade, self.frame, jumps=self.jumps,
             raid_time=1 - self.steps / raids.RAID_STEPS if self.raid else None,
+            time_left=1.0 if self.raid else 1 - self.steps / MAX_STEPS,
         )
 
     def _own_health(self) -> float:

@@ -3,6 +3,7 @@
 Everything here works on raw s2clientprotocol units, so both sides see the same numbers.
 """
 import math
+from dataclasses import dataclass
 
 import numpy as np
 from s2clientprotocol import common_pb2, data_pb2, query_pb2, raw_pb2, sc2api_pb2
@@ -15,6 +16,7 @@ from scipy.sparse.csgraph import dijkstra
 GAME_STEP = 4  # game frames per decision
 N_ENEMIES = 7  # enemy slots: defenders first, then workers, each nearest first
 WORKER_SLOTS = 2  # that defenders leave to workers, if there are any
+N_ALLIES = 5  # ally slots: nearest first
 WORKERS = {UnitTypeId.SCV.value, UnitTypeId.DRONE.value, UnitTypeId.PROBE.value}
 
 # KEEP sends no new order, MOVE covers 1-8, one per direction. ATTACK covers one per enemy slot, so ATTACK itself is
@@ -34,6 +36,7 @@ MOVE_DISTANCE = 3.0
 GRENADE_RANGE = 5.0
 GRENADE_COOLDOWN, GRENADE_LIFE = 320, 24  # game frames, measured
 GRENADE_DELAY = 34  # game frames from the order to the explosion, measured
+ROUND_FRAMES = 960  # how long a round of the ladder map goes on without a kill
 FRAMES_PER_SECOND = 16  # the game's unit data counts in these seconds
 
 DIRECTIONS = ("e", "ne", "n", "nw", "w", "sw", "s", "se")  # as MOVE counts them
@@ -69,6 +72,10 @@ OWN_INPUTS = {
     **{f"cliff_{d}": "cliffs" for d in DIRECTIONS},  # distance to ground that walking units cannot cross
     "raid": "raid",
     "raid_time": "raid",  # share of the raid still to go
+    "allies": "allies",  # how many, and how many enemies: more than fit in the slots
+    "enemies": "allies",
+    "defending": "round",  # the defender wins a round when the time is up
+    "time_left": "round",  # share of the round's time still to go. It starts again at every kill
 }
 ENEMY_INPUTS = {
     "present": None,
@@ -89,10 +96,51 @@ ENEMY_INPUTS = {
     "above": "cliffs",  # how much higher the ground below it is than below us
     "detour": "cliffs",  # how much farther it has to walk to us than on open ground
     "worker": "raid",
+    "attackers": "allies",  # how many allies are attacking it
 }
-INPUT_GROUPS = sorted({g for g in [*OWN_INPUTS.values(), *ENEMY_INPUTS.values()] if g})
-OWN_SIZE, ENEMY_SIZE = len(OWN_INPUTS), len(ENEMY_INPUTS)
-OBS_SIZE = OWN_SIZE + ENEMY_SIZE * N_ENEMIES
+ALLY_INPUTS = {
+    "present": "allies",
+    "x": "allies",
+    "y": "allies",
+    "health": "allies",
+    "cooldown": "allies",
+    "reaper": "allies",
+}
+INPUT_GROUPS = sorted({g for g in [*OWN_INPUTS.values(), *ENEMY_INPUTS.values(), *ALLY_INPUTS.values()] if g})
+OWN_SIZE, ENEMY_SIZE, ALLY_SIZE = len(OWN_INPUTS), len(ENEMY_INPUTS), len(ALLY_INPUTS)
+ALLIES_START = OWN_SIZE + ENEMY_SIZE * N_ENEMIES  # an observation is our unit, the enemy slots, then the ally slots
+OBS_SIZE = ALLIES_START + ALLY_SIZE * N_ALLIES
+
+
+@dataclass
+class Inputs:
+    """How many inputs a model has: older ones know fewer, but always the first of today's."""
+
+    own: int
+    enemy: int
+    enemies: int
+    ally: int = 0
+    allies: int = 0
+
+    @property
+    def size(self) -> int:
+        return self.own + self.enemy * self.enemies + self.ally * self.allies
+
+    def pick(self, observations: np.ndarray) -> np.ndarray:
+        """These inputs out of today's. observations: [observation, input]."""
+        enemies = observations[:, OWN_SIZE:ALLIES_START].reshape(-1, N_ENEMIES, ENEMY_SIZE)
+        allies = observations[:, ALLIES_START:].reshape(-1, N_ALLIES, ALLY_SIZE)
+        return np.hstack([
+            observations[:, : self.own],
+            enemies[:, : self.enemies, : self.enemy].reshape(len(observations), -1),
+            allies[:, : self.allies, : self.ally].reshape(len(observations), -1),
+        ])
+
+
+INPUT_SETS = {i.size: i for i in (
+    Inputs(OWN_SIZE, ENEMY_SIZE, N_ENEMIES, ALLY_SIZE, N_ALLIES),
+    Inputs(29, 18, 7), Inputs(15, 15, 7), Inputs(15, 14, 7), Inputs(7, 6, 3),
+)}
 
 SELF, ENEMY = 1, 4  # raw_pb2.Alliance
 
@@ -109,16 +157,21 @@ def distance(a, b) -> float:
     return math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y)
 
 
+def fights(unit, structures: set[int]) -> bool:
+    """Whether a unit is part of an army, so no building and no grenade."""
+    return (
+        unit.display_type == raw_pb2.Visible
+        and unit.unit_type not in structures
+        and unit.unit_type != UnitTypeId.KD8CHARGE.value
+    )
+
+
 def nearest_enemies(unit, units, structures: set[int]) -> list:
     """Visible ground enemies, closest first."""
     enemies = [
         u
         for u in units
-        if u.alliance == ENEMY
-        and u.display_type == raw_pb2.Visible
-        and u.unit_type not in structures
-        and u.unit_type != UnitTypeId.KD8CHARGE.value
-        and not u.is_flying
+        if u.alliance == ENEMY and fights(u, structures) and not u.is_flying
     ]
     return sorted(enemies, key=lambda e: distance(unit, e))
 
@@ -139,7 +192,9 @@ def visible_inputs(hidden_groups=()) -> np.ndarray:
     unknown = set(hidden_groups) - set(INPUT_GROUPS)
     if unknown:
         raise ValueError(f"Unknown input groups {sorted(unknown)}, choose from {INPUT_GROUPS}")
-    groups = [*OWN_INPUTS.values(), *list(ENEMY_INPUTS.values()) * N_ENEMIES]
+    groups = [
+        *OWN_INPUTS.values(), *list(ENEMY_INPUTS.values()) * N_ENEMIES, *list(ALLY_INPUTS.values()) * N_ALLIES
+    ]
     return np.array([g not in hidden_groups for g in groups], dtype=np.float32)
 
 
@@ -313,6 +368,34 @@ class Terrain:
         return csr_array((lengths, (a, b)), shape=(rows * columns,) * 2)
 
 
+class RoundClock:
+    """Tells the bot which side it is on in a round of the ladder map, and how much time is left."""
+
+    def __init__(self, player: int):
+        self.player, self.round = player, 0
+        self.armies = None  # tags of both sides, None between rounds
+        self.since = 0  # frame at which the timer last started
+
+    def update(self, frame: int, ours: set[int], enemies: set[int]):
+        """Takes the tags of the living units of both sides."""
+        if not ours or not enemies:
+            self.armies = None
+            return
+        if self.armies is None:
+            self.round += 1
+            self.since = frame
+        elif self.armies - ours - enemies:  # somebody died
+            self.since = frame
+        self.armies = ours | enemies
+
+    @property
+    def defending(self) -> bool:
+        return self.round % 2 == self.player % 2  # player 2 attacks first, then the sides swap every round
+
+    def time_left(self, frame: int) -> float:
+        return max(1 - (frame - self.since) / ROUND_FRAMES, 0.0)
+
+
 class Observer:
     """Builds the observations of one of our units, and remembers what they need from earlier frames."""
 
@@ -336,10 +419,15 @@ class Observer:
         frame: int,
         raid_time: float | None = None,
         jumps: set | None = None,
+        allies: list = (),
+        defending: bool = False,
+        time_left: float = 1.0,
     ) -> np.ndarray:
         """`enemies` are all of them, workers too, sorted nearest first. `frame` is the game loop.
         raid_time: the share of a raid still to go, None in a fight.
-        jumps: the gaps that the unit can jump, from `ask`. None if the game cannot be asked."""
+        jumps: the gaps that the unit can jump, from `ask`. None if the game cannot be asked.
+        allies: all our other living units, in any order.
+        defending, time_left: for rounds of the ladder. The defender wins when the share of time left is 0."""
         stats = {e.tag: self._stats(unit, e) for e in enemies}
         self._find_attackers(unit, enemies, stats, frame)
         self.velocities = {e.tag: self._velocity(e, frame) for e in enemies}
@@ -354,15 +442,22 @@ class Observer:
             *cliffs.values(),
             raid_time is not None,
             raid_time or 0,
+            len(allies) / 10,
+            len(enemies) / 10,
+            defending,
+            time_left,
         ]
+        attacked = [a.orders[0].target_unit_tag for a in allies if a.orders]
         slots = in_slots(enemies)
         walkers = [e for e in slots if e.unit_type not in JUMPERS]
         detours = self.terrain.detours(unit.pos.x, unit.pos.y, [(e.pos.x, e.pos.y) for e in walkers])
         detours = {e.tag: detour for e, detour in zip(walkers, detours)}
         for e in slots:
-            values += self._enemy(unit, e, stats[e.tag], frame, detours.get(e.tag, 0))
+            values += self._enemy(unit, e, stats[e.tag], frame, detours.get(e.tag, 0), attacked.count(e.tag))
         obs = np.zeros(OBS_SIZE, dtype=np.float32)
         obs[: len(values)] = values
+        values = [v for a in sorted(allies, key=lambda a: distance(unit, a))[:N_ALLIES] for v in self._ally(unit, a)]
+        obs[ALLIES_START : ALLIES_START + len(values)] = values
 
         self.frame, self.life = frame, unit.health + unit.shield
         self.positions = {e.tag: (e.pos.x, e.pos.y) for e in enemies}
@@ -405,7 +500,7 @@ class Observer:
         seconds = (frame - self.frame) / FRAMES_PER_SECOND
         return (e.pos.x - x) / seconds, (e.pos.y - y) / seconds
 
-    def _enemy(self, unit, e, stats: tuple, frame: int, detour: float) -> tuple:
+    def _enemy(self, unit, e, stats: tuple, frame: int, detour: float, attackers: int) -> tuple:
         reach, speed, damage, period, armor = stats
         velocity_x, velocity_y = self.velocities[e.tag]
         reload = max(self.last_hits[e.tag] + period - frame, 0) if e.tag in self.last_hits else 0
@@ -428,6 +523,17 @@ class Observer:
             (self.terrain.level(e.pos.x, e.pos.y) - self.terrain.level(unit.pos.x, unit.pos.y)) / 5,
             detour / 10,
             e.unit_type in WORKERS,
+            attackers / 5,
+        )
+
+    def _ally(self, unit, a) -> tuple:
+        return (
+            1,
+            (a.pos.x - unit.pos.x) / 10,
+            (a.pos.y - unit.pos.y) / 10,
+            a.health / a.health_max,
+            a.weapon_cooldown / 20,
+            a.unit_type == UnitTypeId.REAPER.value,
         )
 
     def _stats(self, unit, e) -> tuple:

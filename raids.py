@@ -162,7 +162,7 @@ class RaidScript:
     def _act(self, env: int, obs: np.ndarray) -> int:
         health = obs[self.own["health"]]
         self.healing[env] = health < self.LOW or self.healing[env] and health < self.HEALED
-        slots = obs[micro.OWN_SIZE :].reshape(micro.N_ENEMIES, micro.ENEMY_SIZE)
+        slots = obs[micro.OWN_SIZE : micro.ALLIES_START].reshape(micro.N_ENEMIES, micro.ENEMY_SIZE)
         slots = slots[slots[:, self.enemy["present"]] > 0]
         distances, reaches = slots[:, self.enemy["distance"]] * 10, slots[:, self.enemy["reach"]] * 10
         workers = slots[:, self.enemy["worker"]] > 0

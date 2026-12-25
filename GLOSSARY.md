@@ -60,6 +60,13 @@ _Avoid_: Feature
 **Enemy slot**:
 A fixed place in the **Observation** that describes one enemy, or is marked empty.
 
+**Ally**:
+Another living unit on our side, of any type.
+_Avoid_: Friend, teammate
+
+**Ally slot**:
+A fixed place in the **Observation** that describes one **Ally**, or is marked empty.
+
 **Input group**:
 **Inputs** that are hidden together to measure what they are worth.
 _Avoid_: Group (unqualified)
