@@ -10,6 +10,7 @@ import numpy as np
 
 import battle
 from missions import attack_the_enemy
+from sight import Sight
 from view import ACTION_KINDS, N_ACTIONS, N_INPUTS, View
 
 FIGHTS_PER_GAME = 50  # then the next map. A change takes about 4 seconds, in which the other games wait
@@ -89,12 +90,16 @@ class ArmyEnv(gym.Env):
     observation_space = gym.spaces.Box(-np.inf, np.inf, (N_INPUTS + N_ACTIONS,), np.float32)
     action_space = gym.spaces.Discrete(N_ACTIONS)
 
-    def __init__(self, fights: dict, maps: list[Path], seats: int, game=None, number: int = 0):
+    def __init__(
+        self, fights: dict, maps: list[Path], seats: int, game=None, number: int = 0, fog: bool = False
+    ):
         """fights: from army_test.py, by name. One is picked at random for each battle, and so are
-        places. The maps come in turn. number: of this game among those side by side, which start on different maps."""
+        places. The maps come in turn. number: of this game among those side by side, which start on different maps.
+        fog: units do not know about enemies that none of them could see in a real game. The reward still counts
+        them."""
         self.fights, self.maps, self.seats = fights, maps, seats
         self.game = game or battle.Game()
-        self.played, self.turn = 0, number
+        self.played, self.turn, self.fog = 0, number, fog
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
@@ -113,6 +118,7 @@ class ArmyEnv(gym.Env):
         self.game.stage(self.fight.ours, self.fight.theirs, self.place, self.side, int(rng.integers(2**31)))
         self.view.reset()
         self.enemy.reset()
+        self.sight = Sight(list(self.game.theirs.values())) if self.fog else None
         self.tags = sorted(self.game.ours)
         self.picked = np.zeros(N_ACTIONS, dtype=int)
         observation = self._observe()
@@ -121,10 +127,15 @@ class ArmyEnv(gym.Env):
 
     def _observe(self) -> np.ndarray:
         living = [self.game.ours[tag] for tag in self.tags if tag in self.game.ours]
-        mission = attack_the_enemy(list(self.game.theirs.values()))
+        if self.fog:
+            hidden, mission = self.sight.look(self.game.units, self.view.kinds, self.view.terrain)
+        else:
+            hidden, mission = frozenset(), attack_the_enemy(list(self.game.theirs.values()))
         time_left = 1 - self.game.frames / battle.TIME_LIMIT
         inputs, allowed = self.game.run(
-            self.view.observe(self.game.client, self.game.observation, living, [mission] * len(living), time_left)
+            self.view.observe(
+                self.game.client, self.game.observation, living, [mission] * len(living), time_left, hidden
+            )
         )
         self.living = [i for i, tag in enumerate(self.tags) if tag in self.game.ours]
         observation = np.zeros((self.seats, N_INPUTS + N_ACTIONS), dtype=np.float32)

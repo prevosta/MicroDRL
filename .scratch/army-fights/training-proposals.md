@@ -22,10 +22,144 @@ One pair of models does not show that the final model of a run is usually worse.
 
 ## 2. Let the learning rate fall towards the end
 
-**Not built:** the user decides.
+**Withdrawn as the next step** on 2026-12-25, see 3. `--fall-from` is built and off by default.
 
 **Why:** it is 3e-4 until the end, and the policy swings: the last five snapshots of the first training won 57% to 82%, and training fights fell from 70% to 27% and back within 250,000 decisions. Smaller steps are a likely way to calm this, not a proven one. They can also slow the learning.
 
 **What:** constant for the first half, then in a straight line to a tenth.
 
 **Cost:** no extra time. To know whether it helps takes several trainings with and without it, about 45 minutes each: one training proves nothing (see `docs/lessons.md`).
+
+### First step: two continuations of the first model
+
+**Not run.** The test with one Marine below came out against it. The final model of `army/first` goes on for 2,000,000 decisions, twice: once with the rate falling from 3e-4 to 3e-5 over the whole continuation, once at the constant 3e-4, to tell the falling rate from training longer. Both get the state of the optimizer, the same seed and the same maps.
+
+    python train.py first-falling --from .../army/first/model.zip --fights "10 Marine vs 20 Zergling" --decisions 2000000 --snapshots 5 --quick --fall-from 0
+    python train.py first-constant  (the same, without --fall-from)
+
+About 20 minutes each, one after the other, and then the habit probe on both. `best.zip` is not used.
+
+**Before it: does a unit gain by stopping alone?** Inputs overrules a habit for one Marine only and compares that Marine's own reward, discounted as in training. If it loses by stopping alone, small steps cannot lead out of the habit: a falling rate is unlikely to help, and we propose to start from the kiting rule's play instead of running the continuations.
+
+**What decides, written before any result.** Inputs' probe gives all models the same recorded situations, from the first model's fights and kept in a file, and measures the mean probability of two habits:
+
+- *Early running:* weapon loaded, no enemy in range, moves away.
+- *Not shooting:* weapon loaded, an enemy in range, moves or waits.
+
+Both are flat in the first training: their mean was 0.426, 0.401 and 0.449 at 2.5, 4.0 and 5.0 million decisions. A single model swings by about 12%, so averages are compared:
+
+- The start value is the average of these three snapshots (0.425), measured again on the file.
+- The value of a continuation is the average of its last three snapshots. The first two are left out, because the falling rate is still high then.
+
+"Better" means that the mean of the two habits is at most 3/4 of the start value, with neither habit more than 5% above its own. "Clearly better than constant" means at most 4/5 of the constant one's mean.
+
+| Falling rate | Constant rate | Then |
+|---|---|---|
+| better, and clearly better than constant | any | full trainings with the falling rate, against constant ones |
+| any other result | better | train longer at the constant rate |
+| not better | not better | start from the kiting rule's play |
+| better, but not clearly better than constant | not better | unclear: repeat both with another seed |
+
+The average of the five snapshots' tests is reported too. If the chosen continuation wins at least 10 points less than the first run's 67%, we do not go on with it, whatever the habits say.
+
+One run of each is a screening, not proof: another seed could turn out differently.
+
+## 3. Start from the kiting rule's play
+
+**Not built. The user decides.**
+
+**Why:** the first model runs before contact, and training cannot lead it out by small steps. Inputs overruled the early running for one Marine only (576 fights each, drawn actions; 95% ranges; details in `research/retreat.md`):
+
+| Overruled for | That Marine's own reward |
+|---|---|
+| One Marine, early running | -0.40 (-0.45 to -0.35); it lives in 3% of fights instead of 48% |
+| One Marine, not shooting | +0.03 (-0.02 to +0.07), unclear |
+| One Marine, both | -0.34 (-0.39 to -0.28) |
+| All ten Marines, both | +0.84 each (first choices, 144 fights on Pylon) |
+
+So it pays only if all stop together. A smaller learning rate does not change that.
+
+**First, a check without training:** does one Marine gain by running while the other nine stand and shoot? Nine Marines play `kite`; the tenth plays either `kite` too or the first model as it is, in the same fights. The limit, fixed before the test, is the 95% range of the difference in the tenth Marine's own discounted reward:
+
+- All below zero: running alone loses, so standing together is stable and the plan can work.
+- All above zero: training would lead the army back to running. The reward must then change too (more of it for the army, `OWN_PART`).
+- Zero inside: unclear, so the drift limit below has to decide in the training itself.
+
+**What:**
+
+1. Record the kiting rule (`kite` in `tests/test_view_in_game.py`) in `army_env.py`: 10 Marines against 20 Zerglings on the four training maps, about 300 fights.
+2. Teach a new network to choose the same actions, and its estimate of the coming reward from the same fights. Otherwise bad estimates could undo the copy in the first updates.
+3. Test the copy, 288 fights both ways. If it wins less than 80% with its most likely actions, let the copy play, note what the kiting rule would have done there, and teach it again, once.
+4. Train it as today for 2,000,000 decisions with five snapshots.
+
+**What decides, written before any result:**
+
+- *Drift back:* on the recorded situations, the mean of the two habits, averaged over the last three snapshots, is above the middle between the copy's value and 0.425. Then the plan has failed as it is.
+- *Worth it:* no drift, and the average of the last five snapshots is at least 10 points above the first run's 67%.
+- *Training adds something:* that average is also above the copy's own result. If not, we only have a copy of the kiting rule.
+- The fights it did not train on are reported next to the first model's. The kiting rule is made for melee enemies, so 4 Zealots + 1 Stalker matter most here.
+
+**Cost:** about 10 minutes to record, a few to teach, 15 to test the copy, 20 to train and 35 for the final tests: about 1.5 hours for one run, one container with a game at a time except during training. One run is a first look; a claim needs three, about 4 hours.
+
+**Fail early:** the copy's own test comes after about half an hour. If it wins less than 80% even after the second lesson, no training starts. The drift can be measured on each snapshot, so a run can be stopped after 800,000 decisions, about 8 minutes, if the habits are already above the limit.
+
+**Zealots and a Stalker from the start? Not in the first run.** It would spoil the comparison with the first model, which saw only Zerglings: we could not tell whether the start or the enemies made the difference. The first run shows what the copy is worth on them as an untrained fight. The kiting rule won 67% of 24 such fights on Pylon in `army_env.py`; the 40% in `docs/facts.md` belong to the focus-fire script. The run after that should train on both, whichever start is chosen: the first model wins only 3% there.
+
+**Limits:** the model starts from a hand-written habit that suits melee enemies. Whether it can unlearn it against ranged ones is open.
+## 4. Train from scratch with hidden enemies
+
+**Built, not run. The user decides.** Suggested by the Orchestrator.
+
+**Why:** Marines cannot run from enemies they do not see, and that holds for all ten at once, so nobody has to stop alone. It is also how a real game works, so goal 1 needs it anyway. The final model of the first training, never trained this way, wins more with hidden enemies (144 fights each, six maps, most likely action):
+
+| Enemies | All visible | Hidden (`--fog`) |
+|---|---|---|
+| 20 Zerglings | 59% | 74% |
+| 25 Zerglings | 15% | 19% |
+| 4 Zealots + 1 Stalker | 3% | 4% |
+
+**What:** `python train.py second --fights "10 Marine vs 20 Zergling" --fog`. The option is built, off by default, and also reaches all tests of the run. Checked in the real game: training and test see and order exactly the same (1,248 decisions). The reward still counts damage to every enemy. Otherwise as the first training: 5,000,000 decisions against 20 Zerglings, a constant learning rate.
+
+**What it is compared with:** the last five snapshots of the first run, tested in the same way: hidden enemies, the four training maps, 96 fights for each fight and snapshot, most likely action. The final models of both are also compared with drawn actions.
+
+**What decides.** Written on 2026-12-25 before the first run's snapshots were tested with hidden enemies. All numbers are averages over the last five snapshots.
+
+| Measure | Success |
+|---|---|
+| 20 Zerglings (trained) | at least 10 points more wins than the first run |
+| 25 Zerglings, 4 Zealots + 1 Stalker (not trained) | neither more than 5 points below the first run |
+| Early running and not shooting: mean probability on the same recorded situations, last three snapshots | at most 3/4 of the first run's |
+
+- All three: hidden enemies become the normal way to train, and the next run adds Zealots and a Stalker.
+- More wins, but the habits stay: the same, and starting from the kiting rule's play with hidden enemies is tried next.
+- Fewer than 10 points more wins: no success. Then start from the kiting rule's play, with hidden enemies.
+- *Fail early:* the first run won 61% at 2.5 million decisions with all enemies visible. If this one averages below 40% over its snapshots at 2.0, 2.5 and 3.0 million, it is stopped.
+
+The situations for the habits must be recorded with hidden enemies, from the first model's fights. If the first run already wins more than 90% this way, 10 more points are not possible, and the limit has to be set again before the training.
+
+**The first run, tested with hidden enemies.** Known only after the limits above were written:
+
+| Snapshot | 3.0M | 3.5M | 4.0M | 4.5M | 5.0M | Average | The new run needs |
+|---|---|---|---|---|---|---|---|
+| 20 Zerglings | 60% | 68% | 84% | 66% | 77% | 71% | 81% |
+| 25 Zerglings | 11% | 10% | 40% | 23% | 23% | 21% | at least 16% |
+| 4 Zealots + 1 Stalker | 21% | 2% | 6% | 12% | 5% | 9% | at least 4% |
+
+With all enemies visible the same snapshots average 67% against 20 Zerglings. So hiding enemies from a model trained without it helps by about 4 points on average, not by the 15 that the final model alone suggested.
+
+**Cost:** about 45 minutes of training and 35 of tests, plus about 35 once for the first run's snapshots. Working out what is visible makes training a little slower; not measured in training.
+
+**Limits:** it does not touch the second habit, holding fire with an enemy in range. Marines can still run once they see an enemy, about 9 away, with a range of 5. And the maps are dealt out evenly now, unlike in the first run, so part of a difference could come from that.
+
+## Which first: 3 or 4?
+
+| | 3: copy the kiting rule | 4: hidden enemies |
+|---|---|---|
+| New code | recording, copying, preparing the reward estimate | none, it is built |
+| First answer after | half an hour (the copy), then about an hour | about 45 minutes, then 35 of tests |
+| Goes at the early running | yes, by starting without it | yes, by taking away most of the chance |
+| Goes at holding fire | yes | no |
+| Bias to melee enemies | yes | no |
+| Needed for goal 1 anyway | no | yes |
+
+They do not exclude each other: the copy can be trained with hidden enemies later. The recommendation waits for the check with one running Marine.
