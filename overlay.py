@@ -126,7 +126,8 @@ class Overlay:
 
     def _enemies(self, now: Thought):
         inputs = self.mind.inputs
-        table = now.observation[inputs.own :].reshape(inputs.enemies, inputs.enemy)
+        end = inputs.own + inputs.enemies * inputs.enemy
+        table = now.observation[inputs.own : end].reshape(inputs.enemies, inputs.enemy)
         row = min(TABLE_HEIGHT / (inputs.enemy + 1), 44)
         size, left = min(row * 0.72, 25), 626
         cell = (1046 - left) / inputs.enemies

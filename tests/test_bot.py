@@ -28,8 +28,8 @@ class Spaces(gym.Env):
         self.action_space = gym.spaces.Discrete(actions)
 
 
-def save_model(path, hidden_groups=(), hidden_actions=()):
-    model = PPO("MlpPolicy", Spaces(len(micro.available_actions(hidden_actions))), device="cpu", seed=3)
+def save_model(path, hidden_groups=(), hidden_actions=(), seed=3):
+    model = PPO("MlpPolicy", Spaces(len(micro.available_actions(hidden_actions))), device="cpu", seed=seed)
     model.policy.action_net.weight.data *= 100  # clear preferences, so that it takes different actions
     model.hidden_groups = list(hidden_groups)
     model.save(path)
@@ -61,6 +61,7 @@ def bot_order(unit, enemies, grenade_ready, arena, unit_data):
     client = FakeClient(grenade_ready, stop=False)
     player = bot.MicroBot()
     player.client, player.terrain, player.structure_ids = client, arena, set()
+    player.clock = micro.RoundClock(2)  # attacks in the first round, as training assumes
     player.game_data = SimpleNamespace(units=unit_data)
     player.game_info = SimpleNamespace(pathing_grid=SimpleNamespace(_proto=SimpleNamespace(data=arena.grid)))
     player.state = SimpleNamespace(observation_raw=SimpleNamespace(units=[unit, *enemies]), game_loop=100)
@@ -95,11 +96,13 @@ def training_order(model, hidden_groups, hidden_actions, unit, enemies, grenade_
 ])
 def test_same_orders_as_in_training(hidden_groups, hidden_actions, tmp_path, monkeypatch, arena, unit_data):
     path = tmp_path / "model.zip"
-    save_model(path, hidden_groups, hidden_actions)
     monkeypatch.setattr(bot, "MODEL", path)
-    model, rng, taken = PPO.load(path, device="cpu"), np.random.default_rng(1), set()
+    rng, taken = np.random.default_rng(1), set()
     types = [UnitTypeId.ZERGLING, UnitTypeId.MARINE, UnitTypeId.SCV]
-    for _ in range(25):
+    for i in range(25):
+        if i % 5 == 0:  # one random model prefers a few actions
+            save_model(path, hidden_groups, hidden_actions, seed=i)
+            model = PPO.load(path, device="cpu")
         x, y = rng.uniform((14, 18), (58, 38))
         unit = make_unit(UnitTypeId.REAPER, 1, x, y, micro.SELF, health=float(rng.integers(1, 60)))
         enemies = [
@@ -113,11 +116,16 @@ def test_same_orders_as_in_training(hidden_groups, hidden_actions, tmp_path, mon
     assert len(taken) > 3 and max(taken) >= micro.ATTACK  # not the same few orders every time
 
 
-def test_refuses_a_model_with_other_inputs(tmp_path, monkeypatch):
-    monkeypatch.setattr(Spaces, "observation_space", gym.spaces.Box(-5, 5, (120,), np.float32))
-    save_model(tmp_path / "model.zip")
+def test_models_with_other_inputs(tmp_path, monkeypatch, arena, unit_data):
     monkeypatch.setattr(bot, "MODEL", tmp_path / "model.zip")
-    with pytest.raises(ValueError, match="120 inputs"):
+    unit, enemies = make_unit(UnitTypeId.REAPER, 1, 30, 30, micro.SELF), [make_unit(UnitTypeId.ZERGLING, 10, 32, 30)]
+    for size in micro.INPUT_SETS:
+        monkeypatch.setattr(Spaces, "observation_space", gym.spaces.Box(-5, 5, (size,), np.float32))
+        save_model(tmp_path / "model.zip")
+        bot_order(unit, enemies, True, arena, unit_data)
+    monkeypatch.setattr(Spaces, "observation_space", gym.spaces.Box(-5, 5, (121,), np.float32))
+    save_model(tmp_path / "model.zip")
+    with pytest.raises(ValueError, match="121 inputs"):
         bot.MicroBot()
 
 
