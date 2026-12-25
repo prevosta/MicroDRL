@@ -26,6 +26,10 @@ Results: `runs/curriculum/long-limit`, `runs/curriculum/long-limit/run1` and `ru
 - Add the enemy Reaper to the fights and to the curriculum.
 - Choose the new held-out enemy before training. It must be one that a good policy sometimes beats and sometimes does not, else the test says nothing.
 - Then compare 3 trainings with the terrain inputs to 3 without, about 8 hours. The earlier trainings do not count, as they had other fights.
+  - Both groups train the same fights and raids, and both have the raid inputs. The second group only hides input group `cliffs`: the cliff distances, `above` and `detour`. Without the raid inputs it would play raids blind.
+  - Both also have the wall distances in 8 directions instead of 4. So this measures what the cliff inputs are worth, not those four extra wall distances.
+  - Report fights and raids separately. The arena is flat, so in fights the cliff inputs say nothing new, and the question is whether they do harm. In raids they can help around town halls and minerals.
+  - Start with one training that has all inputs, and check its log and tests before the other five. Raids mixed with fights have never been trained.
 
 ## Done when
 
