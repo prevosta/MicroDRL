@@ -135,7 +135,7 @@ So it pays only if all stop together. A smaller learning rate does not change th
 - Fewer than 10 points more wins: no success. Then start from the kiting rule's play, with hidden enemies.
 - *Fail early:* the first run won 61% at 2.5 million decisions with all enemies visible. If this one averages below 40% over its snapshots at 2.0, 2.5 and 3.0 million, it is stopped.
 
-The situations for the habits must be recorded with hidden enemies, from the first model's fights. If the first run already wins more than 90% this way, 10 more points are not possible, and the limit has to be set again before the training.
+The situations for the habits were recorded with hidden enemies, from fights of the first run's snapshots: `runs/army/first/habits/first-hidden.npz`. Start values, as averages of the snapshots at 2.5, 4.0 and 5.0 million decisions: early running 0.411, not shooting 0.531, mean 0.471. The new run must reach a mean of at most 0.353, with neither habit more than 5% above its own value. A third habit, moving away while no enemy is known (0.319), is reported but does not decide: the first model never trained without seeing enemies, and it was still falling. If the first run already wins more than 90% this way, 10 more points are not possible, and the limit has to be set again before the training.
 
 **The first run, tested with hidden enemies.** Known only after the limits above were written:
 
@@ -163,3 +163,21 @@ With all enemies visible the same snapshots average 67% against 20 Zerglings. So
 | Needed for goal 1 anyway | no | yes |
 
 They do not exclude each other: the copy can be trained with hidden enemies later. The recommendation waits for the check with one running Marine.
+
+## 5. Change the reward
+
+**Not built. The user decides.** Meant as the step after hidden enemies, one change at a time.
+
+**Why:** with today's reward, running early pays for one Marine while the other nine stand, because they take the hits. Inputs measured what one Marine gains, 576 fights per variant, 95% ranges, all enemies visible:
+
+| | Today | Own damage dealt, shared damage taken | Everything for the army (`OWN_PART` 0) |
+|---|---|---|---|
+| Runs early while nine play the kiting rule | +0.126 | +0.051 (+0.038 to +0.064) | -0.004 (-0.012 to +0.005) |
+| Stops running while nine play the first model | -0.427 | -0.352 (-0.406 to -0.298) | -0.166 (-0.219 to -0.112) |
+
+**Which reward:** `OWN_PART` 0. Sharing only the damage taken had to bring the runner's gain below zero, by the limit fixed before the test, and did not: the runner lives longer and so also deals more damage.
+
+**What to expect:**
+
+- It makes running neutral, not costly, and it does not free an army that already runs: stopping alone still loses. So from scratch it may not be enough, and the kiting rule's play as the start is the likely step after it, or together with it if the user prefers.
+- A unit no longer sees directly what its own shots did, so learning gets noisier. Not measured. It should matter more with forty units than with ten.
