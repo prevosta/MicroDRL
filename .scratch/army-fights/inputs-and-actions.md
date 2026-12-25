@@ -3,8 +3,11 @@
 Status: needs-triage (the user reviews this before any training)
 
 One policy controls every unit of ours, one unit at a time ([the plan](spec.md), decision 3). At each decision, each unit
-gets its own 316 inputs and picks 1 of 61 actions. Units, buildings and abilities are described by what they do, never by name.
-So a new unit type, building or ability adds a row to a table, not an input, an action or a special case.
+gets its own 347 inputs and picks 1 of 61 actions. The design is for battles on real maps. The micro arena uses the
+same inputs: flat ground and no buildings are just the simplest case.
+
+Units, buildings and abilities are described by what they do, never by name. So a new unit type, building or ability
+adds a row to a table, not an input, an action or a special case.
 
 ## How abilities are managed
 
@@ -38,20 +41,21 @@ our units an ability that has no row, so none can be forgotten.
 | **Our grenade** (later EMP, or the tank's change of form) | Its slot: ready, range, radius, damage, aimed at a spot. Per enemy, how many others stand close to it | "Slot 1 at enemy 3" throws it at that enemy's position. The most crowded enemy is the best target |
 | **Stepping out of a storm or bile** | A danger slot: direction, distance to its edge (negative when inside), damage, time until it hits | One of the 8 moves. The same slot serves storms, biles and grenades. A Baneling is an enemy slot with area damage and short range |
 
-## Inputs: 316 per unit
+## Inputs: 347 per unit
 
 | Block | Each | Inputs |
 |---|---|---|
-| **The unit itself** | 23 | Health as a share and in points, energy, weapon cooldown, time between shots, range, speed, armour, health lost in the last second; current order (attacking, moving, direction x and y); distance to walls in 8 directions; defending, time left |
-| **Mission** | 9 | Attack, defend, retreat (one of them is 1); direction of the walking path to the place (x, y); walking distance to the edge of its area, 0 inside; straight line to its centre (x, y); radius of the area |
+| **The unit itself** | 14 | Health as a share and in points, energy, weapon cooldown, time between shots, range, speed, armour, health lost in the last second, flying; current order (attacking, moving, direction x and y) |
+| **Terrain** | 19 | In 8 directions: distance to the nearest wall, and how much higher or lower the ground is 5 away. Chokes: width of the passage here, width at the narrowest point ahead on the way to the mission's place, distance to that point |
+| **Mission** | 10 | Attack, defend, retreat (one of them is 1); direction of the walking path to the place (x, y); walking distance to the edge of its area, 0 inside; straight line to its centre (x, y); radius of the area; time left |
 | **Armies** | 3 x 5 | For the units that share this unit's mission, for all of ours and for the enemy, without harmless buildings: number of units, total health, total damage per second, direction of the centre (x, y) |
 | **Ability slots** | 3 x 15 | Ready, active now, share of the cooldown left, cost in health, cost in energy, range, radius, damage, heals, speeds up, changes form, duration, aimed at itself, at a unit, at a spot |
-| **Enemy slots**, nearest first | 8 x 19 | Present, x, y, distance, health in points, damage of our hit on it, damage of its hit on us, its reach, time between its shots, speed, velocity (x, y), is our target, allies attacking it, others close to it; its area ability: damage, range, radius, looks ready |
-| **Ally slots**, nearest first | 4 x 9 | Present, shares this unit's mission, x, y, health as a share and in points, range, weapon cooldown, energy |
+| **Enemy slots**, nearest first | 8 x 21 | Present, x, y, distance, health in points, damage of our hit on it, damage of its hit on us, its reach, time between its shots, speed, velocity (x, y), is our target, allies attacking it, others close to it, how much higher or lower it stands, time since we last saw it; its area ability: damage, range, radius, looks ready |
+| **Ally slots**, nearest first | 4 x 10 | Present, shares this unit's mission, x, y, health as a share and in points, range, weapon cooldown, energy, how much higher or lower it stands |
 | **Building slots**, nearest first | 2 x 6 | Enemy buildings that cannot shoot: present, x, y, distance to its edge, health in points, damage of our hit on it |
 | **Danger slots**, nearest first | 3 x 8 | Present, x, y, distance to its edge, radius, damage, time until it hits, time until it is gone |
 
-Distances to units and buildings are measured to their edge, as a Planetary Fortress is 5.5 wide.
+Distances to units and buildings are measured to their edge, as a Planetary Fortress is 5.5 wide.  
 The damage of a hit is worked out for each pair of units, with armour and bonus damage. It is 0 when the unit cannot hit
 the other at all, such as a Marauder and an air unit.
 
@@ -74,6 +78,18 @@ the other at all, such as a Marauder and an air unit.
 - With one flat list of actions, each can be blocked exactly. Two separate choices (what, then at whom) would be shorter,
   but whether a target is possible depends on the ability.
 
+## Real ground
+
+- **High ground:** an enemy above us disappears from what the game shows, while it still sees and shoots us. So an enemy
+  that we lost sight of keeps its slot for a few seconds, at the last place we saw it, with the time since then. The
+  height inputs show where the high ground is.
+- **Ramps** need nothing of their own: a direction that is open and rises is a ramp, one that is blocked and rises is a
+  cliff.
+- **Chokes:** an army that walks through a narrow passage one by one loses. The width ahead and the totals of both armies
+  let a unit wait, or fight in front of it.
+- **Side and time left are part of the mission,** not inputs of their own. Defending is a kind of mission, and the time
+  left is the time to complete it. On a real map without a limit it stays at 1.
+
 ## Buildings, on both sides
 
 - **As obstacles:** they are walls. The game's walking map includes every building, and we read it at every decision, so
@@ -87,36 +103,36 @@ the other at all, such as a Marauder and an air unit.
 - **An enemy Bunker** needs a row in our table. The game says neither that it can shoot nor how many are inside, so we
   assume it is full of Marines.
 
-The micro arena has no buildings, so these slots stay empty in the first training.
-
 ## Missions
 
 The [commander](spec.md) gives each unit a mission: attack, defend or retreat, and a place, which is a point with a
-radius. One unit can be sent somewhere alone; usually several share a mission. The reward below is proposed to Curriculum and not yet agreed. All its numbers are guesses to start from.
+radius. One unit can be sent somewhere alone; usually several share a mission. The reward below is agreed with
+Curriculum. Its numbers are guesses to start from.
 
 **The direction follows the walking path.** Once per place, we work out the walking distance from everywhere on the map
 to it. Each unit then reads which way that distance shrinks, so it is led around cliffs and buildings. This took 5 ms on
 a made-up map of 200 x 200. Flying units get the straight direction. The straight line to the centre is there too, so
 that a unit knows where the place is, not only how to walk there.
 
-**A unit may leave its place freely by up to 6** beyond the edge of the area, about a Marine's range and a step. That is
-enough to step out of a storm, or to back off between shots. Farther away it costs a little, except while an enemy is
-within reach: a fight on the way is never punished.
+**A unit may leave its place as far as it needs,** to fight or to dodge. Nothing is taken off for it. What counts is the
+result of the mission, so leaving only costs when the place is lost by it. We do record how far units stray, to see it.
 
 **How following is measured, and rewarded:**
 
 | Mission | Result, once, at the end, for all units that share it |
 |---|---|
-| Attack | share of the enemy's value in the area that is dead, buildings included |
-| Defend | 1 when one of ours lives and no enemy is in the area, otherwise 0 |
-| Retreat | share of our army value that reached the area alive |
+| Attack | share of the enemy's value that is dead, buildings included, of all that were in the area at any time |
+| Defend | 1 when one of ours lives and no enemy is in the area, otherwise 0. The enemy must really come, or doing nothing wins |
+| Retreat | share of our army value that reached the area alive. Damage dealt pays half as much, or units stay and shoot |
 
 - The fight itself stays the largest part of the reward. A mission's result counts for about 0.3 of a won fight.
-- Getting closer to the place earns a little and moving away costs the same, so walking in circles earns nothing.
+- Getting closer to the place than ever before in this mission earns a little. So nothing is earned twice by walking to
+  and fro.
 - Nothing is ever paid for standing in the place, and dying costs the same everywhere. So standing still and dying is
   the worst choice, also when defending.
 - The test that units listen: the same fight, once with place A and once with place B. The army must end up where it was
   told.
+- To compare fairly, attack-moving then means attack-moving to the mission's place.
 
 **The first commander is a script:**
 
@@ -130,7 +146,11 @@ within reach: a fight on the way is never punished.
 The micro arena never needs a retreat. Units with different missions in one fight come after one shared mission works.
 
 **A learned commander needs no other inputs:** it would only choose the kind and the place for each unit, which the
-unit already sees. In training, kinds, places and sizes vary, and some missions change halfway through a fight.
+unit already sees.
+
+**Training adds missions one at a time.** At first every unit has "attack where the enemy is", so the inputs are filled
+but nothing else varies. Once that beats attack-moving, other places come in, then defending, then retreating, then
+missions that change halfway through a fight.
 
 ## Slots now, any number of units later
 
@@ -163,7 +183,9 @@ Checked on 2026-12-25 in StarCraft II 4.10 (scripts in [research](research/)):
 - **The walking map follows buildings** of both sides within a frame of appearing or dying, when read after an
   observation. A lowered Supply Depot leaves the ground open.
 - **Photon Cannon, Spine Crawler, Planetary Fortress and Missile Turret** have their damage and range in the game's data,
-  like units. A Bunker has no weapon there, and an enemy Bunker with a Marine in it looked empty while it shot us.
+  like units. A Bunker has no weapon there.
+- **High ground:** a Marine of ours on a cliff shot an enemy Marauder 5 below it, which never shot back. The other way
+  round, the enemy on the cliff was visible for the first 4 to 5 seconds, then missing from the data.
 
 Assumed, not tested:
 
@@ -171,6 +193,8 @@ Assumed, not tested:
   test fights with and without the mission's part of the reward.
 - That the walking path is good enough around other units, which the walking map does not show, and around enemy
   buildings that we have not seen yet. The checks above were made with the whole map visible.
+- That an enemy Bunker hides how many are inside: I did not get a Marine into one.
+- That the first seconds of sight up the cliff came from how the test placed its units. Shooting may also reveal a unit.
 - That blocking impossible actions helps. About 39% of the Reaper model's choices in fights were impossible.
 - That 8, 4 and 3 slots are enough, and that the policy learns to use descriptions as well as it would use names.
 - That "looks ready" is a good guess for enemies without energy, such as Ravagers.
@@ -181,7 +205,7 @@ Assumed, not tested:
 - Our training library (Stable-Baselines3) cannot block actions by itself. Its add-on `sb3-contrib` can, but is not
   installed. The bot can block them without it. Curriculum and I choose between the add-on and a small addition to
   `seats.py`.
-- Order: the Marine first, with the ability slots present from the start but Stimpack as the only row in use. Then the
+- Unit types: the Marine first, with the ability slots present from the start but Stimpack as the only row in use. Then the
   model does not have to start over when abilities are added.
 - Each block can be hidden in a training, to measure what it is worth, as before.
 
@@ -191,4 +215,4 @@ Assumed, not tested:
    each ability by its name, which needs new training for every new one.
 2. May healing, repair and similar abilities stay automatic?
 3. Is it fine to start without aiming at free spots?
-4. May a unit leave its mission's place by about 6 to fight or dodge, and farther while an enemy is within reach?
+4. Is it right that leaving the mission's place costs nothing by itself, and only the mission's result counts?
