@@ -201,13 +201,24 @@ Small tries on 2026-12-25, taught only on 10 Marines against 20 Zerglings, all e
 
 **So the limits in section 3 no longer fit:** the copy already wins 100% of what it was taught, so training on 20 Zerglings can not add anything. The question is now whether training makes the copy better at fights the rule does not solve.
 
-**Proposal:** copy, then train for 5,000,000 decisions on 20 Zerglings and 4 Zealots + 1 Stalker together, with `--own-part 0`. 25 Zerglings stay a test only. The comparison is the copy itself, tested before the training, so the training is the only difference:
+**Proposal,** with three corrections from Inputs. Two runs, one after the other:
+
+1. `army/copy`: a copy taught on 20 Zerglings and on 4 Zealots + 1 Stalker, 2 lessons of 300 fights, `--own-part 0`, `--decisions 0`.
+2. `army/third --from` that copy: 5,000,000 decisions on both fights, `--own-part 0`. 25 Zerglings stay a test only.
+
+The training is compared with its own copy, so the training is the only difference. The copy plays 480 fights of each kind (`--repeat 5`) before the training starts, as many as the last five snapshots together: with 96, its result would be uncertain by 10 points, as much as the limit. A difference between 480 and 480 fights is uncertain by about 6 points.
 
 | Average of the last five snapshots | Success |
 |---|---|
-| 4 Zealots + 1 Stalker | at least 10 points above the copy |
-| 20 Zerglings | at least 90% |
-| 25 Zerglings (not trained) | not more than 5 points below the copy |
-| Habits (Inputs' probe) | nearer to the copy than to the first model |
+| 4 Zealots + 1 Stalker, won | at least 10 points above the copy |
+| 20 Zerglings, won | at least 90% |
+| 25 Zerglings (not trained) | enemy value killed at most 5 points below the copy. Wins are only reported: near 9% they can hardly fall |
+| Habits against 20 Zerglings (Inputs' probe) | nearer to the copy than to the first model, on situations from the copy's fights and on those from the first model's fights, each by itself |
 
-Stopped early if 20 Zerglings fall below 80% in two snapshots in a row. About 5 minutes to copy, 45 to train, 35 for the tests.
+If the copy already wins more than 85% against 4 Zealots + 1 Stalker, 10 more points are hardly possible, and the limit is set again before the training. The habits are not judged against the Stalker: moving away with a loaded weapon can be right there.
+
+Stopped early if 20 Zerglings fall below 80% in two snapshots in a row.
+
+**Time:** about 10 minutes for the copy, 35 for its 1,440 fights, 15 for Inputs' start values, 45 to train and about 35 for the final tests: a bit over two hours.
+
+**What it can not tell:** the start, the reward and the enemies all differ from the first training. Against the copy it is a clean test of whether training adds something. Against the first model it does not say which of the three helped.
