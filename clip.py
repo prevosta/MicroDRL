@@ -216,6 +216,7 @@ async def find_fights(controller, replay: Path) -> tuple[list[Fight], dict, Terr
     await start_replay(controller, replay)
     client = Client(controller._ws)  # its data is not available once the replay is over
     unit_data = (await client.get_game_data()).units
+    await observe(controller)  # the pathing grid is only complete after an observation
     terrain = Terrain((await client.get_game_info())._proto.start_raw)
     fights, fight, seen = [], None, set()
     while True:

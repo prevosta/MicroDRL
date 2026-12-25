@@ -5,7 +5,7 @@ Everything here works on raw s2clientprotocol units, so both sides see the same 
 import math
 
 import numpy as np
-from s2clientprotocol import data_pb2, query_pb2, raw_pb2, sc2api_pb2
+from s2clientprotocol import common_pb2, data_pb2, query_pb2, raw_pb2, sc2api_pb2
 from sc2.data import Attribute
 from sc2.ids.ability_id import AbilityId
 from sc2.ids.unit_typeid import UnitTypeId
@@ -38,8 +38,10 @@ FRAMES_PER_SECOND = 16  # the game's unit data counts in these seconds
 
 DIRECTIONS = ("e", "ne", "n", "nw", "w", "sw", "s", "se")  # as MOVE counts them
 SIGHT = 50.0  # how far the inputs look for walls and cliffs
-JUMP_WIDTH = 5.0  # widest cliff face that a Reaper jumps
-JUMP_HEIGHT = 1.0  # smallest difference in height that makes unwalkable ground a cliff, not a wall
+# Which unwalkable ground a Reaper crosses, measured on three ladder maps. The game's own paths tell for sure
+JUMP_WIDTH = 10.0  # none wider is worth asking the game about
+JUMP_DETOUR = 1.0  # how much longer than a straight line the path of a jump is at most
+LIKELY_JUMP_WIDTH = 3.5  # without the game to ask, as in replays: right in 75% of the places
 WALK_LIMIT = 40.0  # longest way on foot that the inputs tell apart from no way at all
 # These cross cliffs, so they never have to walk around
 JUMPERS = {UnitTypeId.REAPER.value, UnitTypeId.COLOSSUS.value}
@@ -151,52 +153,84 @@ class Terrain:
     """Where units can walk and jump on a map. Points are (x, y) in map coordinates."""
 
     def __init__(self, start_raw):
-        """start_raw: of the game info that the game sends about its map."""
+        """start_raw: of the game info that the game sends about its map. Ask for it after an observation: its
+        pathing grid lacks the minerals, geysers and rocks that we have not seen yet."""
         size, area = start_raw.map_size, start_raw.playable_area
-        bits = np.unpackbits(np.frombuffer(start_raw.pathing_grid.data, np.uint8))
-        walkable = bits.reshape(size.y, size.x).astype(bool)
-        inside = np.zeros_like(walkable)
-        inside[area.p0.y : area.p1.y, area.p0.x : area.p1.x] = True
+        self.inside = np.zeros((size.y, size.x), dtype=bool)
+        self.inside[area.p0.y : area.p1.y, area.p0.x : area.p1.x] = True
         levels = np.frombuffer(start_raw.terrain_height.data, np.uint8).reshape(size.y, size.x)
-        self.walkable = walkable & inside  # [y, x]
         self.height = levels.astype(np.float32) / 8 - 16
         # Samples along the 8 directions, close enough to miss no more than the corner of a cell
         self.steps = np.arange(0, SIGHT, 0.25)
         angles = np.arange(8) * math.pi / 4
         self.rays = np.stack([np.cos(angles), np.sin(angles)], axis=1).round(9)
+        self.grid = None
+        self.update(start_raw.pathing_grid.data)
+
+    def update(self, grid: bytes):
+        """Take over the data of a newer pathing grid, as rocks and buildings come and go."""
+        if grid == self.grid:
+            return
+        self.grid = grid
+        walkable = np.unpackbits(np.frombuffer(grid, np.uint8)).reshape(self.inside.shape).astype(bool)
+        self.walkable = walkable & self.inside  # [y, x]
         self.graph = None
+        self.last_gaps = None  # the point and the result of the last `_gaps`
 
     def level(self, x: float, y: float) -> float:
         """The height of the ground at a point."""
         column, row = self._cells(x, y)
         return float(self.height[row, column])
 
-    def look(self, x: float, y: float) -> tuple[np.ndarray, np.ndarray]:
-        """Distances in the 8 directions to ground that a Reaper cannot cross, and that walking units cannot."""
-        columns, rows = self._cells(x + self.rays[:, :1] * self.steps, y + self.rays[:, 1:] * self.steps)
-        free = self.walkable[rows, columns]
+    def look(self, x: float, y: float, jumps: set | None = None) -> tuple[np.ndarray, np.ndarray]:
+        """Distances in the 8 directions to ground that a Reaper cannot cross, and that walking units cannot.
+
+        jumps: the gaps that the game says a Reaper crosses, from `ask`. None to go by their width."""
+        columns, rows, gaps = self._gaps(x, y)
         walls, cliffs = np.full(8, SIGHT), np.full(8, SIGHT)
-        for i in np.flatnonzero(~free.all(axis=1)):
-            # Indexes at which walkable ground starts or ends
-            changes = np.flatnonzero(np.diff(free[i], prepend=True))
-            starts, ends = changes[::2], changes[1::2]
+        for i, in_direction in gaps.items():
 
             def edge(sample: int) -> float:
                 return self._edge(x, y, i, columns[i, sample], rows[i, sample])
 
-            cliffs[i] = edge(starts[0])
-            for start, end in zip(starts, [*ends, None][: len(starts)]):
-                if end is None or not self._jumpable(rows[i], columns[i], start, end):
+            cliffs[i] = edge(in_direction[0][0])
+            for start, end in in_direction:
+                if start == 0 and end is not None:
+                    continue  # it is in the middle of a jump
+                likely = end is not None and (end - start) * 0.25 <= LIKELY_JUMP_WIDTH
+                if not (likely if jumps is None else (i, start) in jumps):
                     walls[i] = edge(start)
                     break
         return walls, cliffs
 
-    def _jumpable(self, rows, columns, start: int, end: int) -> bool:
-        """Whether a Reaper gets over the unwalkable samples from `start` to before `end`."""
-        if start == 0:
-            return True  # it is in the middle of a jump
-        before, after = (self.height[rows[i], columns[i]] for i in (start - 1, end))
-        return (end - start) * 0.25 <= JUMP_WIDTH and abs(after - before) >= JUMP_HEIGHT
+    def landings(self, x: float, y: float) -> dict[tuple[int, int], tuple[float, float, float]]:
+        """The gaps around (x, y) that a Reaper may be able to jump, each with a point behind it and how far that is."""
+        landings = {}
+        for i, in_direction in self._gaps(x, y)[2].items():
+            for start, end in in_direction:
+                if end is None or (end - start) * 0.25 > JUMP_WIDTH:
+                    break
+                if start:
+                    far = end * 0.25 + 1
+                    landings[i, start] = (x + self.rays[i, 0] * far, y + self.rays[i, 1] * far, far)
+        return landings
+
+    def _gaps(self, x: float, y: float) -> tuple[np.ndarray, np.ndarray, dict[int, list]]:
+        """The columns and rows of the samples in every direction, and by direction the gaps in walkable ground.
+
+        A gap is the index of its first sample and of the first one behind it, which is None if there is none."""
+        if self.last_gaps and self.last_gaps[0] == (x, y):  # `ask` and `observe` both need them
+            return self.last_gaps[1]
+        columns, rows = self._cells(x + self.rays[:, :1] * self.steps, y + self.rays[:, 1:] * self.steps)
+        free = self.walkable[rows, columns]
+        gaps = {}
+        for i in np.flatnonzero(~free.all(axis=1)):
+            # Indexes at which walkable ground starts or ends
+            changes = np.flatnonzero(np.diff(free[i], prepend=True)).tolist()
+            starts, ends = changes[::2], changes[1::2]
+            gaps[int(i)] = list(zip(starts, [*ends, None]))
+        self.last_gaps = (x, y), (columns, rows, gaps)
+        return columns, rows, gaps
 
     def _edge(self, x: float, y: float, direction: int, column: int, row: int) -> float:
         """Exact distance to where a ray enters a cell."""
@@ -280,17 +314,25 @@ class Observer:
         self.thrown = None  # frame at which our grenade went on cooldown
 
     def observe(
-        self, unit, enemies: list, grenades: list, grenade_ready: bool, frame: int, raid_time: float | None = None
+        self,
+        unit,
+        enemies: list,
+        grenades: list,
+        grenade_ready: bool,
+        frame: int,
+        raid_time: float | None = None,
+        jumps: set | None = None,
     ) -> np.ndarray:
         """`enemies` are all of them, workers too, sorted nearest first. `frame` is the game loop.
-        raid_time: the share of a raid still to go, None in a fight."""
+        raid_time: the share of a raid still to go, None in a fight.
+        jumps: the gaps that the unit can jump, from `ask`. None if the game cannot be asked."""
         stats = {e.tag: self._stats(unit, e) for e in enemies}
         self._find_attackers(unit, enemies, stats, frame)
         self.velocities = {e.tag: self._velocity(e, frame) for e in enemies}
         self.thrown = None if grenade_ready else frame if self.thrown is None else self.thrown
         self.grenades = {g.tag: self.grenades.get(g.tag, frame) for g in grenades}
 
-        walls, cliffs = (dict(zip(DIRECTIONS, d / 10)) for d in self.terrain.look(unit.pos.x, unit.pos.y))
+        walls, cliffs = (dict(zip(DIRECTIONS, d / 10)) for d in self.terrain.look(unit.pos.x, unit.pos.y, jumps))
         values = [
             *self._own(unit, grenade_ready, frame, walls),
             *self._live_grenade(unit, grenades, frame),
@@ -455,19 +497,30 @@ def _grenade_spot(action: int, unit, enemy, velocities: dict) -> tuple[float, fl
     return (x, y) if math.hypot(x - unit.pos.x, y - unit.pos.y) <= GRENADE_RANGE else None
 
 
-async def grenades_ready(client, tags: list[int]) -> set[int]:
-    """Tags of the units that can throw a grenade now."""
-    if not tags:
-        return set()
+async def ask(client, units: list, terrain: Terrain) -> tuple[set[int], dict[int, set]]:
+    """What only the game knows about our Reapers: the tags of those that can throw a grenade now, and by tag the gaps
+    in walkable ground that they can jump."""
+    if not units:
+        return set(), {}
+    landings = [(u, gap, *spot) for u in units for gap, spot in terrain.landings(u.pos.x, u.pos.y).items()]
     query = query_pb2.RequestQuery(
-        abilities=[query_pb2.RequestQueryAvailableAbilities(unit_tag=t) for t in tags]
+        abilities=[query_pb2.RequestQueryAvailableAbilities(unit_tag=u.tag) for u in units],
+        pathing=[
+            query_pb2.RequestQueryPathing(unit_tag=u.tag, end_pos=common_pb2.Point2D(x=x, y=y))
+            for u, _, x, y, _ in landings
+        ],
     )
-    result = await client._execute(query=query)
-    return {
+    result = (await client._execute(query=query)).query
+    ready = {
         r.unit_tag
-        for r in result.query.abilities
+        for r in result.abilities
         if any(a.ability_id == AbilityId.KD8CHARGE_KD8CHARGE.value for a in r.abilities)
     }
+    jumps = {u.tag: set() for u in units}
+    for (unit, gap, _, _, straight), path in zip(landings, result.pathing):
+        if 0 < path.distance <= straight + JUMP_DETOUR:  # 0 means no path
+            jumps[unit.tag].add(gap)
+    return ready, jumps
 
 
 async def send(client, commands: list) -> list[int]:

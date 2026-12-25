@@ -129,6 +129,7 @@ class ReaperEnv(gym.Env):
         await self.client.debug_show_map()  # the micro ladder has no fog of war
         await self.client.debug_control_enemy()  # lets us give the enemies orders
         self.unit_data = (await self.client.get_game_data()).units
+        await self._observe_units()  # the pathing grid is only complete after an observation
         self.terrain = micro.Terrain((await self.client.get_game_info())._proto.start_raw)
         self.fights_this_game = 0
         self.enemy_upgrades = set()  # upgrades the enemy has now
@@ -214,10 +215,11 @@ class ReaperEnv(gym.Env):
         self.alive = self.unit.tag not in self.dead
         if self.alive:
             self.unit = by_tag.get(self.unit.tag, self.unit)
-            self.grenade = self.unit.tag in await micro.grenades_ready(self.client, [self.unit.tag])
+            ready, jumps = await micro.ask(self.client, [self.unit], self.terrain)
+            self.grenade, self.jumps = self.unit.tag in ready, jumps[self.unit.tag]
         self.targets = sorted(self.enemies.values(), key=lambda e: micro.distance(self.unit, e))
         self.observation = self.visible * self.observer.observe(
-            self.unit, self.targets, micro.own_grenades(self.units), self.grenade, self.frame
+            self.unit, self.targets, micro.own_grenades(self.units), self.grenade, self.frame, jumps=self.jumps
         )
 
     def _own_health(self) -> float:
