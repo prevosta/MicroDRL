@@ -7,7 +7,7 @@ Training a policy to control StarCraft II units in small battles, and playing it
 ### Battles
 
 **Fight**:
-One training or test battle, from spawn until a side is dead, neither side has dealt damage for a while, or time runs out. It is won when every enemy is dead and our unit is alive.
+One training or test battle, from spawn until a side has no unit left that can kill, or time runs out. It is won when only our side still has such units.
 _Avoid_: Episode, match, game (a game holds many fights)
 
 **Round**:
@@ -20,6 +20,13 @@ The flat, walled rectangle in which every **Fight** and **Round** takes place.
 **Enemy group**:
 The enemy units our unit faces in one **Fight**.
 _Avoid_: Mix, army, group (unqualified)
+
+**Place**:
+Two spots on a real map where the armies of a **Fight** start, and the ground between them: open, a choke, or a ramp.
+_Avoid_: Location, position, area
+
+**Mirrored fight**:
+A **Fight** with the same army on both sides. Equal play wins half of them.
 
 **Fight kind**:
 A named **Fight** setup: which **Enemy group** appears, and with which **Upgrades**.

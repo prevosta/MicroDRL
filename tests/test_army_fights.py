@@ -1,0 +1,184 @@
+"""Staging fights between armies, and the scripts that command them, without the game."""
+import math
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+from sc2.ids.ability_id import AbilityId
+
+import army_test
+import battle
+from battle import AttackMove, FocusFire, Game, Weapon, spots
+from battlefield import CHOKE, KINDS, RAMP, ROOM, WAY, Ground
+
+MARINE, ZERGLING, MEDIVAC = 48, 105, 54
+TYPES = battle.UnitTypes.__new__(battle.UnitTypes)
+TYPES.name = {MARINE: "Marine", ZERGLING: "Zergling", MEDIVAC: "Medivac"}
+TYPES.value = {"Marine": 50, "Zergling": 25, "Medivac": 200}
+TYPES.weapons = {
+    MARINE: [Weapon(5, 6, 13.8, ground=True, air=True)],
+    ZERGLING: [Weapon(0.1, 5, 11, ground=True, air=False)],
+    MEDIVAC: [],
+}
+
+
+def unit(tag, x, y, kind=MARINE, health=45, flying=False):
+    return SimpleNamespace(
+        tag=tag, unit_type=kind, pos=SimpleNamespace(x=x, y=y), radius=0.375, health=health, shield=0, is_flying=flying
+    )
+
+
+def told(orders) -> dict:
+    """Ability and target of every order by unit: a tag or a position."""
+    return {
+        o.unit_tags[0]: (
+            o.ability_id,
+            o.target_unit_tag or (round(o.target_world_space_pos.x, 2), round(o.target_world_space_pos.y, 2)),
+        )
+        for o in orders
+    }
+
+
+ATTACK, MOVE = AbilityId.ATTACK_ATTACK.value, AbilityId.MOVE_MOVE.value
+
+
+def test_attack_move_goes_to_the_nearest_enemy_every_16_frames():
+    script = AttackMove(TYPES)
+    ours, theirs = [unit(1, 0, 0), unit(2, 30, 0)], [unit(11, 10, 0), unit(12, 25, 0)]
+    orders = [told(script(ours, theirs)) for _ in range(5)]
+    assert orders == [{1: (ATTACK, (10, 0)), 2: (ATTACK, (25, 0))}, {}, {}, {}, orders[0]]
+
+
+def test_reset_forgets_the_last_fight():
+    script = AttackMove(TYPES)
+    first = told(script([unit(1, 0, 0)], [unit(11, 10, 0)]))
+    script.reset()
+    assert told(script([unit(1, 0, 0)], [unit(11, 10, 0)])) == first
+
+
+def test_focus_fire_shoots_the_weakest_in_range():
+    # 13 has the least health but is out of range
+    theirs = [unit(11, 4, 0), unit(12, 5, 0, health=20), unit(13, 9, 0, health=5)]
+    script = FocusFire(TYPES)
+    assert told(script([unit(1, 0, 0), unit(2, 0, 1)], theirs)) == {1: (ATTACK, 12), 2: (ATTACK, 12)}
+    assert script([unit(1, 0, 0), unit(2, 0, 1)], theirs) == []  # the same orders are not repeated
+
+
+def test_focus_fire_attack_moves_when_nothing_is_in_range_or_it_is_melee():
+    assert told(FocusFire(TYPES)([unit(1, 0, 0)], [unit(11, 9, 0)])) == {1: (ATTACK, (9, 0))}
+    orders = told(FocusFire(TYPES)([unit(1, 0, 0, ZERGLING)], [unit(11, 0.5, 0)]))
+    assert orders == {1: (ATTACK, (0.5, 0))}
+
+
+def test_focus_fire_steps_back_from_melee_between_shots():
+    script, ours, theirs = FocusFire(TYPES), [unit(1, 0, 0)], [unit(11, 1.5, 0, ZERGLING)]
+    # A Marine shoots every 13.8 frames: two decisions for the shot, two to step back
+    orders = [told(script(ours, theirs)).get(1) for _ in range(5)]
+    assert orders == [(ATTACK, 11), None, (MOVE, (-3, 0)), None, (ATTACK, 11)]
+
+
+def test_focus_fire_does_not_step_back_from_ranged_units():
+    script = FocusFire(TYPES)
+    orders = [script([unit(1, 0, 0)], [unit(11, 1.5, 0)]) for _ in range(5)]
+    assert [len(o) for o in orders] == [1, 0, 0, 0, 0]
+
+
+def test_weapons_only_reach_what_they_can_hit():
+    flying = unit(11, 0, 0, MEDIVAC, flying=True)
+    assert TYPES.weapon(unit(1, 0, 0), flying) and not TYPES.weapon(unit(1, 0, 0, ZERGLING), flying)
+
+
+def test_armies_start_the_same_at_the_same_end():
+    army = {"Marine": 10, "Marauder": 5}
+    here, there = (spots(army, middle, np.random.default_rng((3, 0))) for middle in ((50, 60), (70, 60)))
+    assert [name for name, _ in here] == ["Marine"] * 10 + ["Marauder"] * 5
+    for (_, a), (_, b) in zip(here, there):
+        assert math.dist(a, (50, 60)) <= ROOM and (b.x - a.x, b.y - a.y) == pytest.approx((20, 0))
+
+
+class Fake(Game):
+    """A game whose fights go as planned: the living units after every step."""
+
+    def __init__(self, *plan):
+        self.types, self.plan = TYPES, list(plan)
+        self.frame = self.start_frame = 0
+        self.ours, self.theirs = self.plan.pop(0)
+
+    def step(self, orders):
+        self.frame += battle.GAME_STEP
+        if self.plan:
+            self.ours, self.theirs = self.plan.pop(0)
+
+
+def side(*units):
+    return {u.tag: u for u in units}
+
+
+US, THEM, HEALER = side(unit(1, 0, 0)), side(unit(11, 9, 0)), side(unit(12, 9, 9, MEDIVAC, flying=True))
+
+
+@pytest.mark.parametrize("last, won, end", [
+    ((US, {}), True, "kills"), (({}, THEM), False, "kills"), (({}, {}), False, "kills"),
+    ((US, HEALER), True, "kills"), ((HEALER, THEM), False, "kills"), ((US, THEM), False, "time"),
+])
+def test_how_fights_end(last, won, end):
+    result = Fake((US, THEM), last).fight(AttackMove(TYPES), AttackMove(TYPES))
+    assert (result["won"], result["end"]) == (won, end)
+    assert result["frames"] == (battle.TIME_LIMIT if end == "time" else battle.GAME_STEP)
+
+
+def ground(columns=80, rows=60) -> tuple[np.ndarray, np.ndarray]:
+    walkable = np.zeros((rows, columns), dtype=bool)
+    walkable[2:-2, 2:-2] = True
+    return walkable, np.zeros((rows, columns))
+
+
+def test_ways_go_around_corners():
+    walkable, height = ground(10, 10)
+    walkable[5, 5] = False
+    graph = Ground(walkable, height).graph
+    cells = [tuple(c) for c in np.argwhere(walkable)]
+    assert graph[cells.index((3, 3)), cells.index((4, 4))] == pytest.approx(math.sqrt(2))
+    assert graph[cells.index((4, 5)), cells.index((5, 6))] == 0  # past the corner of the wall
+
+
+def test_places():
+    walkable, height = ground()
+    walkable[:, 39:41] = False
+    walkable[28:32, 39:41] = True  # a passage of 4 cells
+    height[:30] = 2  # with a step in the middle of the map
+    field = Ground(walkable, height)
+    places = field.places(3)
+    assert places == field.places(3)
+    assert {p.kind for p in places} == set(KINDS) and len({p.name for p in places}) == len(places)
+    for p in places:
+        for x, y in p.ends:
+            assert field.room[int(y), int(x)] >= ROOM
+        levels = [height[int(y), int(x)] for x, y in p.ends]
+        assert (abs(levels[0] - levels[1]) >= RAMP) == (p.kind == "ramp")
+        assert math.dist(*p.ends) <= WAY[1]
+        if p.kind == "choke":
+            assert (p.ends[0][0] < 40) != (p.ends[1][0] < 40)
+
+
+def test_open_ground_has_no_chokes_or_ramps():
+    assert {p.kind for p in Ground(*ground()).places(2)} == {"open"}
+    assert CHOKE < ROOM
+
+
+def test_the_fights_of_the_test():
+    names = {*battle.SCRIPTS}
+    assert names == set(army_test.SCRIPTS)
+    assert {f.enemy_race for f in army_test.FIGHTS.values()} == {"Terran", "Zerg", "Protoss"}
+    for fight in army_test.FIGHTS.values():
+        assert (fight.ours == fight.theirs) == (fight.enemy_race == "Terran")
+    assert army_test.HELD_OUT_MAPS < set(army_test.MAPS)
+    assert {f.enemy_race for f in army_test.FIGHTS.values() if f.held_out} == {"Terran", "Zerg", "Protoss"}
+
+
+def test_table():
+    record = {"fight": "a", "place": "1 open", "won": True, "end": "kills", "ours_value": 100, "theirs_value": 50}
+    left = {"ours_value_left": 50, "theirs_value_left": 0}
+    lost = {"won": False, "end": "time", "ours_value_left": 0, "theirs_value_left": 25}
+    line = army_test.table([record | left, record | lost]).splitlines()[1].split()
+    assert line == ["a", "2", "50%", "(9%", "to", "91%)", "25%", "25%", "1"]

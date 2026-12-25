@@ -133,3 +133,66 @@ Of the 129 bots of the two closed micro competitions, 16 publish their zip (list
 | a_move_bot | Terran | 1463 | 17% | Python, attacks blindly: the floor |
 
 The sharpy zips bring their own libraries, built for Python 3.11 to 3.13; our image has 3.12.
+
+## Armies on real maps (measured on 2026-12-25)
+
+### Speed and memory
+
+One game, both sides attack-moving with Marines and Marauders, one decision per 4 game frames, on Ley Lines and Pylon. A stand-in network is included, building real inputs and learning are not. A second container ran during part of it.
+
+| Units on the map | Decisions a second, full armies | Decisions a second, whole fights | Our living units, average | Memory |
+|---|---|---|---|---|
+| 20 | 194 to 206 | 221 to 223 | 5 to 6 | 1.2 to 1.3 GB |
+| 40 | 153 to 165 | 186 to 196 | 10 | the same |
+| 80 | 106 to 124 | 145 to 170 | 19 to 20 | the same |
+| 160 | 54 to 56 | 82 to 86 | 41 to 44 | the same |
+
+Setting up a fight takes less than 0.1 seconds.
+
+### How scripts fare against attack-moving
+
+Fights won, 48 of each, at 12 places on Ley Lines and Torches with the sides swapped. Focus fire: every unit shoots the weakest enemy in range.
+
+| Ours | Enemy | Attack-moving | Focus fire | and stepping back from melee units between shots |
+|---|---|---|---|---|
+| 10 Marines | 20 Zerglings | 15% | 21% | 100% |
+| 10 Marines | 4 Zealots, 1 Stalker | 8% | 23% | 44% |
+| 10 Marines, 5 Marauders | 6 Zealots, 3 Stalkers | 81% | 100% | 98% |
+| 10 Marines | the same | 58% | 52% | 75%, although it gives the same orders as focus fire here |
+| 10 Marines, 5 Marauders | the same | 42% | 50% | 50% |
+
+- **48 fights are too few** to tell two policies apart: see the fourth row.
+- **Stepping back when hurt** (below 35% health) won 1 of 48 with 10 Marines on both sides, and 1 of 48 with 5 Marauders more.
+- **Neither player has an advantage:** attack-moving on both sides won 46% and 53% of 192 fights each.
+- **A few units decide:** attack-moving, 16 Marines won 100% against 28 Zerglings, 29% against 34 and 4% against 40 (24 fights each).
+
+### The reference for goal 1
+
+From `army_test.py`: 72 places on six maps, both sides, 144 fights of each kind. The share our side won. The range in which the true win rate lies is up to 8 points to either side. Files: `runs/tests/army-fights/20261225-105616` to `20261225-114507`, commits f6a8d0f and c142cc5.
+
+| Ours | Enemy | Both attack-move | Ours focus fire | Enemy focuses fire |
+|---|---|---|---|---|
+| 10 Marines | the same | 51% | 62% | 42% |
+| 20 Marines | the same | 47% | 63% | 39% |
+| 10 Marines, 5 Marauders | the same | 54% | 45% | 59% |
+| 14 Marines, 3 Marauders (held out) | the same | 49% | 49% | 50% |
+| 16 Marines | 34 Zerglings | 22% | 100% | 24% |
+| 16 Marines | 5 Roaches, 14 Zerglings | 92% | 100% | 92% |
+| 12 Marines, 4 Marauders | 7 Roaches, 16 Zerglings | 81% | 97% | 85% |
+| 12 Marines, 4 Marauders | 7 Banelings, 18 Zerglings (held out) | 33% | 97% | 34% |
+| 16 Marines | 8 Zealots | 24% | 81% | 19% |
+| 16 Marines | 5 Zealots, 3 Stalkers | 51% | 85% | 54% |
+| 12 Marines, 4 Marauders | 7 Zealots, 3 Stalkers | 35% | 61% | 28% |
+| 12 Marines, 4 Marauders | 7 Adepts, 3 Stalkers (held out) | 63% | 73% | 69% |
+| **First training:** 10 Marines | 20 Zerglings | 11% | 100% | |
+| 10 Marines | 25 Zerglings | 3% | 16% | |
+| 10 Marines | 4 Zealots, 1 Stalker | 6% | 40% | |
+
+- "Focus fire" is the script `focus-fire`, which also steps back from melee units between shots.
+- **It is a strong bar for us, but hardly a harder enemy.** Commanding melee units, it does the same as attack-moving. In mirrored Terran fights its gain is not conclusive: it seems to help with only Marines, and not with Marauders.
+- **Open ground is hardest:** attack-moving on both sides won 39% there, 57% at chokes and 56% at ramps (576 fights each). With focus fire this difference is gone, 75% to 77%.
+- **The ranges of single fights hold, those of all fights together only for these 72 places.** Results at the same place go together: they vary 2.15 times as much between places as chance gives when both attack-move, 1.51 times when the enemy focuses fire, and 0.93 times when we do. Chance alone gives about 0.7 to 1.3. Why places differ was not looked into.
+
+### The game's own AI without a base
+
+It walks its army away, to 65 to 78 from us, about where its start position is, and fights only when it is caught. Ours was 10 Marines that stood still or attack-moved, against small armies of each race on Ley Lines, at VeryEasy, Medium, Hard, VeryHard and CheatInsane, 6 fights each. While we stood still, our units were hurt in 7 of 90 fights. The difficulty made no visible difference. With a base it was not tried.
