@@ -79,6 +79,27 @@ Mean probability, weapon loaded:
 
 By the limits written down before, both are flat from 2.5 million on: 1.08 and 1.03 times as high at 5.0.
 
+**Running pays for one Marine while the others stand.** The reverse test: nine Marines play the kiting rule. The tenth plays it
+too, or runs early whenever the model would and plays the rule otherwise. 576 fights each, limits fixed before the first run:
+
+| The tenth Marine | The rule | Runs early | Difference, with its 95% range |
+|---|---|---|---|
+| Its reward | 1.53 | 1.65 | **+0.13** (+0.11 to +0.14) |
+| Its own part, before the weight of 0.5 | 0.56 | 0.82 | +0.26 (+0.22 to +0.29) |
+| The army's part, before the weight of 0.5 | 0.58 | 0.57 | -0.00 (-0.01 to +0.00) |
+| It lived | 55% | 90% | +35 points |
+| Fights won | 100% | 100% | |
+
+It lets the others take the hits. So a training that starts with all Marines standing together is pulled back to running by this
+reward. Worked out from the same fights, for other shares of a unit's own part (`OWN_PART`):
+
+| Own part | 0 | 0.25 | 0.5, as now | 0.75 | 1 |
+|---|---|---|---|---|---|
+| Gain by running | -0.00 (-0.01 to +0.00) | +0.06 | +0.13 | +0.19 | +0.26 |
+
+Only without an own part does the gain disappear, and then nothing speaks against running either. Nearly all of these fights are
+won, so a harm to the army would hardly show. In harder fights it may.
+
 **Limits of the test with one Marine.** It was overruled for the whole fight, not for one decision, and only for this model.
 The test began again after 5 of 12 rounds, because a game of about 1,100 fights ended by itself. Both parts agree.
 
