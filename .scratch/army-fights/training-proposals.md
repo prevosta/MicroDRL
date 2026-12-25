@@ -79,7 +79,11 @@ One run of each is a screening, not proof: another seed could turn out different
 
 So it pays only if all stop together. A smaller learning rate does not change that.
 
-**First, a check without training:** does one Marine gain by running while the other nine stand and shoot? If it does, training would lead the army back to running, and the reward must change too (more of it for the army, `OWN_PART`). If it loses, standing together is stable and the plan can work.
+**First, a check without training:** does one Marine gain by running while the other nine stand and shoot? Nine Marines play `kite`; the tenth plays either `kite` too or the first model as it is, in the same fights. The limit, fixed before the test, is the 95% range of the difference in the tenth Marine's own discounted reward:
+
+- All below zero: running alone loses, so standing together is stable and the plan can work.
+- All above zero: training would lead the army back to running. The reward must then change too (more of it for the army, `OWN_PART`).
+- Zero inside: unclear, so the drift limit below has to decide in the training itself.
 
 **What:**
 
@@ -97,4 +101,43 @@ So it pays only if all stop together. A smaller learning rate does not change th
 
 **Cost:** about 10 minutes to record, a few to teach, 15 to test the copy, 20 to train and 35 for the final tests: about 1.5 hours for one run, one container with a game at a time except during training. One run is a first look; a claim needs three, about 4 hours.
 
+**Fail early:** the copy's own test comes after about half an hour. If it wins less than 80% even after the second lesson, no training starts. The drift can be measured on each snapshot, so a run can be stopped after 800,000 decisions, about 8 minutes, if the habits are already above the limit.
+
+**Zealots and a Stalker from the start? Not in the first run.** It would spoil the comparison with the first model, which saw only Zerglings: we could not tell whether the start or the enemies made the difference. The first run shows what the copy is worth on them as an untrained fight. The rule won 67% of 24 such fights on Pylon in `army_env.py`; the 40% in `docs/facts.md` belong to the focus-fire script. The run after that should train on both, whichever start is chosen: the first model wins only 3% there.
+
 **Limits:** the model starts from a hand-written habit that suits melee enemies. Whether it can unlearn it against ranged ones is open.
+## 4. Train from scratch with hidden enemies
+
+**Not built. The user decides.** Suggested by the Orchestrator.
+
+**Why:** Marines cannot run from enemies they do not see, and that holds for all ten at once, so nobody has to stop alone. It is also how a real game works, so goal 1 needs it anyway. The final model of the first training, never trained this way, wins more with hidden enemies (144 fights each, six maps, most likely action):
+
+| Enemies | All visible | Hidden (`--fog`) |
+|---|---|---|
+| 20 Zerglings | 59% | 74% |
+| 25 Zerglings | 15% | 19% |
+| 4 Zealots + 1 Stalker | 3% | 4% |
+
+**What:** `army_env.py` uses `sight.py` as `ModelPolicy` does, and `train.py` gets a `--fog` that also reaches its tests. About 20 lines and a test that both see the same. The reward still counts damage to every enemy. Otherwise as the first training: 5,000,000 decisions against 20 Zerglings.
+
+**What decides, written before any result:**
+
+- *Better:* the average of the last five snapshots, tested with hidden enemies, is at least 10 points above that of the first run's last five snapshots, tested the same way. That comparison takes about 12 minutes of tests first.
+- *Fail early:* the first run won 61% at 2.5 million decisions. If this one averages below 40% over its snapshots at 2.0, 2.5 and 3.0 million, it is stopped.
+
+**Cost:** about 45 minutes of training and 35 of tests. Working out what is visible makes training a little slower; not measured in training.
+
+**Limits:** it does not touch the second habit, holding fire with an enemy in range. Marines can still run once they see an enemy, about 9 away, with a range of 5. And the maps are dealt out evenly now, unlike in the first run, so part of a difference could come from that.
+
+## Which first: 3 or 4?
+
+| | 3: copy the rule | 4: hidden enemies |
+|---|---|---|
+| New code | recording, copying, preparing the reward estimate | about 20 lines |
+| First answer after | half an hour (the copy), then about an hour | about 45 minutes, then 35 of tests |
+| Goes at the early running | yes, by starting without it | yes, by taking away most of the chance |
+| Goes at holding fire | yes | no |
+| Bias to melee enemies | yes | no |
+| Needed for goal 1 anyway | no | yes |
+
+They do not exclude each other: the copy can be trained with hidden enemies later. The recommendation waits for the check with one running Marine.
