@@ -45,8 +45,11 @@ def damage_dealt(before: dict, now: dict, lost: dict[int, float]) -> dict[int, f
 class Reward:
     """What each decision was worth for each seat, during one fight."""
 
-    def __init__(self, seats: list[int], ours: dict, theirs: dict, ways: np.ndarray):
-        """seats: the tags of our units. ways: how far each of them is from the place of its mission."""
+    def __init__(self, seats: list[int], ours: dict, theirs: dict, ways: np.ndarray,
+                 own_part: float | None = None):
+        """seats: the tags of our units. ways: how far each of them is from the place of its mission.
+        own_part: another share than OWN_PART."""
+        self.own_part = OWN_PART if own_part is None else own_part
         self.seats, self.ours, self.theirs = seats, ours, theirs
         self.our_life, self.their_life = (sum(map(life, side.values())) for side in (ours, theirs))
         self.full = {tag: life(unit) for tag, unit in ours.items()}
@@ -65,7 +68,7 @@ class Reward:
             for tag in self.seats
         ])
         self.ours, self.theirs = ours, theirs
-        return (1 - OWN_PART) * army + OWN_PART * own
+        return (1 - self.own_part) * army + self.own_part * own
 
     def closer(self, ways: np.ndarray) -> np.ndarray:
         """For being closer to the place of the mission than ever before. ways: of the living units, by seat."""
@@ -91,7 +94,8 @@ class ArmyEnv(gym.Env):
     action_space = gym.spaces.Discrete(N_ACTIONS)
 
     def __init__(
-        self, fights: dict, maps: list[Path], seats: int, game=None, number: int = 0, fog: bool = False
+        self, fights: dict, maps: list[Path], seats: int, game=None, number: int = 0, fog: bool = False,
+        own_part: float = OWN_PART,
     ):
         """fights: from army_test.py, by name. One is picked at random for each battle, and so are
         places. The maps come in turn. number: of this game among those side by side, which start on different maps.
@@ -99,7 +103,7 @@ class ArmyEnv(gym.Env):
         them."""
         self.fights, self.maps, self.seats = fights, maps, seats
         self.game = game or battle.Game()
-        self.played, self.turn, self.fog = 0, number, fog
+        self.played, self.turn, self.fog, self.own_part = 0, number, fog, own_part
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
@@ -122,7 +126,7 @@ class ArmyEnv(gym.Env):
         self.tags = sorted(self.game.ours)
         self.picked = np.zeros(N_ACTIONS, dtype=int)
         observation = self._observe()
-        self.reward = Reward(self.tags, self.game.ours, self.game.theirs, self.view.way())
+        self.reward = Reward(self.tags, self.game.ours, self.game.theirs, self.view.way(), self.own_part)
         return observation, {}
 
     def _observe(self) -> np.ndarray:

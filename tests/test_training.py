@@ -36,11 +36,14 @@ def test_damage_goes_to_the_units_that_shot():
 def test_reward_for_damage():
     ours, theirs = side(unit(1), unit(2)), side(unit(11, 40), unit(12, 40))
     reward = Reward([1, 2], ours, theirs, np.array([10.0, 10.0]))
-    first, second = reward.step(side(unit(1, 50, 14, 11), unit(2, 30)), side(unit(11, 32), unit(12, 40)))
+    after = side(unit(1, 50, 14, 11), unit(2, 30)), side(unit(11, 32), unit(12, 40))
+    first, second = reward.step(*after)
     army = 8 / 80 - TAKEN * 20 / 100
     assert first == pytest.approx(army / 2 + (2 * 8 / 80) / 2)
     assert second == pytest.approx(army / 2 - TAKEN * 20 / 50 / 2)
     assert first + second == pytest.approx(2 * army)  # what the units get for themselves adds up to the army's
+    whole = Reward([1, 2], ours, theirs, np.array([10.0, 10.0]), own_part=0).step(*after)
+    assert whole == pytest.approx([army, army])
 
 
 def test_the_dead_get_what_the_army_earns():

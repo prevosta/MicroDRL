@@ -5,11 +5,11 @@
     python train.py second --from runs/army/first/model.zip --fights "10 Marine vs 4 Zealot + 1 Stalker"
 
 A run is a folder in runs/army: run.json and end.json say how it began and ended, fights.jsonl has a line per fight,
-log.txt what is printed. model.zip is the newest model. Snapshots play the goal 1 test on the trained fights during the
-training. A policy swings from one snapshot to the next, so result.json holds the average over the last five, and the
-lowest and highest of them. The final model plays three times as many fights, once with its most likely actions and once
-with drawn ones. The last five snapshots also play the fights of the first trainings that this run did not train on.
-`docker stop -t 60 microdrl-training` ends a run early and saves it.
+updates.jsonl one per update, log.txt what is printed. model.zip is the newest model. Snapshots play the goal 1 test on
+the trained fights during the training. A policy swings from one snapshot to the next, so result.json holds the average
+over the last five, and the lowest and highest of them. The final model plays three times as many fights, once with its
+most likely actions and once with drawn ones. The last five snapshots also play the fights of the first trainings that
+this run did not train on. `docker stop -t 60 microdrl-training` ends a run early and saves it.
 """
 import argparse
 import json
@@ -33,6 +33,7 @@ SETTINGS = {
 }
 NETWORK = [256, 256]
 RECENT = 200  # fights over which the win rate counts
+OWN_PART = 0.5  # as in army_env.py, which needs the game's libraries
 LAST = 5  # snapshots whose average is the result of a run
 GB_PER_GAME, GB_FOR_LEARNING = 1.6, 2.0
 
@@ -62,7 +63,8 @@ def learn(options):
     seats = max(sum(f.ours.values()) for f in fights.values())
     maps = [Path(f"/maps/{name}.SC2Map") for name in options.maps]
     # Forked processes share the memory of the libraries. PyTorch must not have started its threads before
-    makers = [partial(ArmyEnv, fights, maps, seats, number=n, fog=options.fog) for n in range(options.games)]
+    makers = [partial(ArmyEnv, fights, maps, seats, number=n, fog=options.fog, own_part=options.own_part)
+              for n in range(options.games)]
     games = ParallelGames(makers, start_method="fork")
     torch.set_num_threads(options.threads)
     reason = "done"
@@ -84,8 +86,14 @@ def learn(options):
             model = make_policy(rows, PossibleActions, policy_kwargs=network, seed=options.seed, **SETTINGS)
         if not options.resume:
             model.decisions = 0
-        progress = _progress(out, options, seats)
-        model.learn(10**12, callback=progress, reset_num_timesteps=not options.resume)
+        if options.copy and not options.resume:
+            from lessons import give_lessons
+
+            report = give_lessons(model, options.copy, options.lesson_fights, options.lessons, options.seed)
+            (out / "lessons.json").write_text(json.dumps(report, indent=2))
+        if model.decisions < options.decisions:
+            progress = _progress(out, options, seats)
+            model.learn(10**12, callback=progress, reset_num_timesteps=not options.resume)
         if options.snapshots:
             _save_snapshot(model, out)
     except KeyboardInterrupt:
@@ -148,12 +156,22 @@ def _progress(out: Path, options, seats: int):
             self.recent.append(info)
             self.picked.update(info["picked"])
 
+        def _update(self):
+            """Writes down how the last update went. The entropy says how much the policy still tries: 0 is nothing."""
+            told = self.model.logger.name_to_value
+            if "train/entropy_loss" in told:
+                line = {"decisions": self.model.decisions, "entropy": -told["train/entropy_loss"]}
+                line |= {key: told[f"train/{key}"] for key in ("approx_kl", "explained_variance", "learning_rate")}
+                with open(out / "updates.jsonl", "a", encoding="utf8") as file:
+                    file.write(json.dumps({key: round(float(n), 6) for key, n in line.items()}) + "\n")
+
         def _on_rollout_end(self):
             rate = rate_at(self.model.decisions, options)
             self.model.lr_schedule = lambda _, rate=rate: rate  # for the update that follows
             (then, decisions), self.since = self.since, (time.time(), self.model.decisions)
             speed = (self.model.decisions - decisions) / max(time.time() - then, 1e-9)
             _save(self.model, out / "model.zip")
+            self._update()
             if self.every and self.model.decisions // self.every > decisions // self.every:
                 _save_snapshot(self.model, out)
             if not self.recent:
@@ -190,6 +208,12 @@ def main():
                         "this part of the run (0 to below 1) to its end. Default: constant")
     parser.add_argument("--fog", action="store_true", help="hide from the units the enemies that they could not "
                         "see in a real game, in training and in its tests")
+    parser.add_argument("--own-part", type=float, help="share of the reward for damage that is for what a unit did "
+                        "itself, from 0 to 1. The rest is for the whole army. Default: 0.5")
+    parser.add_argument("--copy", choices=["kiting"], help="first teach a new policy to play like this rule. With "
+                        "--decisions 0 it learns nothing else")
+    parser.add_argument("--lessons", type=int, default=1, help="the rule plays the first, the pupil itself the others")
+    parser.add_argument("--lesson-fights", type=int, default=300)
     parser.add_argument("--quick", action="store_true", help="skip the tests after the training")
     parser.add_argument("--resume", action="store_true", help="go on with this run, with the fights it had")
     parser.add_argument("--snapshots", type=int, default=10, help="how many to save and test")
@@ -199,6 +223,7 @@ def main():
     parser.add_argument("--inside", action="store_true", help=argparse.SUPPRESS)
     options = parser.parse_args()
     options.maps = TRAINING_MAPS
+    options.own_part = OWN_PART if options.own_part is None else options.own_part
     if options.inside:
         learn(options)
         return
@@ -207,10 +232,13 @@ def main():
     if options.resume:
         run = json.loads((out / "run.json").read_text())
         options.fights, options.fog = run["fights"], run.get("fog", False)
+        options.own_part = run.get("own_part", OWN_PART)
     elif out.exists():
         parser.error(f"{out} exists. Use --resume to go on with it, or another name")
     elif not options.fights:
         parser.error("--fights is needed")
+    if options.copy and options.start:
+        parser.error("--copy teaches a new policy, --from starts with another one")
     if options.fall_from is not None and (options.resume or not 0 <= options.fall_from < 1):
         parser.error("--fall-from is a part of a whole new run, from 0 to below 1")
     if options.start and not options.start.is_file():
@@ -224,7 +252,8 @@ def main():
             "run": f"army/{options.name}", "at": now(),
             "commit": git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain")),
             "seed": options.seed, "decisions_planned": options.decisions, "fights": options.fights,
-            "maps": options.maps, "fog": options.fog, "opponent": "attack-move",
+            "maps": options.maps, "fog": options.fog, "own_part": options.own_part,
+            "copy": options.copy, "opponent": "attack-move",
             "variant": options.variant or options.name,
             "from": options.start.as_posix() if options.start else None,
             "settings": SETTINGS | {"network": NETWORK, "games": options.games, "fall_from": options.fall_from},
@@ -239,10 +268,11 @@ def main():
     # exec, so that a request to stop reaches Python
     command += [options.image, "sh", "-c", 'exec python -B train.py "$@" >> /run/log.txt 2>&1', "train"]
     command += [options.name, "--inside"]
-    for option in ("decisions", "games", "threads", "seed", "snapshots"):
-        command += [f"--{option}", str(getattr(options, option))]
+    for option in ("decisions", "games", "threads", "seed", "snapshots", "own_part", "lessons", "lesson_fights"):
+        command += [f"--{option.replace('_', '-')}", str(getattr(options, option))]
     command += ["--fall-from", str(options.fall_from)] if options.fall_from is not None else []
     command += ["--fights", *options.fights] + ["--resume"] * options.resume + ["--fog"] * options.fog
+    command += ["--copy", options.copy] if options.copy else []
     command += ["--from", "/from.zip"] if options.start else []
     tests, policy = options.runs / "tests/army-fights", f"army/{options.name}" + "+fog" * options.fog
     tested = set((out / "snapshots").glob("[0-9]*.zip"))
@@ -270,7 +300,7 @@ def records(folder: Path, policy: str) -> list[dict]:
     """Every fight that the snapshots of a run played in the goal 1 test."""
     lines = (line for path in sorted(folder.glob("*.jsonl")) for line in path.read_text("utf8").splitlines())
     fights = (json.loads(line) for line in lines if f'"{policy}"' in line)
-    return [f for f in fights if f["policy"] == policy and f.get("decisions") and not f["problem"]]
+    return [f for f in fights if f["policy"] == policy and f.get("decisions") is not None and not f["problem"]]
 
 
 def untrained(out: Path, trained: list[str], played: list[dict]) -> list[tuple[Path, list[str]]]:

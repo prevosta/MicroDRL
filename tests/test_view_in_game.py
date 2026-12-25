@@ -12,9 +12,9 @@ from sc2.position import Point2
 import abilities
 import army_test
 import battle
+from lessons import kite
 from missions import Mission, attack_the_enemy
-from terrain import DIRECTIONS
-from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, KEEP, STEPS, USE, View
+from view import INPUTS, KEEP, USE, View
 
 pytestmark = pytest.mark.game
 TABLE = {a.name: a for a in abilities.ABILITIES}
@@ -141,24 +141,6 @@ def test_allowed_actions_are_accepted(game, kinds):
           "first ten observe", np.median(times[:10], axis=0)[0].round(2), "slowest", times[:, 0].max().round(1),
           "refused", refused, "of", len(results), {r for r in results if r != 1})
     assert refused <= 0.02 * len(results)
-
-
-def kite(inputs, allowed, rng):
-    """Shoot the weakest enemy in range, and step away from melee enemies between shots. Knows only the inputs."""
-    actions = []
-    for row, can in zip(inputs, allowed):
-        enemies = row[BLOCKS["enemies"]].reshape(8, -1)
-        there, x, y, gap, health, reach = enemies[:, [0, 3, 4, 5, 6, 9]].T
-        near = (there > 0) & (reach < 0.1) & (gap < 0.2)
-        cooldown = row[INPUTS.index("unit.cooldown")] * 20
-        if near.any() and 0 < cooldown < 11:
-            away = -(np.stack([x, y])[:, near] / np.hypot(x, y)[near] ** 2).sum(axis=1)
-            score = np.where(can[STEPS : STEPS + 8], DIRECTIONS @ away, -np.inf)
-            actions.append(STEPS + score.argmax())
-            continue
-        in_range = np.flatnonzero(can[ATTACK_ENEMY : ATTACK_ENEMY + 8] & (gap <= row[INPUTS.index("unit.range")]))
-        actions.append(ATTACK_ENEMY + min(in_range, key=lambda k: health[k]) if len(in_range) else ATTACK_MOVE)
-    return actions
 
 
 def test_the_inputs_and_actions_are_enough_to_kite(game):

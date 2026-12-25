@@ -66,7 +66,7 @@ One run of each is a screening, not proof: another seed could turn out different
 
 ## 3. Start from the kiting rule's play
 
-**Not built. The user decides.**
+**Built, no training run. The user decides.** What the first tries showed, and what they change in this plan, is in section 6.
 
 **Why:** the first model runs before contact, and training cannot lead it out by small steps. Inputs overruled the early running for one Marine only (576 fights each, drawn actions; 95% ranges; details in `research/retreat.md`):
 
@@ -166,7 +166,7 @@ They do not exclude each other: the copy can be trained with hidden enemies late
 
 ## 5. Change the reward
 
-**Not built. The user decides.** Meant as the step after hidden enemies, one change at a time.
+**Built (`--own-part 0`), no training run. The user decides.** Meant as the step after hidden enemies, one change at a time.
 
 **Why:** with today's reward, running early pays for one Marine while the other nine stand, because they take the hits. Inputs measured what one Marine gains, 576 fights per variant, 95% ranges, all enemies visible:
 
@@ -181,3 +181,67 @@ They do not exclude each other: the copy can be trained with hidden enemies late
 
 - It makes running neutral, not costly, and it does not free an army that already runs: stopping alone still loses. So from scratch it may not be enough, and the kiting rule's play as the start is the likely step after it, or together with it if the user prefers.
 - A unit no longer sees directly what its own shots did, so learning gets noisier. Not measured. It should matter more with forty units than with ten.
+
+## 6. What copying the kiting rule gave, and a new plan for it
+
+`python train.py NAME --copy kiting --lessons 2 --decisions 0` teaches a new policy the rule and stops. Lesson 1: the rule plays. Lesson 2: the pupil plays, and learns what the rule would have done there. Then the pupil plays once more to learn what its own play earns.
+
+Small tries on 2026-12-25, taught only on 10 Marines against 20 Zerglings, all enemies visible, four training maps, 96 fights each, most likely action:
+
+| | 20 Zerglings | 25 Zerglings | 4 Zealots + 1 Stalker |
+|---|---|---|---|
+| Copy, 2 lessons of 60 fights | 99% | | |
+| Copy, 2 lessons of 120 fights, about 2 minutes | 100% | 9% | 58% |
+| First model, average of its last five snapshots | 67% | not tested | not tested |
+| First model, the same with hidden enemies | 71% | 21% | 9% |
+
+- **The second lesson matters.** After the first one the pupil won 15% to 50% with drawn actions, after the second 92% to 98%: small mistakes lead to situations that the rule never shows.
+- **Normal training goes on from there without damage,** at least for 100,000 decisions with `--own-part 0`: 96% of the latest 143 training fights, and 98% of 96 in the test. That is far too short to see a drift back to running.
+- **It is a copy, not something the training found.** These numbers say nothing about how well our training learns.
+
+**So the limits in section 3 no longer fit:** the copy already wins 100% of what it was taught, so training on 20 Zerglings can not add anything. The question is now whether training makes the copy better at fights the rule does not solve.
+
+**Proposal,** with three corrections from Inputs. Two runs, one after the other:
+
+1. `army/copy`: a copy taught on 20 Zerglings and on 4 Zealots + 1 Stalker, 2 lessons of 300 fights, `--own-part 0`, `--decisions 0`.
+2. `army/third --from` that copy: 5,000,000 decisions on both fights, `--own-part 0`. 25 Zerglings stay a test only.
+
+The training is compared with its own copy, so the training is the only difference. The copy plays 480 fights of each kind (`--repeat 5`) before the training starts, as many as the last five snapshots together: with 96, its result would be uncertain by 10 points, as much as the limit. A difference between 480 and 480 fights is uncertain by about 6 points.
+
+| Average of the last five snapshots | Success |
+|---|---|
+| 4 Zealots + 1 Stalker, won | at least 10 points above the copy |
+| 20 Zerglings, won | at least 90% |
+| 25 Zerglings (not trained) | enemy value killed at most 5 points below the copy. Wins are only reported: near 9% they can hardly fall |
+| Habits against 20 Zerglings (Inputs' probe): mean of early running and not shooting, average of the last three snapshots | below 0.231 on situations from the first model's fights, and below 0.193 on those from the copy's. These are the middles between the copy (0.026 and 0.023) and the first model (0.435 and 0.363) |
+
+If the copy already wins more than 85% against 4 Zealots + 1 Stalker, 10 more points are hardly possible, and the limit is set again before the training. The habits are not judged against the Stalker: moving away with a loaded weapon can be right there.
+
+Stopped early if 20 Zerglings fall below 80% in two snapshots in a row.
+
+**The copy, measured before the training:** `army/copy` from commit a6be1d0, 480 fights each, most likely action, all enemies visible, four training maps.
+
+| | Won | Enemy value killed | So the training must reach |
+|---|---|---|---|
+| 20 Zerglings | 99.8% | 100% | 90% won |
+| 4 Zealots + 1 Stalker | 46.0% ± 4.5 | 78% | 56% won |
+| 25 Zerglings (never shown) | 10.0% | 73.5% | 68.5% killed |
+
+**Weak point, found by Inputs before the training:** the copy never runs early, not even by chance (probability 0.000). So passing the limit for the habits will not prove that `--own-part 0` keeps the Marines standing, and other play that the copy never tries may be just as hard to discover. `updates.jsonl` therefore records the entropy, which says how much the policy still tries.
+
+If the run ends less than 10 points above the copy against 4 Zealots + 1 Stalker, Inputs' `explore_probe.py` says how to read it. It asks the last three snapshots about the same 10,000 recorded decisions of the copy in this fight (`runs/army/first/habits/copy-decisions.npz`) and plays nothing:
+
+- *Rare tries:* the probability of all actions that the copy gives less than 1%. The copy: 0.25%. The first model: 83%.
+- *Moved:* how often the most likely action is no longer the copy's. The first model: 90%.
+
+| Average of the last three snapshots | Reading |
+|---|---|
+| rare tries below 1% and moved below 10% | it did not explore: more exploration comes next (`ent_coef`, now 0.01), not another reward |
+| rare tries above 2%, or moved above 20% | it explored and found nothing better: more `ent_coef` is not the obvious next step |
+| in between | unclear |
+
+The limits are a judgement, not derived from noise. The entropy in `updates.jsonl` is only an early sign, because it can stay level while the policy moves to other actions. If the snapshots at 1 and 2 million decisions are both still in the first row, the user is told then; the run goes on.
+
+**Time:** about 10 minutes for the copy, 35 for its 1,440 fights, 15 for Inputs' start values, 45 to train and about 35 for the final tests: a bit over two hours.
+
+**What it can not tell:** the start, the reward and the enemies all differ from the first training. Against the copy it is a clean test of whether training adds something. Against the first model it does not say which of the three helped.
