@@ -50,6 +50,9 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   The last five snapshots also play the fights of the first trainings that the run did not train on. `docker stop -t 60 microdrl-training` ends it early and saves it, `--resume` goes on with it, `--from MODEL.zip`
   starts from another model, and `--fog` hides the enemies that the units could not see in a real game. Six
   games need about 7 GB of memory.
+  Two more options change how it learns. `--copy kiting` first teaches a new policy to play like the kiting rule in
+  `lessons.py`, which shoots and steps back; with `--decisions 0` it stops there. `--own-part 0` rewards every unit only
+  for what the whole army does.
 - `army_env.py`: the fights a policy trains in and their reward. `policy.py`: a policy that never picks an impossible
   action. `parallel_games.py`: several games at once; a game that fails or freezes ends the training with an error.
 - `seats.py`: lets several units in one game learn as one policy.
