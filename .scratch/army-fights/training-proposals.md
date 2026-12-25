@@ -39,19 +39,21 @@ One pair of models does not show that the final model of a run is usually worse.
 
 About 20 minutes each, one after the other, and then the habit probe on both. `best.zip` is not used.
 
-**What decides, written before any result.** Both habits are the share of first choices that move away, measured on the same recorded situations for the start model and both continuations:
+**Before it: does a unit gain by stopping alone?** Inputs overrules a habit for one Marine only and compares that Marine's own reward, discounted as in training. If it loses by stopping alone, small steps cannot lead out of the habit: a falling rate is unlikely to help, and we propose to start from the kiting rule's play instead of running the continuations.
 
-- *Early running:* weapon loaded, nearest enemy beyond 10. The first model: 72% in its own fights.
-- *Running instead of shooting:* weapon loaded, an enemy in range. The first model: 47% to 53%.
+**What decides, written before any result.** Inputs' probe gives the start model and both continuations the same recorded situations, and measures the mean probability of moving away in two of them. Probabilities are less noisy than first choices, and they are what training changes.
 
-"Better" means that the mean of the two habits is at least 10 points below the start model, with neither habit more than 5 points above it.
+- *Early running:* weapon loaded, nearest enemy beyond 10.
+- *Running instead of shooting:* weapon loaded, an enemy in range.
+
+"Better" means that the mean of the two habits is at most 3/4 of the start model's, with neither habit above the start model's. "Clearly better than constant" means at most 9/10 of the constant one's mean.
 
 | Falling rate | Constant rate | Then |
 |---|---|---|
-| better, and at least 5 points below the constant one | any | full trainings with the falling rate, against constant ones |
+| better, and clearly better than constant | any | full trainings with the falling rate, against constant ones |
 | any other result | better | train longer at the constant rate |
 | not better | not better | start from the kiting rule's play |
-| better, but less than 5 points below the constant one | not better | unclear: repeat both with another seed |
+| better, but not clearly better than constant | not better | unclear: repeat both with another seed |
 
 The average of the five snapshots' tests is reported too. If the chosen continuation wins at least 10 points less than the first run's 67%, we do not go on with it, whatever the habits say.
 
