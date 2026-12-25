@@ -64,7 +64,7 @@ aiarena plays requested micro matches on `Tier1MicroAIArena_v6`, not the v3 we t
 | | v3 (training) | v6 (aiarena) |
 |---|---|---|
 | Map size | 72 x 56 | 88 x 72 |
-| Round timer | 60 game seconds, 960 frames | the same, but it starts again whenever a unit is killed by the other side |
+| Round timer | 60 game seconds, 960 frames. It starts again whenever a unit is killed by the other side | the same |
 | Rounds with Reapers | 6 with 3 Hellions against the same, 10 or 8 against Zerglings | still 6, 10 and 8 Reapers |
 | Round script | in `MapScript.galaxy` | in `scripts/*.galaxy` inside the map |
 
