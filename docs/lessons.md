@@ -18,8 +18,8 @@ the branch `reaper-master` (`RESULTS.md` there has every number). Ladder and gam
 
 - **One training proves nothing.** Trainings of the same variant ended 2 to 47 points apart. A claim that one variant is
   better needs at least 3 trainings of each. Most comparisons we made with one training were not conclusive.
-- **Measure the number that matters, first.** We improved wins against 1 Zealot for weeks; the ladder never has that
-  fight. Build the test of the real goal before training anything, with attack-moving as the reference.
+- **Measure the number that matters, first.** Most of the work went into fights against Zealots and Zerglings without speed, which no
+  Reaper meets on the ladder. Build the test of the real goal before training anything, with attack-moving as the reference.
 - **Try a script before a training.** A kiting script showed in minutes which fights one Reaper can win at all. Levels
   that nobody can win only waste training.
 - Keep result files with the run, and the run's folder named in the results: four measurements now exist only in tickets.
@@ -27,17 +27,18 @@ the branch `reaper-master` (`RESULTS.md` there has every number). Ladder and gam
 ## What helped a model
 
 - **Proven with 3 trainings each:** distances to walls (22.7 ± 6.8 points lost without them).
-- **Very likely:** a memory of the last decisions. Health, own state and enemy type also scored lower when hidden, but
+- **Very likely:** enemy velocity and the estimated time until an enemy can hit again. Health, own state and enemy type also scored lower when hidden, but
   varied too much to say by how much.
 - **No benefit seen:** inputs about grenades, more throw actions, choosing the target.
-- **A curriculum** took one model through 46 levels. The last training, with raids, enemy Reapers and new inputs
-  added together, was much slower: mastering 1 Zealot took 1,698,000 decisions instead of 357,000. The cause was not
-  isolated (one training each; raids were 30% of battles but about 70% of decisions). Change one thing at a time.
+- **A curriculum** of 46 levels: the best training moved past 32 of them, the two with the ladder's time limit past
+  25 and 26. The last training, with raids, enemy Reapers and new inputs
+  added together, was much slower: mastering 1 Zealot took 1,698,000 decisions instead of 265,000 to 396,000 in the three
+  before it. The cause was not isolated (one such training; raids were 30% of battles but about 70% of decisions). Change one thing at a time.
 - **The game hides** an enemy's weapon cooldown and orders. Only our own are visible.
 
 ## Building and running
 
-- 4 games need about 8 GB and give about 430 decisions a second: 2,000,000 decisions take about 78 minutes. Memory is
+- 4 games need about 8 GB. The last training made about 360 decisions a second: 2,000,000 took 93 minutes. Memory is
   the limit on this computer, so leave 3 GB free and start one extra container at a time.
 - A game can freeze: every wait for the game needs a time limit (we used 2 minutes).
 - Tests that need no game catch most mistakes in seconds. Run them before every commit.

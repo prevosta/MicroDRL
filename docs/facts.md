@@ -17,7 +17,7 @@ Walkable area is x 12-60, y 16-40: an empty 48 x 24 rectangle at a single height
 
 ## Evidence on walls
 
-Wall distances took a model from 0 to 10 wins of 10 against 1 Zealot: see `RESULTS.md` on `reaper-master`.
+With 3 trainings each, hiding the wall distances cost 22.7 ± 6.8 points of benchmark wins. A first look with one training each (0 against 10 wins of 10 against 1 Zealot) was not conclusive by itself. See `RESULTS.md` on `reaper-master`.
 
 ## Reapers on the ladder
 
@@ -30,6 +30,27 @@ Read from the round scripts of the Tier 1 and Tier 2 micro maps, which agree on 
 | a Zerg-against-Terran round | 8 Reapers | 20 Zerglings with speed |
 
 A Reaper never fights alone, and never meets a Zealot.
+
+## All rounds of the micro arena
+
+Read from the script inside `Tier1MicroAIArena_v6`. Only the rounds with Reapers have been played here: confirm the other rows in the game before relying on them.
+
+- A match has 10 rounds. Each setup is played twice in a row, once as attacker and once as defender.
+- We get units of our own race; the opponent's race decides the setups.
+- One point per round, for whoever kills the other army. When the time runs out, the defender gets the point.
+- The timer is 60 game seconds, 960 frames, and starts again whenever a unit kills an enemy.
+
+| Rounds | Against Protoss | Against Terran (same army) | Against Zerg |
+|---|---|---|---|
+| 1-2 | 14 or 13 Marines, 4 Stalkers | 10 Marines | 5 Marines, 10 Zerglings; then 8, 17 |
+| 3-4 | 6 Marauders, 6 Stalkers; then 11, 12 | 8 SCVs, 4 Hellions | 12 or 11 Marines, 5 Roaches |
+| 5-6 | 17 or 16 Marines, 7 Zealots, 3 Adepts | 6 Reapers, 3 Hellions | 5 Marauders, 2 Queens, 13 or 14 Zerglings |
+| 7-8 | 6 or 5 Marines, 6 Hellions, 5 Zealots, 3 Stalkers | 10 Marines, 4 Hellions, 2 Marauders | 10 Reapers, 27 fast Zerglings; then 8, 20 |
+| 9-10 | 10 or 9 Marines, 5 Marauders, 6 Zealots, 5 Stalkers | 10 Marines, 5 Marauders | 10 Marines, 5 Marauders, 25 Zerglings, 10 Banelings |
+
+Our units come first, as a Terran bot. As attacker first, as defender second, where the numbers differ. The last setups have upgrades.
+
+Rounds in which a Terran bot commands each unit, of the 30 in the three matchups: Marines 20, Marauders 12, Hellions 8, Reapers 4, SCVs 2.
 
 ## Which fights one Reaper can win (scripted probe)
 
