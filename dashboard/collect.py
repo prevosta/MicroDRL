@@ -266,9 +266,9 @@ def _spread(first: int, last: int) -> list[int]:
 
 
 def snapshots(records: list[dict], runs: list[dict]) -> list[dict]:
-    """Tests of models still in training, and what other policies reached in exactly those fights (decisions: null).
+    """Tests of models still in training, and what the scripts reached in exactly those fights (decisions: null).
 
-    Before a run's first test, the others are shown on all fights it may be tested on.
+    Before a run's first test, the scripts are shown on all fights it may be tested on.
     """
     finished = [r for r in records if "decisions" not in r]
     groups, others = defaultdict(list), defaultdict(list)
@@ -276,7 +276,8 @@ def snapshots(records: list[dict], runs: list[dict]) -> list[dict]:
         if "decisions" in record:
             groups[record["policy"], record["fight"], record["opponent"], record["decisions"]].append(record)
     for record in finished:
-        others[setting(record)].append(record)
+        if "/" not in record["policy"]:  # that is a model
+            others[setting(record)].append(record)
     rows, tested = [], defaultdict(set)
     for (policy, fight, opponent, decisions), played in sorted(groups.items()):
         tested[policy, fight, opponent] |= {setting(r) for r in played}
@@ -291,7 +292,7 @@ def snapshots(records: list[dict], runs: list[dict]) -> list[dict]:
                     and r["map"] in run["maps"] and not r["place"].endswith(" base")}
     for (run, fight, opponent), settings in tested.items():
         policies = defaultdict(list)
-        for record in (r for s in settings for r in others[s] if r["policy"] != run):
+        for record in (r for s in settings for r in others[s]):
             policies[record["policy"]].append(record)
         for policy, played in sorted(policies.items()):
             if {setting(r) for r in played} == settings:

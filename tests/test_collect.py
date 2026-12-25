@@ -167,6 +167,7 @@ def test_snapshots_next_to_scripts_in_the_same_fights():
     rows = snapshots([
         army_fight(**snapshot, decisions=100, won=False), army_fight(**snapshot, decisions=200), army_fight(),
         army_fight("2 open", won=False), army_fight("2 open", policy="focus-fire"),
+        army_fight(policy="army/first+drawn"),
     ], [])
     assert [(r["policy"], r["decisions"], r["win_rate"]) for r in rows] == [
         ("army/first", 100, 0), ("army/first", 200, 1), ("attack-move", None, 1)]
