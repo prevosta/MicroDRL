@@ -72,7 +72,7 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   - It only opens replays recorded on the current training map.
 - `build_zip.py` writes `bot.zip`, ready to upload to aiarena. It first checks in Docker that the bot can load the model,
   `runs/reaper/model.zip` or the one you name. The bot plays models trained with `--without` or `--without-actions` as
-  they were trained. Models trained before v46 do not remember their hidden input groups: name them again, as in
+  they were trained. Older models, such as those in `runs/terrain-comparison`, do not remember their hidden input groups: name them again, as in
   `python build_zip.py PATH.zip --without cliffs`.
 - `pytest` runs the fast tests, which need no game. Run them before every commit. `pytest -m game` plays the real game for
   about a minute.

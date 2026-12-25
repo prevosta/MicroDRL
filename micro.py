@@ -159,7 +159,7 @@ ACTION_SETS = {
 
 
 def hidden_groups(model) -> tuple[str, ...]:
-    """The input groups that a loaded model was trained without. Models from before v46 do not tell."""
+    """The input groups that a loaded model was trained without. Older models do not tell."""
     return tuple(getattr(model, "hidden_groups", ()))
 
 
