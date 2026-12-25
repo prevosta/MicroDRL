@@ -89,6 +89,10 @@ _Avoid_: Friend, teammate
 **Ally slot**:
 A fixed place in the **Observation** that describes one **Ally**, or is marked empty.
 
+**Danger**:
+Something on the ground that hurts whoever stands in its circle, now or soon, such as a storm.
+_Avoid_: Effect, hazard
+
 **Input group**:
 **Inputs** that are hidden together to measure what they are worth.
 _Avoid_: Group (unqualified)
@@ -96,6 +100,10 @@ _Avoid_: Group (unqualified)
 **Action**:
 One of the fixed choices the **Policy** has at a **Decision**.
 _Avoid_: Command, move (for actions in general)
+
+**Blocked action**:
+An **Action** that is impossible at this **Decision**, so the **Policy** cannot pick it.
+_Avoid_: Masked, illegal, invalid
 
 **Action group**:
 **Actions** that are left out together to measure what they are worth.
