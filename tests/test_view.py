@@ -20,7 +20,8 @@ Weapon = data_pb2.Weapon
 
 def kind(number, cost, *weapons, speed=3.0, armor=0, attributes=(data_pb2.Light,)):
     return data_pb2.UnitTypeData(
-        unit_id=number, mineral_cost=cost, movement_speed=speed, armor=armor, weapons=weapons, attributes=attributes
+        unit_id=number, mineral_cost=cost, movement_speed=speed, armor=armor, weapons=weapons, attributes=attributes,
+        sight_range=9,
     )
 
 

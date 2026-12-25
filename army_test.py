@@ -91,6 +91,7 @@ def play(options):
     scripts = {"attack-move": battle.AttackMove, "focus-fire": battle.FocusFire}
     game = battle.Game()
     snapshot = {} if options.decisions is None else {"decisions": options.decisions}  # only for these
+    fog = {"fog": True} if options.fog else {}
     standard = options.places == PLACES and options.seed == 0  # the places and starts that belong to a set
     try:
         for map_name in options.maps:
@@ -100,7 +101,7 @@ def play(options):
             if options.model:
                 from policy import ModelPolicy
 
-                policy = ModelPolicy(game, options.model)
+                policy = ModelPolicy(game, options.model, options.fog)
             else:
                 policy = scripts[options.policy](game.types)
             value = game.types.army_value
@@ -129,7 +130,7 @@ def play(options):
                                 "fight": kind, "set": set_of(kind, place.kind) if standard and repeat == 0 else None,
                                 "replay": replay, "start_frame": start,
                                 "end_frame": game.frame,
-                                **result, **snapshot,
+                                **result, **snapshot, **fog,
                             }), flush=True)
             if replay:
                 game.save_replay(Path("/out") / replay)
@@ -187,6 +188,8 @@ def main():
     parser.add_argument("--image", default="microdrl", help="Docker image to play in")
     parser.add_argument("--set", choices=SETS, help="play exactly this set of fights and places, on all maps")
     parser.add_argument("--decisions", type=int, help="how long the model was trained, for a snapshot of a training")
+    parser.add_argument("--fog", action="store_true", help="hide from a model the enemies that its units could not see "
+                        "in a real game. Its results get a name of their own")
     for hidden in ("--name", "--commit", "--model"):  # set for the container
         parser.add_argument(hidden, help=argparse.SUPPRESS)
     options = parser.parse_args()
@@ -201,9 +204,11 @@ def main():
     if model:
         if not model.is_file():
             parser.error(f"no file {model}")
-        options.policy = name_of(model)
+        options.policy = name_of(model) + "+fog" * options.fog
     elif options.policy not in SCRIPTS:
         parser.error(f"unknown policy {options.policy}")
+    elif options.fog:
+        parser.error("--fog is only for models: the scripts always know where every enemy is")
     name = f"{datetime.now():%Y%m%d-%H%M%S}-{options.policy.replace('/', '-')}-{options.opponent}"
     commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
     options.out.mkdir(parents=True, exist_ok=True)
@@ -216,6 +221,7 @@ def main():
         command += [f"--{option}", str(getattr(options, option))]
     command += ["--maps", *options.maps, "--kinds", *options.kinds, "--fights", *options.fights]
     command += ["--replays"] * options.replays + ["--model", "/model.zip"] * bool(model)
+    command += ["--fog"] * options.fog
     command += ["--decisions", str(options.decisions)] if options.decisions is not None else []
 
     records = []
