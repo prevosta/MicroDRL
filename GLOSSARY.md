@@ -87,7 +87,7 @@ What a unit is currently carrying out in the game. Most **Actions** give our uni
 _Avoid_: Action (for what the unit is doing)
 
 **Mission**:
-What a group of our units is told to do, and where, such as attacking or defending a place. Each unit decides for itself how.
+What one of our units is told to do, and where, such as attacking or defending a place. Units of a group usually share it. Each unit decides for itself how.
 _Avoid_: Order (which is what one unit is carrying out), command, objective
 
 **Commander**:
