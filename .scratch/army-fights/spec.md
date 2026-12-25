@@ -45,9 +45,20 @@ We are a Terran bot and can face any race.
    - the goal 1 test with its two scripted enemies (Curriculum);
    - the goal 2 test: every micro arena round against all three races, with attack-moving, then against the seven
      downloaded opponents in `runs/ladder/opponents/` (Inputs). It first confirms the round table of `docs/facts.md`.
-   - Every test writes one JSON file per fight or round: model, commit, opponent, map, round, side, both armies, won,
-     time ran out, seed. The dashboard reads these (Dashboard).
+   - Every test writes one line of JSON per fight or round, one file per session: model, commit, opponent, map, round,
+     side, both armies, won, time ran out, seed. `KEYS` in `dashboard/collect.py` is the full list. The dashboard reads
+     these (Dashboard).
 2. **Then the first training,** on the smallest fight that the tests show is winnable but not won by attack-moving.
    Inputs and actions (Inputs), training loop (Curriculum), video tool for armies (Viewer).
+
+## The red team
+
+The opponents every bot of ours is tested against, as the user asked:
+
+- **The game's own AI,** at several difficulties and as each race. On the micro arena map it plays the rounds (seen in
+  local games at the easiest difficulty). Whether it commands a staged army on a real map without a base is not known:
+  try it before relying on it for goal 1.
+- **Our scripts:** attack-moving, and focusing fire while stepping back.
+- **The seven downloaded micro arena bots** in `runs/ladder/opponents/`, covering all three races.
 
 No aiarena match is requested without the user's approval, each time.
