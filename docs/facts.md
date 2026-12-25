@@ -80,6 +80,23 @@ One Reaper controlled by a script, against enemies ordered to attack it, on the 
 
 Zerglings had no speed upgrade; on the ladder, those facing Reapers do. The enemy Reaper only attacked and threw no grenades.
 
+## Attack-moving in the micro arena (measured on 2026-12-25)
+
+What our side wins when all it does is attack-move (`python ladder_test.py`). Every policy has to beat this.
+
+| Opponent | Rounds per race | Against Terran | Against Protoss | Against Zerg |
+|---|---|---|---|---|
+| Attack-moving | 300 | 46% | 32% | 14% |
+| The game's own AI, very easy | 100 | 60% | 31% | 15% |
+| The same, medium | 100 | 64% | 36% | 18% |
+| The same, very hard | 100 | 58% | 40% | 17% |
+| sharpy-micro-T, 9 games | 90 | 21% | | |
+
+- The game's own AI is about as strong as attack-moving, whatever its difficulty. sharpy-micro-T is clearly stronger.
+- Against an attack-moving enemy, 13 of the 30 rounds were never won in 30 tries: rounds 5, 6, 7, 9 and 10 against
+  Protoss, and all but 3 and 4 against Zerg. Whether they can be won at all is not known.
+- A game takes about 12 seconds, or 30 against another bot.
+
 ## The map aiarena plays on now (read on 2026-12-25)
 
 aiarena plays requested micro matches on `Tier1MicroAIArena_v6`, not the v3 we train on. The Micro ladder itself closed on 2026-03-17. Read from the map files, not yet checked in the game:
