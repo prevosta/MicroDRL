@@ -101,14 +101,14 @@ class ArmyEnv(gym.Env):
         if self.played % FIGHTS_PER_GAME == 0:
             self.map = self.maps[rng.integers(len(self.maps))]
             self.game.start(self.map, seed=int(rng.integers(2**31)))
-            self.places = self.game.places(PLACES, seed=int(rng.integers(2**31)))
+            self.places = self.game.ground.places(PLACES, seed=int(rng.integers(2**31)))
             self.view = View(self.game.unit_data, self.game.start_raw)
             self.enemy = battle.AttackMove(self.game.types)
         self.played += 1
         self.kind = str(rng.choice(list(self.fights)))
         self.fight, self.place = self.fights[self.kind], self.places[rng.integers(len(self.places))]
-        side, start = int(rng.integers(1, 3)), int(rng.integers(2**31))
-        self.game.stage(self.fight.ours, self.fight.theirs, self.place, side, start)
+        self.side = int(rng.integers(1, 3))
+        self.game.stage(self.fight.ours, self.fight.theirs, self.place, self.side, int(rng.integers(2**31)))
         self.view.reset()
         self.enemy.reset()
         self.tags = sorted(self.game.ours)
@@ -142,17 +142,18 @@ class ArmyEnv(gym.Env):
             rewards[used] += self.reward.closer(self.view.way())
             return observation, rewards, False, False, {}
         info = self._info()
-        rewards[used] += self.reward.end(info["is_success"], 1 - info["theirs_left"])
+        rewards[used] += self.reward.end(info["won"], 1 - info["theirs_value_left"] / info["theirs_value"])
         return np.zeros((self.seats, N_INPUTS + N_ACTIONS), dtype=np.float32), rewards, True, False, info
 
     def _info(self) -> dict:
-        """How the fight went. The shares of actions are of all decisions of all units in it."""
+        """How the fight went, with how often our units picked each kind of action."""
         result, value = self.game.result(), self.game.types.army_value
         return {
-            "is_success": result["won"], "fight": self.kind, "map": self.map.stem, "place": self.place.kind,
-            "ours_left": value(result["ours_left"]) / value(self.fight.ours),
-            "theirs_left": value(result["theirs_left"]) / value(self.fight.theirs),
-            "time_up": result["end"] == "time", "decisions": result["frames"] // battle.GAME_STEP,
+            "fight": self.kind, "map": self.map.stem, "place": self.place.kind, "side": self.side,
+            "won": result["won"], "end": result["end"], "frames": result["frames"],
+            "ours_value": value(self.fight.ours), "theirs_value": value(self.fight.theirs),
+            "ours_value_left": value(result["ours_left"]), "theirs_value_left": value(result["theirs_left"]),
+            "decisions": result["frames"] // battle.GAME_STEP,
             "picked": {kind: int(self.picked[list(numbers)].sum()) for kind, numbers in ACTION_KINDS.items()},
         }
 

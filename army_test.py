@@ -22,6 +22,8 @@ OUT = "runs/tests/army-fights"
 MAPS = ("LeyLinesAIE_v3", "PersephoneAIE_v4", "PylonAIE_v4", "TorchesAIE_v4", "MagannathaAIE_v2", "UltraloveAIE_v2")
 HELD_OUT_MAPS = {"MagannathaAIE_v2", "UltraloveAIE_v2"}  # never trained on
 SCRIPTS = ("attack-move", "focus-fire")
+KINDS = ("open", "choke", "ramp", "base")  # of places
+PLACES = 4  # on each map of each kind
 
 
 @dataclass(frozen=True)
@@ -69,25 +71,48 @@ FIGHTS = FIRST | _named(
 )
 
 
+# What a policy has to play to be compared with others: fights and kinds of places, on all maps, both sides. When any of
+# it changes, or how a fight is staged, give the set a new name and play every policy again
+SETS = {
+    "v1": ([name for name in FIGHTS if name not in FIRST], KINDS[:3]),
+    "first-training": (list(FIRST), KINDS[:3]),
+    "base-v1": ([name for name in FIGHTS if name not in FIRST], KINDS[3:]),
+}
+
+
+def set_of(fight: str, place_kind: str) -> str | None:
+    return next((name for name, (fights, kinds) in SETS.items() if fight in fights and place_kind in kinds), None)
+
+
 def play(options):
     """Play the fights. Runs in the container."""
     import battle
 
     scripts = {"attack-move": battle.AttackMove, "focus-fire": battle.FocusFire}
     game = battle.Game()
+    snapshot = {} if options.decisions is None else {"decisions": options.decisions}  # only for these
+    standard = options.places == PLACES and options.seed == 0  # the places and starts that belong to a set
     try:
         for map_name in options.maps:
             replay = f"{options.name}-{map_name}.SC2Replay" if options.replays else None
             game.start(Path(f"/maps/{map_name}.SC2Map"), seed=options.seed)
-            policy, enemy = (scripts[name](game.types) for name in (options.policy, options.opponent))
+            enemy = scripts[options.opponent](game.types)
+            if options.model:
+                from policy import ModelPolicy
+
+                policy = ModelPolicy(game, options.model)
+            else:
+                policy = scripts[options.policy](game.types)
             value = game.types.army_value
             for number, place in enumerate(game.places(options.places)):
+                if place.kind not in options.kinds:
+                    continue
                 for kind in options.fights:
                     fight = FIGHTS[kind]
                     for repeat in range(options.repeat):
                         seed = options.seed + 1000 * repeat + number
                         for side in (1, 2):
-                            game.stage(fight.ours, fight.theirs, place, side, seed)
+                            game.stage(fight.ours, fight.theirs, place, side, seed, fight.enemy_race)
                             start = game.frame
                             result = game.fight(policy, enemy)
                             print(json.dumps({
@@ -101,8 +126,10 @@ def play(options):
                                 "ours_value_left": value(result["ours_left"]),
                                 "theirs_value_left": value(result["theirs_left"]), "seed": seed,
                                 "held_out": fight.held_out or map_name in HELD_OUT_MAPS, "problem": None,
-                                "fight": kind, "replay": replay, "start_frame": start, "end_frame": game.frame,
-                                **result,
+                                "fight": kind, "set": set_of(kind, place.kind) if standard and repeat == 0 else None,
+                                "replay": replay, "start_frame": start,
+                                "end_frame": game.frame,
+                                **result, **snapshot,
                             }), flush=True)
             if replay:
                 game.save_replay(Path("/out") / replay)
@@ -131,36 +158,65 @@ def table(records: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def name_of(model: Path) -> str:
+    """How results name a model: its run's folder inside runs/, then the file unless it is the final model."""
+    parts = model.with_suffix("").parts
+    parts = parts[len(parts) - parts[::-1].index("runs") :] if "runs" in parts else parts[-2:]
+    if parts[-1] == "model":
+        parts = parts[:-1]
+    if "snapshots" in parts:  # these tell their age in `decisions`
+        parts = parts[: parts.index("snapshots")]
+    return "/".join(parts)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--policy", choices=SCRIPTS, default="attack-move", help="commands our army")
+    parser.add_argument("--policy", default="attack-move", help="commands our army: " + ", ".join(SCRIPTS) + ", or the "
+                        "zip of a model in runs/")
     parser.add_argument("--opponent", choices=SCRIPTS, default="attack-move", help="commands the enemies")
     parser.add_argument("--maps", nargs="+", choices=MAPS, default=MAPS)
     parser.add_argument("--fights", nargs="+", choices=FIGHTS, default=list(FIGHTS), metavar="FIGHT")
-    parser.add_argument("--places", type=int, default=4, help="places on each map of each kind: open, choke and ramp")
+    parser.add_argument("--places", type=int, default=PLACES, help="places on each map of each kind")
+    parser.add_argument("--kinds", nargs="+", choices=KINDS, default=KINDS, help="of places. In a base, one army has "
+                        "buildings around it: ours on side 1, the enemy's on side 2")
     parser.add_argument("--repeat", type=int, default=1, help="how often to play each fight at each place and side")
     parser.add_argument("--seed", type=int, default=0, help="of where the units start")
     parser.add_argument("--replays", action="store_true", help="save a replay for each map, with a copy of the map")
     parser.add_argument("--out", type=Path, default=ROOT / OUT, help="folder for the results")
     parser.add_argument("--map-folder", type=Path, default=ROOT / "maps")
     parser.add_argument("--image", default="microdrl", help="Docker image to play in")
-    for hidden in ("--name", "--commit"):  # set for the container
+    parser.add_argument("--set", choices=SETS, help="play exactly this set of fights and places, on all maps")
+    parser.add_argument("--decisions", type=int, help="how long the model was trained, for a snapshot of a training")
+    for hidden in ("--name", "--commit", "--model"):  # set for the container
         parser.add_argument(hidden, help=argparse.SUPPRESS)
     options = parser.parse_args()
     if options.name:
         play(options)
         return
 
-    name = f"{datetime.now():%Y%m%d-%H%M%S}-{options.policy}-{options.opponent}"
+    if options.set:
+        options.fights, options.kinds = SETS[options.set]
+        options.maps, options.places, options.repeat, options.seed = MAPS, PLACES, 1, 0
+    model = Path(options.policy).resolve() if options.policy.endswith(".zip") else None
+    if model:
+        if not model.is_file():
+            parser.error(f"no file {model}")
+        options.policy = name_of(model)
+    elif options.policy not in SCRIPTS:
+        parser.error(f"unknown policy {options.policy}")
+    name = f"{datetime.now():%Y%m%d-%H%M%S}-{options.policy.replace('/', '-')}-{options.opponent}"
     commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
     options.out.mkdir(parents=True, exist_ok=True)
     command = ["docker", "run", "--rm", "--init", "--name", "microdrl-army-test", "--network", "none", "--memory", "3g"]
     for folder, target in ((ROOT, "/app:ro"), (options.map_folder, "/maps:ro"), (options.out, "/out")):
         command += ["-v", f"{folder.resolve()}:{target}"]
+    command += ["-v", f"{model}:/model.zip:ro"] if model else []
     command += [options.image, "python", "-B", "army_test.py", "--name", name, "--commit", commit]
     for option in ("policy", "opponent", "places", "repeat", "seed"):
         command += [f"--{option}", str(getattr(options, option))]
-    command += ["--maps", *options.maps, "--fights", *options.fights] + ["--replays"] * options.replays
+    command += ["--maps", *options.maps, "--kinds", *options.kinds, "--fights", *options.fights]
+    command += ["--replays"] * options.replays + ["--model", "/model.zip"] * bool(model)
+    command += ["--decisions", str(options.decisions)] if options.decisions is not None else []
 
     records = []
     file = options.out / f"{name}.jsonl"

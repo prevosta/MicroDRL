@@ -1,0 +1,256 @@
+"""Train one policy that commands each unit of an army, in fights on real maps.
+
+    python train.py first --fights "10 Marine vs 20 Zergling"
+    python train.py first --resume --decisions 6000000              train the same run for longer
+    python train.py second --from runs/army/first/best.zip --fights "10 Marine vs 4 Zealot + 1 Stalker"
+
+A run is a folder in runs/army: run.json and end.json say how it began and ended, fights.jsonl has a line per fight,
+log.txt what is printed. model.zip is the newest model, best.zip the one that won the most of its latest fights.
+Snapshots play the goal 1 test on the trained fights during the training. `docker stop microdrl-training` ends a run
+early and saves it.
+"""
+import argparse
+import json
+import signal
+import subprocess
+import sys
+import time
+from collections import Counter, deque
+from datetime import datetime, timezone
+from functools import partial
+from pathlib import Path
+
+from army_test import FIGHTS, HELD_OUT_MAPS, MAPS, ROOT
+from ladder_test import git
+
+CONTAINER = "microdrl-training"
+TRAINING_MAPS = [name for name in MAPS if name not in HELD_OUT_MAPS]
+SETTINGS = {
+    "n_steps": 256, "batch_size": 1024, "n_epochs": 6, "gamma": 0.995, "gae_lambda": 0.95, "ent_coef": 0.01,
+    "learning_rate": 3e-4, "target_kl": 0.03,
+}
+NETWORK = [256, 256]
+RECENT = 200  # fights over which the win rate counts
+GB_PER_GAME, GB_FOR_LEARNING = 1.6, 2.0
+
+
+def now() -> str:
+    return f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+
+
+# Runs in the container
+
+
+def learn(options):
+    import torch
+    from stable_baselines3 import PPO
+
+    from army_env import ArmyEnv
+    from parallel_games import ParallelGames
+    from policy import PossibleActions
+    from seats import SeatRows, make_policy
+
+    def stop(*_):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop)
+    out = Path("/run")
+    fights = {name: FIGHTS[name] for name in options.fights}
+    seats = max(sum(f.ours.values()) for f in fights.values())
+    maps = [Path(f"/maps/{name}.SC2Map") for name in options.maps]
+    # Forked processes share the memory of the libraries. PyTorch must not have started its threads before
+    games = ParallelGames([partial(ArmyEnv, fights, maps, seats)] * options.games, start_method="fork")
+    torch.set_num_threads(options.threads)
+    reason = "done"
+    model = None
+    try:
+        # A run that goes on must not repeat its first fights
+        done = json.loads((out / "end.json").read_text())["decisions"] if options.resume and (
+            out / "end.json").exists() else 0
+        games.seed(options.seed + done)
+        rows = SeatRows(games, seats)
+        (out / "end.json").unlink(missing_ok=True)
+        start = out / "model.zip" if options.resume else Path("/from.zip") if options.start else None
+        if start:
+            model = PPO.load(start, env=rows, device="cpu")
+            model.rollout_buffer.rows = rows
+            model.set_random_seed(options.seed + done)
+        else:
+            network = {"net_arch": NETWORK}
+            model = make_policy(rows, PossibleActions, policy_kwargs=network, seed=options.seed, **SETTINGS)
+        if not options.resume:
+            model.decisions, model.best_wins = 0, -1.0
+        progress = _progress(out, options, seats)
+        model.learn(10**12, callback=progress, reset_num_timesteps=not options.resume)
+    except KeyboardInterrupt:
+        reason = "stopped"
+    except Exception as error:
+        reason = f"{type(error).__name__}: {error}"[:300]
+        raise
+    finally:
+        if model:
+            _save(model, out / "model.zip")
+        decisions = model.decisions if model else 0
+        (out / "end.json").write_text(json.dumps({"at": now(), "decisions": decisions, "reason": reason}))
+        print(f"Ended after {decisions:,} decisions: {reason}", flush=True)
+        games.close()
+
+
+def _save(model, path: Path):
+    """The file is whole at every moment, also for those who read it during the training."""
+    temporary = path.with_name(f"new-{path.name}")
+    model.save(temporary)
+    temporary.replace(path)
+
+
+def _progress(out: Path, options, seats: int):
+    from stable_baselines3.common.callbacks import BaseCallback
+
+    class Progress(BaseCallback):
+        """Counts decisions, writes down every fight, and saves models."""
+
+        def _on_training_start(self):
+            self.recent, self.picked = deque(maxlen=RECENT), Counter()
+            self.since = time.time(), self.model.decisions
+            self.every = max(options.decisions // options.snapshots, 1) if options.snapshots else None
+
+        def _on_step(self) -> bool:
+            self.model.decisions += int(self.locals["obs_tensor"].any(dim=1).sum())
+            for info in self.locals["infos"]:
+                if "episode" in info:
+                    self._fight(info)
+            return self.model.decisions < options.decisions
+
+        def _fight(self, info: dict):
+            keys = ("fight", "map", "place", "side", "won", "end", "frames", "ours_value", "theirs_value",
+                    "ours_value_left", "theirs_value_left", "picked")
+            line = {"at": now(), "decisions": self.model.decisions, "reward": round(info["episode"]["r"], 3)}
+            with open(out / "fights.jsonl", "a", encoding="utf8") as file:
+                file.write(json.dumps(line | {key: info[key] for key in keys}) + "\n")
+            self.recent.append(info)
+            self.picked.update(info["picked"])
+
+        def _on_rollout_end(self):
+            (then, decisions), self.since = self.since, (time.time(), self.model.decisions)
+            speed = (self.model.decisions - decisions) / max(time.time() - then, 1e-9)
+            _save(self.model, out / "model.zip")
+            if self.every and self.model.decisions // self.every > decisions // self.every:
+                (out / "snapshots").mkdir(exist_ok=True)
+                _save(self.model, out / "snapshots" / f"{self.model.decisions:010}.zip")
+            if not self.recent:
+                return
+            wins = sum(f["won"] for f in self.recent) / len(self.recent)
+            if len(self.recent) == RECENT and wins > self.model.best_wins:
+                self.model.best_wins = wins
+                _save(self.model, out / "best.zip")
+            ours, theirs = (
+                sum(f[f"{side}_value_left"] / f[f"{side}_value"] for f in self.recent) / len(self.recent)
+                for side in ("ours", "theirs")
+            )
+            length = sum(f["decisions"] for f in self.recent) / len(self.recent)
+            total = max(self.picked.total(), 1)
+            shares = ", ".join(f"{kind} {count / total:.0%}" for kind, count in self.picked.most_common() if count)
+            self.picked.clear()
+            print(f"{self.model.decisions:11,} decisions, {speed:5,.0f}/s | latest {len(self.recent)} fights: "
+                  f"won {wins:.0%}, left {ours:.0%} : {theirs:.0%}, {length:.0f} decisions long | {shares}", flush=True)
+
+    return Progress()
+
+
+# Runs outside
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("name", help="of the run, a folder in runs/army")
+    parser.add_argument("--fights", nargs="+", choices=FIGHTS, metavar="FIGHT", help="from army_test.py")
+    parser.add_argument("--decisions", type=int, default=5_000_000, help="when to end. Each unit's choice is one")
+    parser.add_argument("--games", type=int, default=6, help="played at the same time")
+    parser.add_argument("--threads", type=int, default=8, help="for learning")
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--variant", help="name shared by runs that differ only in their seed. Default: the run's name")
+    parser.add_argument("--from", dest="start", type=Path, help="model to start from")
+    parser.add_argument("--resume", action="store_true", help="go on with this run, with the fights it had")
+    parser.add_argument("--snapshots", type=int, default=10, help="how many to save and test")
+    parser.add_argument("--runs", type=Path, default=ROOT / "runs", help="folder for runs and test results")
+    parser.add_argument("--map-folder", type=Path, default=ROOT / "maps")
+    parser.add_argument("--image", default="microdrl", help="Docker image to train in")
+    parser.add_argument("--inside", action="store_true", help=argparse.SUPPRESS)
+    options = parser.parse_args()
+    options.maps = TRAINING_MAPS
+    if options.inside:
+        learn(options)
+        return
+
+    out = (options.runs / "army" / options.name).resolve()
+    if options.resume:
+        options.fights = json.loads((out / "run.json").read_text())["fights"]
+    elif out.exists():
+        parser.error(f"{out} exists. Use --resume to go on with it, or another name")
+    elif not options.fights:
+        parser.error("--fights is needed")
+    if options.start and not options.start.is_file():
+        parser.error(f"no file {options.start}")
+    held_out = [name for name in options.fights if FIGHTS[name].held_out]
+    if held_out:
+        parser.error(f"never trained on: {held_out}")
+    out.mkdir(parents=True, exist_ok=True)
+    if not options.resume:
+        (out / "run.json").write_text(json.dumps({
+            "run": f"army/{options.name}", "at": now(),
+            "commit": git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain")),
+            "seed": options.seed, "decisions_planned": options.decisions, "fights": options.fights,
+            "maps": options.maps, "opponent": "attack-move", "variant": options.variant or options.name,
+            "from": options.start.as_posix() if options.start else None,
+            "settings": SETTINGS | {"network": NETWORK, "games": options.games},
+        }, indent=2))
+
+    memory = options.games * GB_PER_GAME + GB_FOR_LEARNING
+    command = ["docker", "run", "-d", "--rm", "--init", "--name", CONTAINER, "--network", "none"]
+    command += ["--memory", f"{memory:.1f}g"]
+    for folder, target in ((ROOT, "/app:ro"), (options.map_folder, "/maps:ro"), (out, "/run")):
+        command += ["-v", f"{folder.resolve()}:{target}"]
+    command += ["-v", f"{options.start.resolve()}:/from.zip:ro"] if options.start else []
+    # exec, so that a request to stop reaches Python
+    command += [options.image, "sh", "-c", 'exec python -B train.py "$@" >> /run/log.txt 2>&1', "train"]
+    command += [options.name, "--inside"]
+    for option in ("decisions", "games", "threads", "seed", "snapshots"):
+        command += [f"--{option}", str(getattr(options, option))]
+    command += ["--fights", *options.fights] + ["--resume"] * options.resume
+    command += ["--from", "/from.zip"] if options.start else []
+    tested = set((out / "snapshots").glob("[0-9]*.zip"))
+    subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+    print(f"Training in {out}", flush=True)
+    while _runs() | _test_new(out, tested, options):
+        time.sleep(10)
+    end = json.loads((out / "end.json").read_text()) if (out / "end.json").exists() else {"reason": "no reason given"}
+    print(f"The training ended: {end}")
+    sys.exit(end["reason"] not in ("done", "stopped"))
+
+
+def _runs() -> bool:
+    command = ["docker", "ps", "--format", "{{.Names}}"]
+    return CONTAINER in subprocess.run(command, capture_output=True, text=True, check=True).stdout.split()
+
+
+def _test_new(out: Path, tested: set, options) -> bool:
+    """Play the goal 1 test with the next snapshot. Returns whether there was one."""
+    new = sorted(set((out / "snapshots").glob("[0-9]*.zip")) - tested)
+    if not new:
+        return False
+    tested.add(new[0])
+    with open(out / "tests.txt", "a", encoding="utf8") as log:
+        log.write(f"\n{new[0].name}\n")
+        log.flush()
+        subprocess.run([
+            sys.executable, "-B", str(ROOT / "army_test.py"), "--policy", str(new[0]),
+            "--decisions", str(int(new[0].stem)),
+            "--fights", *options.fights, "--maps", *options.maps, "--kinds", "open", "choke", "ramp",
+            "--out", str(options.runs / "tests/army-fights"), "--map-folder", str(options.map_folder),
+            "--image", options.image,
+        ], stdout=log, stderr=log)
+    return True
+
+
+if __name__ == "__main__":
+    main()

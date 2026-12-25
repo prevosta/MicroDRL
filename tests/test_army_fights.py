@@ -8,6 +8,7 @@ from sc2.ids.ability_id import AbilityId
 
 import army_test
 import battle
+import battlefield
 from battle import AttackMove, FocusFire, Game, Weapon, spots
 from battlefield import CHOKE, KINDS, RAMP, ROOM, WAY, Ground
 
@@ -150,7 +151,8 @@ def test_places():
     field = Ground(walkable, height)
     places = field.places(3)
     assert places == field.places(3)
-    assert {p.kind for p in places} == set(KINDS) and len({p.name for p in places}) == len(places)
+    assert {p.kind for p in places} == set(KINDS) == set(army_test.KINDS) - {"base"}
+    assert len({p.name for p in places}) == len(places)
     for p in places:
         for x, y in p.ends:
             assert field.room[int(y), int(x)] >= ROOM
@@ -164,6 +166,50 @@ def test_places():
 def test_open_ground_has_no_chokes_or_ramps():
     assert {p.kind for p in Ground(*ground()).places(2)} == {"open"}
     assert CHOKE < ROOM
+
+
+def base_ground():
+    """A field with one mineral line, and a geyser at each end of it."""
+    minerals = [("mineral", 20.0, 20.5 + 2 * i) for i in range(8)]
+    geysers = [("geyser", 23.5, 14.5), ("geyser", 23.5, 41.5)]
+    return Ground(*ground()), minerals + geysers
+
+
+def test_a_base():
+    field, resources = base_ground()
+    place, = field.bases(resources, 4)
+    assert place.kind == "base" and field.bases(resources, 4) == [place]
+    (role, (x, y)), *others = place.buildings
+    assert role == "hall" and (x, y) == (26.5, 27.5)  # 6.5 from the minerals, in the middle of them
+    assert sorted(role for role, _ in others) == ["production"] * 2 + ["supply"] * 3
+    # One army is in the base, the other outside
+    distances = [math.dist(end, (x, y)) for end in place.ends]
+    assert distances[0] <= battlefield.NEAR_HALL[1] and distances[1] > WAY[0]
+    for i, (role, a) in enumerate(place.buildings):
+        for other, b in place.buildings[:i]:
+            apart = max(abs(a[0] - b[0]), abs(a[1] - b[1])) - battlefield.SIZES[role] - battlefield.SIZES[other]
+            assert apart >= battlefield.WALKWAY
+
+
+def test_no_base_without_room_or_resources():
+    field, resources = base_ground()
+    assert field.bases(resources[:3], 4) == []  # a few minerals that only block a path
+    nowhere = np.zeros_like(field.walkable)
+    assert Ground(field.walkable, field.height, nowhere).bases(resources, 4) == []
+
+
+def test_buildings_must_leave_a_way():
+    walkable, height = ground()
+    walkable[:, 40] = False
+    walkable[28:32, 40] = True
+    field, ends = Ground(walkable, height), ((20.5, 30.5), (60.5, 30.5))
+    assert field._open_way(ends, [("hall", (30.5, 30.5))])
+    assert not field._open_way(ends, [("hall", (37.5, 30.5))])
+
+
+def test_every_race_has_a_base():
+    for buildings in battle.BASES.values():
+        assert set(buildings) == {"hall", *battlefield.BUILDINGS}
 
 
 def test_the_fights_of_the_test():

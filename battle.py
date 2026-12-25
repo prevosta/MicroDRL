@@ -1,6 +1,7 @@
 """Fights between two armies in headless StarCraft II, and the scripts that can command an army."""
 import asyncio
 import math
+import os
 import shutil
 from collections import Counter
 from dataclasses import dataclass
@@ -29,11 +30,19 @@ TIME_LIMIT = 2688  # game frames in a fight: 2 minutes at the speed of ladder ga
 RENEW = 16  # game frames between two orders to attack-move
 PATIENCE = 120  # seconds of real time before a game counts as frozen
 SELF, ENEMY = 1, 4  # raw_pb2.Alliance
+STRUCTURE = 8  # data_pb2.Attribute
 ATTACK_MOVE = AbilityId.ATTACK_ATTACK, None  # toward the nearest enemy, but shoot at what it meets first
 FRAMES_PER_SECOND = 16  # the game's unit data counts in these seconds
 
 # Units that cannot kill anything. An army of only these has lost
 SUPPORT = {"Medivac", "Observer", "Overlord", "Overseer", "WarpPrism"}
+
+# What the buildings of a base are, by race
+BASES = {
+    "Terran": {"hall": "CommandCenter", "production": "Barracks", "supply": "SupplyDepot"},
+    "Zerg": {"hall": "Hatchery", "production": "RoachWarren", "supply": "Spire"},
+    "Protoss": {"hall": "Nexus", "production": "Gateway", "supply": "Pylon"},
+}
 
 Army = dict[str, int]  # how many of each unit type, by the game's names
 
@@ -58,6 +67,7 @@ class UnitTypes:
         self.name = {u.unit_id: u.name for u in units}
         self.value = {u.name: u.mineral_cost + u.vespene_cost for u in units}
         self.number = {u.name: u.unit_id for u in units if u.available}
+        self.structures = {u.unit_id for u in units if STRUCTURE in u.attributes}
         self.speed = {u.unit_id: u.movement_speed for u in units}
         self.weapons = {
             u.unit_id: [
@@ -212,8 +222,9 @@ class Game:
         """ai: the difficulty of a computer player that commands the enemies. None if we command them."""
         self.run(self._start(map_file, enemy_race, ai, seed))
 
-    def places(self, each: int, seed: int = 0) -> list[Place]:
-        return self.ground.places(each, seed)
+    def places(self, each: int) -> list[Place]:
+        """Places on the empty map, and after them those with a base."""
+        return self.ground.places(each) + self.ground.bases(self.resources, each)
 
     def close(self):
         if self.process:
@@ -224,7 +235,10 @@ class Game:
     async def _start(self, map_file: Path, enemy_race: str, ai: str | None, seed: int):
         name = f"{map_file.stem}_{'ai' if ai else 'empty'}"
         self.map = Paths.MAPS / f"{name}.SC2Map"
-        self.map.write_bytes(without_bases(map_file, ai=bool(ai)))
+        # Games next to each other install the same map, so swap it in whole
+        temporary = self.map.with_suffix(f".{os.getpid()}")
+        temporary.write_bytes(without_bases(map_file, ai=bool(ai)))
+        temporary.replace(self.map)
         if self.process is None:
             self.process = SC2Process()
             self.controller = await self.process.__aenter__()
@@ -246,6 +260,11 @@ class Game:
         self.types = UnitTypes(self.unit_data)
         await self.client.step(2)
         await self._observe()  # the pathing grid is only complete after an observation
+        names = ((self.types.name[u.unit_type], u.pos) for u in self.units)
+        self.resources = [
+            ("geyser" if "Geyser" in name else "mineral", pos.x, pos.y)
+            for name, pos in names if "Geyser" in name or "MineralField" in name
+        ]
         self.start_raw = (await self.client.get_game_info())._proto.start_raw
         self.ground = Ground.of_game(self.start_raw)
 
@@ -258,19 +277,20 @@ class Game:
         self.units, self.dead = raw.units, set(raw.event.dead_units)
         self.frame = self.observation.game_loop
 
-    def stage(self, ours: Army, theirs: Army, place: Place, side: int, seed: int):
-        """Clear the map and set up a fight. side: 1 or 2, the end of the place where our army starts."""
-        self.run(self._stage(ours, theirs, place, side, seed))
+    def stage(self, ours: Army, theirs: Army, place: Place, side: int, seed: int, enemy_race: str = "Terran"):
+        """Clear the map and set up a fight. side: 1 or 2, the end of the place where our army starts. If the place has
+        a base, it belongs to the army at its first end. enemy_race: decides what an enemy base looks like."""
+        self.run(self._stage(ours, theirs, place, side, seed, enemy_race))
 
-    async def _stage(self, ours: Army, theirs: Army, place: Place, side: int, seed: int):
+    async def _stage(self, ours: Army, theirs: Army, place: Place, side: int, seed: int, enemy_race: str):
         await self._observe()
-        for _ in range(3):  # some units leave others behind when they die
-            old = [u.tag for u in self.units if u.alliance in (SELF, ENEMY)]
-            if not old:
-                break
-            await self.client.debug_kill_unit(old)
-            await self.client.step(4)
+        while old := [u for u in self.units if u.alliance in (SELF, ENEMY)]:
+            await self.client.debug_kill_unit([u.tag for u in old])
+            # Zerg buildings leave Broodlings behind, a moment later
+            await self.client.step(30 if any(u.unit_type in self.types.structures for u in old) else 4)
             await self._observe()
+        if place.buildings:
+            await self._build(place, *((1, "Terran") if side == 1 else (2, enemy_race)))
         ends = place.ends if side == 1 else place.ends[::-1]
         # The numbers belong to the end of the place, so that a mirrored fight with swapped sides is the exact opposite
         rngs = [np.random.default_rng((seed, end)) for end in ((0, 1) if side == 1 else (1, 0))]
@@ -282,12 +302,28 @@ class Game:
         for _ in range(10):
             await self.client.step(2)
             await self._observe()
-            self.ours, self.theirs = ({u.tag: u for u in self.units if u.alliance == a} for a in (SELF, ENEMY))
+            self.ours, self.theirs = (
+                {u.tag: u for u in self.units if u.alliance == a and u.unit_type not in self.types.structures}
+                for a in (SELF, ENEMY)
+            )
             if self.armies() == (ours, theirs):
                 break
         else:
             raise RuntimeError(f"The armies did not appear: {self.armies()}")
         self.start_frame = self.frame
+
+    async def _build(self, place: Place, player: int, race: str):
+        """Set up the base of a place."""
+        await self.client.debug_create_unit([
+            (UnitTypeId(self.types.number[BASES[race][role]]), 1, Point2(spot), player)
+            for role, spot in place.buildings
+        ])
+        await self.client.step(4)
+        await self._observe()
+        wanted = {(BASES[race][role], *spot) for role, spot in place.buildings}
+        built = {(self.types.name[u.unit_type], u.pos.x, u.pos.y) for u in self.units if u.alliance in (SELF, ENEMY)}
+        if built != wanted:
+            raise RuntimeError(f"The base of {place.name} is not as planned: {sorted(built ^ wanted)}")
 
     def armies(self) -> tuple[Army, Army]:
         """What is alive on both sides."""
