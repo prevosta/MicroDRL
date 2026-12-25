@@ -3,7 +3,7 @@ from collections import Counter
 
 import pytest
 
-from ladder_test import Rounds, likely, summary
+from ladder_test import Rounds, likely, records, summary
 
 NONE = Counter()
 
@@ -18,7 +18,7 @@ def test_kills_decide():
     assert started == [False, True, False, False, False]
     result, = rounds.results
     assert result["won"] and result["end"] == "kills"
-    assert (result["left"], result["theirs_left"], result["frames"]) == (1, 0, 1)
+    assert (result["ours_left"], result["theirs_left"], result["frames"]) == ({"Reaper": 1}, {}, 1)
 
 
 @pytest.mark.parametrize("player, winners", [(1, [True, False]), (2, [False, True])])
@@ -28,7 +28,7 @@ def test_the_defender_wins_when_the_time_is_up(player, winners):
     armies = {"Reaper": 2}, {"Marine": 1}
     play(rounds, armies, armies, ({}, {}), armies, ({}, {}))
     assert [r["won"] for r in rounds.results] == winners
-    assert all(r["end"] == "time" and r["left"] == 2 for r in rounds.results)
+    assert all(r["end"] == "time" and r["ours_left"] == {"Reaper": 2} for r in rounds.results)
 
 
 def test_likely_range():
@@ -42,3 +42,18 @@ def test_summary():
     play(rounds, ({"Reaper": 2}, {"Marine": 1}), ({"Reaper": 2}, {}), ({}, {}), ({"Reaper": 2}, {"Marine": 1}), ({}, {"Marine": 1}), ({}, {}))
     result = summary(rounds.results)["2 Reaper vs 1 Marine"]
     assert (result["rounds"], result["wins"], result["left"], result["theirs_left"]) == (2, 0.5, 1, 0.5)
+
+
+def test_records():
+    rounds = Rounds(player=2)
+    play(rounds, ({"Marine": 3, "Marauder": 1}, {"Zergling": 4}), ({"Marine": 2}, {}), ({}, {}))
+    game = {"race": "Zerg", "player": 2, "seed": 7, "rounds": rounds.results, "problem": None,
+            "values": {"Marine": 50, "Marauder": 125, "Zergling": 25}}
+    line, = records(game, {"commit": "abc", "policy": "p", "opponent": "o"})
+    assert set(line) == {
+        "test", "at", "commit", "policy", "opponent", "enemy_race", "map", "place", "round", "game", "side", "defends",
+        "ours", "theirs", "ours_left", "theirs_left", "ours_value", "theirs_value", "ours_value_left",
+        "theirs_value_left", "won", "end", "frames", "seed", "held_out", "problem",
+    }
+    assert (line["ours_value"], line["theirs_value"], line["ours_value_left"], line["theirs_value_left"]) == (275, 100, 100, 0)
+    assert line["won"] and not line["defends"] and line["round"] == 1  # player 2 attacks in the first round

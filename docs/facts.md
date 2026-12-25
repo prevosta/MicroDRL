@@ -33,7 +33,7 @@ A Reaper never fights alone, and never meets a Zealot.
 
 ## All rounds of the micro arena
 
-Read from the script inside `Tier1MicroAIArena_v6`. Only the rounds with Reapers have been played here: confirm the other rows in the game before relying on them.
+Read from the script inside `Tier1MicroAIArena_v6`. All 30 rounds were seen in the game on 2026-12-25, with these armies. The upgrades were not checked there.
 
 - A match has 10 rounds. Each setup is played twice in a row, once as attacker and once as defender.
 - We get units of our own race; the opponent's race decides the setups.
@@ -79,6 +79,23 @@ One Reaper controlled by a script, against enemies ordered to attack it, on the 
 | 2 Marines, or 1 Hellion, Roach, Adept, Marauder or Stalker | 0 of 54 or more each | 0 of 17 or more each | died |
 
 Zerglings had no speed upgrade; on the ladder, those facing Reapers do. The enemy Reaper only attacked and threw no grenades.
+
+## Attack-moving in the micro arena (measured on 2026-12-25)
+
+What our side wins when all it does is attack-move (`python ladder_test.py`). Every policy has to beat this.
+
+| Opponent | Rounds per race | Against Terran | Against Protoss | Against Zerg |
+|---|---|---|---|---|
+| Attack-moving | 300 | 46% | 32% | 14% |
+| The game's own AI, very easy | 100 | 60% | 31% | 15% |
+| The same, medium | 100 | 64% | 36% | 18% |
+| The same, very hard | 100 | 58% | 40% | 17% |
+| sharpy-micro-T, 9 games | 90 | 21% | | |
+
+- The game's own AI is about as strong as attack-moving, whatever its difficulty. sharpy-micro-T is clearly stronger.
+- Against an attack-moving enemy, 13 of the 30 rounds were never won in 30 tries: rounds 5, 6, 7, 9 and 10 against
+  Protoss, and all but 3 and 4 against Zerg. Whether they can be won at all is not known.
+- A game takes about 12 seconds, or 30 against another bot.
 
 ## The map aiarena plays on now (read on 2026-12-25)
 

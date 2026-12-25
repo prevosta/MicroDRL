@@ -28,8 +28,12 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 - `python aiarena.py --help`: upload a bot to aiarena.net, ask for a match, download replays, show a bot or a ranking.
   It uses the token in `.env` (`AIARENA_API_TOKEN`) and needs no Docker. Only 30 matches can be requested per 30 days.
 - `python ladder_test.py BOT.zip`: plays a bot zip on `Tier1MicroAIArena_v6`, the map aiarena uses, through the ladder
-  protocol and with the map's own rounds, as aiarena runs it. `--opponent PATH.zip` names another bot as the enemy. It
-  still counts only the rounds with Reapers.
+  protocol and with the map's own rounds, as aiarena runs it. Without a zip, our units only attack-move: the reference.
+  - The opponent attack-moves too, as each of the three races. `--opponent Medium` plays the game's own AI at that
+    difficulty instead, and `--opponent PATH.zip` another bot.
+  - Without another bot, the same seed gives the same game, so two policies can be compared on identical rounds.
+  - Every round is saved as a line in `runs/tests/micro-arena/`, for the dashboard.
+- `attack_move.py`: the bot that only attack-moves.
 - `python army_test.py`: the test of goal 1. Two armies fight at 12 places on each of six real maps, twice with the sides
   swapped: our Marines and Marauders against Terran, Zerg and Protoss armies. `--policy` and `--opponent` choose who
   commands: `attack-move`, the reference, or `focus-fire`. Results go to `runs/tests/army-fights/`, one line per fight.
@@ -42,6 +46,9 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   each army is still worth. `--beside OTHER.SC2Replay "Attack-moving"` shows the same fight of another replay next to it,
   and `--post "TITLE"` shows you the video, asks, then uploads it. Give the paths from the project folder. The map must
   be in `maps/`, `runs/ladder/maps/` or next to the replay, byte for byte the one it was played on. The code is in `clip.py`, `camera.py` and `replays.py`.
+- `.\video FOCUS.jsonl --beside ATTACK.jsonl "attack-move"`: makes videos from the results of two army tests that ran
+  with `--replays`: the median result and the clearest loss of the first policy, next to the same fights of the second.
+  `results.py` holds this rule, so that nobody picks the best fight.
 - `youtube.py`: uploads a video to YouTube. It needs a "Desktop app" OAuth client saved as `.env.youtube.json`.
 - `python dashboard/collect.py`: gathers the numbers of the project's dashboard from the records that every test writes
   to `runs/tests/`. `KEYS` in it says what a record holds.
