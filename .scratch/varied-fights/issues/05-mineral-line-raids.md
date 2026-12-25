@@ -92,3 +92,31 @@ Nothing is built or tested yet. A raid lasts 1,344 frames, or 336 decisions.
    - workers are left out of the order to attack our Reaper, unless they fight back.
 8. **Script to beat.** Attack the nearest worker, retreat below 20 health, come back once healed. 100 raids per race.
 9. **Curriculum**, later: workers only, one defender, then the full defence. The Mastered rule needs a target other than a win, for example a net value above the script's.
+
+## Stage 1 is built (2026-12-25)
+
+On branch `raids`, in `raids.py` and `env.py`. Not merged. No model was trained on raids.
+
+**What the game allows** (probed in 4.10): debug commands create town halls, mineral fields and creep on the arena, and workers really mine there. Town halls and mineral fields show up in the pathing grid. The mineral line copies the layout of 5 of the 6 ladder maps.
+
+**What the setup leaves out:** vespene geysers and their workers, Adept shades, and Queens after the first one, as the second belongs to the other base. Defenders go home when the Reaper is more than 16 from the town hall. The Reaper has to come in from the front, past the defenders. Real ones jump in over a cliff, which needs stage 2.
+
+**Scripts,** 100 raids per race, seed 12345. Net is in workers: those killed, minus 3 if the Reaper dies.
+
+| Script | Zerg | Protoss | Terran |
+|---|---|---|---|
+| Random actions | -3.00 | -3.00 | -3.00 |
+| Simple: nearest worker, retreat below 20 health | -2.82 ± 0.14 | -2.13 ± 0.26 | -1.87 ± 0.29 |
+| Careful: close defenders first, back away while reloading | +0.16 ± 0.25 | -1.33 ± 0.34 | +0.12 ± 0.12 |
+| Careful, workers killed | 0.55 | 0.59 | 0.21 |
+| Careful, Reaper survives | 87% | 36% | 97% |
+
+- **A Reaper that never attacks nets 0,** so the simple script of "Done when" is too low a mark. Proposed instead: a net value clearly above both 0 and the careful script, for each race.
+- **Speed:** 526 to 546 decisions per second with 4 games and no learning, using about 6 GB.
+
+**Proposed training,** not started, waits for the user:
+
+1. A raid track in the curriculum, so that the model first learns that workers are worth killing: workers only, then one defender, then the full defense. Without it, staying away is the first thing that a model which dies in every early raid can learn.
+2. A level counts as mastered when 80% of the last 30 raids net more than a target, for example 2 workers without defenders and more than 0 with them. The targets are guesses until a first run.
+3. Raids mixed with fights in one run, then the benchmark fights again, to check that those did not get worse.
+4. 2 million decisions, as the earlier curriculum runs. Those ran at about 575 decisions per second. If raids slow learning to about 400, that is about 85 minutes, plus tests. This is an estimate, not a measurement.
