@@ -229,7 +229,18 @@ Stopped early if 20 Zerglings fall below 80% in two snapshots in a row.
 
 **Weak point, found by Inputs before the training:** the copy never runs early, not even by chance (probability 0.000). So passing the limit for the habits will not prove that `--own-part 0` keeps the Marines standing, and other play that the copy never tries may be just as hard to discover. `updates.jsonl` therefore records the entropy, which says how much the policy still tries.
 
-If the wins against 4 Zealots + 1 Stalker do not rise by 10 points, and the average entropy of the last 500,000 decisions is at most 1.25 times that of the first 100,000, the next step is more exploration (`ent_coef`, now 0.01), not another reward.
+If the run ends less than 10 points above the copy against 4 Zealots + 1 Stalker, Inputs' `explore_probe.py` says how to read it. It asks the last three snapshots about the same 10,000 recorded decisions of the copy in this fight (`runs/army/first/habits/copy-decisions.npz`) and plays nothing:
+
+- *Rare tries:* the probability of all actions that the copy gives less than 1%. The copy: 0.25%. The first model: 83%.
+- *Moved:* how often the most likely action is no longer the copy's. The first model: 90%.
+
+| Average of the last three snapshots | Reading |
+|---|---|
+| rare tries below 1% and moved below 10% | it did not explore: more exploration comes next (`ent_coef`, now 0.01), not another reward |
+| rare tries above 2%, or moved above 20% | it explored and found nothing better: more `ent_coef` is not the obvious next step |
+| in between | unclear |
+
+The limits are a judgement, not derived from noise. The entropy in `updates.jsonl` is only an early sign, because it can stay level while the policy moves to other actions. If the snapshots at 1 and 2 million decisions are both still in the first row, the user is told then; the run goes on.
 
 **Time:** about 10 minutes for the copy, 35 for its 1,440 fights, 15 for Inputs' start values, 45 to train and about 35 for the final tests: a bit over two hours.
 
