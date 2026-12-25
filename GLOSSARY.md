@@ -35,6 +35,18 @@ A **Fight kind** never used in training, played only to test whether the **Polic
 **Test fight**:
 A **Fight** played to measure a **Policy**, which learns nothing from it. It can be of any **Fight kind**.
 
+**Raid**:
+A battle against the enemy's economy: workers and buildings, usually with **Defenders**. It is judged by its **Net value** instead of won or lost.
+_Avoid_: Fight (for raids), harassment, rush
+
+**Defender**:
+An enemy unit or building in a **Raid** that can fight back.
+_Avoid_: Guard, enemy group (for raids)
+
+**Net value**:
+What a **Raid** was worth: the economic damage done, minus the cost of our units lost. Never attacking is worth 0.
+_Avoid_: Score, economic damage (which is only the first half)
+
 **Wall**:
 Ground that our unit cannot cross.
 

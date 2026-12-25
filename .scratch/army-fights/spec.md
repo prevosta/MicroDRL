@@ -47,6 +47,19 @@ We are a Terran bot and can face any race.
 5. **Goal 1 is shown** by the table of test fights. Videos of the same fights, policy next to attack-moving, are picked
    by a rule (the median result and the clearest loss), never the best one.
 
+## Raids (the user brings them back, 2026-12-25)
+
+A **raid** is a battle against an enemy's economy: workers and buildings, usually defended. It is not won or lost but
+scored by its **net value**: the economic damage done minus the cost of our units lost. This is the only economics in
+the project, and it is only a score.
+
+- Any unit or group can raid, not only a Reaper. Costs are counted in minerals and gas, the same as army value left.
+- Raids come after the first fights work. Then change that one thing only, and choose their share by decisions, not by
+  battles: in the Reaper work raids were 30% of battles but about 70% of decisions.
+- From the start, the inputs must show what a unit costs and whether it is a worker, so that raids need no new inputs.
+- To settle when raids are built: whether a killed worker counts only its price (50) or also the mining it no longer
+  does. In the Reaper work the user set a Reaper at 3 workers; by price alone it is 2.
+
 ## Abilities (required by the user on 2026-12-25)
 
 The policy must **use its own units' abilities** and **react to the enemy's**. Abilities differ in number per unit, in
