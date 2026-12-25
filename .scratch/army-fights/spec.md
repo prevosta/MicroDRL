@@ -49,8 +49,10 @@ Corrosive Bile).
 
 ## Missions (approved by the user on 2026-12-25)
 
-A layer above the units, the commander, looks at the whole battle and gives each group of units a **mission**: what to
-do **and where**, such as "attack there" or "defend there". The units keep deciding for themselves how to do it.
+A layer above the units, the commander, looks at the whole battle and gives units a **mission**: what to do **and
+where**, such as "attack there" or "defend there". Every unit has its own mission, so one unit can be sent somewhere
+alone; units of a group usually get the same one. Each unit decides for itself how to achieve it with what is around
+it: terrain, enemies, allies and buildings (as obstacles, cover or targets, on both sides).
 
 - **From the first training on,** every unit has its mission among its inputs: the kind (attack, defend, retreat) and
   the place, as direction and distance from the unit, with the size of the area. Adding this later would mean
