@@ -132,6 +132,45 @@ fights of the 2.5, 4.0 and 5.0 million snapshots, 144 each, on Pylon. Mean proba
 
 `habit_curve.py SNAPSHOTS --ask first-hidden.npz --fog` measures the snapshots of another training, without a game.
 
+## The habits of the copy of the kiting rule
+
+For a training that starts from the copy (`runs/army/copy/model.zip`): all enemies visible, 10 Marines against 20 Zerglings on
+Pylon, most likely action, 144 fights for each model that recorded. Mean probability, weapon loaded. The first model is the average
+of its snapshots at 2.5, 4.0 and 5.0 million decisions:
+
+| Situations from the fights of | Habit | Copy | First model | Middle |
+|---|---|---|---|---|
+| the first model (`first-visible.npz`, 18,000 for each habit) | early | 0.000 | 0.432 | 0.216 |
+| | loaded | 0.051 | 0.438 | 0.245 |
+| | mean of both | 0.026 | 0.435 | 0.231 |
+| the copy (`copy-visible.npz`, 6,000 for each habit) | early | 0.000 | 0.505 | 0.253 |
+| | loaded | 0.045 | 0.221 | 0.133 |
+| | mean of both | 0.023 | 0.363 | 0.193 |
+
+A training has drifted back if its last three snapshots average above the middle. The copy won 99% of its 144 fights.
+
+**The copy practically never tries to run early,** not even by chance. So a training from it can hardly find out what running
+is worth, and a short one without a drift does not prove that the reward keeps the Marines standing. The same may hold for
+better play that the copy never tries.
+
+**Does a training from the copy try anything new?** [explore_probe.py](explore_probe.py) asks a model about 10,000 decisions of
+each fight, recorded from the copy (`runs/army/first/habits/copy-decisions.npz`). "Rare tries" is the probability of all actions
+that the copy gives less than 1%; "moved" is how often the most likely action is no longer the copy's:
+
+| | Fight | Choices that count | Not the rule's action | Rare tries | Moved |
+|---|---|---|---|---|---|
+| Copy | 20 Zerglings | 1.65 | 22% | 0.6% | |
+| | 4 Zealots + 1 Stalker | 1.26 | 12% | 0.25% | |
+| First model, 5.0 million | 20 Zerglings | 4.57 | 86% | 72% | 83% |
+| | 4 Zealots + 1 Stalker | 4.44 | 90% | 83% | 90% |
+
+How to read a training that ends level with the copy, against 4 Zealots + 1 Stalker, average of its last three snapshots. Chosen
+by judgement, before the training:
+
+- *Did not explore:* rare tries below 1% and moved below 10%.
+- *Explored and found nothing better:* rare tries above 2%, or moved above 20%.
+- In between: unclear.
+
 **Limits of the test with one Marine.** It was overruled for the whole fight, not for one decision, and only for this model.
 The test began again after 5 of 12 rounds, because a game of about 1,100 fights ended by itself. Both parts agree.
 
