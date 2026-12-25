@@ -153,6 +153,24 @@ A training has drifted back if its last three snapshots average above the middle
 is worth, and a short one without a drift does not prove that the reward keeps the Marines standing. The same may hold for
 better play that the copy never tries.
 
+**Does a training from the copy try anything new?** [explore_probe.py](explore_probe.py) asks a model about 10,000 decisions of
+each fight, recorded from the copy (`runs/army/first/habits/copy-decisions.npz`). "Rare tries" is the probability of all actions
+that the copy gives less than 1%; "moved" is how often the most likely action is no longer the copy's:
+
+| | Fight | Choices that count | Not the rule's action | Rare tries | Moved |
+|---|---|---|---|---|---|
+| Copy | 20 Zerglings | 1.65 | 22% | 0.6% | |
+| | 4 Zealots + 1 Stalker | 1.26 | 12% | 0.25% | |
+| First model, 5.0 million | 20 Zerglings | 4.57 | 86% | 72% | 83% |
+| | 4 Zealots + 1 Stalker | 4.44 | 90% | 83% | 90% |
+
+How to read a training that ends level with the copy, against 4 Zealots + 1 Stalker, average of its last three snapshots. Chosen
+by judgement, before the training:
+
+- *Did not explore:* rare tries below 1% and moved below 10%.
+- *Explored and found nothing better:* rare tries above 2%, or moved above 20%.
+- In between: unclear.
+
 **Limits of the test with one Marine.** It was overruled for the whole fight, not for one decision, and only for this model.
 The test began again after 5 of 12 rounds, because a game of about 1,100 fights ended by itself. Both parts agree.
 
