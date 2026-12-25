@@ -2,10 +2,11 @@
 import gymnasium as gym
 import numpy as np
 import pytest
+import torch
 
 import army_env
 import train
-from lessons import RULES, give_lessons, returns_of
+from lessons import RULES, give_lessons, returns_of, teach_values
 from policy import PossibleActions
 from seats import SeatRows, make_policy
 from view import N_ACTIONS, N_INPUTS
@@ -61,9 +62,10 @@ def test_a_policy_learns_the_rule_and_what_it_earns(monkeypatch, lessons):
     rows = SeatRows(Shown(), 2)
     model = make_policy(rows, PossibleActions, n_steps=8, batch_size=8, gamma=0.5, seed=0)
     report = give_lessons(model, "made up", fights=400, lessons=lessons)
-    assert len(report) == lessons and report[0]["examples"] == 3 * 5 * 200 and report[0]["won"] == 1
-    assert report[-1]["examples"] == lessons * 3000
-    assert report[-1]["same_first_choice"] > 0.98 and report[-1]["mean_probability"] > 0.9
+    *shown, value = report
+    assert [r["examples"] for r in shown] == [3000 * (n + 1) for n in range(lessons)] and value["examples"] == 3000
+    assert shown[0]["won"] == 1
+    assert shown[-1]["same_first_choice"] > 0.98 and shown[-1]["mean_probability"] > 0.9
     # PPO goes on from there, with an optimizer that starts fresh
     assert not model.policy.optimizer.state
     model.learn(32)
@@ -71,3 +73,14 @@ def test_a_policy_learns_the_rule_and_what_it_earns(monkeypatch, lessons):
 
 def test_the_own_part_is_the_same_everywhere():
     assert train.OWN_PART == army_env.OWN_PART
+
+
+def test_values_are_learned_without_touching_the_actions(monkeypatch):
+    monkeypatch.setattr("lessons.BATCH", 64)
+    model = make_policy(SeatRows(Shown(), 2), PossibleActions, n_steps=8, batch_size=8, seed=0)
+    seen = np.ones((4000, N_INPUTS + N_ACTIONS), np.float32)
+    seen[:, 0] = np.random.default_rng(0).normal(size=4000)
+    before = model.policy.get_distribution(torch.as_tensor(seen[:9])).distribution.logits.clone()
+    report = teach_values(model.policy, seen, np.zeros(4000, int), 2 * seen[:, 0] + 1)
+    assert report["value_explained"] > 0.9
+    assert torch.equal(before, model.policy.get_distribution(torch.as_tensor(seen[:9])).distribution.logits)

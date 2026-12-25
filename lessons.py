@@ -6,6 +6,7 @@ from terrain import DIRECTIONS
 from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_INPUTS, STEPS
 
 RATE, BATCH, EPOCHS = 1e-3, 1024, 10
+VALUE_EPOCHS = 2  # a fight has one end, so there is less to learn from, and more would only learn it by heart
 HELD_BACK = 0.1  # share of the decisions that only measure how well it learned
 
 
@@ -65,44 +66,72 @@ def record(rows, rule, fights: int, gamma: float, player=None) -> tuple[np.ndarr
     return *(np.concatenate(part) for part in zip(*examples)), float(np.mean(won))
 
 
-def teach(policy, observations: np.ndarray, actions: np.ndarray, returns: np.ndarray, seed: int = 0) -> dict:
-    """Train the policy to pick these actions, and its value to be these returns. Says how well it does on the last
-    part of the examples, which it does not learn from."""
-    rng = np.random.default_rng(seed)
-    known = int(len(actions) * (1 - HELD_BACK))
-    data = [torch.as_tensor(a) for a in (observations, actions, returns.astype(np.float32))]
+def _train(policy, loss_of, parts: tuple, seed: int, epochs: int = EPOCHS):
+    """parts: arrays with a row per example. Leaves the last ones out."""
+    rng, known = np.random.default_rng(seed), _known(parts[0])
+    data = [torch.as_tensor(part) for part in parts]
     optimizer = torch.optim.Adam(policy.parameters(), lr=RATE)  # its own: the one of PPO starts fresh
     policy.set_training_mode(True)
-    for _ in range(EPOCHS):
+    for _ in range(epochs):
         order = rng.permutation(known)
         for start in range(0, known, BATCH):
-            seen, shown, got = (part[order[start : start + BATCH]] for part in data)
-            values, chance, _ = policy.evaluate_actions(seen, shown)
-            loss = -chance.mean() + 0.5 * torch.nn.functional.mse_loss(values.flatten(), got)
-            optimizer.zero_grad()
+            loss = loss_of(*policy.evaluate_actions(*(part[order[start : start + BATCH]] for part in data[:2])),
+                           data[2][order[start : start + BATCH]])
+            optimizer.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(policy.parameters(), 0.5)
             optimizer.step()
     policy.set_training_mode(False)
-    seen, shown, got = (part[known:] for part in data)
+    policy.zero_grad(set_to_none=True)
+
+
+def _known(examples: np.ndarray) -> int:
+    """How many of the examples are learned from. The others, whole fights at the end, measure how well it went."""
+    return int(len(examples) * (1 - HELD_BACK))
+
+
+def teach_actions(policy, observations: np.ndarray, actions: np.ndarray, seed: int = 0) -> dict:
+    """Train the policy to pick these actions."""
+    _train(policy, lambda values, chance, entropy, _: -chance.mean(), (observations, actions, actions), seed)
+    seen, shown = (torch.as_tensor(part[_known(actions) :]) for part in (observations, actions))
     with torch.no_grad():
-        values, chance, _ = policy.evaluate_actions(seen, shown)
+        chance = policy.evaluate_actions(seen, shown)[1]
         first = policy.get_distribution(seen).mode()
-    explained = 1 - float(((got - values.flatten()) ** 2).mean() / got.var())
     return {"examples": len(actions), "same_first_choice": round(float((first == shown).float().mean()), 3),
-            "mean_probability": round(float(chance.exp().mean()), 3), "value_explained": round(explained, 3)}
+            "mean_probability": round(float(chance.exp().mean()), 3)}
+
+
+def teach_values(policy, observations: np.ndarray, actions: np.ndarray, returns: np.ndarray, seed: int = 0) -> dict:
+    """Train only the policy's guess of what a unit will still get. Bad guesses would spoil the first updates of PPO."""
+    returns = returns.astype(np.float32)
+    guess = torch.nn.functional.mse_loss
+    _train(policy, lambda values, chance, entropy, got: guess(values.flatten(), got), (observations, actions, returns),
+           seed, VALUE_EPOCHS)
+    known = _known(actions)
+    with torch.no_grad():
+        values = policy.predict_values(torch.as_tensor(observations[known:])).flatten().numpy()
+    missed, spread = ((returns[known:] - values) ** 2).mean(), returns[known:].var()
+    return {"examples": len(actions), "value_explained": round(float(1 - missed / spread), 3),
+            "value_error": round(float(missed**0.5), 3), "returns_spread": round(float(spread**0.5), 3)}
 
 
 def give_lessons(model, rule: str, fights: int, lessons: int, seed: int = 0) -> list[dict]:
-    """The rule plays the first lesson. The pupil plays the others, and learns what the rule would have done there."""
+    """The rule plays the first lesson. The pupil plays the others, and learns what the rule would have done there. At
+    the end the pupil plays once more, to learn what its own play earns."""
     def pupil(seen):
         return model.predict(seen, deterministic=False)[0]
 
+    def play(player):
+        return record(model.get_env(), RULES[rule], fights, model.gamma, player)
+
     examples, report = [], []
     for number in range(lessons):
-        *new, won = record(model.get_env(), RULES[rule], fights, model.gamma, pupil if number else None)
-        examples.append(new)  # in the order of play, so that whole fights are held back
+        seen, shown, _, won = play(pupil if number else None)
+        examples.append((seen, shown))  # in the order of play, so that whole fights are held back
         merged = [np.concatenate(part) for part in zip(*examples)]
-        report.append({"lesson": number + 1, "won": round(won, 3)} | teach(model.policy, *merged, seed=seed))
-        print(f"Lesson {report[-1]}", flush=True)
+        report.append({"lesson": number + 1, "won": round(won, 3)} | teach_actions(model.policy, *merged, seed))
+        print(report[-1], flush=True)
+    seen, shown, returns, won = play(pupil)
+    report.append({"lesson": "value", "won": round(won, 3)} | teach_values(model.policy, seen, shown, returns, seed))
+    print(report[-1], flush=True)
     return report
