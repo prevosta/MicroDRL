@@ -45,7 +45,8 @@ KEYS = {
     "problem": "null, or why the result cannot be trusted",
 }
 # army-fights adds "fight", a name for the pair of armies, "set", the fixed set of fights it belongs to, and where to
-# find the replay. A test of a model that is still in training adds "decisions": how many it had learned from
+# find the replay. A test of a model that is still in training adds "decisions": how many it had learned from. One that
+# hid the enemies out of sight from the model adds "fog", and "+fog" to the name of the policy
 REFERENCE = "attack-move"  # the policy that every other one is compared with
 # The goal 1 test, version 1: these armies at 12 places without a base on each of six maps, from both sides. It never
 # changes, so that its win rate can show progress. Another set of fights is another version

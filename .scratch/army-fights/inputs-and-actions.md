@@ -173,7 +173,8 @@ It costs speed and a network of our own, so it needs a reason.
 
 ## Fog: the change after the first training
 
-Status: proposal, by Inputs. Nothing is switched on yet.
+Status: proposal, by Inputs. The hiding is built (`sight.py`) but off, and only for playing a saved model:
+`python army_test.py --policy MODEL.zip --fog`. Training does not use it. The user decides that after seeing what it costs.
 
 The first training shows the whole map, so units always know where every enemy is. In a real game they do not.
 
@@ -220,7 +221,7 @@ A Medivac, tried at about 72 spots, saw all ground in range, whatever its height
 |---|---|
 | `battle.py` | After each observation, work out the tags of the hidden enemies with the rule. The scripts and `theirs` keep everything |
 | `view.py` | `observe` gets these tags and treats the enemies as out of sight. Their deaths are not told either. The memory of 5 seconds and the blocked attack on an unseen enemy exist already. The bot passes no tags, as its game has real fog |
-| `missions.py` | **The commander must not know more than the units.** Today the mission's place is the true middle of the enemy army, which gives it away. With fog: the middle of the enemies that are visible or remembered, otherwise where they were last seen, and at the start the other end of the place |
+| `missions.py` | **The commander must not know more than the units.** Today the mission's place is the true middle of the enemy army, which gives it away. With fog: the middle of the enemies that are visible, otherwise the last place it had, and at the start the place where the enemy army begins, told once |
 | `army_env.py` | The reward keeps using the full data: it only judges, the policy never sees it. "Closer than ever before" follows the new mission's place |
 | `army_test.py` | An option for it, and a field in every record, as results with and without fog must not be mixed |
 | Buildings | The same rule. Buildings seen once stay known, as in the game |
@@ -231,6 +232,17 @@ A Medivac, tried at about 72 spots, saw all ground in range, whatever its height
    model that never met it, at the price of two tests.
 2. **Then train with it,** changing nothing else, and compare in the test fights with fog. A claim needs 3 trainings of each.
 
+A first look with the kiting rule in place of a model ([fog_cost.py](research/fog_cost.py)), 10 Marines, 48 fights each on
+Pylon and Ley Lines:
+
+| Enemy | Everything shown | Out of sight hidden | Decisions without any known enemy |
+|---|---|---|---|
+| 20 Zerglings | 100% | 100% | 12% |
+| 4 Zealots, 1 Stalker | 56% | 35% | 14% |
+
+48 fights are few: the loss in the second row is likely but not certain. A model can lose more or less than this rule.
+Working out what is hidden takes 0.2 ms per decision.
+
 ### What stays different from a real game
 
 - The game itself still shows our units everything. On attack-move they may shoot an enemy on a cliff that they could not
@@ -238,7 +250,7 @@ A Medivac, tried at about 72 spots, saw all ground in range, whatever its height
 - The scripts know more than the policy: attack-moving walks straight to an enemy that it cannot see. So the references are
   slightly too strong, never too weak.
 - The enemy always knows where we are. An enemy that has to search comes later.
-- Cloaked units and detection are not covered.
+- Cloaked units and detection are not covered. The walking map shows enemy buildings that nobody has seen yet.
 
 ## Checked in the game, and assumed
 

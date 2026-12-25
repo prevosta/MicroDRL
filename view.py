@@ -90,7 +90,7 @@ class Kind:
         self.type = data.unit_id
         self.cost = data.mineral_cost + data.vespene_cost
         self.worker = data.unit_id in WORKERS
-        self.speed, self.armor = data.movement_speed, data.armor
+        self.speed, self.armor, self.sight = data.movement_speed, data.armor, data.sight_range
         self.attributes = frozenset(data.attributes)
         self.building = data_pb2.Structure in self.attributes
         self.weapons = list(data.weapons)
@@ -175,6 +175,7 @@ class View:
         self.frame = None  # of the last observation
         self.life = {}  # by tag
         self.losses = {}  # by tag: frame and health of each loss
+        self.hidden = frozenset()  # the enemies that were kept from us in the last observation
         self.seen = {}  # enemies: unit and the frame at which we last saw it
         self.positions = {}  # of the visible enemies
         self.on_ground = {}  # dangers: ability, position, and the frame at which we first saw it
@@ -187,11 +188,13 @@ class View:
         return self.ways
 
     async def observe(
-        self, client, observation, ours: list, missions: list[Mission], time_left: float = 1.0
+        self, client, observation, ours: list, missions: list[Mission], time_left: float = 1.0,
+        hidden: frozenset[int] = frozenset(),
     ) -> tuple[np.ndarray, np.ndarray]:
         """The inputs of each unit and which actions it can take: [unit, input] and [unit, action].
 
-        observation: the game's raw answer. ours: our living units, at least one."""
+        observation: the game's raw answer. ours: our living units, at least one. hidden: tags of enemies to treat as out
+        of sight, from sight.py. None in a real game, which hides them itself."""
         raw = observation.raw_data
         obstacles = {
             (u.tag, u.unit_type) for u in raw.units
@@ -210,7 +213,7 @@ class View:
             )
             answer = (await client._execute(query=query)).query
             offered = {a.unit_tag: {x.ability_id for x in a.abilities} for a in answer.abilities}
-        return self.build(raw, observation.game_loop, ours, missions, time_left, offered)
+        return self.build(raw, observation.game_loop, ours, missions, time_left, offered, hidden)
 
     async def _read_ground(self, client):
         info = (await client._execute(game_info=sc2api_pb2.RequestGameInfo())).game_info.start_raw
@@ -219,12 +222,13 @@ class View:
         self.info = info
 
     def build(
-        self, raw, frame: int, ours: list, missions: list[Mission], time_left: float, offered: dict[int, set]
+        self, raw, frame: int, ours: list, missions: list[Mission], time_left: float, offered: dict[int, set],
+        hidden: frozenset[int] = frozenset(),
     ) -> tuple[np.ndarray, np.ndarray]:
         """`observe` without asking the game. offered: the abilities that the game offers each unit now, by tag."""
         n = len(ours)
         self.us, self.missions = Side(ours, self.kinds), missions
-        fighters, harmless = self._enemies(raw, frame)
+        fighters, harmless = self._enemies(raw, frame, hidden)
         self.them, self.walls = Side([u for u, _ in fighters], self.kinds), Side(harmless, self.kinds)
         self.now = frame
         inputs = np.zeros((n, N_INPUTS), dtype=np.float32)
@@ -250,13 +254,15 @@ class View:
 
     # What the game shows
 
-    def _enemies(self, raw, frame: int) -> tuple[list, list]:
+    def _enemies(self, raw, frame: int, hidden: frozenset[int]) -> tuple[list, list]:
         """The enemies that can fight, each with the frame at which we last saw it, and the buildings that cannot."""
         for tag in raw.event.dead_units:
-            self.seen.pop(tag, None)
+            if tag not in self.hidden:  # nobody tells us of deaths out of sight
+                self.seen.pop(tag, None)
+        self.hidden = hidden
         harmless = []
         for u in raw.units:
-            if u.alliance != ENEMY or u.unit_type in THROWN:
+            if u.alliance != ENEMY or u.unit_type in THROWN or u.tag in hidden:
                 continue
             kind = self.kinds[u.unit_type]
             if kind.building and (not kind.weapons or u.build_progress < 1 or self._unpowered(u)):
