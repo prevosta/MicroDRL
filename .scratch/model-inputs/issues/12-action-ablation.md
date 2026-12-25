@@ -2,7 +2,7 @@
 
 Label: wayfinder:task
 Type: task
-Status: open
+Status: claimed
 Blocked by: 08, 10, 11
 
 ## Question
