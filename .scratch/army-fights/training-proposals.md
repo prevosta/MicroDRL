@@ -41,12 +41,17 @@ About 20 minutes each, one after the other, and then the habit probe on both. `b
 
 **Before it: does a unit gain by stopping alone?** Inputs overrules a habit for one Marine only and compares that Marine's own reward, discounted as in training. If it loses by stopping alone, small steps cannot lead out of the habit: a falling rate is unlikely to help, and we propose to start from the kiting rule's play instead of running the continuations.
 
-**What decides, written before any result.** Inputs' probe gives the start model and both continuations the same recorded situations, and measures the mean probability of moving away in two of them. Probabilities are less noisy than first choices, and they are what training changes.
+**What decides, written before any result.** Inputs' probe gives all models the same recorded situations, from the first model's fights and kept in a file, and measures the mean probability of two habits:
 
-- *Early running:* weapon loaded, nearest enemy beyond 10.
-- *Running instead of shooting:* weapon loaded, an enemy in range.
+- *Early running:* weapon loaded, no enemy in range, moves away.
+- *Not shooting:* weapon loaded, an enemy in range, moves or waits.
 
-"Better" means that the mean of the two habits is at most 3/4 of the start model's, with neither habit above the start model's. "Clearly better than constant" means at most 9/10 of the constant one's mean.
+Both are flat in the first training: their mean was 0.426, 0.401 and 0.449 at 2.5, 4.0 and 5.0 million decisions. A single model swings by about 12%, so averages are compared:
+
+- The start value is the average of these three snapshots (0.425), measured again on the file.
+- The value of a continuation is the average of its last three snapshots. The first two are left out, because the falling rate is still high then.
+
+"Better" means that the mean of the two habits is at most 3/4 of the start value, with neither habit more than 5% above its own. "Clearly better than constant" means at most 4/5 of the constant one's mean.
 
 | Falling rate | Constant rate | Then |
 |---|---|---|
