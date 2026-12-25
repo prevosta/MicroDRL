@@ -137,6 +137,16 @@ So it pays only if all stop together. A smaller learning rate does not change th
 
 The situations for the habits must be recorded with hidden enemies, from the first model's fights. If the first run already wins more than 90% this way, 10 more points are not possible, and the limit has to be set again before the training.
 
+**The first run, tested with hidden enemies.** Known only after the limits above were written:
+
+| Snapshot | 3.0M | 3.5M | 4.0M | 4.5M | 5.0M | Average | The new run needs |
+|---|---|---|---|---|---|---|---|
+| 20 Zerglings | 60% | 68% | 84% | 66% | 77% | 71% | 81% |
+| 25 Zerglings | 11% | 10% | 40% | 23% | 23% | 21% | at least 16% |
+| 4 Zealots + 1 Stalker | 21% | 2% | 6% | 12% | 5% | 9% | at least 4% |
+
+With all enemies visible the same snapshots average 67% against 20 Zerglings. So hiding enemies from a model trained without it helps by about 4 points on average, not by the 15 that the final model alone suggested.
+
 **Cost:** about 45 minutes of training and 35 of tests, plus about 35 once for the first run's snapshots. Working out what is visible makes training a little slower; not measured in training.
 
 **Limits:** it does not touch the second habit, holding fire with an enemy in range. Marines can still run once they see an enemy, about 9 away, with a range of 5. And the maps are dealt out evenly now, unlike in the first run, so part of a difference could come from that.
