@@ -38,6 +38,15 @@ We are a Terran bot and can face any race.
 5. **Goal 1 is shown** by the table of test fights. Videos of the same fights, policy next to attack-moving, are picked
    by a rule (the median result and the clearest loss), never the best one.
 
+## Abilities (required by the user on 2026-12-25)
+
+The policy must **use its own units' abilities** and **react to the enemy's**. Abilities differ in number per unit, in
+what they do, and in how and when they are used, so the inputs and actions need one way to handle them all, not a
+special case per ability. The design of inputs and actions (`.scratch/army-fights/inputs-and-actions.md`, by Inputs,
+reviewed by the user before any training) must show how, and must be tried on at least: Stimpack (on itself, costs
+health), a thrown or placed area ability of ours, and an enemy area ability to step out of (Baneling, Psionic Storm or
+Corrosive Bile).
+
 ## Order of work
 
 1. **Measure, without any training:**
