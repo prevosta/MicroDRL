@@ -1,6 +1,6 @@
 # Make the ladder bot play the current models
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem
 
@@ -15,3 +15,7 @@ Status: ready-for-agent
 ## Done when
 
 A test builds the bot with a 14-action model and gets the same order as `env.py` for the same observation, and `bot.zip` built from the newest model plays a local game on the ladder map without falling back to attack-move.
+
+## Answer
+
+Done on branch `review-fixes` (d126cba, 97abae1), not yet in `main`. `player.py` translates a model's actions and hides the inputs it was trained without; the action sets are in `micro.py`. Inputs reports a full local ladder match with a 14-action model without falling back. The orchestrator read the change and ran the 28 fast tests: all pass. Models trained before this do not record hidden input groups: `build_zip.py PATH.zip --without GROUP`.

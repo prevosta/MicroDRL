@@ -1,6 +1,6 @@
 # Stop hung games in the training code, and keep the run script in git
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem
 
@@ -14,3 +14,7 @@ A game that freezes gives no error, so training waits forever. Today only `runs/
 ## Done when
 
 A test freezes one game on purpose and the run ends with an error within the limit.
+
+## Answer
+
+Done on branch `review-fixes`, not yet in `main`. A game that gives no answer for 120 seconds ends the run with an error that names it; the slowest normal answer measured was 11 seconds. Inputs tested it with a real game that it froze. The run script is `experiment.sh`, tested with a stand-in for Docker, not yet with a real training.
