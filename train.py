@@ -82,6 +82,8 @@ def learn(options):
             model.decisions, model.best_wins = 0, -1.0
         progress = _progress(out, options, seats)
         model.learn(10**12, callback=progress, reset_num_timesteps=not options.resume)
+        if options.snapshots:
+            _save_snapshot(model, out)
     except KeyboardInterrupt:
         reason = "stopped"
     except Exception as error:
@@ -101,6 +103,11 @@ def _save(model, path: Path):
     temporary = path.with_name(f"new-{path.name}")
     model.save(temporary)
     temporary.replace(path)
+
+
+def _save_snapshot(model, out: Path):
+    (out / "snapshots").mkdir(exist_ok=True)
+    _save(model, out / "snapshots" / f"{model.decisions:010}.zip")
 
 
 def _progress(out: Path, options, seats: int):
@@ -135,8 +142,7 @@ def _progress(out: Path, options, seats: int):
             speed = (self.model.decisions - decisions) / max(time.time() - then, 1e-9)
             _save(self.model, out / "model.zip")
             if self.every and self.model.decisions // self.every > decisions // self.every:
-                (out / "snapshots").mkdir(exist_ok=True)
-                _save(self.model, out / "snapshots" / f"{self.model.decisions:010}.zip")
+                _save_snapshot(self.model, out)
             if not self.recent:
                 return
             wins = sum(f["won"] for f in self.recent) / len(self.recent)
