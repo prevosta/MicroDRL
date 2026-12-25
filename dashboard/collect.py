@@ -72,6 +72,11 @@ def army(units: dict) -> str:
     return " + ".join(f"{count} {unit}" for unit, count in sorted(units.items(), key=lambda u: (-u[1], u[0])))
 
 
+def ground(record: dict) -> str | None:
+    """Whether one of the armies stood in its base. None in the micro arena."""
+    return record["place"] and ("base" if record["place"].endswith(" base") else "no base")
+
+
 def setting(record: dict) -> tuple:
     """What was played, whoever played it. Policies are only compared on the same settings."""
     # In the micro arena, defending or attacking decides where we start, not the player number
@@ -123,27 +128,30 @@ def value_left(records: list[dict]) -> float:
 def results(records: list[dict]) -> list[dict]:
     """How often each policy won against each opponent, next to the reference on the settings that both played.
 
-    Once for each race of the enemy, and once for all of them together.
+    Once for all fights together, once for each race of the enemy, and once for each kind of ground.
 
     "conclusive" is about this one policy. That a way of training is better also takes 3 trainings of each.
     """
     groups = defaultdict(list)
     for record in records:
-        for race in ("All", record["enemy_race"]):
-            groups[record["test"], record["opponent"], race, record["held_out"], record["policy"]].append(record)
+        parts = [("All", "All"), (record["enemy_race"], "All")]
+        if ground(record):
+            parts.append(("All", ground(record)))
+        for part in parts:
+            groups[record["test"], record["opponent"], *part, record["held_out"], record["policy"]].append(record)
     rows = []
-    for (test, opponent, race, held_out, policy), played in sorted(groups.items()):
+    for (test, opponent, race, where, held_out, policy), played in sorted(groups.items()):
         rate, low, high = win_rate(played)
         row = {
             "test": test, "policy": policy, "opponent": opponent, "enemy_race": race,
-            "held_out": "yes" if held_out else "no", "played": len(played),
+            "ground": where, "held_out": "yes" if held_out else "no", "played": len(played),
             "settings": len({setting(r) for r in played}), "win_rate": rate, "low": low,
             "high": high, "value_left": value_left(played), "time_up": sum(r["end"] == "time" for r in played),
             "last": max(r["at"] for r in played), "commits": ", ".join(sorted({r["commit"] for r in played})),
             "shared_settings": 0, "shared_win_rate": None, "reference_win_rate": None, "difference": None,
             "difference_low": None, "difference_high": None, "conclusive": None,
         }
-        reference = groups.get((test, opponent, race, held_out, REFERENCE), [])
+        reference = groups.get((test, opponent, race, where, held_out, REFERENCE), [])
         shared = {setting(r) for r in played} & {setting(r) for r in reference}
         if policy != REFERENCE and shared:
             ours, theirs = (win_rate([r for r in side if setting(r) in shared]) for side in (played, reference))
@@ -157,15 +165,15 @@ def results(records: list[dict]) -> list[dict]:
 
 def matchups(records: list[dict]) -> list[dict]:
     """How often each policy won with each pair of armies: which fights and rounds to work on."""
-    keys = ("test", "policy", "opponent", "enemy_race", "round", "fight")
+    keys = ("test", "policy", "opponent", "enemy_race", "round")
     groups = defaultdict(list)
     for r in records:
-        groups[*(r.get(key) for key in keys), army(r["ours"]), army(r["theirs"])].append(r)
+        groups[*(r[key] for key in keys), ground(r), army(r["ours"]), army(r["theirs"])].append(r)
     rows = []
-    for (*values, ours, theirs), played in sorted(groups.items(), key=lambda g: [str(v).zfill(2) for v in g[0]]):
+    for (*values, where, ours, theirs), played in sorted(groups.items(), key=lambda g: [str(v).zfill(2) for v in g[0]]):
         rate, low, high = win_rate(played)
         held_out = {r["held_out"] for r in played}  # the same armies may meet on both kinds of maps
-        rows.append({**dict(zip(keys, values)), "ours": ours,
+        rows.append({**dict(zip(keys, values)), "ground": where, "ours": ours,
                      "held_out": "partly" if len(held_out) == 2 else "yes" if True in held_out else "no",
                      "theirs": theirs, "mirrored": "yes" if ours == theirs else "no", "played": len(played),
                      "win_rate": rate, "low": low, "high": high, "value_left": value_left(played),

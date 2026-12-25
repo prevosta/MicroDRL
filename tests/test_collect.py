@@ -99,3 +99,11 @@ def test_matchups_show_the_armies():
 def test_the_same_armies_are_one_matchup_on_all_maps():
     row, = matchups([record(held_out=True), record(), record(won=False)])
     assert (row["held_out"], row["played"]) == ("partly", 3)
+
+
+def test_fights_at_a_base_are_shown_apart():
+    fight = {"test": "army-fights", "round": None, "defends": None}
+    records = [record(**fight, place="1 open"), record(**fight, place="1 base", won=False)]
+    assert {(r["enemy_race"], r["ground"]): r["win_rate"] for r in results(records)} == {
+        ("All", "All"): 0.5, ("Zerg", "All"): 0.5, ("All", "no base"): 1, ("All", "base"): 0}
+    assert {r["ground"]: r["win_rate"] for r in matchups(records)} == {"no base": 1, "base": 0}
