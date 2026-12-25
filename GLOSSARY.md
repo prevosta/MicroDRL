@@ -22,7 +22,7 @@ The enemy units our unit faces in one **Fight**.
 _Avoid_: Mix, army, group (unqualified)
 
 **Place**:
-Two spots on a real map where the armies of a **Fight** start, and the ground between them: open, a choke, or a ramp.
+Two spots on a real map where the armies of a **Fight** start, and the ground between them: open, a choke, a ramp, or a base, where the army at the first spot stands among its own buildings.
 _Avoid_: Location, position, area
 
 **Mirrored fight**:

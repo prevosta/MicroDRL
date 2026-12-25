@@ -22,6 +22,7 @@ OUT = "runs/tests/army-fights"
 MAPS = ("LeyLinesAIE_v3", "PersephoneAIE_v4", "PylonAIE_v4", "TorchesAIE_v4", "MagannathaAIE_v2", "UltraloveAIE_v2")
 HELD_OUT_MAPS = {"MagannathaAIE_v2", "UltraloveAIE_v2"}  # never trained on
 SCRIPTS = ("attack-move", "focus-fire")
+KINDS = ("open", "choke", "ramp", "base")  # of places
 
 
 @dataclass(frozen=True)
@@ -82,12 +83,14 @@ def play(options):
             policy, enemy = (scripts[name](game.types) for name in (options.policy, options.opponent))
             value = game.types.army_value
             for number, place in enumerate(game.places(options.places)):
+                if place.kind not in options.kinds:
+                    continue
                 for kind in options.fights:
                     fight = FIGHTS[kind]
                     for repeat in range(options.repeat):
                         seed = options.seed + 1000 * repeat + number
                         for side in (1, 2):
-                            game.stage(fight.ours, fight.theirs, place, side, seed)
+                            game.stage(fight.ours, fight.theirs, place, side, seed, fight.enemy_race)
                             start = game.frame
                             result = game.fight(policy, enemy)
                             print(json.dumps({
@@ -137,7 +140,9 @@ def main():
     parser.add_argument("--opponent", choices=SCRIPTS, default="attack-move", help="commands the enemies")
     parser.add_argument("--maps", nargs="+", choices=MAPS, default=MAPS)
     parser.add_argument("--fights", nargs="+", choices=FIGHTS, default=list(FIGHTS), metavar="FIGHT")
-    parser.add_argument("--places", type=int, default=4, help="places on each map of each kind: open, choke and ramp")
+    parser.add_argument("--places", type=int, default=4, help="places on each map of each kind")
+    parser.add_argument("--kinds", nargs="+", choices=KINDS, default=KINDS, help="of places. In a base, one army has "
+                        "buildings around it: ours on side 1, the enemy's on side 2")
     parser.add_argument("--repeat", type=int, default=1, help="how often to play each fight at each place and side")
     parser.add_argument("--seed", type=int, default=0, help="of where the units start")
     parser.add_argument("--replays", action="store_true", help="save a replay for each map, with a copy of the map")
@@ -160,7 +165,8 @@ def main():
     command += [options.image, "python", "-B", "army_test.py", "--name", name, "--commit", commit]
     for option in ("policy", "opponent", "places", "repeat", "seed"):
         command += [f"--{option}", str(getattr(options, option))]
-    command += ["--maps", *options.maps, "--fights", *options.fights] + ["--replays"] * options.replays
+    command += ["--maps", *options.maps, "--kinds", *options.kinds, "--fights", *options.fights]
+    command += ["--replays"] * options.replays
 
     records = []
     file = options.out / f"{name}.jsonl"

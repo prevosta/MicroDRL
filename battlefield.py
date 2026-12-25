@@ -2,14 +2,14 @@
 import bz2
 import hashlib
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import mpyq
 import numpy as np
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, label
 from scipy.sparse import coo_array
-from scipy.sparse.csgraph import dijkstra
+from scipy.sparse.csgraph import connected_components, dijkstra
 
 SCRIPT = "MapScript.galaxy"
 BZIP2 = b"\x10"  # MPQ compression type
@@ -20,6 +20,15 @@ WAY = (20.0, 27.0)  # length of the way between two armies: out of sight of each
 CHOKE = 2.5  # a passage is a choke if its middle is nearer to a wall than this
 RAMP = 1.0  # a height difference between two armies from which they are on different levels
 KINDS = ("open", "choke", "ramp")
+
+# Bases. A town hall covers 5 x 5 cells and stands on the middle of one
+# The least distance of a town hall to minerals and geysers, along x or along y
+HALL_GAPS = {"mineral": (6.5, 6.0), "geyser": (7.0, 7.0)}
+NEAR_HALL = (6.5, 13.0)  # where the other buildings and the army of a base are
+BUILDINGS = {"production": 2, "supply": 3}  # how many a base has besides its town hall
+WALKWAY = 1.5  # free ground between buildings
+PASSAGE = 1.0  # half the width of the way that a base leaves to the other army
+SIZES = {"hall": 2.5, "production": 1.5, "supply": 1.0, "army": ROOM - WALKWAY}  # half the width of each
 
 
 def without_bases(path: Path, ai: bool = False) -> bytes:
@@ -53,13 +62,15 @@ class Place:
     name: str  # number and kind, unique on its map
     kind: str
     ends: tuple[tuple[float, float], tuple[float, float]]
+    buildings: tuple[tuple[str, tuple[float, float]], ...] = field(default=())  # of the side at the first end
 
 
 class Ground:
     """Where units can walk on a map. Arrays are [y, x]."""
 
-    def __init__(self, walkable: np.ndarray, height: np.ndarray):
+    def __init__(self, walkable: np.ndarray, height: np.ndarray, buildable: np.ndarray | None = None):
         self.walkable, self.height = walkable, height
+        self.buildable = walkable if buildable is None else buildable & walkable
         self.room = distance_transform_edt(np.pad(walkable, 1))[1:-1, 1:-1]  # to the nearest wall
         self.cells = np.argwhere(walkable)  # [cell, (y, x)]
         self.graph = self._graph()
@@ -69,11 +80,14 @@ class Ground:
         """start_raw: of the game info. Ask for it after an observation, as its pathing grid lacks minerals and rocks
         that were not seen yet."""
         size, area = start_raw.map_size, start_raw.playable_area
-        walkable = np.unpackbits(np.frombuffer(start_raw.pathing_grid.data, np.uint8))[: size.x * size.y]
+        walkable, buildable = (
+            np.unpackbits(np.frombuffer(grid.data, np.uint8))[: size.x * size.y].reshape(size.y, size.x).astype(bool)
+            for grid in (start_raw.pathing_grid, start_raw.placement_grid)
+        )
         inside = np.zeros((size.y, size.x), dtype=bool)
         inside[area.p0.y : area.p1.y, area.p0.x : area.p1.x] = True
         height = np.frombuffer(start_raw.terrain_height.data, np.uint8).reshape(size.y, size.x) / 8 - 16
-        return cls(walkable.reshape(size.y, size.x).astype(bool) & inside, height)
+        return cls(walkable & inside, height, buildable)
 
     def _graph(self) -> coo_array:
         """The ways between neighboring cells, not across corners of walls."""
@@ -132,6 +146,104 @@ class Ground:
             return "ramp", end
         return "choke" if narrowest < CHOKE else "open", end
 
+    def bases(self, resources: list[tuple[str, float, float]], each: int, seed: int = 0) -> list[Place]:
+        """`each` places where one army stands in its base, far apart. resources: "mineral" or "geyser" and position."""
+        rng = np.random.default_rng(seed)
+        halls = [h for h in map(self._hall, _clusters(resources)) if h]
+        chosen, places = [], []
+        while halls and len(places) < each:
+            apart = [min((np.hypot(h[0] - c[0], h[1] - c[1]) for c in chosen), default=0.0) for h in halls]
+            hall = halls.pop(int(np.argmax(apart)))
+            place = self._base(hall, resources, f"{len(places) + 1} base", rng)
+            if place:
+                chosen.append(hall)
+                places.append(place)
+        return places
+
+    def _hall(self, cluster: np.ndarray) -> tuple[float, float] | None:
+        """The spot for a town hall next to these resources, as near to all of them as the game allows."""
+        x, y = np.meshgrid(*(np.arange(np.floor(v.min()) - 8, v.max() + 8) + 0.5 for v in cluster[:, 1:].T))
+        gap_x, gap_y = np.array([HALL_GAPS["geyser" if g else "mineral"] for g in cluster[:, 0]]).T
+        far_x, far_y = abs(x[..., None] - cluster[:, 1]), abs(y[..., None] - cluster[:, 2])
+        free = ((far_x >= gap_x) | (far_y >= gap_y)).all(axis=-1)
+        rows, columns = self.walkable.shape
+        inside = (x >= 0) & (x < columns) & (y >= 0) & (y < rows)
+        free &= inside
+        free[free] = [self._can_build("hall", spot) for spot in zip(x[free], y[free])]
+        if not free.any():
+            return None
+        best = np.argmin(np.where(free, np.hypot(far_x, far_y).sum(axis=-1), np.inf))
+        return float(x.flat[best]), float(y.flat[best])
+
+    def _base(self, hall: tuple[float, float], resources: list, name: str, rng) -> Place | None:
+        """An army and buildings around a town hall, and the other army outside. None if there is no room."""
+        y, x = self.cells.T + 0.5
+        far = np.hypot(x - hall[0], y - hall[1])
+        around = np.flatnonzero((far >= NEAR_HALL[0]) & (far <= NEAR_HALL[1]) & self._same_level(hall))
+        spots = np.array([r[1:] for r in resources])
+        # Not between the town hall and its minerals, where the workers would be
+        around = around[
+            np.hypot(x[around, None] - spots[:, 0], y[around, None] - spots[:, 1]).min(axis=1) > far[around] * 0.8
+        ]
+        roomy = around[self.room[tuple(self.cells[around].T)] >= ROOM]
+        everywhere = np.flatnonzero(self.room[tuple(self.cells.T)] >= ROOM)
+        for start in rng.permutation(roomy)[:20]:
+            pair = self._other_end(start, everywhere[far[everywhere] > WAY[0]], rng)
+            if not pair:
+                continue
+            ends = self._middle(start), self._middle(pair[1])
+            buildings = [("hall", hall)]
+            for role in (role for role, count in BUILDINGS.items() for _ in range(count)):
+                spot = self._free_spot(role, rng.permutation(around), [*buildings, ("army", ends[0])])
+                if spot:
+                    buildings.append((role, spot))
+            if len(buildings) == 1 + sum(BUILDINGS.values()) and self._open_way(ends, buildings):
+                return Place(name, "base", ends, tuple(buildings))
+        return None
+
+    def _free_spot(self, role: str, cells: np.ndarray, others: list) -> tuple[float, float] | None:
+        """The first of the cells where such a building leaves room to walk around it."""
+        for cell in cells:
+            # Buildings of an even width stand on the corners of cells
+            spot = tuple(float(v) + (0.5 if role == "production" else 0.0) for v in self.cells[cell][::-1])
+            apart = all(
+                max(abs(spot[0] - x), abs(spot[1] - y)) >= SIZES[role] + SIZES[other] + WALKWAY
+                for other, (x, y) in others
+            )
+            if apart and self._can_build(role, spot):
+                return spot
+        return None
+
+    def _open_way(self, ends: tuple, buildings: list) -> bool:
+        """Whether the armies can still reach each other."""
+        free = self.walkable.copy()
+        for role, (x, y) in buildings:
+            size = SIZES[role]
+            free[int(y - size) : int(y + size), int(x - size) : int(x + size)] = False
+        areas, _ = label(distance_transform_edt(np.pad(free, 1))[1:-1, 1:-1] > PASSAGE)
+        here, there = (areas[int(y), int(x)] for x, y in ends)
+        return bool(here) and here == there
+
+    def _can_build(self, role: str, spot: tuple[float, float]) -> bool:
+        (left, right), (bottom, top) = ((int(v - SIZES[role]), int(v + SIZES[role])) for v in spot)
+        rows, columns = self.walkable.shape
+        inside = left >= 0 and bottom >= 0 and right <= columns and top <= rows
+        return inside and bool(self.buildable[bottom:top, left:right].all())
+
+    def _same_level(self, spot: tuple[float, float]) -> np.ndarray:
+        """Which cells are about as high as this spot."""
+        return abs(self.height[tuple(self.cells.T)] - self.height[int(spot[1]), int(spot[0])]) < RAMP
+
     def _middle(self, cell: int) -> tuple[float, float]:
         y, x = self.cells[cell]
         return float(x) + 0.5, float(y) + 0.5
+
+
+def _clusters(resources: list[tuple[str, float, float]], link: float = 8.5) -> list[np.ndarray]:
+    """The resources of each base, as rows of (1 for a geyser, x, y). link: the largest gap within a base."""
+    rows = np.array([(name == "geyser", x, y) for name, x, y in resources], dtype=float)
+    if not len(rows):
+        return []
+    near = np.hypot(*(rows[:, None, 1:] - rows[None, :, 1:]).transpose(2, 0, 1)) <= link
+    count, base = connected_components(near, directed=False)
+    return [rows[base == i] for i in range(count) if (base == i).sum() >= 4]  # fewer only block a path
