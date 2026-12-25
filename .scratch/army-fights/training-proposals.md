@@ -22,7 +22,7 @@ One pair of models does not show that the final model of a run is usually worse.
 
 ## 2. Let the learning rate fall towards the end
 
-**Not built:** the user decides.
+**Withdrawn as the next step** on 2026-12-25, see 3. `--fall-from` is built and off by default.
 
 **Why:** it is 3e-4 until the end, and the policy swings: the last five snapshots of the first training won 57% to 82%, and training fights fell from 70% to 27% and back within 250,000 decisions. Smaller steps are a likely way to calm this, not a proven one. They can also slow the learning.
 
@@ -32,7 +32,7 @@ One pair of models does not show that the final model of a run is usually worse.
 
 ### First step: two continuations of the first model
 
-**Waits for the user's yes.** The final model of `army/first` goes on for 2,000,000 decisions, twice: once with the rate falling from 3e-4 to 3e-5 over the whole continuation, once at the constant 3e-4, to tell the falling rate from training longer. Both get the state of the optimizer, the same seed and the same maps.
+**Not run.** The test with one Marine below came out against it. The final model of `army/first` goes on for 2,000,000 decisions, twice: once with the rate falling from 3e-4 to 3e-5 over the whole continuation, once at the constant 3e-4, to tell the falling rate from training longer. Both get the state of the optimizer, the same seed and the same maps.
 
     python train.py first-falling --from .../army/first/model.zip --fights "10 Marine vs 20 Zergling" --decisions 2000000 --snapshots 5 --quick --fall-from 0
     python train.py first-constant  (the same, without --fall-from)
@@ -63,3 +63,38 @@ Both are flat in the first training: their mean was 0.426, 0.401 and 0.449 at 2.
 The average of the five snapshots' tests is reported too. If the chosen continuation wins at least 10 points less than the first run's 67%, we do not go on with it, whatever the habits say.
 
 One run of each is a screening, not proof: another seed could turn out differently.
+
+## 3. Start from the kiting rule's play
+
+**Not built. The user decides.**
+
+**Why:** the first model runs before contact, and training cannot lead it out by small steps. Inputs overruled the early running for one Marine only (576 fights each, drawn actions; 95% ranges; details in `research/retreat.md`):
+
+| Overruled for | That Marine's own reward |
+|---|---|
+| One Marine, early running | -0.40 (-0.45 to -0.35); it lives in 3% of fights instead of 48% |
+| One Marine, not shooting | +0.03 (-0.02 to +0.07), unclear |
+| One Marine, both | -0.34 (-0.39 to -0.28) |
+| All ten Marines, both | +0.84 each (first choices, 144 fights on Pylon) |
+
+So it pays only if all stop together. A smaller learning rate does not change that.
+
+**First, a check without training:** does one Marine gain by running while the other nine stand and shoot? If it does, training would lead the army back to running, and the reward must change too (more of it for the army, `OWN_PART`). If it loses, standing together is stable and the plan can work.
+
+**What:**
+
+1. Record the kiting rule (`kite` in `tests/test_view_in_game.py`) in `army_env.py`: 10 Marines against 20 Zerglings on the four training maps, about 300 fights.
+2. Teach a new network to choose the same actions, and its estimate of the coming reward from the same fights. Otherwise bad estimates could undo the copy in the first updates.
+3. Test the copy, 288 fights both ways. If it wins less than 80% with its most likely actions, let the copy play, note what the rule would have done there, and teach it again, once.
+4. Train it as today for 2,000,000 decisions with five snapshots.
+
+**What decides, written before any result:**
+
+- *Drift back:* on the recorded situations, the mean of the two habits, averaged over the last three snapshots, is above the middle between the copy's value and 0.425. Then the plan has failed as it is.
+- *Worth it:* no drift, and the average of the last five snapshots is at least 10 points above the first run's 67%.
+- *Training adds something:* that average is also above the copy's own result. If not, we only have a copy of the rule.
+- The fights it did not train on are reported next to the first model's. The rule is made for melee enemies, so 4 Zealots + 1 Stalker matter most here.
+
+**Cost:** about 10 minutes to record, a few to teach, 15 to test the copy, 20 to train and 35 for the final tests: about 1.5 hours for one run, one container with a game at a time except during training. One run is a first look; a claim needs three, about 4 hours.
+
+**Limits:** the model starts from a hand-written habit that suits melee enemies. Whether it can unlearn it against ranged ones is open.
