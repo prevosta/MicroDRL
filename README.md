@@ -24,6 +24,7 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
     docker run --rm --init -v "${PWD}:/app" microdrl python train.py eval --envs 4
     .\video
     python build_zip.py
+    python dashboard/collect.py
 
 - `--envs` is the number of parallel games. Each one is a full StarCraft II process of about 1.1 GB, so memory is the limit.
 - `eval` plays 100 test fights of each fight kind with random actions, with attacking only, and with the model.
@@ -63,6 +64,9 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
     Google Cloud console, saved as `.env.youtube.json`. The first upload opens your browser to sign in.
   - It only opens replays recorded on the current training map.
 - `build_zip.py` writes `bot.zip`, ready to upload to aiarena.
+- `dashboard/collect.py` gathers the numbers of the project's dashboard: runs, test fights, curriculum levels and
+  tickets. It writes them as JSON to `runs/dashboard/`, or to the folder you name. It only reads the runs, so it can be
+  used while they go on, and needs no Docker. It does not update the dashboard page itself.
 
 ## Version
 The version is the number of git commits, such as `v12`. Videos show the version of the code that made the video, not
@@ -81,6 +85,7 @@ the one that trained the model. Commit first: uncommitted changes do not count.
 | `video.cmd`, `video.py`, `youtube.py` | The `.\video` command and the YouTube upload |
 | `bot.py`, `run.py`, `ladder.py` | The ladder bot |
 | `build_zip.py` | Packaging |
+| `dashboard/collect.py` | The numbers of the project's dashboard |
 | `version.py` | The version: `v` and the number of git commits |
 
 `.env` holds the aiarena API token, `.env.youtube.json` and `.env.youtube.token.json` the YouTube access. They are
