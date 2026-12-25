@@ -1,7 +1,9 @@
 """The curriculum: mastering levels, opening tracks, and how often each level is played."""
 import pytest
 
-from curriculum import ALL_LEVELS, MASTERED, NEWEST, OPENS_AFTER, RAID_LEVELS, TRACKS, UPGRADES, WINDOW, Curriculum
+from curriculum import (
+    ALL_LEVELS, MASTERED, NEWEST, OPENS_AFTER, RAID_LEVELS, RAID_SHARE, TRACKS, UPGRADES, WINDOW, Curriculum,
+)
 from raids import RAID_TRACKS
 
 ENOUGH = round(MASTERED * WINDOW)
@@ -92,9 +94,10 @@ def test_weights_share_the_fights_between_open_tracks(raids, level):
     weights = curriculum.weights()
     assert sum(weights.values()) == pytest.approx(1)
     opened = [track for track in tracks if curriculum.is_open(track)]
+    total = sum(RAID_SHARE if track in RAID_TRACKS else 1 for track in opened)
     for track in opened:
         share = sum(weights.get(name, 0) for name in tracks[track])
-        assert share == pytest.approx(1 / len(opened))
+        assert share == pytest.approx((RAID_SHARE if track in RAID_TRACKS else 1) / total)
         assert weights[curriculum.current(track)] == pytest.approx((NEWEST if levels[track] else 1) * share)
         # Levels that are not reached are not played
         assert not set(weights) & set(list(tracks[track])[levels[track] + 1 :])
