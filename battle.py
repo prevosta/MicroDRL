@@ -1,0 +1,321 @@
+"""Fights between two armies in headless StarCraft II, and the scripts that can command an army."""
+import asyncio
+import math
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from loguru import logger
+from s2clientprotocol import raw_pb2, sc2api_pb2
+from sc2 import maps
+from sc2.bot_ai import BotAI
+from sc2.client import Client
+from sc2.data import Difficulty, Race
+from sc2.ids.ability_id import AbilityId
+from sc2.ids.unit_typeid import UnitTypeId
+from sc2.paths import Paths
+from sc2.player import Bot, Computer
+from sc2.position import Point2
+from sc2.sc2process import SC2Process
+
+from battlefield import Ground, Place, without_bases
+
+logger.disable("sc2")
+
+GAME_STEP = 4  # game frames per decision
+TIME_LIMIT = 2688  # game frames in a fight: 2 minutes at the speed of ladder games
+RENEW = 16  # game frames between two orders to attack-move
+PATIENCE = 120  # seconds of real time before a game counts as frozen
+SELF, ENEMY = 1, 4  # raw_pb2.Alliance
+ATTACK_MOVE = AbilityId.ATTACK_ATTACK, None  # toward the nearest enemy, but shoot at what it meets first
+FRAMES_PER_SECOND = 16  # the game's unit data counts in these seconds
+
+Army = dict[str, int]  # how many of each unit type, by the game's names
+
+
+class GameFrozen(Exception):
+    pass
+
+
+@dataclass
+class Weapon:
+    reach: float  # without the radius of both units
+    damage: float  # of one attack
+    period: float  # game frames between attacks
+    ground: bool
+    air: bool
+
+
+class UnitTypes:
+    """What the game's data says about each unit type, by type number."""
+
+    def __init__(self, units):
+        self.name = {u.unit_id: u.name for u in units}
+        self.value = {u.name: u.mineral_cost + u.vespene_cost for u in units}
+        self.number = {u.name: u.unit_id for u in units if u.available}
+        self.speed = {u.unit_id: u.movement_speed for u in units}
+        self.weapons = {
+            u.unit_id: [
+                Weapon(w.range, w.damage * w.attacks, w.speed * FRAMES_PER_SECOND, w.type in (1, 3), w.type in (2, 3))
+                for w in u.weapons
+            ]
+            for u in units
+        }
+
+    def weapon(self, unit, target) -> Weapon | None:
+        """The unit's weapon against this target."""
+        usable = (w for w in self.weapons[unit.unit_type] if (w.air if target.is_flying else w.ground))
+        return max(usable, key=lambda w: w.reach, default=None)
+
+    def army_value(self, army: Army) -> int:
+        """Minerals and gas."""
+        return sum(self.value[name] * count for name, count in army.items())
+
+
+def life(unit) -> float:
+    return unit.health + unit.shield
+
+
+def _gaps(ours: list, theirs: list) -> np.ndarray:
+    """The distances between the units of both sides."""
+    a, b = (np.array([(u.pos.x, u.pos.y) for u in side]) for side in (ours, theirs))
+    return np.hypot(*(a[:, None] - b[None]).transpose(2, 0, 1))
+
+
+def _order(unit, ability: AbilityId, target):
+    """target: a position, or the tag of a unit."""
+    order = raw_pb2.ActionRawUnitCommand(unit_tags=[unit.tag], ability_id=ability.value)
+    if isinstance(target, int):
+        order.target_unit_tag = target
+    else:
+        order.target_world_space_pos.x, order.target_world_space_pos.y = target.x, target.y
+    return order
+
+
+class AttackMove:
+    """All units attack-move. This is the reference for every policy."""
+
+    def __init__(self, types: UnitTypes):
+        self.types = types
+        self.reset()
+
+    def reset(self):
+        """Forget the last fight."""
+        self.decisions = 0
+        self.last = {}  # what each unit was told, by tag
+
+    def __call__(self, ours: list, theirs: list) -> list:
+        """The orders for `ours`. An order that a unit already has is not repeated, as that can disturb its attack."""
+        renew = self.decisions % (RENEW // GAME_STEP) == 0
+        self.decisions += 1
+        gaps = _gaps(ours, theirs)
+        choices = self._choose(ours, theirs, gaps)
+        orders = []
+        for i, unit in enumerate(ours):
+            choice = choices.get(i, ATTACK_MOVE)
+            if choice != self.last.get(unit.tag) or renew and choice == ATTACK_MOVE:
+                target = theirs[gaps[i].argmin()].pos if choice == ATTACK_MOVE else choice[1]
+                orders.append(_order(unit, choice[0], target))
+            self.last[unit.tag] = choice
+        return orders
+
+    def _choose(self, ours: list, theirs: list, gaps: np.ndarray) -> dict:
+        """The ability and target of the units that do not attack-move, by their index."""
+        return {}
+
+
+class FocusFire(AttackMove):
+    """Every ranged unit shoots the weakest enemy in range, and steps back from melee enemies between shots.
+    Everything else is attack-moving.
+
+    The game hides the cooldown of units that a client controls for the enemy, so this counts the time since a shot."""
+
+    MELEE = 1.0  # weapons with a shorter range gain nothing from choosing, and are stepped back from
+    NEAR = 1.5  # how far beyond its reach a melee enemy is near
+    SHOT = 2  # decisions that a shot takes, with turning
+    STEP = 3.0
+
+    def reset(self):
+        super().reset()
+        self.shots = {}  # the decision at which each unit began its last shot, by tag
+
+    def _choose(self, ours: list, theirs: list, gaps: np.ndarray) -> dict:
+        choices = {}
+        for i, unit in enumerate(ours):
+            weapons = [self.types.weapon(unit, e) for e in theirs]
+            in_reach = [
+                k for k, w in enumerate(weapons)
+                if w and w.reach > self.MELEE and gaps[i, k] <= w.reach + unit.radius + theirs[k].radius
+            ]
+            if not in_reach:
+                continue
+            now, since = self.decisions, self.decisions - self.shots.get(unit.tag, -math.inf)
+            if self.SHOT <= since < weapons[in_reach[0]].period / GAME_STEP:
+                back = self._step_back(unit, theirs, gaps[i])
+                if back:
+                    choices[i] = back
+                    continue
+            elif since >= self.SHOT:
+                self.shots[unit.tag] = now
+            weakest = min(in_reach, key=lambda k: life(theirs[k]))
+            choices[i] = AbilityId.ATTACK_ATTACK, theirs[weakest].tag
+        return choices
+
+    def _step_back(self, unit, theirs: list, gaps: np.ndarray):
+        """Walking away from melee enemies that are near, None if there are none."""
+        x = y = 0.0
+        for e, gap in zip(theirs, gaps):
+            weapon = self.types.weapon(e, unit)
+            if weapon and weapon.reach <= self.MELEE and gap <= weapon.reach + e.radius + unit.radius + self.NEAR:
+                x += (unit.pos.x - e.pos.x) / max(gap, 0.1) ** 2
+                y += (unit.pos.y - e.pos.y) / max(gap, 0.1) ** 2
+        length = math.hypot(x, y)
+        if not length:
+            return None
+        spot = Point2((unit.pos.x + x / length * self.STEP, unit.pos.y + y / length * self.STEP))
+        return AbilityId.MOVE_MOVE, spot
+
+
+SCRIPTS = {"attack-move": AttackMove, "focus-fire": FocusFire}
+
+
+def spots(army: Army, middle: tuple[float, float], rng: np.random.Generator) -> list[tuple[str, Point2]]:
+    """Where each unit of an army starts: at random in a circle that grows with the army, but stays on free ground."""
+    names = [name for name, count in army.items() for _ in range(count)]
+    size = min(0.6 * math.sqrt(len(names)), 3.5)
+    angles, distances = rng.uniform(0, 2 * math.pi, len(names)), size * np.sqrt(rng.random(len(names)))
+    return [
+        (name, Point2((middle[0] + d * math.cos(a), middle[1] + d * math.sin(a))))
+        for name, a, d in zip(names, angles, distances)
+    ]
+
+
+class Game:
+    """One StarCraft II program. Plays fights one after the other on one map until `start` is called again."""
+
+    def __init__(self):
+        self.loop = asyncio.new_event_loop()
+        self.process = None
+
+    def run(self, work):
+        try:
+            return self.loop.run_until_complete(asyncio.wait_for(work, PATIENCE))
+        except asyncio.TimeoutError as error:
+            raise GameFrozen(f"No answer for {PATIENCE} seconds") from error
+
+    def start(self, map_file: Path, enemy_race: str = "Terran", ai: str | None = None, seed: int = 0):
+        """ai: the difficulty of a computer player that commands the enemies. None if we command them."""
+        self.run(self._start(map_file, enemy_race, ai, seed))
+
+    def places(self, each: int) -> list[Place]:
+        return self.ground.places(each)
+
+    def close(self):
+        if self.process:
+            self.loop.run_until_complete(self.process.__aexit__(None, None, None))
+            self.process = None
+        self.loop.close()
+
+    async def _start(self, map_file: Path, enemy_race: str, ai: str | None, seed: int):
+        name = f"{map_file.stem}_{'ai' if ai else 'empty'}"
+        (Paths.MAPS / f"{name}.SC2Map").write_bytes(without_bases(map_file, ai=bool(ai)))
+        if self.process is None:
+            self.process = SC2Process()
+            self.controller = await self.process.__aenter__()
+            self.client = Client(self.controller._ws)
+        elif self.client.in_game:
+            await self.client.leave()
+        enemy = Computer(Race[enemy_race], Difficulty[ai or "VeryEasy"])
+        players = [Bot(Race.Terran, BotAI()), enemy]
+        result = await self.controller.create_game(maps.get(name), players, realtime=False, random_seed=seed)
+        if result.create_game.HasField("error"):
+            raise RuntimeError(f"create_game failed: {result.create_game}")
+        await self.client.join_game(race=Race.Terran)
+        await self.client.debug_show_map()
+        self.ai = ai
+        if not ai:
+            await self.client.debug_control_enemy()
+        data = await self.client._execute(data=sc2api_pb2.RequestData(unit_type_id=True))
+        self.types = UnitTypes(data.data.units)
+        await self.client.step(2)
+        await self._observe()  # the pathing grid is only complete after an observation
+        self.ground = Ground.of_game((await self.client.get_game_info())._proto.start_raw)
+
+    async def _observe(self):
+        response = await self.client.observation()
+        if self.client._game_result:
+            raise RuntimeError(f"The game ended unexpectedly: {self.client._game_result}")
+        raw = response.observation.observation.raw_data
+        self.units, self.dead = raw.units, set(raw.event.dead_units)
+        self.frame = response.observation.observation.game_loop
+
+    def stage(self, ours: Army, theirs: Army, place: Place, side: int, seed: int):
+        """Clear the map and set up a fight. side: 1 or 2, the end of the place where our army starts."""
+        self.run(self._stage(ours, theirs, place, side, seed))
+
+    async def _stage(self, ours: Army, theirs: Army, place: Place, side: int, seed: int):
+        await self._observe()
+        for _ in range(3):  # some units leave others behind when they die
+            old = [u.tag for u in self.units if u.alliance in (SELF, ENEMY)]
+            if not old:
+                break
+            await self.client.debug_kill_unit(old)
+            await self.client.step(4)
+            await self._observe()
+        ends = place.ends if side == 1 else place.ends[::-1]
+        # The numbers belong to the end of the place, so that a mirrored fight with swapped sides is the exact opposite
+        rngs = [np.random.default_rng((seed, end)) for end in ((0, 1) if side == 1 else (1, 0))]
+        await self.client.debug_create_unit([
+            (UnitTypeId(self.types.number[name]), 1, spot, player)
+            for player, army, end, rng in zip((1, 2), (ours, theirs), ends, rngs)
+            for name, spot in spots(army, end, rng)
+        ])
+        for _ in range(10):
+            await self.client.step(2)
+            await self._observe()
+            self.ours, self.theirs = ({u.tag: u for u in self.units if u.alliance == a} for a in (SELF, ENEMY))
+            if self.armies() == (ours, theirs):
+                break
+        else:
+            raise RuntimeError(f"The armies did not appear: {self.armies()}")
+        self.start_frame = self.frame
+
+    def armies(self) -> tuple[Army, Army]:
+        """What is alive on both sides."""
+        return tuple(dict(Counter(self.types.name[u.unit_type] for u in s.values())) for s in (self.ours, self.theirs))
+
+    @property
+    def frames(self) -> int:
+        """How long the fight has lasted."""
+        return self.frame - self.start_frame
+
+    def step(self, orders: list):
+        self.run(self._step(orders))
+
+    async def _step(self, orders: list):
+        if orders:
+            actions = [sc2api_pb2.Action(action_raw=raw_pb2.ActionRaw(unit_command=o)) for o in orders]
+            await self.client._execute(action=sc2api_pb2.RequestAction(actions=actions))
+        await self.client.step(GAME_STEP)
+        await self._observe()
+        now = {u.tag: u for u in self.units}
+        # Only a death event counts as dead: a unit can also just be out of sight
+        self.ours, self.theirs = (
+            {tag: now.get(tag, u) for tag, u in side.items() if tag not in self.dead}
+            for side in (self.ours, self.theirs)
+        )
+
+    def fight(self, policy, enemy=None) -> dict:
+        """Play the staged fight to its end. policy, enemy: scripts. No enemy if the computer commands it."""
+        for script in (policy, enemy):
+            if script:
+                script.reset()
+        while self.ours and self.theirs and self.frames < TIME_LIMIT:
+            ours, theirs = list(self.ours.values()), list(self.theirs.values())
+            self.step(policy(ours, theirs) + (enemy(theirs, ours) if enemy else []))
+        ours_left, theirs_left = self.armies()
+        return {
+            "ours_left": ours_left, "theirs_left": theirs_left, "won": bool(ours_left) and not theirs_left,
+            "end": "time" if ours_left and theirs_left else "kills", "frames": self.frames,
+        }
