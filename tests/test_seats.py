@@ -7,7 +7,7 @@ import pytest
 import torch
 from stable_baselines3.common.buffers import RolloutBuffer
 
-from seats import SeatBuffer, SeatRows
+from seats import SeatBuffer, SeatRows, make_policy
 
 GAMMA, LAMBDA = 0.9, 0.8
 
@@ -110,3 +110,43 @@ def test_rows_go_game_by_game_and_a_fight_counts_once():
     assert rows.living.tolist() == [True] * 5 + [False]
     assert [i for i, info in enumerate(infos) if info] == [3]
     assert infos[3]["episode"] == {"r": 5.0, "l": 7}
+
+
+class Sacrifice:
+    """Four parallel games with two seats. Seat 0 acts once and dies. Its side wins three decisions later if that
+    action was 2, whatever seat 1 does."""
+
+    num_envs, render_mode = 4, None
+    observation_space, action_space = gym.spaces.Box(-9, 9, (2,)), gym.spaces.Discrete(3)
+
+    def seed(self, seed):
+        pass
+
+    def _observe(self):
+        obs = np.zeros((4, 2, 2), dtype=np.float32)
+        obs[:, 1] = 1, -1
+        obs[self.time == 0, 0] = 1, 1
+        return obs
+
+    def reset(self):
+        self.time, self.right = np.zeros(4, dtype=int), np.zeros(4, dtype=bool)
+        return self._observe()
+
+    def step_async(self, actions):
+        first = self.time == 0
+        self.right[first] = actions[first, 0] == 2
+
+    def step_wait(self):
+        self.time += 1
+        dones = self.time == 4
+        rewards = np.repeat((dones * np.where(self.right, 1.0, -1.0))[:, None], 2, axis=1)
+        self.time[dones] = 0
+        return self._observe(), rewards, dones, [{"decisions": 4}] * 4
+
+
+def test_ppo_learns_an_action_that_pays_only_after_death():
+    model = make_policy(SeatRows(Sacrifice(), 2), n_steps=256, batch_size=256, learning_rate=1e-3, seed=0)
+    model.learn(12_288)
+    assert model.predict(np.array([1, 1], dtype=np.float32), deterministic=True)[0] == 2
+    policy = model.policy.get_distribution(torch.tensor([[1.0, 1.0]])).distribution.probs[0, 2]
+    assert policy > 0.9

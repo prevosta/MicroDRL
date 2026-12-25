@@ -13,6 +13,7 @@ from sc2.position import Point2
 
 import micro
 from env import ENEMY_PLAYER, MAX_STEPS, OWN_DAMAGE_WEIGHT, OWN_PLAYER, TIME_COST, ReaperEnv
+from raids import RaidScript
 
 OWN_PART = 0.5  # share of a unit's reward for what it did itself. The rest is for the whole group
 ORDER_EVERY = 4  # decisions between orders to the units that the policy does not control
@@ -217,6 +218,24 @@ class GroupEnv(ReaperEnv):
                 if not self.defending:
                     rewards[seat] -= TIME_COST / MAX_STEPS
         return rewards
+
+
+class GroupScript(RaidScript):
+    """The policies to beat, for each seat on its own: attack the nearest enemy. The careful one also backs away from
+    melee enemies while its weapon reloads, and heals away from the fight."""
+
+    def _act(self, seat: int, obs: np.ndarray) -> int:
+        slots = obs[micro.OWN_SIZE :].reshape(micro.N_ENEMIES, micro.ENEMY_SIZE)
+        slots = slots[slots[:, self.enemy["present"]] > 0]
+        if not self.careful or not len(slots):
+            return micro.ATTACK
+        health = obs[self.own["health"]]
+        self.healing[seat] = health < self.LOW or self.healing[seat] and health < self.HEALED
+        distances, reaches = slots[:, self.enemy["distance"]] * 10, slots[:, self.enemy["reach"]] * 10
+        melee_near = (reaches < self.MELEE_REACH) & (distances < reaches + self.MARGIN)
+        if self.healing[seat] or obs[self.own["cooldown"]] * 20 > 2 and melee_near.any():
+            return self._away(obs, slots)
+        return micro.ATTACK
 
 
 def _life(unit) -> float:

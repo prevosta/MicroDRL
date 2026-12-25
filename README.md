@@ -104,6 +104,8 @@ the one that trained the model. Commit first: uncommitted changes do not count.
 | `arena.py` | Loads the micro ladder map without its round script |
 | `curriculum.py` | Fights that get harder during training |
 | `raids.py` | How raids are set up, and the scripts to beat in them |
+| `groups.py` | Fights of several units of ours with the rules of the ladder, and the scripts to beat in them. `train.py` does not use it yet |
+| `seats.py` | Lets several units of one game learn as one policy |
 | `train.py` | PPO training and evaluation |
 | `clip.py` | Videos of the fights in a replay |
 | `thoughts.py`, `overlay.py` | What the model thought during a replay, and how `--explain` draws it |
