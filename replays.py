@@ -1,5 +1,6 @@
 """Opens replays, and finds the fights between two armies in them."""
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -183,14 +184,15 @@ async def step(controller, frames: int = 1):
         await controller._execute(step=sc_pb.RequestStep(count=frames))
 
 
-async def find_fights(controller, replay: Path) -> tuple[list[Fight], Ground]:
-    """Play a replay without graphics, and return its fights and its map."""
+async def find_fights(controller, replay: Path, start: int = 0, end: float = math.inf) -> tuple[list[Fight], Ground]:
+    """Play a replay without graphics, and return its fights and its map. start, end: only look at these game frames."""
     await start_replay(controller, replay)
     client = Client(controller._ws)  # its data is not available once the replay is over
     unit_data = (await client.get_game_data()).units
     fights = Fights(army_values(unit_data), structures(unit_data))
     ground = Ground((await client.get_game_info())._proto.start_raw)
-    while (observation := await observe(controller)) is not None:
+    await step(controller, start)
+    while (observation := await observe(controller)) is not None and observation.game_loop <= end:
         raw = observation.raw_data
         fights.update(observation.game_loop, raw.units, set(raw.event.dead_units))
         await step(controller)

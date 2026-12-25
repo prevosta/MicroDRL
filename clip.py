@@ -5,6 +5,10 @@ python clip.py PATH.SC2Replay --fight 3 --reel         the third one, as a verti
 python clip.py PATH.SC2Replay --fight 3 --title "Our policy" --beside OTHER.SC2Replay "Attack-moving"
                                                        next to the same fight of another replay
 python clip.py PATH.SC2Replay --list                   only say which fights there are
+python clip.py PATH.jsonl --beside OTHER.jsonl "Attack-moving"
+                                                       of the test fights that army_test.py played with --replays: the
+                                                       median result and the clearest loss, next to the same fights
+                                                       of another policy
 
 The view stays as close as it can with both armies in it, but does not follow a few stragglers. Units get a health bar
 once they are hurt, and the top shows what each army is still worth, in minerals and gas. Needs no GPU or display.
@@ -22,6 +26,7 @@ from loguru import logger
 from s2clientprotocol import sc2api_pb2 as sc_pb
 from sc2.sc2process import SC2Process
 
+import results
 from camera import REACH, Ground, Layout, View, main_groups, plan_camera, plan_view, render_size
 from replays import HOLD, PLAYERS, Fight, UnitState, find_fights, observe, start_replay, step
 from version import version
@@ -133,13 +138,15 @@ def _text(image, text, x, y, scale, color):
 
 def followed(fight: Fight) -> list[np.ndarray]:
     """The places of the units that the view follows, for every frame of the video. Also of the buildings under attack
-    near them."""
-    frames = []
+    near them, and of the last units of an army that is dead."""
+    frames, last = [], {}
     for units, buildings in zip(fight.frames, fight.buildings):
         states = list(units.values())
         positions = np.array([state.position for state in states])
         sides, values = np.array([s.owner for s in states]), np.array([s.value for s in states])
-        shown = positions[main_groups(positions, sides, values)]
+        keep = main_groups(positions, sides, values)
+        last |= {side: positions[keep & (sides == side)] for side in np.unique(sides)}
+        shown = np.vstack([*last.values()])
         attacked = [b.position for b in buildings.values() if b.hit]
         near = [b for b in attacked if np.hypot(*(shown - b)[:, :2].T).min() < REACH]
         frames.append(np.vstack([shown, *near]))
@@ -226,11 +233,26 @@ def side_by_side(parts: list[Path], stacked: bool, out: Path):
     )
 
 
-async def search(replay: Path) -> tuple[list[Fight], Ground]:
+async def search(replay: Path, *frames: int) -> tuple[list[Fight], Ground]:
+    """frames: the first and last game frame to look at, default: all."""
     if not replay.is_file():
         raise SystemExit(f"No replay at {replay}. Give its path from the project folder.")
     async with SC2Process() as controller:
-        return await find_fights(controller, replay)
+        return await find_fights(controller, replay, *frames)
+
+
+async def recorded(record: dict, file: Path) -> tuple[Path, Fight, Ground]:
+    """The fight that a line of test results is about. file: with the results."""
+    replay = results.replay_of(record, file)
+    fights, ground = await search(replay, record["start_frame"], record["end_frame"])
+    start, left = ([record[f"{side}_value{when}"] for side in ("ours", "theirs")] for when in ("", "_left"))
+    seen = [[fight.armies[i][player][0] for player in PLAYERS] for fight in fights for i in (0, -1)]
+    # The test looks only every few frames, so units can die between the end seen here and the end it saw
+    if len(fights) != 1 or seen[0] != start or any(here < there for here, there in zip(seen[1], left)):
+        raise SystemExit(f"{replay} does not show the fight of the results at frame {record['start_frame']}")
+    # The loser can have units left that cannot kill, such as a Medivac
+    fights[0].winner = None if record["end"] == "time" else 1 if record["won"] else 2
+    return replay, fights[0], ground
 
 
 def choose(fights: list[Fight], number: int, replay: Path) -> Fight:
@@ -245,7 +267,49 @@ def describe(fight: Fight, player: int) -> str:
     return f"Fight {fight.number}: {fight.result(player)}, {len(fight.frames) / FPS:.1f} s, ours {sides[0]}, theirs {sides[1]}"
 
 
+async def save(shots: list[tuple], facts: list[str], name: Path, args):
+    """Make one video. shots: one or two fights to show next to each other, as (replay, fight, ground, title)."""
+    size, fps = (REEL_SIZE, REEL_FPS) if args.reel else (tuple(args.size), FPS)
+    name.parent.mkdir(parents=True, exist_ok=True)
+    facts = [*args.fact, *facts, f"MicroDRL {version()}"]
+    if len(shots) == 1:
+        (replay, fight, ground, title), = shots
+        await render(replay, fight, ground, Layout(size), fps, args.player, title, facts, name)
+    else:
+        half = (size[0], size[1] // 2) if args.reel else (size[0] // 2, size[1])
+        parts = [name.with_name(f"part_{i}.mp4") for i in (1, 2)]
+        for (replay, fight, ground, title), its_facts, part in zip(shots, ([], facts), parts):
+            await render(replay, fight, ground, Layout(half), fps, args.player, title, its_facts, part)
+        side_by_side(parts, args.reel, name)
+        for part in parts:
+            part.unlink()
+    print(f"Saved {name}", flush=True)
+
+
+async def show_results(args, out: Path):
+    """Videos of the fights that the rule chooses from test results."""
+    records = results.read(args.replay)
+    others = results.read(Path(args.beside[0])) if args.beside else []
+    for rule, (record, why) in results.choose(records).items():
+        pair = [(record, args.replay, args.title or record["policy"])]
+        if args.beside:
+            pair.append((results.same_fight(record, others), Path(args.beside[0]), args.beside[1]))
+        print(f"{why}: {record['fight']}, {record['map']}, place {record['place']}, side {record['side']}", flush=True)
+        shots = []
+        for its_record, file, title in pair:
+            replay, fight, ground = await recorded(its_record, file)
+            print(f"{title}: {describe(fight, 1)}", flush=True)
+            shots.append((replay, fight, ground, title))
+        if not args.list:
+            facts = [why, f"Against {record['opponent']}", record["fight"], f"{record['map']}, {record['place']}"]
+            await save(shots, facts, out / f"{rule}{'_beside' if args.beside else ''}.mp4", args)
+
+
 async def main(args):
+    out = args.out or args.replay.with_name(f"{args.replay.stem}_{'reel' if args.reel else 'clips'}")
+    if args.replay.suffix == ".jsonl":
+        await show_results(args, out)
+        return
     fights, ground = await search(args.replay)
     if not fights:
         raise SystemExit(f"No fight in {args.replay}")
@@ -254,33 +318,18 @@ async def main(args):
     if args.list:
         return
     chosen = [choose(fights, args.fight, args.replay)] if args.fight else fights
-    size, fps = (REEL_SIZE, REEL_FPS) if args.reel else (tuple(args.size), FPS)
-    facts = [*args.fact, f"MicroDRL {version()}"]
-    out = args.out or args.replay.with_name(f"{args.replay.stem}_{'reel' if args.reel else 'clips'}")
-    out.mkdir(parents=True, exist_ok=True)
     if args.beside:
         if not args.fight:
             raise SystemExit("--beside needs --fight, the number of the fight in both replays")
         other = Path(args.beside[0])
         other_fights, other_ground = await search(other)
-        half = (size[0], size[1] // 2) if args.reel else (size[0] // 2, size[1])
-        parts = [out / "part_1.mp4", out / "part_2.mp4"]
-        videos = [
-            (args.replay, chosen[0], ground, args.title, []),
-            (other, choose(other_fights, args.fight, other), other_ground, args.beside[1], facts),
-        ]
-        for (replay, fight, its_ground, title, its_facts), part in zip(videos, parts):
-            await render(replay, fight, its_ground, Layout(half), fps, args.player, title, its_facts, part)
-        name = out / f"fight_{args.fight:02d}_beside.mp4"
-        side_by_side(parts, args.reel, name)
-        for part in parts:
-            part.unlink()
-        print(f"Saved {name}", flush=True)
+        other_shot = other, choose(other_fights, args.fight, other), other_ground, args.beside[1]
+        shots = [(args.replay, chosen[0], ground, args.title), other_shot]
+        await save(shots, [], out / f"fight_{args.fight:02d}_beside.mp4", args)
         return
     for fight in chosen:
         name = out / f"fight_{fight.number:02d}_{fight.result(args.player)}.mp4"
-        await render(args.replay, fight, ground, Layout(size), fps, args.player, args.title, facts, name)
-        print(f"Saved {name}", flush=True)
+        await save([(args.replay, fight, ground, args.title)], [], name, args)
 
 
 def _path(text: str) -> Path:
@@ -289,12 +338,12 @@ def _path(text: str) -> Path:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("replay", type=_path)
+    parser.add_argument("replay", type=_path, help="a replay, or the .jsonl file of test results")
     parser.add_argument("--fight", type=int, help="only this fight, counting from 1")
     parser.add_argument("--list", action="store_true", help="only list the fights, make no video")
     parser.add_argument("--player", type=int, choices=PLAYERS, default=1, help="which player we are, default: 1")
     parser.add_argument("--title", default="", help="who plays, shown below the score")
-    parser.add_argument("--beside", nargs=2, metavar=("REPLAY", "TITLE"), help="show the same fight of another replay next to it")
+    parser.add_argument("--beside", nargs=2, metavar=("REPLAY", "TITLE"), help="show the same fight of another replay, or of other test results, next to it")
     parser.add_argument("--fact", action="append", default=[], help="a text for the bottom line, can be given more than once")
     parser.add_argument("--reel", action="store_true", help="vertical video, 1080x1920")
     parser.add_argument("--size", type=int, nargs=2, default=(1280, 720), metavar=("WIDTH", "HEIGHT"))
