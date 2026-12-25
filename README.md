@@ -41,6 +41,9 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   each army is still worth. `--beside OTHER.SC2Replay "Attack-moving"` shows the same fight of another replay next to it,
   and `--post "TITLE"` shows you the video, asks, then uploads it. Give the paths from the project folder. The map must
   be in `maps/`, `runs/ladder/maps/` or next to the replay, byte for byte the one it was played on. The code is in `clip.py`, `camera.py` and `replays.py`.
+- `.\video FOCUS.jsonl --beside ATTACK.jsonl "attack-move"`: makes videos from the results of two army tests that ran
+  with `--replays`: the median result and the clearest loss of the first policy, next to the same fights of the second.
+  `results.py` holds this rule, so that nobody picks the best fight.
 - `youtube.py`: uploads a video to YouTube. It needs a "Desktop app" OAuth client saved as `.env.youtube.json`.
 - `python dashboard/collect.py`: gathers the numbers of the project's dashboard from the records that every test writes
   to `runs/tests/`. `KEYS` in it says what a record holds.

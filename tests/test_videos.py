@@ -91,6 +91,12 @@ def test_damaged_buildings_are_shown_but_are_no_army():
     assert [sorted(p[:, 0]) for p in (places[0], places[1], places[HURT_TIME + 1])] == [[20, 25], [20, 25, 30], [20, 25]]
 
 
+def test_the_view_still_shows_where_the_last_unit_fell():
+    a, b = unit(1, 1, x=20), unit(2, 2, x=30)
+    fight, = follow(([a, b], []), ([a], [2]))
+    assert sorted(followed(fight)[-1][:, 0]) == [20, 30]
+
+
 def test_the_view_stays_on_the_fight_until_reinforcements_get_there():
     def kept(reinforcements_at):
         spots = [(20.0 + i, 20.0) for i in range(3)] + [(reinforcements_at + i, 20.0) for i in range(8)] + [(30.0, 20.0)] * 4
