@@ -245,3 +245,39 @@ The limits are a judgement, not derived from noise. The entropy in `updates.json
 **Time:** about 10 minutes for the copy, 35 for its 1,440 fights, 15 for Inputs' start values, 45 to train and about 35 for the final tests: a bit over two hours.
 
 **What it can not tell:** the start, the reward and the enemies all differ from the first training. Against the copy it is a clean test of whether training adds something. Against the first model it does not say which of the three helped.
+
+## 7. The first run from the kiting start: stopped early by its rule
+
+`army/third`, from commit 192b85f on 2026-12-25, stopped at 1,424,336 decisions of 5,000,000, because two snapshots in a row were below 80% on 20 Zerglings. Everything is saved, and `--resume` can go on.
+
+| 96 fights each, most likely action | Copy (480 fights) | 502,574 | 1,006,884 | Limit at the end |
+|---|---|---|---|---|
+| 20 Zerglings | 99.8% | 52% | 58% | 90% |
+| 4 Zealots + 1 Stalker | 46% | 69% | 96% | 56% |
+
+Won in training, with drawn actions, by hundred thousand decisions from the start (about 70 fights each):
+
+| | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 20 Zerglings | 82 | 68 | 42 | 24 | 26 | 34 | 31 | 31 | 22 | 27 | 44 | 51 | 54 | 52 |
+| 4 Zealots + 1 Stalker | 37 | 32 | 42 | 32 | 53 | 63 | 80 | 68 | 83 | 94 | 98 | 89 | 84 | 83 |
+
+- **Training found better play than the rule against Zealots and a Stalker.** That is far beyond chance.
+- **It forgot most of the copied play against Zerglings,** over about 350,000 decisions, not in one update, and had won back about half of the loss when it was stopped.
+- **The estimate of the coming reward is not the likely cause:** it explained 83% to 92% of the returns in the first 130,000 decisions. Value loss and clip fraction were not recorded.
+- **Updates that were too large may have helped:** the first moved the policy by 0.071 (KL) and one near 132,000 by 0.060, against a target of 0.03. The others were near 0.02 to 0.03.
+- **Learning one fight at the cost of the other is likely, but not the whole story.** An earlier copy, trained for 100,000 decisions on Zerglings alone, still won 95% of them; here it was 82% after as many. But Zealots + Stalker did not gain either in the first 400,000.
+
+### What to do next
+
+Inputs found the loss in two mistakes with a loaded weapon: stepping away from an enemy within 2, and not shooting at the weakest (`research/third-run.md`). A Marine that avoids them gains by it also with `--own-part 0`, so the reward stays.
+
+1. **Go on with `army/third`, unchanged** (`--resume`, still 3e-4, from the same commit). Zergling wins in training rose from about 24% to 55% between 0.9 and 1.2 million decisions, and then stood at 52%. So a recovery is real, but it is open whether it goes on. The run is also what a new start is compared with.
+   - Stopped if the snapshots at 2.5 and 3.0 million decisions average below 80% on 20 Zerglings.
+2. **If it stops, or ends below its limits: a new start from the same copy with `--rate 1e-4`.** Everything else as in `army/third`. In a check of 40,000 decisions the updates were about a quarter as large (KL 0.004 to 0.011).
+3. If that loses the shooting too: a term that holds the policy near the copy and fades.
+
+Two limits are added to those in section 6, both measured by Inputs in the model's own 96 fights against 20 Zerglings on Pylon, first choice, on the final model:
+
+- moves with a loaded weapon and an enemy within 2: at most 10% (the copy 1%, the snapshot at 1.01 million 45%)
+- loaded shots with something in range that go at the weakest: at least 65% (the copy 82%, the snapshot 44%)

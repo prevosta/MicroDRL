@@ -244,7 +244,7 @@ def test_units_do_not_know_about_hidden_enemies(monkeypatch):
 
 def test_the_learning_rate_falls():
     def rates(fall_from):
-        options = SimpleNamespace(decisions=100, fall_from=fall_from)
+        options = SimpleNamespace(decisions=100, fall_from=fall_from, rate=3e-4)
         return [round(train.rate_at(n, options) * 1e4, 3) for n in (0, 50, 75, 100, 101)]
 
     assert rates(None) == [3, 3, 3, 3, 3] and rates(0.5) == [3, 3, 1.65, 0.3, 0.3]
