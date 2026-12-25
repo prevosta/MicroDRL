@@ -26,8 +26,30 @@ from env import FIGHTS, HELD_OUT, LADDER_MAP, LADDER_STEPS, TRAINING_MAP, Reaper
 from raids import FASTER, RAIDS, REAPER_COST, RaidScript
 
 
+class ParallelEnvs(SubprocVecEnv):
+    """Ends with an error when a game fails. The original waits forever for the other games when it closes."""
+
+    def reset(self):
+        return self._or_stop(super().reset)
+
+    def step_wait(self):
+        return self._or_stop(super().step_wait)
+
+    def env_method(self, *args, **options):
+        return self._or_stop(super().env_method, *args, **options)
+
+    def _or_stop(self, method, *args, **options):
+        try:
+            return method(*args, **options)
+        except (EOFError, ConnectionError) as error:
+            for process in self.processes:
+                process.terminate()
+            self.closed = True
+            raise RuntimeError("A game failed. Its error is printed above") from error
+
+
 def make_envs(n: int, seed: int, **options) -> VecMonitor:
-    envs = SubprocVecEnv([partial(ReaperEnv, **options)] * n, start_method="spawn")
+    envs = ParallelEnvs([partial(ReaperEnv, **options)] * n, start_method="spawn")
     envs = VecMonitor(envs, info_keywords=("is_success", "kind", "health", "workers"))
     envs.seed(seed)
     return envs
