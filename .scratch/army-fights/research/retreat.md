@@ -47,8 +47,40 @@ within the same place and side there is no connection with the units left (-0.07
 - **It hardly punishes early running.** That costs nothing by itself. The win only comes later and counts a bit less (gamma
   0.995 per decision).
 - **It is not hope for a later loss.** Before the first shot the model expects +0.91. Waiting makes that smaller, not larger.
-- Why the training stays with these habits is not known. One guess: each habit alone costs little, and only giving up both
-  pays, which is hard to find by small steps.
+
+## Why the training stays with the habits
+
+**A Marine that stops running alone dies.** [lone_probe.py](lone_probe.py) overruled one Marine of ten, with actions drawn by
+chance as in training, in 576 fights for each row. What counts was fixed before the first run. Its own reward, exactly as in
+training:
+
+| One Marine | Its reward | Difference, with its 95% range | It lived | Fights won |
+|---|---|---|---|---|
+| As it is | 1.12 | | 48% | 82% |
+| No early retreat | 0.72 | -0.40 (-0.45 to -0.35) | 3% | 74% |
+| Must shoot when loaded | 1.15 | +0.03 (-0.02 to +0.07), unclear | 43% | 84% |
+| Both | 0.79 | -0.34 (-0.39 to -0.28) | 1% | 74% |
+
+If all ten stop together, each earns 0.84 more; if one stops alone, it earns 0.34 less. Training credits each unit mostly for its own
+choices, so small steps lead back to running. The early retreat is what holds it there: shooting when loaded costs a lone
+Marine nothing that we can measure. (The +0.84 was measured with first choices, the rest with drawn ones.)
+
+**The habits do not fade.** [habit_curve.py](habit_curve.py) gave five snapshots the same 30,000 situations for each habit.
+Mean probability, weapon loaded:
+
+| Snapshot | Moves away, nothing in range | Moves or waits, an enemy in range |
+|---|---|---|
+| 0.5 million | 62% | 56% |
+| 1.5 million | 51% | 59% |
+| 2.5 million | 40% | 45% |
+| 4.0 million | 40% | 40% |
+| 5.0 million | 44% | 46% |
+| Any possible action at random | 9% | 48% |
+
+By the limits written down before, both are flat from 2.5 million on: 1.08 and 1.03 times as high at 5.0.
+
+**Limits of the test with one Marine.** It was overruled for the whole fight, not for one decision, and only for this model.
+The test began again after 5 of 12 rounds, because a game of about 1,100 fights ended by itself. Both parts agree.
 
 ## Limits
 
