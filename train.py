@@ -260,7 +260,8 @@ def main():
             "variant": options.variant or options.name,
             "from": options.start.as_posix() if options.start else None,
             "settings": SETTINGS | {
-                "learning_rate": options.rate, "network": NETWORK, "games": options.games, "fall_from": options.fall_from,
+                "learning_rate": options.rate, "network": NETWORK, "games": options.games,
+                "fall_from": options.fall_from,
             },
         }, indent=2))
 
