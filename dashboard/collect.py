@@ -41,6 +41,7 @@ def load_curriculum():
         parts = package.split(".")
         for n in range(1, len(parts) + 1):
             sys.modules[".".join(parts[:n])] = fake
+    sys.modules["micro"] = MagicMock(GAME_STEP=4)  # only for raids.py, which the levels come from
     sys.path.insert(0, str(ROOT))
     import curriculum
     return curriculum

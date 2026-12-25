@@ -3,9 +3,9 @@
 The smallest setup that trains a StarCraft II micro policy with deep reinforcement learning and
 packages it for the [aiarena.net](https://aiarena.net) Micro ladder.
 
-One Reaper fights a random enemy group: a Zealot, 3 to 7 Zerglings, a Zealot with Zerglings, a Marine, or a Marine
-with a Zergling. It has to kite Zealots and Zerglings, but stand and shoot against a Marine. An enemy Reaper is never
-trained on, only tested. Fights take place on the ladder's own micro map, `Tier1MicroAIArena_v3`: each unit starts on its side of the map, and
+One Reaper fights a random enemy group: a Zealot, 3 to 7 Zerglings, a Zealot with Zerglings, a Marine, a Marine with
+a Zergling, or an enemy Reaper. It has to kite Zealots and Zerglings, but stand and shoot against a Marine. A Marine with
+2 Banelings is never trained on, only tested. Fights take place on the ladder's own micro map, `Tier1MicroAIArena_v3`: each unit starts on its side of the map, and
 sides swap at random. Training switches off the map's round script, which would otherwise spawn its own armies.
 
 ## Setup
@@ -35,13 +35,14 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   with Charge, Zergling speed or Stimpack. 3 Zerglings also open a track of 1 to 6 fast Zerglings.
   The levels reached are in `curriculum.json` in the run's folder. With `--resume`, give `--curriculum` again to
   continue from there. The replays still show the benchmark fights.
-- A fight goes on while there is fighting, up to 4 times the ladder's round timer. It ends as avoided after 400 game
-  frames without damage. `eval` also counts the wins within the ladder's round timer (960 frames).
+- A fight lasts up to 960 game frames, the ladder's round timer. A raid lasts 60 seconds, or 1,344 frames.
 - `eval --curriculum` tests every level of the curriculum instead of the benchmark fights.
 - `eval --raids` plays raids on a defended mineral line of each race for 60 seconds, instead of fights. It reports the
   workers killed, how often our Reaper survives, its health left, and the net value: workers killed, minus 3 if it dies.
-  A Reaper that never attacks is worth 0. `--policies simple careful` plays two scripts to compare with. Training does
-  not use raids yet.
+  A Reaper that never attacks is worth 0. `--policies simple careful` plays two scripts to compare with.
+- `train --curriculum --raids` mixes raids with the fights: first undefended workers, then more and more defenders. A
+  raid counts as won when its net value reaches its goal (`RAID_TRACKS` in `raids.py`). `eval --raids --curriculum`
+  tests each of those levels.
 - `--without walls` hides an input group, to measure what it is worth. The input groups are named in `micro.py`. Give
   `eval` the same ones as the training. The ladder bot always sees everything.
 - `--without-actions targets throws` leaves out the choice of which enemy to attack, or of where to throw a grenade.

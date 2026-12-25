@@ -34,3 +34,31 @@ Results: `runs/curriculum/long-limit`, `runs/curriculum/long-limit/run1` and `ru
 ## Done when
 
 Training and tests run with these settings, and the comparison is recorded in [ticket 01](01-terrain-inputs.md).
+
+## Built on branch `raids` (2026-12-25)
+
+- **Time limit:** 960 frames for fights, with the time cost spread over them. The rule that ended quiet fights is gone. Raids last 1,344 frames.
+- **Enemy Reaper:** a benchmark fight, and a curriculum track of 1, then 2 Reapers.
+- **Raids:** three curriculum tracks, one per race, with `train --curriculum --raids`. The user approved training on the flat arena and the new mark: net value clearly above both 0 and the careful script, per race.
+- **Held-out fight:** 1 Marine with 2 Banelings. No training ever used Banelings.
+
+Wins within 960 frames of the three models trained before, 40 fights each (11 actions / with throws / with throws and the longer limit):
+
+| Enemies | Wins |
+|---|---|
+| Hellion, Marauder, Hydralisk, Ravager or Sentry | 0 / 0 / 0% each |
+| Roach | 0 / 0 / 20% |
+| **1 Marine + 2 Banelings** | **38 / 88 / 75%** |
+| 1 Marine + 4 Banelings | 65 / 88 / 98% |
+| 1 Marine + 1 Zealot | 88 / 88 / 92% |
+| 2 or 4 Banelings | 90 to 100% |
+
+What the careful script reaches on the raid levels, 40 raids each. The goal is a net value of 2 workers without defenders, and 1 with them:
+
+| Level | Zerg: goal reached, net | Protoss | Terran |
+|---|---|---|---|
+| Workers only | 98%, +5.65 | 98%, +8.38 | 100%, +8.20 |
+| Some defenders | 95%, +5.15 (2) and 95%, +3.40 (4) | 22%, +0.47 (1) | 72%, +2.65 (1) |
+| Whole defense | 20%, -0.03 | 5%, -1.50 | 8%, +0.03 |
+
+A short training with fights and raids together (60,000 decisions, 4 games) ran without a crash at 430 decisions per second. At that speed, 2 million take about 78 minutes.

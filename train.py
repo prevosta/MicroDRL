@@ -21,8 +21,8 @@ from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor
 
 import micro
 from arena import without_rounds
-from curriculum import ALL_LEVELS, UPGRADES, CurriculumCallback
-from env import FIGHTS, HELD_OUT, LADDER_MAP, LADDER_STEPS, TRAINING_MAP, ReaperEnv
+from curriculum import ALL_LEVELS, RAID_LEVELS, UPGRADES, CurriculumCallback
+from env import FIGHTS, HELD_OUT, LADDER_MAP, TRAINING_MAP, ReaperEnv
 from raids import FASTER, RAIDS, REAPER_COST, RaidScript
 
 
@@ -149,7 +149,8 @@ def train(args):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     upgrades = UPGRADES if args.curriculum else None
-    envs = make_envs(args.envs, args.seed, upgrades=upgrades, **hidden(args))
+    fights = FIGHTS | RAIDS if args.raids else FIGHTS
+    envs = make_envs(args.envs, args.seed, fights=fights, upgrades=upgrades, **hidden(args))
     try:
         if args.resume:
             model = PPO.load(out / "model.zip", env=envs, device="cpu")
@@ -160,7 +161,7 @@ def train(args):
             )
         callbacks = [CheckpointCallback(max(20_000 // args.envs, 1), str(out / "checkpoints"))]
         if args.curriculum:
-            callbacks.append(CurriculumCallback(out / "curriculum.json", args.resume))
+            callbacks.append(CurriculumCallback(out / "curriculum.json", args.resume, args.raids))
         if args.replay_every:
             callbacks.append(ReplayCallback(out, args.replay_every, args.keep_replays, args.keep_best, hidden(args)))
         try:
@@ -199,16 +200,11 @@ def evaluate(args):
                 error = 1.96 * math.sqrt(s["wins"] * (1 - s["wins"]) / s["fights"])
                 print(
                     f"{name:7} {kind:20} win rate {s['wins']:6.1%} +/- {error:5.1%}  "
-                    f"in ladder time {s['wins_in_ladder_time']:6.1%}  health left {s['health']:4.0%}  "
+                    f"health left {s['health']:4.0%}  "
                     f"reward {s['reward']:+.2f}  fights {s['fights']}{'  (held out)' if kind in HELD_OUT else ''}"
                 )
-            average, in_time = (
-                np.mean([scores[name][kind][wins] for kind in trained]) for wins in ("wins", "wins_in_ladder_time")
-            )
-            print(
-                f"{name:7} {'average':20} win rate {average:6.1%}  in ladder time {in_time:6.1%}  "
-                "without the held-out fight", flush=True,
-            )
+            average = np.mean([scores[name][kind]["wins"] for kind in trained])
+            print(f"{name:7} {'average':20} win rate {average:6.1%}  without the held-out fight", flush=True)
     finally:
         envs.close()
     if args.save:
@@ -220,14 +216,15 @@ def evaluate_raids(args, policies: dict):
     if set(args.policies) & {"simple", "careful"} and args.without_actions:
         raise ValueError("The scripts of raids need every action")
     policies = policies | {"simple": RaidScript(args.envs), "careful": RaidScript(args.envs, careful=True)}
-    envs = make_envs(args.envs, args.seed, fights=RAIDS, in_order=True, **hidden(args))
+    kinds = RAID_LEVELS if args.curriculum else RAIDS
+    envs = make_envs(args.envs, args.seed, fights=kinds, in_order=True, **hidden(args))
     scores = {}
     try:
         for name in args.policies:
             start = time.time()
-            played = _play(envs, policies[name], args, len(RAIDS))
+            played = _play(envs, policies[name], args, len(kinds))
             scores[name] = {}
-            for kind in RAIDS:
+            for kind in kinds:
                 raids = [f for f in played if f["kind"] == kind]
                 killed = np.array([f["workers"] for f in raids])
                 alive = np.array([f["health"] > 0 for f in raids])
@@ -235,6 +232,7 @@ def evaluate_raids(args, policies: dict):
                 scores[name][kind] = s = {
                     "raids": len(raids),
                     "workers": float(killed.mean()),
+                    "reached_goal": float(np.mean([f["is_success"] for f in raids])),
                     "survived": float(alive.mean()),
                     "health": float(np.mean([f["health"] for f in raids])),
                     "net": float(net.mean()),
@@ -243,7 +241,8 @@ def evaluate_raids(args, policies: dict):
                     "reward": float(np.mean([f["episode"]["r"] for f in raids])),
                 }
                 print(
-                    f"{name:7} {kind:13} workers killed {s['workers']:5.2f}  survived {s['survived']:4.0%}  "
+                    f"{name:7} {kind:26} workers killed {s['workers']:5.2f}  reached goal {s['reached_goal']:4.0%}  "
+                    f"survived {s['survived']:4.0%}  "
                     f"health left {s['health']:4.0%}  net {s['net']:+.2f} +/- {s['net_error']:.2f}  "
                     f"{s['seconds']:3.0f} s  reward {s['reward']:+.2f}  raids {s['raids']}", flush=True,
                 )
@@ -274,7 +273,6 @@ def _summary(fights: list[dict]) -> dict:
     return {
         "fights": len(fights),
         "wins": float(np.mean([f["is_success"] for f in fights])),
-        "wins_in_ladder_time": float(np.mean([f["is_success"] and f["episode"]["l"] <= LADDER_STEPS for f in fights])),
         "decisions": float(np.mean([f["episode"]["l"] for f in fights])),
         "health": float(np.mean([f["health"] for f in fights])),
         "reward": float(np.mean([f["episode"]["r"] for f in fights])),
@@ -303,7 +301,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--curriculum", action="store_true", help="train: fights that get harder; eval: test every level of them"
     )
-    parser.add_argument("--raids", action="store_true", help="eval: play raids instead of fights")
+    parser.add_argument(
+        "--raids", action="store_true", help="train: raids besides fights; eval: raids instead of fights"
+    )
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()

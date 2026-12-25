@@ -29,15 +29,10 @@ logger.disable("sc2")
 LADDER_MAP = Path(__file__).parent / "maps/Tier1MicroAIArena_v3.SC2Map"
 TRAINING_MAP = "Tier1MicroAIArena_v3_training"  # replays look for a map with this name
 UPGRADES_MAP = "Tier1MicroAIArena_v3_upgrades"  # the same, but fights can have upgrades
-# How long fights last, in decisions. They go on past the ladder map's round timer while there is fighting
-LADDER_STEPS = 960 // micro.GAME_STEP  # the ladder map's round timer
-MAX_STEPS = 4 * LADDER_STEPS
-# A fight without damage to either side for this long ends as avoided. Longer than from one grenade hit to the next
-QUIET_STEPS = 400 // micro.GAME_STEP
+MAX_STEPS = 960 // micro.GAME_STEP  # decisions in a fight: the ladder map's round timer. Raids have their own
 FIGHTS_PER_GAME = 200  # start a fresh game now and then
 OWN_DAMAGE_WEIGHT = 0.5  # below 1, so trading hits beats never fighting
-TIME_COST = 1.0  # spread over MAX_STEPS, so that even the latest win is worth more than avoiding the fight
-AVOID_COST = 1.0  # for a fight that ends without a winner because it went quiet. Dying costs more, own health included
+TIME_COST = 1.0  # spread over a full fight, so running away until time is up is not free
 STIM_HEALTH = 10  # what Stimpack costs a Marine
 STIM_RANGE = 8  # how close an enemy Marine with Stimpack gets before using it
 HOME = 6.0  # how far from the town hall the defenders of a raid wait
@@ -58,8 +53,10 @@ FIGHTS = {
     "zealot+zerglings": [(UnitTypeId.ZEALOT, 1, 1), (UnitTypeId.ZERGLING, 2, 3)],
     "marine": [(UnitTypeId.MARINE, 1, 1)],
     "marine+zergling": [(UnitTypeId.MARINE, 1, 1), (UnitTypeId.ZERGLING, 1, 1)],
+    "reaper": [(UnitTypeId.REAPER, 1, 1)],
 }
-HELD_OUT = {"reaper": [(UnitTypeId.REAPER, 1, 1)]}  # never trained on, to test on an unfamiliar enemy
+# Never trained on, to test on an unfamiliar enemy. Models that never met Banelings won 38 to 88% of these
+HELD_OUT = {"marine+banelings": [(UnitTypeId.MARINE, 1, 1), (UnitTypeId.BANELING, 2, 2)]}
 
 
 class ReaperEnv(gym.Env):
@@ -155,7 +152,7 @@ class ReaperEnv(gym.Env):
         if new_game or self.process is None or self.fights_this_game >= FIGHTS_PER_GAME:
             await self._start_game()
         self.fights_this_game += 1
-        self.steps = self.quiet = 0
+        self.steps = 0
         self.hit = set()  # tags of the enemies that lost health in the last step
 
         await self._observe_units()
@@ -275,7 +272,7 @@ class ReaperEnv(gym.Env):
             built = [u for u in self.units if u.unit_type in types]
             if {(u.pos.x, u.pos.y) for u in built} == wanted:
                 return
-            # Remove these and what was in the way. Twice, as a Hatchery leaves Broodlings, which would be next in the way
+            # Remove these and what was in the way. Twice, as a Hatchery leaves Broodlings
             for _ in range(2):
                 await self._remove([u.tag for u in self.units if u.tag not in keep])
         raise RuntimeError(f"No room for {buildings}")
@@ -353,21 +350,9 @@ class ReaperEnv(gym.Env):
         """What a raid was worth so far, in workers."""
         return self.killed - (0 if self.alive else raids.REAPER_COST)
 
-    def _lives(self) -> dict[int, tuple[float, bool]]:
-        """Health plus shields of every living unit, and whether it is on Stimpack."""
-        units = [*self.enemies.values(), *([self.unit] if self.alive else [])]
-        return {u.tag: (u.health + u.shield, BuffId.STIMPACK.value in u.buff_ids) for u in units}
-
-    def _damaged(self, before: dict, now: dict) -> bool:
-        """Whether any unit was hit. Regeneration does not count, nor does the health a Marine pays for Stimpack."""
-        for tag, (life, stimmed) in before.items():
-            if tag not in now:
-                return True
-            life_now, stimmed_now = now[tag]
-            paid = STIM_HEALTH if stimmed_now and not stimmed else 0
-            if life - life_now > paid:
-                return True
-        return False
+    def _lives(self) -> dict[int, float]:
+        """Health plus shields of every living enemy."""
+        return {tag: e.health + e.shield for tag, e in self.enemies.items()}
 
     def _stim(self, enemy):
         """The order for an enemy Marine to use Stimpack, if it makes sense now. Charge needs no order."""
@@ -425,10 +410,7 @@ class ReaperEnv(gym.Env):
         self.steps += 1
         await self._refresh()
         lives = self._lives()
-        self.hit = {
-            tag for tag, (life, _) in self.lives.items() if tag != self.unit.tag and lives.get(tag, (0, 0))[0] < life
-        }
-        self.quiet = 0 if self._damaged(self.lives, lives) else self.quiet + 1
+        self.hit = {tag for tag, life in self.lives.items() if lives.get(tag, 0) < life}
         self.lives = lives
 
         if self.raid:
@@ -440,9 +422,6 @@ class ReaperEnv(gym.Env):
         terminated = not self.alive or not self.enemies
         if terminated:
             reward += 1.0 if won else -1.0
-        elif self.quiet >= QUIET_STEPS:
-            terminated = True
-            reward -= AVOID_COST
         truncated = not terminated and self.steps >= MAX_STEPS
         info = {}
         if terminated or truncated:
@@ -468,7 +447,7 @@ class ReaperEnv(gym.Env):
         info = {}
         if terminated:
             info = {
-                "is_success": self._net_value() > 0, "kind": self.kind, "health": self._own_health(),
+                "is_success": self._net_value() >= self.raid.goal, "kind": self.kind, "health": self._own_health(),
                 "workers": self.killed,
             }
         return self.observation, float(reward), terminated, False, info

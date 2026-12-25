@@ -10,6 +10,8 @@ from pathlib import Path
 from sc2.ids.unit_typeid import UnitTypeId
 from stable_baselines3.common.callbacks import BaseCallback
 
+from raids import RAID_TRACKS
+
 WINDOW = 30  # latest fights of a level that decide whether it is mastered
 MASTERED = 0.8  # share of them to win
 NEWEST = 0.5  # share of a track's fights at its current level. The rest repeats earlier levels, against forgetting
@@ -66,14 +68,14 @@ UPGRADE_TRACKS, UPGRADES = _upgrade_tracks()
 FAST_ZERGLINGS = _track(UnitTypeId.ZERGLING, 6, prefix="fast ")
 UPGRADES |= {level: ["zerglingmovementspeed"] for level in FAST_ZERGLINGS}
 
-# The last levels are beyond what the scripts of .scratch/model-inputs/facts.md could win. An enemy Reaper is missing on
-# purpose: it is held out for testing.
+# The last levels are beyond what the scripts of .scratch/model-inputs/facts.md could win.
 TRACKS = {
     "zerglings": _track(UnitTypeId.ZERGLING, 12),
     "zealots": _track(UnitTypeId.ZEALOT, 3),
     "zealot+zerglings": _track(UnitTypeId.ZERGLING, 6, UnitTypeId.ZEALOT),
     "marines": _track(UnitTypeId.MARINE, 3),
     "marine+zerglings": _track(UnitTypeId.ZERGLING, 4, UnitTypeId.MARINE),
+    "reapers": _track(UnitTypeId.REAPER, 2),
     **UPGRADE_TRACKS,
     "fast zerglings": FAST_ZERGLINGS,
 }
@@ -85,16 +87,19 @@ OPENS_AFTER = {
     "fast zerglings": ("zerglings", "3 zergling"),
 }
 ALL_LEVELS = {name: group for track in TRACKS.values() for name, group in track.items()}
+RAID_LEVELS = {name: raid for track in RAID_TRACKS.values() for name, raid in track.items()}
 
 
 class Curriculum:
-    def __init__(self, levels: dict | None = None):
-        """levels: the current level of each track, counting from 0."""
-        self.levels = {track: (levels or {}).get(track, 0) for track in TRACKS}
-        self.results = {track: deque(maxlen=WINDOW) for track in TRACKS}
+    def __init__(self, levels: dict | None = None, raids: bool = False):
+        """levels: the current level of each track, counting from 0.
+        raids: play raids too. They are mastered by reaching their goals, as they cannot be won."""
+        self.tracks = TRACKS | RAID_TRACKS if raids else TRACKS
+        self.levels = {track: (levels or {}).get(track, 0) for track in self.tracks}
+        self.results = {track: deque(maxlen=WINDOW) for track in self.tracks}
 
     def current(self, track: str) -> str:
-        return list(TRACKS[track])[self.levels[track]]
+        return list(self.tracks[track])[self.levels[track]]
 
     def is_open(self, track: str) -> bool:
         if track not in OPENS_AFTER:
@@ -109,7 +114,7 @@ class Curriculum:
                 continue
             results.append(won)
             mastered = len(results) == WINDOW and sum(results) >= MASTERED * WINDOW
-            if mastered and self.levels[track] < len(TRACKS[track]) - 1:
+            if mastered and self.levels[track] < len(self.tracks[track]) - 1:
                 self.levels[track] += 1
                 results.clear()
                 return track
@@ -118,9 +123,9 @@ class Curriculum:
     def weights(self) -> dict[str, float]:
         """How often to play each level of the open tracks. Every open track gets the same share."""
         weights = {}
-        tracks = [t for t in TRACKS if self.is_open(t)]
+        tracks = [t for t in self.tracks if self.is_open(t)]
         for track in tracks:
-            *earlier, newest = list(TRACKS[track])[: self.levels[track] + 1]
+            *earlier, newest = list(self.tracks[track])[: self.levels[track] + 1]
             weights[newest] = (NEWEST if earlier else 1) / len(tracks)
             for name in earlier:
                 weights[name] = (1 - NEWEST) / len(earlier) / len(tracks)
@@ -130,10 +135,10 @@ class Curriculum:
 class CurriculumCallback(BaseCallback):
     """Moves the training envs through the curriculum, and saves how far it is for --resume."""
 
-    def __init__(self, path: Path, resume: bool):
+    def __init__(self, path: Path, resume: bool, raids: bool):
         super().__init__()
         self.path = path
-        self.curriculum = Curriculum(json.loads(path.read_text()) if resume and path.exists() else None)
+        self.curriculum = Curriculum(json.loads(path.read_text()) if resume and path.exists() else None, raids)
 
     def _on_training_start(self):
         self._apply()
@@ -151,6 +156,6 @@ class CurriculumCallback(BaseCallback):
             self.logger.record(f"curriculum/{track}", level + 1 if self.curriculum.is_open(track) else 0)
 
     def _apply(self):
-        weights = self.curriculum.weights()
-        self.training_env.env_method("set_fights", {name: ALL_LEVELS[name] for name in weights}, list(weights.values()))
+        weights, levels = self.curriculum.weights(), ALL_LEVELS | RAID_LEVELS
+        self.training_env.env_method("set_fights", {name: levels[name] for name in weights}, list(weights.values()))
         self.path.write_text(json.dumps(self.curriculum.levels, indent=2))

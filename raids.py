@@ -4,7 +4,7 @@ Everything about a raid that needs no running game. env.py plays them. The timin
 .scratch/varied-fights/issues/05-mineral-line-raids.md.
 """
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from sc2.ids.unit_typeid import UnitTypeId
@@ -38,6 +38,7 @@ class Raid:
     worker: UnitTypeId
     # Each defender as (seconds after the start, {type: how likely})
     defenders: tuple[tuple[float, dict[UnitTypeId, float]], ...]
+    goal: float = 1.0  # the net value from which a raid counts as a success, in workers
 
     def arrivals(self, rng) -> list[tuple[int, UnitTypeId]]:
         """The decision at which each defender arrives. Those that are there from the start are at 0."""
@@ -69,6 +70,24 @@ RAIDS = {
         UnitTypeId.COMMANDCENTER, UnitTypeId.SCV,
         ((0.0, {UnitTypeId.MARINE: 1.0}), (14.0, {UnitTypeId.MARINE: 1.0})),
     ),
+}
+
+
+def _track(race: str, *defenders: int) -> dict[str, Raid]:
+    """Levels of a raid with only the first defenders of RAIDS, starting without any."""
+    raid = RAIDS[race]
+    levels = {f"{race} 1:workers": replace(raid, defenders=(), goal=2.0)}
+    for level, count in enumerate(defenders, 2):
+        name = f"{count} defender{'s' * (count > 1)}"
+        levels[f"{race} {level}:{name}"] = replace(raid, defenders=raid.defenders[:count])
+    return levels
+
+
+# Tracks for curriculum.py. Their last levels are the whole defense.
+RAID_TRACKS = {
+    "raid zerg": _track("raid zerg", 2, 4, 5),
+    "raid protoss": _track("raid protoss", 1, 2),
+    "raid terran": _track("raid terran", 1, 2),
 }
 
 
