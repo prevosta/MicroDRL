@@ -232,6 +232,17 @@ A Medivac, tried at about 72 spots, saw all ground in range, whatever its height
    model that never met it, at the price of two tests.
 2. **Then train with it,** changing nothing else, and compare in the test fights with fog. A claim needs 3 trainings of each.
 
+A first look with the kiting rule in place of a model ([fog_cost.py](research/fog_cost.py)), 10 Marines, 48 fights each on
+Pylon and Ley Lines:
+
+| Enemy | Everything shown | Out of sight hidden | Decisions without any known enemy |
+|---|---|---|---|
+| 20 Zerglings | 100% | 100% | 12% |
+| 4 Zealots, 1 Stalker | 56% | 35% | 14% |
+
+48 fights are few: the loss in the second row is likely but not certain. A model can lose more or less than this rule.
+Working out what is hidden takes 0.2 ms per decision.
+
 ### What stays different from a real game
 
 - The game itself still shows our units everything. On attack-move they may shoot an enemy on a cliff that they could not
