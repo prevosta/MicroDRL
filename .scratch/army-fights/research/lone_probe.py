@@ -1,6 +1,6 @@
 """Does it pay for one Marine to give up the retreat habits of retreat.md alone? Training credits each unit for its own choices,
 so a habit that only pays to give up together is hard to unlearn.
-Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE MODEL.zip [seeds per place]
+Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE MODEL.zip [seeds per place] [first seed]
 
 One Marine of ten is overruled, another one in each fight. Its own reward is compared, exactly as in training: its own half,
 the army's half and the end, discounted by 0.995 from the start. Actions are drawn by chance, as in training. The same places,
@@ -63,7 +63,10 @@ def fight(place, side, seed, habits, who):
 
 
 arms, results = ("", "early", "loaded", "early loaded"), {}
-for seed in range(seeds):
+for seed in range(int(sys.argv[3]) if len(sys.argv) > 3 else 0, seeds):
+    # A game of about 1,100 fights ended by itself: a new one for every seed
+    g.start(Path("/maps/PylonAIE_v4.SC2Map")); places, enemy = [p for p in g.places(8) if p.kind != "base"], battle.AttackMove(g.types)
+    policy = ModelPolicy(g, sys.argv[1], draw=True); predict = policy.model.predict
     for n, place in enumerate(places):
         for side in (1, 2):
             who = (n + side * 5 + seed * 3) % 10
