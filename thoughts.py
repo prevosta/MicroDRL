@@ -11,12 +11,16 @@ import numpy as np
 from sc2.ids.ability_id import AbilityId
 
 import micro
+import raids
 
 THROWS = {micro.GRENADE: "throw at it", micro.GRENADE_AHEAD: "throw ahead", micro.GRENADE_HERE: "throw at feet"}
 ACTIONS = [
     "keep", "move E", "move NE", "move N", "move NW", "move W", "move SW", "move S", "move SE",
     *(f"attack {i + 1}" for i in range(micro.N_ENEMIES)), *THROWS.values(), "attack worker",
 ]
+# In the replay of a raid, our unit appears this many frames before the first decision
+RAID_WAIT = range(60, 168, micro.GAME_STEP)
+RAID_TIME = list(micro.OWN_INPUTS).index("raid_time")
 ATTACK_ORDER, THROW_ORDER = AbilityId.ATTACK_ATTACK.value, AbilityId.KD8CHARGE_KD8CHARGE.value
 
 
@@ -24,6 +28,7 @@ ATTACK_ORDER, THROW_ORDER = AbilityId.ATTACK_ATTACK.value, AbilityId.KD8CHARGE_K
 class Thought:
     frame: int  # of the fight
     enemies: list[int]  # tags, in the order of the inputs
+    worker: int | None  # tag of the nearest one
     observation: np.ndarray
     layers: list[np.ndarray]  # what every neuron gives, by layer
     chances: np.ndarray  # of each of today's actions, 0 for those the model lacks
@@ -83,17 +88,24 @@ class Mind:
 
 
 def recall(
-    mind: Mind, unit_data: dict, terrain: micro.Terrain, start: int, history: list, tag: int, enemies: set[int]
+    mind: Mind, unit_data: dict, terrain: micro.Terrain, start: int, history: list, tag: int, enemies: set[int],
+    raid: bool = False,
 ) -> list[Thought]:
     """The model's thoughts during one fight.
 
     history: the raw units and the actions of every game frame, starting at game frame `start`.
-    tag, enemies: our unit and its opponents."""
+    tag, enemies: our unit and its opponents, also those that arrive later.
+    raid: whether it is a raid as in training, where the model knows how much time is left."""
     # The model decides every few frames, but the replay does not say on which: take what fits its orders best
-    options = [
-        _recall(mind, unit_data, terrain, start, history, tag, enemies, first) for first in range(micro.GAME_STEP)
-    ]
-    return max(options, key=agreement)
+    options = []
+    for first in range(micro.GAME_STEP):
+        first += RAID_WAIT.start if raid else 0
+        seen = _observe(mind, unit_data, terrain, start, history, tag, enemies, raid, first)
+        for wait in range(len(RAID_WAIT)) if raid else (0,):
+            # A raid has no more decisions than this, but its last frames may look like one more
+            if not raid or len(seen) - wait <= raids.RAID_STEPS + 1:
+                options.append(_think(mind, history, tag, seen[wait:][: raids.RAID_STEPS] if raid else seen))
+    return max(options, key=lambda thoughts: (agreement(thoughts), len(thoughts)))
 
 
 def agreement(thoughts: list[Thought]) -> float:
@@ -101,9 +113,11 @@ def agreement(thoughts: list[Thought]) -> float:
     return sum(t.action == t.recorded for t in thoughts) / len(thoughts) if thoughts else 0.0
 
 
-def _recall(mind, unit_data, terrain, start, history, tag, enemies, first) -> list[Thought]:
+def _observe(mind, unit_data, terrain, start, history, tag, enemies, raid, first) -> list[tuple]:
+    """What the model knew at each decision, if the first one was at frame `first`: the frame, the tags in the enemy
+    slots, the observation, our unit, its enemies and the command of every action."""
     observer = micro.Observer(unit_data, terrain)
-    frames, tags, observations, states, thrown = [], [], [], [], None
+    seen, thrown = [], None
     for frame, (units, actions) in enumerate(history):
         by_tag = {u.tag: u for u in units}
         grenades = micro.own_grenades(units)
@@ -119,29 +133,41 @@ def _recall(mind, unit_data, terrain, start, history, tag, enemies, first) -> li
         targets.sort(key=lambda e: micro.distance(unit, e))
         ready = thrown is None or frame - thrown >= micro.GRENADE_COOLDOWN
         time_left = max(1 - frame / micro.ROUND_FRAMES, 0.0)
-        observations.append(observer.observe(unit, targets, grenades, ready, start + frame, time_left=time_left))
+        observation = observer.observe(
+            unit, targets, grenades, ready, start + frame, 1 if raid else None, time_left=time_left
+        )
         commands = [micro.command(a, unit, targets, ready, observer.velocities) for a in range(micro.N_ACTIONS)]
-        states.append((unit, targets, commands))
-        frames.append(frame)
-        tags.append([e.tag for e in micro.in_slots(targets)[: mind.inputs.enemies]])
-    if not frames:
+        tags = [e.tag for e in micro.in_slots(targets)[: mind.inputs.enemies]]
+        seen.append((frame, tags, observation, unit, targets, commands))
+    return seen
+
+
+def _think(mind, history, tag, seen: list[tuple]) -> list[Thought]:
+    """What the model made of what it saw, from the first decision on."""
+    if not seen:
         return []
-    observations = mind.inputs.pick(mind.visible * np.array(observations))
+    observations = np.array([observation for _, _, observation, *_ in seen])
+    if observations[0, RAID_TIME]:
+        observations[:, RAID_TIME] = 1 - np.arange(len(seen)) / raids.RAID_STEPS
+    observations = mind.inputs.pick(mind.visible * observations)
     layers, chances, values = mind.think(observations)
     thoughts = []
-    for i, frame in enumerate(frames):
+    for i, (frame, tags, _, unit, targets, commands) in enumerate(seen):
         action = int(chances[i].argmax())
-        unit, targets, commands = states[i]
         # An order shows up in the frame after the decision
         orders = [c for _, actions in history[frame + 1 : frame + 1 + micro.GAME_STEP] for c in _orders(actions)]
         order = next((c for c in orders if tag in c.unit_tags), None)
         spots = {a: _spot(commands[a]) for a in THROWS if a in mind.actions and commands[a]}
         thoughts.append(Thought(
-            frame, tags[i], observations[i], [layer[i] for layer in layers], chances[i], float(values[i]), action,
+            frame, tags, _nearest_worker(targets), observations[i], [layer[i] for layer in layers], chances[i], float(values[i]), action,
             _recorded(order, unit, targets, spots, action) if order else _untraced(unit, commands[action], action),
             spots, _spot(order) if order and order.ability_id == THROW_ORDER else None,
         ))
     return thoughts
+
+
+def _nearest_worker(targets: list) -> int | None:
+    return next((e.tag for e in targets if e.unit_type in micro.WORKERS), None)
 
 
 def _orders(actions: list) -> list:
@@ -164,8 +190,7 @@ def _untraced(unit, command, action: int) -> int:
 def _recorded(order, unit, targets: list, spots: dict, action: int) -> int:
     """The policy action behind the order our unit got. Of throws that go to the same spot, the model's `action`."""
     if order.ability_id == ATTACK_ORDER:
-        worker = next((e.tag for e in targets if e.unit_type in micro.WORKERS), None)
-        if action == micro.ATTACK_WORKER and order.target_unit_tag == worker:
+        if action == micro.ATTACK_WORKER and order.target_unit_tag == _nearest_worker(targets):
             return action
         tags = [e.tag for e in micro.in_slots(targets)]
         return micro.ATTACK + tags.index(order.target_unit_tag) if order.target_unit_tag in tags else micro.KEEP

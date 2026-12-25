@@ -234,7 +234,8 @@ class Overlay:
                 chosen = now.action == micro.MOVE + i
                 color, strength = (self.colors["chosen"], 1) if chosen else (white, min(0.35 + chance, 1))
                 self.ink.arrow(middle, i * math.pi / 4, ring + 6, ring + 44 + 130 * chance, 8 + 16 * chance, color, strength)
-        for action, enemy in sorted(enumerate(now.enemies, micro.ATTACK), key=lambda a: now.chances[a[0]]):
+        attacks = [*enumerate(now.enemies, micro.ATTACK), (micro.ATTACK_WORKER, now.worker)]
+        for action, enemy in sorted(attacks, key=lambda a: now.chances[a[0]]):
             chance, target = now.chances[action], places.get(enemy)
             if target is not None and chance > 0.02:
                 color, strength = self.colors["chosen"] if now.action == action else white, 0.25 + 0.75 * chance
