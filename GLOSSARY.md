@@ -86,6 +86,14 @@ _Avoid_: Group (unqualified)
 What a unit is currently carrying out in the game. Most **Actions** give our unit a new one; keeping lets the current one continue.
 _Avoid_: Action (for what the unit is doing)
 
+**Mission**:
+What a group of our units is told to do, and where, such as attacking or defending a place. Each unit decides for itself how.
+_Avoid_: Order (which is what one unit is carrying out), command, objective
+
+**Commander**:
+Whatever gives the **Missions**: a script, or later a **Model**.
+_Avoid_: Strategic layer, brain
+
 **Reload**:
 The estimated time until an enemy can hit us again. The game hides the real value.
 _Avoid_: Cooldown (which is known, and only for our own unit)
