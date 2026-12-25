@@ -243,7 +243,7 @@ def read_runs(folder: Path, now: datetime) -> tuple[list[dict], list[dict], list
         runs.append({"run": run["run"], "variant": run["variant"], "state": state, "started": run["at"],
                      "last": latest["at"], "decisions": latest["decisions"], "planned": run["decisions_planned"],
                      "fights": len(fights), "trained_on": ", ".join(run["fights"]), "maps": run["maps"],
-                     "opponent": run["opponent"],
+                     "opponent": run["opponent"], "fog": run.get("fog", False),
                      "seed": run["seed"], "commit": run["commit"], "from": run["from"],
                      "settings": json.dumps(run["settings"])})
         for name in run["fights"]:
@@ -268,6 +268,7 @@ def _spread(first: int, last: int) -> list[int]:
 def snapshots(records: list[dict], runs: list[dict]) -> list[dict]:
     """Tests of models still in training, and what the scripts reached in exactly those fights (decisions: null).
 
+    A policy is its run, followed by how it was tested: army/first+fog is a test of the run army/first.
     Before a run's first test, the scripts are shown on all fights it may be tested on.
     """
     finished = [r for r in records if "decisions" not in r]
@@ -280,9 +281,10 @@ def snapshots(records: list[dict], runs: list[dict]) -> list[dict]:
             others[setting(record)].append(record)
     rows, tested = [], defaultdict(set)
     for (policy, fight, opponent, decisions), played in sorted(groups.items()):
-        tested[policy, fight, opponent] |= {setting(r) for r in played}
+        run = policy.split("+")[0]
+        tested[run, fight, opponent] |= {setting(r) for r in played}
         rate, low, high = win_rate(played)
-        rows.append({"run": policy, "fight": fight, "opponent": opponent, "policy": policy, "decisions": decisions,
+        rows.append({"run": run, "fight": fight, "opponent": opponent, "policy": policy, "decisions": decisions,
                      "played": len(played), "win_rate": rate, "low": low, "high": high})
     for run in runs:
         for fight in run["trained_on"].split(", "):
