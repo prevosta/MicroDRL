@@ -5,7 +5,7 @@ Training policies that control StarCraft II armies in fights, with deep reinforc
 **Goals,** in this order:
 
 1. A bot that wins complex fights as they happen in standard ladder games: armies of several unit types, on real maps.
-2. A bot that competes in micro arena matches on [aiarena.net](https://aiarena.net).
+2. A bot that competes in micro arena matches on [aiarena.net](https://aiarena.net). This is a benchmark: goal 1 decides.
 
 **State:** a new start, on 2026-12-25. Nothing is trained yet. The objective and its open decisions are in
 [.scratch/army-fights/spec.md](.scratch/army-fights/spec.md).
@@ -36,6 +36,11 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 - `attack_move.py`: the bot that only attack-moves.
 - `seats.py`: lets several units in one game learn as one policy.
 - `ladder.py`: joins a game the way the ladder starts it.
+- `.\video PATH.SC2Replay`: makes a video of every fight between two armies in a replay, in Docker and with the game's
+  own graphics. `--fight 3` picks one, `--reel` makes it vertical, `--list` only lists the fights. The top shows what
+  each army is still worth. `--beside OTHER.SC2Replay "Attack-moving"` shows the same fight of another replay next to it,
+  and `--post "TITLE"` shows you the video, asks, then uploads it. Give the paths from the project folder. The map must
+  be in `maps/`, `runs/ladder/maps/` or next to the replay, byte for byte the one it was played on. The code is in `clip.py`, `camera.py` and `replays.py`.
 - `youtube.py`: uploads a video to YouTube. It needs a "Desktop app" OAuth client saved as `.env.youtube.json`.
 - `python dashboard/collect.py`: gathers the numbers of the project's dashboard from the records that every test writes
   to `runs/tests/`. `KEYS` in it says what a record holds.
