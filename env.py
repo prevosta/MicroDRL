@@ -63,7 +63,7 @@ class ReaperEnv(gym.Env):
     ):
         """in_order: play the fight kinds in turn, starting over at every seed, instead of at random.
         hidden_groups, hidden_actions: input groups and action groups to leave out.
-        upgrades: the enemy's upgrades by kind of fight, as names from the game's data."""
+        upgrades: the enemy's upgrades by fight kind, as names from the game's data."""
         self.in_order, self.upgrades = in_order, upgrades or {}
         self.map = UPGRADES_MAP if self.upgrades else TRAINING_MAP
         self.set_fights(fights)
@@ -80,7 +80,7 @@ class ReaperEnv(gym.Env):
         self.fights_this_game = 0
 
     def set_fights(self, fights: dict, weights: list[float] | None = None):
-        """Choose the kinds of fight from the next reset on. weights: how often to play each, equal by default."""
+        """Choose the fight kinds from the next reset on. weights: how often to play each, equal by default."""
         self.fights, self.weights = fights, weights
 
     # Gymnasium API
