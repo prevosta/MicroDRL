@@ -67,7 +67,10 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
     It goes in the playlist `MicroDRL`, created if needed, or the one named with `--playlist`.
     `.\video PATH.mp4 --post "TITLE"` uploads a video you already made. This needs a "Desktop app" OAuth client from the
     Google Cloud console, saved as `.env.youtube.json`. The first upload opens your browser to sign in.
-  - It only opens replays recorded on the current training map.
+  - Raids show the workers killed so far and the net value: that number, minus 3 if the Reaper is lost. Workers get a
+    health bar once they are hurt.
+  - It opens replays recorded on the current training map, and on the ladder maps in `maps/`. On those, a fight starts
+    when an enemy comes within 15 of our Reaper, and ends when a side is dead or they have been apart for 10 seconds.
 - `build_zip.py` writes `bot.zip`, ready to upload to aiarena.
 - `dashboard/collect.py` gathers the numbers of the project's dashboard: runs, test fights, curriculum levels and
   tickets. It writes them as JSON to `runs/dashboard/`, or to the folder you name. It only reads the runs, so it can be

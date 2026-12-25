@@ -9,7 +9,7 @@ python clip.py --full --explain              the same, showing what the model se
 
 The best moments are those where units lose health. Hits close together make one clip, and the clips with the
 most damage are kept, plus highlights.mp4 with all of them in a row. The view stays as close as it can with all
-units in it, and shows their health. Needs no GPU or display.
+units in it, and shows their health. Raids count as fights, and show their net value. Needs no GPU or display.
 """
 import argparse
 import asyncio
@@ -34,9 +34,10 @@ from sc2.ids.unit_typeid import UnitTypeId
 from sc2.sc2process import SC2Process
 
 from arena import without_rounds
-from env import FIGHTS, HELD_OUT, LADDER_MAP, UPGRADES_MAP
-from micro import Terrain
+from env import FIGHTS, HELD_OUT, LADDER_MAP, TRAINING_MAP, UPGRADES_MAP
+from micro import WORKERS, Terrain, distance
 from overlay import MIDDLE, ROOM, SCHEMES, Overlay
+from raids import RAIDS, REAPER_COST
 from thoughts import Mind, agreement, recall
 from version import version
 
@@ -55,9 +56,9 @@ HOLD = 33  # frames the camera takes to come to rest when a fight is over, with 
 # The game's camera: it looks at a point on the ground, tilted down, from some distance
 PITCH = math.radians(56)
 SLOPE = math.tan(math.radians(27.8 / 2))  # half the view's height, per unit of distance
-GROUND = 8.0  # height of the arena floor
-# It refuses to look at points closer to the walls than this. Rendering a wider view and cropping it does the rest.
-CAMERA_MIN, CAMERA_MAX = np.array([24.0, 19.0]), np.array([48.0, 37.0])
+# It refuses to look at points closer to the sides of the map than this. Rendering a wider view and cropping it does
+# the rest.
+CAMERA_INSET = np.array([12.0, 3.0])
 MARGIN = 2.0  # game units to keep around the units
 CLOSEST = 11.0  # nearest the view gets, in distance
 MAX_PIXELS = 1920 * 1080  # largest rendered frame: larger ones are sharper, but need more memory
@@ -71,7 +72,12 @@ BLOCK, MAX_BLOCKS = 10, 20  # health per block of a bar, and the most blocks
 HURT_TIME = 20  # frames a hit stays visible
 RUNS = Path("runs")
 OURS, THEIRS = 1, 2  # player numbers
-UNITS = {UnitTypeId.REAPER.value, *(kind.value for group in (FIGHTS | HELD_OUT).values() for kind, _, _ in group)}
+REAPER = UnitTypeId.REAPER.value
+ENEMIES = {kind.value for group in (FIGHTS | HELD_OUT).values() for kind, _, _ in group}
+ENEMIES |= {kind for raid in RAIDS.values() for kind in raid.unit_types()}
+# On maps other than the arena, which hold more than one fight at a time
+NEAR = 15.0  # enemies this close to our unit are in its fight
+APART = 224  # frames without any of them near end the fight
 
 
 @dataclass
@@ -99,13 +105,29 @@ class Hit:
 class Fight:
     number: int
     start: int  # game frame
-    owners: dict[int, int]  # player number by unit tag
+    staged: bool  # in the arena, instead of somewhere on a larger map
+    owners: dict[int, int] = field(default_factory=dict)  # player number by unit tag
     result: str = ""
     length: int = 0  # frames until it is over
     frames: list[dict[int, UnitState]] = field(default_factory=list)  # units by tag, every frame, then HOLD
     hits: list[Hit] = field(default_factory=list)
-    history: list[tuple[list, list]] = field(default_factory=list)  # raw units and orders of every frame, for recall
+    history: list[tuple[list, list]] = field(default_factory=list)  # units and orders of every frame, for recall
+    workers: set[int] = field(default_factory=set)  # tags of the enemies that are workers
+    grid: bytes = b""  # the game's pathing grid, as town halls and mineral fields come and go
     overlay: Overlay | None = None
+
+    @property
+    def raid(self) -> bool:
+        return bool(self.workers)
+
+    def killed(self, frame: int) -> int:
+        """Workers killed up to this frame."""
+        return sum(h.killed and h.tag in self.workers and h.frame <= frame for h in self.hits)
+
+    def net_value(self, frame: int) -> int:
+        """What a raid was worth up to this frame, in workers."""
+        lost = any(h.killed and self.owners[h.tag] == OURS and h.frame <= frame for h in self.hits)
+        return self.killed(frame) - round(REAPER_COST) * lost
 
 
 @dataclass
@@ -169,10 +191,19 @@ def describe_model(replay: Path, model: Path | None) -> list[str]:
     return facts
 
 
+def map_name(replay: Path) -> str:
+    return Path(json.loads(mpyq.MPQArchive(str(replay)).read_file("replay.gamemetadata.json"))["MapName"]).stem
+
+
 def map_of(replay: Path) -> bytes:
     """The map a replay was played on: it only opens on that one."""
-    details = json.loads(mpyq.MPQArchive(str(replay)).read_file("replay.gamemetadata.json"))
-    return without_rounds(LADDER_MAP, upgrades=Path(details["MapName"]).stem == UPGRADES_MAP)
+    name = map_name(replay)
+    if name in (TRAINING_MAP, UPGRADES_MAP):
+        return without_rounds(LADDER_MAP, upgrades=name == UPGRADES_MAP)
+    path = LADDER_MAP.with_name(f"{name}.SC2Map")
+    if not path.is_file():
+        raise SystemExit(f"{replay.name} was played on {name}. Put {path.name} in {path.parent.name}/ to open it.")
+    return path.read_bytes()
 
 
 async def start_replay(controller, replay: Path, size: tuple[int, int] | None = None):
@@ -203,29 +234,56 @@ async def step(controller, frames: int = 1):
         await controller._execute(step=sc_pb.RequestStep(count=frames))
 
 
-def _history(observation) -> tuple[list, list]:
-    """Copies, because a part of an observation keeps all of it in memory."""
-    units = [u for u in observation.observation.raw_data.units if u.unit_type in UNITS | {UnitTypeId.KD8CHARGE.value}]
-    return [raw_pb2.Unit.FromString(u.SerializeToString()) for u in units], [
-        sc_pb.Action.FromString(a.SerializeToString()) for a in observation.actions if a.HasField("action_raw")
+def _history(observation) -> tuple[list[bytes], list[bytes]]:
+    """Packed, as raids are long and have many units. `explain` unpacks them."""
+    kept = {REAPER, UnitTypeId.KD8CHARGE.value} | ENEMIES
+    units = [u for u in observation.observation.raw_data.units if u.unit_type in kept]
+    return [u.SerializeToString() for u in units], [
+        a.SerializeToString() for a in observation.actions if a.HasField("action_raw")
     ]
 
 
+def _fighters(units, everywhere: bool) -> dict:
+    """Our Reapers and their enemies by tag: all of them in the arena, elsewhere only those near one of ours."""
+    ours = [u for u in units if u.owner == OURS and u.unit_type == REAPER]
+    theirs = [u for u in units if u.owner == THEIRS and u.unit_type in ENEMIES]
+    if not everywhere:
+        theirs = [e for e in theirs if any(distance(e, u) <= NEAR for u in ours)]
+    return {u.tag: u for u in [*ours, *theirs]}
+
+
 async def find_fights(controller, replay: Path) -> tuple[list[Fight], dict, Terrain]:
-    """Play the replay without graphics and record every finished fight. Also returns the game's unit data and map."""
+    """Play the replay without graphics and record every finished fight. Also returns the game's unit data and map.
+
+    In the arena, a fight is everything between two stagings. On other maps, it starts when an enemy comes near one of
+    our units, and also ends when they stay apart or the replay is over."""
+    arena = "MicroAIArena" in map_name(replay)
     await start_replay(controller, replay)
     client = Client(controller._ws)  # its data is not available once the replay is over
     unit_data = (await client.get_game_data()).units
     await observe(controller)  # the pathing grid is only complete after an observation
     terrain = Terrain((await client.get_game_info())._proto.start_raw)
     fights, fight, seen = [], None, set()
+
+    def finish(result: str, length: int):
+        fight.result = f"net value {fight.net_value(length)}" if fight.raid else result
+        # The next fight can start right away, so stay on the last frame instead of playing on
+        fight.length = length
+        fight.frames = fight.frames[:length] + [fight.frames[length - 1]] * HOLD
+        fight.history = fight.history[:length]
+        fight.hits = [h for h in fight.hits if h.frame < length]
+        fights.append(fight)
+
     while True:
         await step(controller)
         observation = await observe(controller)
         if observation is None:
+            if fight and not arena:
+                finish("open", len(fight.frames))
             return fights, unit_data, terrain
         raw = observation.observation.raw_data
-        units = {u.tag: u for u in raw.units if u.unit_type in UNITS and u.owner in (OURS, THEIRS)}
+        here = {u.tag: u for u in raw.units}
+        units = _fighters(raw.units, arena)
         if fight:
             died = alive & set(raw.event.dead_units)
             # Out of time: training removes every unit at once, which is not a kill
@@ -237,30 +295,44 @@ async def find_fights(controller, replay: Path) -> tuple[list[Fight], dict, Terr
                     if now - deaths[tag] < HURT_TIME:
                         states[tag] = before
                     continue
-                states[tag] = _state(units[tag]) if tag in units else before
+                states[tag] = _state(here[tag]) if tag in here else before
                 if tag in died and not removed:
                     states[tag] = replace(before, health=0, shield=0)
                     deaths[tag] = now
                 if states[tag].total < before.total:
                     damage = before.total - states[tag].total
                     fight.hits.append(Hit(now, tag, damage, tag in died))
+            # Defenders of a raid arrive one by one
+            late = {} if removed else {t: u for t, u in units.items() if t not in fight.owners and t not in seen}
+            states |= {tag: _state(u) for tag, u in late.items()}
+            _join(fight, late)
+            alive |= late.keys()
+            seen |= late.keys() if arena else set()
             fight.frames.append(states)
             fight.history.append(_history(observation))
+            if any(u.owner == THEIRS for u in units.values()):
+                met = now
             sides = {fight.owners[tag] for tag in alive}
             if len(sides) < 2:
-                fight.result = "time up" if removed else "won" if OURS in sides else "lost"
-                # The next fight starts right away, so stay on the last frame instead of playing on
-                fight.length = len(fight.frames)
-                fight.frames += [states] * HOLD
-                fights.append(fight)
+                finish("time up" if removed else "won" if OURS in sides else "lost", now + 1)
                 fight = None
-        fresh = {tag: u.owner for tag, u in units.items() if tag not in seen}
-        if not fight and set(fresh.values()) == {OURS, THEIRS}:
-            fight = Fight(len(fights) + 1, observation.observation.game_loop, fresh)
-            fight.frames.append({tag: _state(units[tag]) for tag in fresh})
+            elif not arena and now - met > APART:
+                finish("apart", met + MAX_GAP)
+                fight = None
+        fresh = {tag: u for tag, u in units.items() if tag not in seen}
+        if not fight and {u.owner for u in fresh.values()} == {OURS, THEIRS}:
+            fight = Fight(len(fights) + 1, observation.observation.game_loop, arena)
+            _join(fight, fresh)
+            fight.grid = (await client.get_game_info())._proto.start_raw.pathing_grid.data
+            fight.frames.append({tag: _state(u) for tag, u in fresh.items()})
             fight.history.append(_history(observation))
-            seen |= fresh.keys()
-            alive, deaths = set(fresh), {}  # deaths: frame of the fight, by tag
+            seen |= fresh.keys() if arena else set()
+            alive, deaths, met = set(fresh), {}, 0  # deaths: frame of the fight, by tag. met: last frame near an enemy
+
+
+def _join(fight: Fight, units: dict):
+    fight.owners |= {tag: u.owner for tag, u in units.items()}
+    fight.workers |= {tag for tag, u in units.items() if u.owner == THEIRS and u.unit_type in WORKERS}
 
 
 def _state(u) -> UnitState:
@@ -301,21 +373,47 @@ def smooth(values: np.ndarray) -> np.ndarray:
     return np.stack([np.convolve(column, window / window.sum(), "valid") for column in padded.T], axis=1)
 
 
+class Ground:
+    """What the game's camera needs to know about a map."""
+
+    def __init__(self, terrain: Terrain):
+        rows, columns = np.nonzero(terrain.inside)
+        low, high = np.array([columns.min(), rows.min()]), np.array([columns.max(), rows.max()]) + 1
+        self.lowest, self.highest = low + CAMERA_INSET, high - CAMERA_INSET
+        self.terrain = terrain
+        # The game's camera rises before it gets to a cliff. Measured on a ladder map: it follows the highest ground
+        # nearby, blurred
+        self.smooth = cv2.GaussianBlur(cv2.dilate(terrain.height, np.ones((5, 5))), (0, 0), 2.5)
+
+    def under(self, points: np.ndarray) -> np.ndarray:
+        """Points as [x, y], with the height that the camera has when it looks at them."""
+        x, y = (points - 0.5).astype(np.float32).T  # the heights are those of the centers of cells
+        return np.hstack([points, cv2.remap(self.smooth, x, y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)])
+
+
 def relative(points: np.ndarray, target: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Where points are when the camera looks at a ground target: right, up, and extra distance from it."""
-    x, y = points[..., 0] - target[..., 0], points[..., 1] - target[..., 1]
-    z = points[..., 2] - GROUND
+    """Where points are when the camera looks at a target on the ground: right, up, and extra distance from it."""
+    x, y, z = np.moveaxis(points - target, -1, 0)
     return x, y * math.sin(PITCH) + z * math.cos(PITCH), y * math.cos(PITCH) - z * math.sin(PITCH)
 
 
-def plan_view(clip: Clip, layout: Layout) -> tuple[np.ndarray, np.ndarray]:
+def _in_view(fight: Fight, states: dict[int, UnitState]) -> list[np.ndarray]:
+    """Where the units are that the view follows: on large maps, some can be far from the fight."""
+    ours = [state.position for tag, state in states.items() if fight.owners[tag] == OURS]
+    everything = [state.position for state in states.values()]
+    if fight.staged or not ours:
+        return everything
+    return [p for p in everything if any(math.dist(p[:2], o[:2]) <= NEAR for o in ours)]
+
+
+def plan_view(clip: Clip, layout: Layout, ground: Ground) -> tuple[np.ndarray, np.ndarray]:
     """The ground point to look at and the distance to look from, for every frame of the clip."""
     # Frames around the clip count too, so the camera is already moving when it starts
-    frames = [[state.position for state in states.values()] for states in clip.fight.frames]
+    frames = [_in_view(clip.fight, states) for states in clip.fight.frames]
     # Units die, so repeat one where some are missing: that does not change the view
     most = max(map(len, frames))
     positions = np.array([points + points[:1] * (most - len(points)) for points in frames])
-    targets = smooth((positions.min(axis=1) + positions.max(axis=1))[:, :2] / 2)
+    targets = ground.under(smooth((positions.min(axis=1) + positions.max(axis=1))[:, :2] / 2))
     right, up, away = relative(positions, targets[:, None])
     wide = (np.abs(right) + MARGIN) / (SLOPE * layout.aspect) - away
     high = (np.abs(up) + MARGIN) / (SLOPE * layout.room) - away
@@ -328,13 +426,12 @@ def plan_view(clip: Clip, layout: Layout) -> tuple[np.ndarray, np.ndarray]:
     return targets[clip.first : clip.last + 1], distances[clip.first : clip.last + 1]
 
 
-def plan_camera(targets, distances, layout: Layout, rendered_aspect: float) -> tuple[np.ndarray, np.ndarray]:
+def plan_camera(targets, distances, layout: Layout, ground: Ground, rendered_aspect: float) -> tuple[np.ndarray, np.ndarray]:
     """The game camera that shows all of the wanted view: the same one, or further away near the walls."""
     above, below = 2 * layout.middle, 2 * (1 - layout.middle)  # what to show around the targets, 1 is half the height
-    centers = targets + np.outer(distances * (above - 1) * SLOPE / math.sin(PITCH), [0, 1])
-    cameras = np.clip(centers, CAMERA_MIN, CAMERA_MAX)
-    ground = np.column_stack([targets, np.full(len(targets), GROUND)])
-    right, up, away = relative(ground, cameras)
+    centers = targets[:, :2] + np.outer(distances * (above - 1) * SLOPE / math.sin(PITCH), [0, 1])
+    cameras = ground.under(np.clip(centers, ground.lowest, ground.highest))
+    right, up, away = relative(targets, cameras)
     wide = (np.abs(right) / SLOPE + distances * layout.aspect) / rendered_aspect
     high = np.maximum(distances * above + up / SLOPE, distances * below - up / SLOPE)
     return cameras, np.maximum(wide, high) - away
@@ -343,11 +440,11 @@ def plan_camera(targets, distances, layout: Layout, rendered_aspect: float) -> t
 class View:
     """Cuts the wanted view out of a rendered frame, and knows where things are in it."""
 
-    def __init__(self, target, distance, camera, camera_distance, rendered, layout: Layout):
-        self.camera, self.camera_distance, self.rendered = camera, camera_distance, rendered
+    def __init__(self, target, distance, camera, camera_distance, rendered, layout: Layout, ground: Ground):
+        self.camera, self.camera_distance, self.rendered, self.ground = camera, camera_distance, rendered, ground
         self.size = size = layout.size
         self.unit = size[1] / 2 / SLOPE / distance  # pixels per game unit
-        x, y, depth = self._project(np.array([*target, GROUND]))
+        x, y, depth = self._project(target)
         self.scale = size[1] / rendered[1] * depth / distance
         self.offset = np.array(size) * [0.5, layout.middle] - self.scale * np.array([x, y])
 
@@ -366,11 +463,14 @@ class View:
 
     def locate(self, state: UnitState) -> np.ndarray:
         """The body of a unit. A point at head height would lean outwards near the edges."""
-        return self.place(*state.position[:2], 0.8)
+        return self._place(state.position + [0, 0, 0.8])
 
-    def place(self, x: float, y: float, height: float = 0.0) -> np.ndarray:
-        """A point on the map, or above it."""
-        x, y, _ = self._project(np.array([x, y, GROUND + height]))
+    def on_ground(self, x: float, y: float) -> np.ndarray:
+        """A point on the map."""
+        return self._place(np.array([x, y, self.ground.terrain.level(x, y)]))
+
+    def _place(self, point: np.ndarray) -> np.ndarray:
+        x, y, _ = self._project(point)
         return self.scale * np.array([x, y]) + self.offset
 
 
@@ -382,10 +482,16 @@ def draw_health(image: np.ndarray, view: View, fight: Fight, frame: int):
     width, height, gap = 110 * size * unit, 9 * size**0.5 * unit, 1.5 * unit
     for tag, state in fight.frames[frame].items():
         x, y = view.locate(state)
+        hurt = state.health < state.health_max or state.shield < state.shield_max
+        bare = tag in fight.workers and not hurt  # a raid has too many workers to show the bars of all
         left, bottom = x - width / 2, y - 1.4 * view.unit
         share = state.health / state.health_max
         color = HEALTHY if share > 2 / 3 else WOUNDED if share > 1 / 3 else DYING
         top = bottom
+        if bare:
+            if tag in numbers:
+                _text(image, str(numbers[tag]), x - 6 * unit, bottom, 0.5 * unit, (255, 255, 255))
+            continue
         for amount, full, ink in ((state.health, state.health_max, color), (state.shield, state.shield_max, SHIELD)):
             if not full:
                 continue
@@ -406,8 +512,9 @@ def draw_health(image: np.ndarray, view: View, fight: Fight, frame: int):
             _text(image, damage, left + width + 8 * unit, bottom, 0.8 * size**0.5 * unit, HURT)
 
 
-def draw_footer(image: np.ndarray, facts: list[str]):
-    """The model and the project's version, in the bottom left corner, on as many lines as needed."""
+def draw_footer(image: np.ndarray, facts: list[str], score: str = ""):
+    """The model and the project's version, in the bottom left corner, on as many lines as needed, and what a raid
+    brought so far above them."""
     height, width = image.shape[:2]
     unit = min(height, width) / 720
     scale, margin = 0.6 * unit, 16 * unit
@@ -418,6 +525,8 @@ def draw_footer(image: np.ndarray, facts: list[str]):
             lines[-1] = longer
         else:
             lines.append(fact)
+    if score:
+        _text(image, score, margin, height - margin - (len(lines) + 0.2) * 28 * unit, 0.9 * unit, (255, 255, 255))
     for above, line in enumerate(reversed(lines)):
         _text(image, line, margin, height - margin - above * 28 * unit, scale, (255, 255, 255))
 
@@ -436,15 +545,17 @@ def _text(image, text, x, y, scale, color):
 
 async def move_camera(controller, point, distance: float):
     move = sc_pb.ActionObserverCameraMove(distance=distance)
-    move.world_pos.x, move.world_pos.y = point
+    move.world_pos.x, move.world_pos.y = point[:2]
     actions = [sc_pb.ObserverAction(camera_move=move)]
     await controller._execute(obs_action=sc_pb.RequestObserverAction(actions=actions))
 
 
-async def render(controller, clip: Clip, now: int, layout: Layout, rendered, facts: list[str], reel: bool, out: Path) -> int:
+async def render(
+    controller, clip: Clip, now: int, layout: Layout, ground: Ground, rendered, facts: list[str], reel: bool, out: Path
+) -> int:
     """Save one clip, starting from game frame `now`. Returns the game frame it ends on."""
-    targets, distances = plan_view(clip, layout)
-    cameras, camera_distances = plan_camera(targets, distances, layout, rendered[0] / rendered[1])
+    targets, distances = plan_view(clip, layout, ground)
+    cameras, camera_distances = plan_camera(targets, distances, layout, ground, rendered[0] / rendered[1])
     start = clip.fight.start + clip.first
     await move_camera(controller, cameras[0], camera_distances[0])
     await step(controller, start - now - WARM_UP)
@@ -475,14 +586,17 @@ async def render(controller, clip: Clip, now: int, layout: Layout, rendered, fac
         pixels = observation.observation.render_data.map.data
         if not pixels:
             raise RuntimeError("StarCraft II rendered nothing. Rebuild the Docker image to get its shaders.")
-        view = View(*shot, rendered, layout)
+        view = View(*shot, rendered, layout, ground)
         image = view.crop(np.frombuffer(pixels, np.uint8).reshape(rendered[1], rendered[0], 3))
         frame = clip.first + i
         if clip.fight.overlay:
             units = clip.fight.frames[frame].items()
-            clip.fight.overlay.draw(image, frame, {tag: view.locate(state) for tag, state in units}, view.place)
+            clip.fight.overlay.draw(image, frame, {tag: view.locate(state) for tag, state in units}, view.on_ground)
         draw_health(image, view, clip.fight, frame)
-        draw_footer(image, facts)
+        fight, score = clip.fight, ""
+        if fight.raid:
+            score = f"Workers killed {fight.killed(frame)}  |  net value {fight.net_value(frame)}"
+        draw_footer(image, facts, score)
         ffmpeg.stdin.write(image.tobytes())
     ffmpeg.stdin.close()
     if ffmpeg.wait():
@@ -490,14 +604,14 @@ async def render(controller, clip: Clip, now: int, layout: Layout, rendered, fac
     return clip.fight.start + min(clip.last, clip.fight.length - 1)
 
 
-def render_size(clips: list[Clip], layout: Layout) -> tuple[int, int]:
+def render_size(clips: list[Clip], layout: Layout, ground: Ground) -> tuple[int, int]:
     """The frame size, and shape, that gives the sharpest crops."""
     options = []
     for shape in {layout.aspect, 1.0, 16 / 9}:
         zoom = 1.0
         for clip in clips:
-            targets, distances = plan_view(clip, layout)
-            _, camera_distances = plan_camera(targets, distances, layout, shape)
+            targets, distances = plan_view(clip, layout, ground)
+            _, camera_distances = plan_camera(targets, distances, layout, ground, shape)
             zoom = max(zoom, (camera_distances / distances).max())
         height = min(layout.size[1] * zoom, math.sqrt(MAX_PIXELS / shape))
         options.append((height / zoom, -height * height * shape, shape, height))
@@ -506,13 +620,20 @@ def render_size(clips: list[Clip], layout: Layout) -> tuple[int, int]:
     return math.ceil(height * shape / 4) * 4, math.ceil(height / 4) * 4
 
 
+def _worth(clip: Clip) -> tuple:
+    """Won fights and raids that brought something first, the best of them at the top."""
+    fight = clip.fight
+    value = fight.net_value(clip.last) if fight.raid else 0
+    return value > 0 if fight.raid else fight.result == "won", value, clip.score
+
+
 def choose_clips(fights: list[Fight], args) -> list[Clip]:
     if args.fight:
         if not 1 <= args.fight <= len(fights):
             raise SystemExit(f"This replay has fights 1 to {len(fights)}")
         fights = [fights[args.fight - 1]]
     if args.full:
-        clips = sorted(map(whole_fight, fights), key=lambda c: (c.fight.result == "won", c.score), reverse=True)
+        clips = sorted(map(whole_fight, fights), key=_worth, reverse=True)
     else:
         clips = [clip for fight in fights for clip in find_action(fight, round(args.seconds * FPS))]
         clips.sort(key=lambda c: c.score, reverse=True)
@@ -524,13 +645,21 @@ def choose_clips(fights: list[Fight], args) -> list[Clip]:
 
 def explain(fight: Fight, mind: Mind, unit_data: dict, terrain: Terrain, colors: str):
     """Recompute what the model thought during a fight, to draw it."""
-    [ours] = [tag for tag, owner in fight.owners.items() if owner == OURS]
-    thoughts = recall(mind, unit_data, terrain, fight.start, fight.history, ours, set(fight.owners) - {ours})
+    ours = [tag for tag, owner in fight.owners.items() if owner == OURS]
+    if len(ours) > 1:
+        raise SystemExit(f"Fight {fight.number} has {len(ours)} Reapers, but --explain works with one")
+    history = [
+        ([raw_pb2.Unit.FromString(u) for u in units], [sc_pb.Action.FromString(a) for a in actions])
+        for units, actions in fight.history
+    ]
+    terrain.update(fight.grid)
+    enemies = set(fight.owners) - {*ours}
+    thoughts = recall(mind, unit_data, terrain, fight.start, history, ours[0], enemies, fight.raid and fight.staged)
     share = agreement(thoughts)
     print(f"Fight {fight.number}: {share:.0%} of {len(thoughts)} recomputed decisions match the replay's orders", flush=True)
     if share < 0.8:
         print("Warning: this is probably not the model that played", flush=True)
-    fight.overlay = Overlay(mind, thoughts, ours, colors)
+    fight.overlay = Overlay(mind, thoughts, ours[0], colors)
 
 
 async def main(args):
@@ -551,14 +680,15 @@ async def main(args):
     async with SC2Process(render=True) as controller:
         out = args.out or replay.with_name(f"{replay.stem}_{'reel' if args.reel else 'clips'}")
         out.mkdir(parents=True, exist_ok=True)
-        rendered = render_size(clips, layout)
+        ground = Ground(terrain)
+        rendered = render_size(clips, layout, ground)
         await start_replay(controller, replay, rendered)
         now, names = 0, []
         for clip in clips:
             fight = clip.fight
             part = "full" if args.full else f"{clip.first / FPS:04.1f}s"
-            name = f"fight_{fight.number:02d}_{part}_{fight.result.replace(' ', '_')}.mp4"
-            now = await render(controller, clip, now, layout, rendered, facts, args.reel, out / name)
+            name = f"{'raid' if fight.raid else 'fight'}_{fight.number:02d}_{part}_{fight.result.replace(' ', '_')}.mp4"
+            now = await render(controller, clip, now, layout, ground, rendered, facts, args.reel, out / name)
             names.append(name)
             shown = fight.frames[clip.first : clip.last + 1]
             x, y, _ = np.mean([state.position for states in shown for state in states.values()], axis=0)
