@@ -23,11 +23,12 @@ import micro
 from arena import without_rounds
 from curriculum import ALL_LEVELS, UPGRADES, CurriculumCallback
 from env import FIGHTS, HELD_OUT, LADDER_MAP, LADDER_STEPS, TRAINING_MAP, ReaperEnv
+from raids import FASTER, RAIDS, REAPER_COST, RaidScript
 
 
 def make_envs(n: int, seed: int, **options) -> VecMonitor:
     envs = SubprocVecEnv([partial(ReaperEnv, **options)] * n, start_method="spawn")
-    envs = VecMonitor(envs, info_keywords=("is_success", "kind", "health"))
+    envs = VecMonitor(envs, info_keywords=("is_success", "kind", "health", "workers"))
     envs.seed(seed)
     return envs
 
@@ -150,33 +151,27 @@ def train(args):
 
 
 def evaluate(args):
-    model = PPO.load(Path(args.out) / "model.zip", device="cpu")
+    model = PPO.load(Path(args.out) / "model.zip", device="cpu") if "model" in args.policies else None
     rng = np.random.default_rng(args.seed)
+    actions = micro.available_actions(args.without_actions)
     policies = {
-        "random": lambda obs: rng.integers(model.action_space.n, size=len(obs)),
+        "random": lambda obs: rng.integers(len(actions), size=len(obs)),
         "attack": lambda obs: np.full(len(obs), micro.ATTACK),
         "model": lambda obs: model.predict(obs, deterministic=True)[0],
     }
+    if args.raids:
+        evaluate_raids(args, policies)
+        return
     trained = ALL_LEVELS if args.curriculum else FIGHTS
     kinds = [*trained, *HELD_OUT]
     envs = make_envs(
         args.envs, args.seed, fights=trained | HELD_OUT, in_order=True,
         upgrades=UPGRADES if args.curriculum else None, **hidden(args),
     )
-    # Every env plays the same number of fights, so quick fights are not over-counted
-    per_env = math.ceil(args.episodes / args.envs) * len(kinds)
     scores = {}
     try:
         for name in args.policies:
-            envs.seed(args.seed)
-            obs = envs.reset()
-            results = [[] for _ in range(args.envs)]
-            while any(len(r) < per_env for r in results):
-                obs, _, dones, infos = envs.step(policies[name](obs))
-                for i in np.flatnonzero(dones):
-                    if len(results[i]) < per_env:
-                        results[i].append(infos[i])
-            fights = [info for r in results for info in r]
+            fights = _play(envs, policies[name], args, len(kinds))
             scores[name] = {kind: _summary([f for f in fights if f["kind"] == kind]) for kind in kinds}
             for kind, s in scores[name].items():
                 error = 1.96 * math.sqrt(s["wins"] * (1 - s["wins"]) / s["fights"])
@@ -196,6 +191,61 @@ def evaluate(args):
         envs.close()
     if args.save:
         Path(args.save).write_text(json.dumps(scores, indent=2))
+
+
+def evaluate_raids(args, policies: dict):
+    """Play raids. A raid has no winner, so what it was worth is reported in parts."""
+    if set(args.policies) & {"simple", "careful"} and args.without_actions:
+        raise ValueError("The scripts of raids need every action")
+    policies = policies | {"simple": RaidScript(args.envs), "careful": RaidScript(args.envs, careful=True)}
+    envs = make_envs(args.envs, args.seed, fights=RAIDS, in_order=True, **hidden(args))
+    scores = {}
+    try:
+        for name in args.policies:
+            start = time.time()
+            played = _play(envs, policies[name], args, len(RAIDS))
+            scores[name] = {}
+            for kind in RAIDS:
+                raids = [f for f in played if f["kind"] == kind]
+                killed = np.array([f["workers"] for f in raids])
+                alive = np.array([f["health"] > 0 for f in raids])
+                net = killed - REAPER_COST * ~alive
+                scores[name][kind] = s = {
+                    "raids": len(raids),
+                    "workers": float(killed.mean()),
+                    "survived": float(alive.mean()),
+                    "health": float(np.mean([f["health"] for f in raids])),
+                    "net": float(net.mean()),
+                    "net_error": float(1.96 * net.std() / math.sqrt(len(raids))),
+                    "seconds": float(np.mean([f["episode"]["l"] for f in raids]) * micro.GAME_STEP / FASTER),
+                    "reward": float(np.mean([f["episode"]["r"] for f in raids])),
+                }
+                print(
+                    f"{name:7} {kind:13} workers killed {s['workers']:5.2f}  survived {s['survived']:4.0%}  "
+                    f"health left {s['health']:4.0%}  net {s['net']:+.2f} +/- {s['net_error']:.2f}  "
+                    f"{s['seconds']:3.0f} s  reward {s['reward']:+.2f}  raids {s['raids']}", flush=True,
+                )
+            decisions = sum(f["episode"]["l"] for f in played)
+            print(f"{name:7} {decisions / (time.time() - start):.0f} decisions/s", flush=True)
+    finally:
+        envs.close()
+    if args.save:
+        Path(args.save).write_text(json.dumps(scores, indent=2))
+
+
+def _play(envs: VecMonitor, policy, args, kinds: int) -> list[dict]:
+    """Play every kind args.episodes times. Returns the info of each fight's or raid's last step."""
+    # Every env plays the same number of fights, so quick fights are not over-counted
+    per_env = math.ceil(args.episodes / args.envs) * kinds
+    envs.seed(args.seed)
+    obs = envs.reset()
+    results = [[] for _ in range(args.envs)]
+    while any(len(r) < per_env for r in results):
+        obs, _, dones, infos = envs.step(policy(obs))
+        for i in np.flatnonzero(dones):
+            if len(results[i]) < per_env:
+                results[i].append(infos[i])
+    return [info for r in results for info in r]
 
 
 def _summary(fights: list[dict]) -> dict:
@@ -223,11 +273,15 @@ if __name__ == "__main__":
     parser.add_argument(
         "--without-actions", nargs="+", default=[], choices=micro.ACTION_GROUPS, help="action groups to leave out"
     )
-    parser.add_argument("--policies", nargs="+", default=["random", "attack", "model"], help="what eval plays")
+    parser.add_argument(
+        "--policies", nargs="+", default=["random", "attack", "model"],
+        help="what eval plays; in raids also the scripts simple and careful",
+    )
     parser.add_argument("--save", help="file for the eval results, as JSON")
     parser.add_argument(
         "--curriculum", action="store_true", help="train: fights that get harder; eval: test every level of them"
     )
+    parser.add_argument("--raids", action="store_true", help="eval: play raids instead of fights")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
