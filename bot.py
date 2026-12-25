@@ -34,9 +34,10 @@ class MicroBot(BotAI):
             self.attack_move(self.units)
 
     async def micro_step(self):
+        self.terrain.update(self.game_info.pathing_grid._proto.data)
         raw = self.state.observation_raw.units
         own = [u for u in raw if u.alliance == micro.SELF and u.unit_type in TRAINED]
-        ready = await micro.grenades_ready(self.client, [u.tag for u in own])
+        ready, jumps = await micro.ask(self.client, own, self.terrain)
         grenades = micro.own_grenades(raw)
         self.observers = {
             u.tag: self.observers.get(u.tag) or micro.Observer(self.game_data.units, self.terrain) for u in own
@@ -48,7 +49,7 @@ class MicroBot(BotAI):
                 continue
             grenade = unit.tag in ready
             observer = self.observers[unit.tag]
-            obs = observer.observe(unit, enemies, grenades, grenade, self.state.game_loop)
+            obs = observer.observe(unit, enemies, grenades, grenade, self.state.game_loop, jumps=jumps[unit.tag])
             action, _ = self.policy.predict(obs, deterministic=True)
             commands.append(micro.command(int(action), unit, enemies, grenade, observer.velocities))
             handled.add(unit.tag)

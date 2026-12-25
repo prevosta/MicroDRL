@@ -58,3 +58,30 @@ On branch `terrain`, started from `actions`. Written and tested without the game
 - Whether a move order of 3 is enough to jump, or stops at the edge.
 - Whether minerals, town halls and destructible rocks are in the grid, also after they are gone.
 - The cost per decision on the arena and on a full map.
+
+### Checked in the game, 2026-12-25
+
+On the arena and six full maps, on branch `terrain`.
+
+**Answers**
+
+- **Arena:** its walls are at the same places as before. The four old wall distances are exactly the same at 2,000 random spots. A Reaper never touches the border, it stops 0.31 before it.
+- **Which cliffs a Reaper jumps:** the two assumed limits were wrong. They agreed with the game in 1,001 of 1,443 places (69%). Height says almost nothing, and the best limit on width alone is right in 75-81%. The game's own path for the Reaper does tell: where it is at most 1 longer than the straight line, the Reaper crossed in all 294 tests. Where it is longer, it never went straight across.
+- **A move order of 3 is enough:** none of those 294 got stuck.
+- **Minerals, geysers, town halls and rocks** are in the pathing grid, and their cells become free when they are gone. In fog they are missing until we see them. The micro ladder has no fog.
+
+**Changed because of this**
+
+- During a fight, the game says which gaps the Reaper can jump, in the same request as the grenade (`micro.ask`). In normal play on five maps, the Reaper crossed 289 of the 305 cliffs that it called jumpable (95%). The other 16 were not looked into.
+- Replays cannot ask the game, so there gaps up to 3.5 wide count as jumpable, right in about 75%. This only matters for videos on maps with cliffs.
+- The map is read after the first observation, and the ladder bot takes over every change of the grid (`Terrain.update`).
+
+**Cost**
+
+- Per decision on full maps: 1.1 ms to ask the game, 0.45 ms of which is the grenade as before, and 0.3 ms or less for the inputs without enemies. Detours to 7 enemies take 0.6-0.8 ms on average, 2 ms at most.
+- Training: 87 s for 40,000 decisions, 83 s without the new inputs. One run each, so about 5% slower.
+
+**Not checked**
+
+- A model trained with these inputs. That is what "Done when" asks for.
+- Maps with fog, where the bot knows minerals and rocks only once it has seen them.

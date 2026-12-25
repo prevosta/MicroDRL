@@ -135,13 +135,11 @@ class ReaperEnv(gym.Env):
         await self.client.debug_show_map()  # the micro ladder has no fog of war
         await self.client.debug_control_enemy()  # lets us give the enemies orders
         self.unit_data = (await self.client.get_game_data()).units
-        self.arena = self.terrain = await self._read_terrain()
+        await self._observe_units()  # the pathing grid is only complete after an observation
+        self.terrain = micro.Terrain((await self.client.get_game_info())._proto.start_raw)
         self.raid = None
         self.fights_this_game = 0
         self.enemy_upgrades = set()  # upgrades the enemy has now
-
-    async def _read_terrain(self) -> micro.Terrain:
-        return micro.Terrain((await self.client.get_game_info())._proto.start_raw)
 
     async def _observe_units(self):
         response = await self.client.observation()
@@ -160,7 +158,7 @@ class ReaperEnv(gym.Env):
         self.hit = set()  # tags of the enemies that lost health in the last step
 
         await self._observe_units()
-        old = await self._clear()
+        old, was_raid = await self._clear(), self.raid
 
         kinds = list(self.fights)
         in_turn = self.played % len(kinds)
@@ -171,8 +169,11 @@ class ReaperEnv(gym.Env):
             self.raid = self.fights[self.kind]
             await self._stage_raid()
         else:
-            self.raid, self.terrain = None, self.arena
+            self.raid = None
             await self._stage_fight(old)
+        if self.raid or was_raid:
+            # Town halls and mineral fields block the way
+            self.terrain.update((await self.client.get_game_info())._proto.start_raw.pathing_grid.data)
         self.observer = micro.Observer(self.unit_data, self.terrain)
         await self._refresh()
         self.score, self.lives = self._score(), self._lives()
@@ -239,7 +240,6 @@ class ReaperEnv(gym.Env):
         await self._build([(raid.hall, self.base.hall, ENEMY_PLAYER)])
         await self._build([(UnitTypeId.MINERALFIELD, spot, NEUTRAL_PLAYER) for spot in self.base.minerals])
         self.minerals = [u.tag for u in self.units if u.mineral_contents]
-        self.terrain = await self._read_terrain()
         await self._create([(raid.worker, self.base.workers, ENEMY_PLAYER)] * raids.WORKER_COUNT)
         workers = [u.tag for u in self._raid_enemies()]
         await micro.send(self.client, [self._mine(tag, i) for i, tag in enumerate(workers)])
@@ -321,10 +321,11 @@ class ReaperEnv(gym.Env):
         self.alive = self.unit.tag not in self.dead
         if self.alive:
             self.unit = by_tag.get(self.unit.tag, self.unit)
-            self.grenade = self.unit.tag in await micro.grenades_ready(self.client, [self.unit.tag])
+            ready, jumps = await micro.ask(self.client, [self.unit], self.terrain)
+            self.grenade, self.jumps = self.unit.tag in ready, jumps[self.unit.tag]
         self.targets = sorted(self.enemies.values(), key=lambda e: micro.distance(self.unit, e))
         self.observation = self.visible * self.observer.observe(
-            self.unit, self.targets, micro.own_grenades(self.units), self.grenade, self.frame,
+            self.unit, self.targets, micro.own_grenades(self.units), self.grenade, self.frame, jumps=self.jumps,
             raid_time=1 - self.steps / raids.RAID_STEPS if self.raid else None,
         )
 
