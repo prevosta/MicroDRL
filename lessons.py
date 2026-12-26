@@ -65,8 +65,9 @@ def fights_of(dones: np.ndarray, infos: list[list[dict]], seats: int) -> np.ndar
 
 def record(
     rows, rule, fights: int, gamma: float, player=None, other=None, only=(),
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
-    """Observations of living units, what the rule does there, what the unit still got, and the share of fights won.
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, float]:
+    """Observations of living units, what to do there, if the rule said so, the name of the fight, what the unit still
+    got, and the share of fights won.
 
     rows: a SeatRows. player: chooses what is really played, the rule itself if None. Then the examples also hold
     situations that only the pupil gets into. other: shows what to do in all fights but `only`, where the rule does,
@@ -84,13 +85,15 @@ def record(
         won += [info["won"] for info in infos if "episode" in info]
     dones = np.array([k[4] for k in kept])
     returns, ended = returns_of(np.array([k[3] for k in kept]), dones, gamma)
-    by_rule = np.isin(fights_of(dones, [k[5] for k in kept], rows.seats), list(only)) if other else ended
+    names = fights_of(dones, [k[5] for k in kept], rows.seats) if other else np.full(dones.shape, None, dtype=object)
+    by_rule = np.isin(names, list(only)) if other else ended
     examples = []
     for step, (living, seen, shown, *_) in enumerate(kept):
-        shown = np.where(by_rule[step, living] & (shown[0] >= 0), *shown)
+        taught = by_rule[step, living] & (shown[0] >= 0)
+        shown = np.where(taught, *shown)
         # The rule may want a step that is blocked when all of them are. That can not be learned
         use = ended[step, living] & (seen[np.arange(len(seen)), N_INPUTS + shown] > 0.5)
-        examples.append((seen[use], shown[use], returns[step, living][use]))
+        examples.append((seen[use], shown[use], taught[use], names[step, living][use], returns[step, living][use]))
     return *(np.concatenate(part) for part in zip(*examples)), float(np.mean(won))
 
 
@@ -118,14 +121,21 @@ def _known(examples: np.ndarray) -> int:
     return int(len(examples) * (1 - HELD_BACK))
 
 
-def teach_actions(policy, observations: np.ndarray, actions: np.ndarray, seed: int = 0) -> dict:
-    """Train the policy to pick these actions."""
-    _train(policy, lambda values, chance, entropy, _: -chance.mean(), (observations, actions, actions), seed)
+def teach_actions(policy, observations: np.ndarray, actions: np.ndarray, seed: int = 0, taught=None, weight: float = 1,
+                  epochs: int = EPOCHS) -> dict:
+    """Train the policy to pick these actions. taught: which of them the rule chose. Each counts as much as `weight` of
+    the others, which only keep the policy as it was."""
+    taught = np.ones(len(actions), bool) if taught is None else taught
+    counts = np.where(taught, weight, 1).astype(np.float32)
+    _train(policy, lambda values, chance, entropy, count: -(chance * count).sum() / count.sum(),
+           (observations, actions, counts), seed, epochs)
     seen, shown = (torch.as_tensor(part[_known(actions) :]) for part in (observations, actions))
     with torch.no_grad():
         chance = policy.evaluate_actions(seen, shown)[1]
         first = policy.get_distribution(seen).mode()
-    return {"examples": len(actions), "same_first_choice": round(float((first == shown).float().mean()), 3),
+    same, by_rule = (first == shown).numpy(), taught[_known(actions) :]
+    return {"examples": len(actions), "same_first_choice": round(float(same.mean()), 3),
+            "same_where_the_rule_teaches": round(float(same[by_rule].mean()), 3) if by_rule.any() else None,
             "mean_probability": round(float(chance.exp().mean()), 3)}
 
 
@@ -143,12 +153,14 @@ def teach_values(policy, observations: np.ndarray, actions: np.ndarray, returns:
             "value_error": round(float(missed**0.5), 3), "returns_spread": round(float(spread**0.5), 3)}
 
 
-def give_lessons(model, rule: str, fights: int, lessons: int, seed: int = 0, only: tuple = ()) -> list[dict]:
+def give_lessons(model, rule: str, fights: int, lessons: int, seed: int = 0, only: tuple = (), weight: float = 1,
+                 epochs: int = EPOCHS) -> list[dict]:
     """The rule plays the first lesson. The pupil plays the others, and learns what the rule would have done there. At
     the end the pupil plays once more, to learn what its own play earns.
 
     only: the names of the fights in which the rule teaches. In the others the pupil, which knows them already, learns
-    to go on as it was: what it was most likely to do before the lessons. It then plays from the first lesson on."""
+    to go on as it was: what it was most likely to do before the lessons. It then plays from the first lesson on.
+    weight: how much a decision of the rule counts, next to one that stays as it was."""
     model.policy.action_dist.distribution = None  # left from its last use, and in the way of a copy
     before = copy.deepcopy(model.policy) if only else None
 
@@ -163,12 +175,13 @@ def give_lessons(model, rule: str, fights: int, lessons: int, seed: int = 0, onl
 
     examples, report = [], []
     for number in range(lessons):
-        seen, shown, _, won = play(pupil if number or only else None)
-        examples.append((seen, shown))  # in the order of play, so that whole fights are held back
+        seen, shown, taught, _, _, won = play(pupil if number or only else None)
+        examples.append((seen, shown, taught))  # in the order of play, so that whole fights are held back
         merged = [np.concatenate(part) for part in zip(*examples)]
-        report.append({"lesson": number + 1, "won": round(won, 3)} | teach_actions(model.policy, *merged, seed))
+        learned = teach_actions(model.policy, *merged[:2], seed, merged[2], weight, epochs)
+        report.append({"lesson": number + 1, "won": round(won, 3)} | learned)
         print(report[-1], flush=True)
-    seen, shown, returns, won = play(pupil)
+    seen, shown, _, _, returns, won = play(pupil)
     report.append({"lesson": "value", "won": round(won, 3)} | teach_values(model.policy, seen, shown, returns, seed))
     print(report[-1], flush=True)
     return report
