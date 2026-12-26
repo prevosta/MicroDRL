@@ -216,8 +216,8 @@ def main():
                         "see in a real game, in training and in its tests")
     parser.add_argument("--own-part", type=float, help="share of the reward for damage that is for what a unit did "
                         "itself, from 0 to 1. The rest is for the whole army. Default: 0.5")
-    parser.add_argument("--copy", choices=["kiting"], help="first teach a new policy to play like this rule. With "
-                        "--decisions 0 it learns nothing else")
+    parser.add_argument("--copy", choices=["kiting", "aim"], help="first teach a policy to play like this rule. With "
+                        "--decisions 0 it learns nothing else. aim: only which enemy to shoot, for a model of --from")
     parser.add_argument("--copy-fights", nargs="+", choices=FIGHTS, metavar="FIGHT",
                         help="the rule teaches the model of --from only in these fights. In the others it learns to "
                         "stay as it is")
@@ -250,6 +250,8 @@ def main():
         parser.error("--fights is needed")
     if bool(options.copy and options.start) != bool(options.copy_fights):
         parser.error("--copy-fights says where the rule teaches a model that --from names. All three go together")
+    if options.copy == "aim" and not options.start:
+        parser.error("--copy aim says nothing about moving, so it can only correct a model of --from")
     if not set(options.copy_fights or ()) <= set(options.fights):
         parser.error("--copy-fights must be among --fights")
     if options.fall_from is not None and (options.resume or not 0 <= options.fall_from < 1):

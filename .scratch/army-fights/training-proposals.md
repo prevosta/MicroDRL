@@ -632,3 +632,45 @@ Fights it never trained on, hidden enemies:
 | 16 Marines against 34 Zerglings | 98% | 99% | 95% | 97% |
 | 16 Marines against 8 Zealots | 89% | 100% | 99% | 100% |
 | both fights with Roaches | 100%, 97% | 100% | 100% | 100% |
+
+## 11. The next step: correct the aim, then train on
+
+Written on 2026-12-26, before anything of it was run. It replaces the new copy that section 10 names as the way out: that copy would lose what the training has found.
+
+**What wins equal fights,** measured by Inputs (`research/ranged-enemies.md`), 288 fights each:
+
+- *Stepping back between shots.* `army/fifth` and `army/sixth` found it. Without it they win 14 to 22 points less. The kiting rule never does it against ranged enemies.
+- *Aiming at the weakest enemy in range.* The kiting rule always does it. In every training so far it faded: 59% and 48% of the loaded shots of `army/sixth`, 70% and 75% of `army/fourth`. With perfect aim `army/fifth` wins 7 and 12 points more.
+
+So neither teacher is good at both. The rule's aim and the model's movement together may be.
+
+**Step 1: `army/aimed`, lessons only.** `army/sixth` is the pupil. In the two equal Terran fights a loaded unit with enemies in range learns to shoot the weakest (`--copy aim`). Everything else, and all of the other two fights, stays as `army/sixth` plays: it learns its own most likely actions there. 3 lessons of 300 fights, about 10 minutes.
+
+    python train.py aimed --from runs/army/sixth/model.zip --copy aim --copy-fights "10 Marine vs 10 Marine" "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder" \
+        --lessons 3 --lesson-fights 300 --decisions 0 --snapshots 0 --fog --own-part 0 --rate 1e-4 --entropy 0.001 --fights (the four of `army/sixth`)
+
+*Only if perfect aim is worth it:* Inputs measures it on `army/sixth` first. If both fights together gain less than 5 points, or the 95% range of the gain reaches 0, the whole kiting rule teaches in the equal fights instead (`--copy kiting`), with the same limits.
+
+*Limit before any training,* 288 fights of each kind, most likely actions, hidden enemies:
+
+| | `army/sixth` | `army/aimed` must reach |
+|---|---|---|
+| The two equal Terran fights together | 61% | 66% |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | 94% | 88% |
+| 20 Zerglings | 97% | 90% |
+
+If it misses one, no training starts, and we look at why.
+
+**Step 2: `army/seventh`,** training from `army/aimed` with the settings and fights of `army/sixth`, 4,000,000 decisions.
+
+| Average of the last three snapshots | Limit |
+|---|---|
+| The two equal Terran fights together | at least 73%, 5 points above the kiting rule, and at least 5 points above `army/aimed` |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | at least 85% |
+| 20 Zerglings | at least 90% |
+
+- *Stopped early* if the two equal fights average below 60% at 1.6 and 2.4 million decisions: then the training destroys what the lessons gave. Or if 20 Zerglings are below 80% in two snapshots in a row.
+- *The risk:* the aim fades again, as in every run so far. If `army/seventh` ends below `army/aimed`, that is shown, `army/aimed` stays the best model, and the next step is a term in the training that holds the aim.
+- *Time:* 10 minutes of lessons, 15 of tests, 35 of training, 55 of tests: 115 minutes. If it gets longer, the tests with drawn actions are left out.
+
+**Unseen fights.** None of these is taught or trained, so they still count: 20 Marines on both sides, 16 Marines against 5 Zealots + 3 Stalkers, and the three held-out ones (14 Marines + 3 Marauders on both sides, Banelings, Adepts). They are played by `army/aimed` and `army/seventh` afterwards, about 25 minutes together, and choose nothing. The numbers to compare with, kiting rule / `army/sixth`: 20 Marines 71 / 39%, 14 Marines + 3 Marauders 59 / 59%, Adepts 76 / 49%.

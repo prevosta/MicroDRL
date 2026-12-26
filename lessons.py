@@ -30,7 +30,16 @@ def kite(inputs, allowed, rng=None):
     return actions
 
 
-RULES = {"kiting": kite}
+def aim(inputs, allowed):
+    """Shoot the weakest enemy in range. Has no opinion, -1, on units that can not shoot now or have nobody in range."""
+    actions = np.full(len(inputs), -1)
+    loaded = inputs[:, INPUTS.index("unit.cooldown")] <= 0
+    shots = np.array(kite(inputs[loaded], allowed[loaded]), dtype=int)
+    actions[loaded] = np.where((shots >= ATTACK_ENEMY) & (shots < ATTACK_ENEMY + 8), shots, -1)
+    return actions
+
+
+RULES = {"kiting": kite, "aim": aim}
 
 
 def returns_of(rewards: np.ndarray, dones: np.ndarray, gamma: float) -> tuple[np.ndarray, np.ndarray]:
@@ -60,7 +69,8 @@ def record(
     """Observations of living units, what the rule does there, what the unit still got, and the share of fights won.
 
     rows: a SeatRows. player: chooses what is really played, the rule itself if None. Then the examples also hold
-    situations that only the pupil gets into. other: shows what to do in all fights but `only`, where the rule does."""
+    situations that only the pupil gets into. other: shows what to do in all fights but `only`, where the rule does,
+    and also there when the rule has no opinion (-1)."""
     now, kept, won = rows.reset(), [], []
     while len(won) < fights:
         living = np.flatnonzero(rows.living)
@@ -77,7 +87,7 @@ def record(
     by_rule = np.isin(fights_of(dones, [k[5] for k in kept], rows.seats), list(only)) if other else ended
     examples = []
     for step, (living, seen, shown, *_) in enumerate(kept):
-        shown = np.where(by_rule[step, living], *shown)
+        shown = np.where(by_rule[step, living] & (shown[0] >= 0), *shown)
         # The rule may want a step that is blocked when all of them are. That can not be learned
         use = ended[step, living] & (seen[np.arange(len(seen)), N_INPUTS + shown] > 0.5)
         examples.append((seen[use], shown[use], returns[step, living][use]))
