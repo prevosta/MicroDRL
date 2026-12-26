@@ -1,0 +1,45 @@
+# How the fourth run shoots
+
+The run "fourth" is the third one ([third-run.md](third-run.md)) with one change: a learning rate of 1e-4 instead of 3e-4. Same copy
+of the kiting rule as its start, reward for the army only, both fights. It ran all 5 million decisions.
+
+**It kept the shooting that the third run lost.** Its last snapshot, at 5.00 million, stands and shoots when it should, and wins
+nearly always. It aims at the weakest less often than the limit asks, which cost it nothing that these fights show.
+
+Shooting in its own fights, 96 per fight, most likely action, Pylon ([limits_probe.py](limits_probe.py)). Moves: with a loaded weapon
+and an enemy within 2. Weakest: of its attacks with a loaded weapon and an enemy in range. The limits were set before the run, for
+the Zerglings.
+
+| | won | moves, limit 10% | weakest, limit 65% |
+|---|---|---|---|
+| Zerglings: copy | 98% | 1% | 82% |
+| 0.50 million (80 fights, cut short) | 95% | 21% | 73% |
+| 1.01 million | 92% | 19% | 67% |
+| 3.01 million | 100% | 12% | 51% |
+| 5.00 million | 99% | **2%, met** | **56%, missed** |
+| Third run, 3.01 million | 60% | 11% | 29% |
+| Zealots + Stalker: 5.00 million | 100% | 28% | 89% |
+
+- **The aim limit was too strict.** 51% and 56% go with 99 to 100% won. It was chosen by judgement. A better one is not known: 41%
+  went with 79% won in the third run, but that run also had other mistakes.
+- **The moves limit was met in the end,** and wins came before it: 12% went with 100%.
+- At 5.00 million there are far fewer decisions with a loaded weapon and a Zergling within 2 than in the third run at 1.01 million
+  (3,139 against 9,366). It may keep them away better, or kill them sooner. How it wins was not measured.
+
+## Certainty of the target
+
+On the same recorded decisions as for the third run ([certainty_probe.py](certainty_probe.py)), Zerglings:
+
+| | targets it chooses between, in effect | most likely is the weakest |
+|---|---|---|
+| Copy | 2.0 | 81% |
+| 1.01 million | 2.9 (third run: 2.5) | 66% (40%) |
+| 2.00 million | 2.5 (2.7) | 60% (34%) |
+| 3.01 million | 2.7 (3.0) | 44% (29%) |
+| 5.00 million | 3.7 | 52% |
+
+Its aim faded more slowly, and stayed between 44% and 52% from 2.5 million on. The entropy still rose, from 0.26 to 0.81. So smaller
+steps slowed the loss and did not stop it, as expected; here it did not matter for winning. Against Zealots + Stalker the aim held
+until 4.0 million (92%) and was 81% at the end.
+
+One run with one random start each, so part of the difference between the two runs can be luck. Only the two fights it trained on.
