@@ -99,7 +99,15 @@ def army(units: dict) -> str:
 
 
 def fight_set(record: dict) -> str:
-    """The fixed set of fights that this one belongs to. Win rates over different sets cannot be compared."""
+    """The fixed set of fights that this one belongs to. Win rates over different sets cannot be compared.
+
+    The fights of the first trainings are two sets: on the maps of the trainings, and on maps that no training sees.
+    """
+    name = _named_set(record)
+    return name + ", new maps" if name == "first training" and record["held_out"] else name
+
+
+def _named_set(record: dict) -> str:
     if record["test"] == "micro-arena":
         return "micro arena"
     number, kind = record["place"].split()
@@ -229,8 +237,11 @@ def read_runs(folder: Path, now: datetime) -> tuple[list[dict], list[dict], list
 
     folder/<name>/run.json says what is trained and is there from the start, fights.jsonl gets a line for each fight
     that ended, and end.json says why the training ended. Without end.json it goes on, unless it has fallen silent.
+    A run "repeats" the earliest one that started from the same model with the same fights and settings: only its seed
+    and its length may differ.
     """
     runs, curves, picks = [], [], []
+    recipes = {}  # how each training went about it, and the first run that did so
     for path in sorted(folder.glob("*/run.json")):
         run = json.loads(path.read_text(encoding="utf-8"))
         file, end = path.with_name("fights.jsonl"), path.with_name("end.json")
@@ -249,6 +260,7 @@ def read_runs(folder: Path, now: datetime) -> tuple[list[dict], list[dict], list
                      "start": _policy_of(run["from"]), "copy": run.get("copy"),
                      "seed": run["seed"], "commit": run["commit"], "from": run["from"],
                      "settings": json.dumps(run["settings"])})
+        recipes[run["run"]] = _recipe(run)
         for name in run["fights"]:
             played = [f for f in fights if f["fight"] == name]
             for end_at in _spread(min(WINDOW, len(played)), len(played)):
@@ -260,7 +272,17 @@ def read_runs(folder: Path, now: datetime) -> tuple[list[dict], list[dict], list
             counts = sum((Counter(f["picked"]) for f in some), Counter())
             picks += [{"run": run["run"], "part": part, "action": action, "share": count / counts.total()}
                       for action, count in counts.most_common()]
+    for run in runs:
+        first = min((r for r in runs if recipes[r["run"]] == recipes[run["run"]]), key=lambda r: r["started"])
+        run["repeats"] = first["run"] if first is not run else None
     return runs, curves, picks
+
+
+def _recipe(run: dict) -> dict:
+    """What a training was given, except its seed and length. Leaves out options that are off, as old runs lack them."""
+    given = {key: run.get(key) for key in ("fights", "maps", "opponent", "fog", "own_part", "copy")}
+    given |= {"start": _policy_of(run["from"]) or run["from"], **run["settings"]}
+    return {key: value for key, value in given.items() if value not in (None, False)}
 
 
 def _policy_of(model: str | None) -> str | None:

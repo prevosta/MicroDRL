@@ -117,6 +117,13 @@ def test_added_fights_do_not_move_the_headline():
     assert rates == {"version 1": 1, "at a base": 0, "first training": 0, "other": 0}
 
 
+def test_maps_kept_out_of_training_are_a_set_of_their_own():
+    first = {"ours": {"Marine": 10}, "theirs": {"Zergling": 20}}
+    fights = [army_fight(**first), army_fight(**first, set=None, held_out=True, won=False), army_fight(held_out=True)]
+    rates = {r["fights"]: r["win_rate"] for r in results(fights) if r["held_out"] == "all"}
+    assert rates == {"first training": 1, "first training, new maps": 0, "version 1": 1}
+
+
 def test_the_headline_needs_the_whole_set(monkeypatch):
     monkeypatch.setattr(collect, "VERSION_1_SETTINGS", 2)
 
@@ -164,6 +171,21 @@ def test_a_training_that_ended_or_has_no_fights_yet(tmp_path):
     training(tmp_path / "a", [], ended="done")
     (run,), curve, picks = read_runs(tmp_path, datetime(2026, 12, 25, 15, 1, tzinfo=timezone.utc))
     assert (run["state"], run["decisions"], curve, picks) == ("done", 0, [], [])
+
+
+def test_a_repeat_differs_only_in_seed_and_length(tmp_path):
+    def run(name, minute, **changes):
+        training(tmp_path / name, [], ended="done")
+        file = tmp_path / name / "run.json"
+        file.write_text(json.dumps(json.loads(file.read_text()) | {
+            "run": f"army/{name}", "at": f"2026-12-25T15:{minute}:00Z", "settings": {"learning_rate": 0.1}} | changes))
+    run("third", 10)
+    run("again", 20, seed=1, decisions_planned=90, settings={"learning_rate": 0.1, "new_option": None})
+    run("fourth", 30, settings={"learning_rate": 0.2})
+    run("other", 40, **{"from": "runs/army/copy/model.zip"})
+    runs, _, _ = read_runs(tmp_path, datetime(2026, 12, 25, 16, tzinfo=timezone.utc))
+    assert {r["run"]: r["repeats"] for r in runs} == {
+        "army/third": None, "army/again": "army/third", "army/fourth": None, "army/other": None}
 
 
 def test_snapshots_next_to_scripts_in_the_same_fights():
