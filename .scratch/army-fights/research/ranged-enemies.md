@@ -124,3 +124,28 @@ next training teaches "sixth" only the aim. Otherwise it gets the whole kiting r
 - Against Zealots and Stalkers there is little left to win, and no gain is shown. "sixth" moves or waits in 36% of loaded decisions
   there, which this test leaves alone.
 - Among enemies with equally little life, the test takes the first in the list. A lesson that breaks ties differently may give something else.
+
+## What did "seventh" lose?
+
+Written before the test. The lessons gave "aimed" the aim (68% of the equal fights, "sixth" 61%); "seventh", trained on from it, lost
+the gain (58 to 63% at its snapshots). "aimed" and "seventh" at 0.8 and 4.0 million play the two equal fights as they are, 288 each, same
+starts as above: a description of aim and steps. "seventh" at 4.0 million also plays with the aim replaced. **Fixed now:** lost aim explains
+the loss if its share of loaded shots at the weakest falls back near "sixth" (59% and 48%), and replacing the aim gains at least 5 points
+over both fights together, with the 95% range above 0.
+
+### The result
+
+**It lost the aim, and that explains the loss:** both parts of the limit are met. 288 fights each, "sixth" from the tests above.
+
+| 10 Marines / with 5 Marauders | "sixth" | "aimed" | "seventh" 0.8M | "seventh" 4.0M | "seventh" 4.0M, aim replaced |
+|---|---|---|---|---|---|
+| Won | 60% / 61% | 68% / 62% | 63% / 51% | 58% / 58% | 72% / 65% |
+| Both together | 61% | 65% | 57% | 58% | **69%, +10.9 (+6.4 to +15.5)** |
+| Loaded shots at the weakest | 59% / 48% | 66% / 55% | 62% / 51% | 61% / 50% | replaced |
+| Steps away between shots | 20% / 16% | 20% / 17% | 19% / 16% | 14% / 12% | 14% / 12% |
+
+- **The aim faded early:** more than half of what the lessons gave was gone at 0.8 million, while the steps were still the same.
+- **The rest of its play is not worse for winning:** with the aim replaced "seventh" wins 69%, "sixth" 70%.
+- **It also steps back less at 4.0 million.** No cost of that shows here, but stepping back wins fights, so it should not go on.
+- **The lessons gave only part of the aim:** "aimed" is far from always shooting at the weakest. Holding a policy near "aimed" keeps
+  what it has; it does not give the rest.

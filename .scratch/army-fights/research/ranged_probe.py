@@ -1,5 +1,5 @@
 """Why does a model lose equal fights against ranged enemies? Measures how it fights, and replaces one part of its play at a time.
-Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE [seeds per place] MAP,MAP [--fog] [--no-scripts] [--only-aim] [--zealots] MODEL.zip [OTHER.zip]
+Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE [seeds per place] MAP,MAP [--fog] [--no-scripts] [--only-aim] [--as-is] [--zealots] MODEL.zip [OTHER.zip]
 
 Parts: approach: attack-move until the first enemy of the fight is in range of one of ours. shoot: whenever loaded with an enemy in
 range and the model would move or wait, attack the weakest in range. aim: when it attacks loaded, attack the weakest in range.
@@ -13,7 +13,7 @@ it attacks the weakest in range, so it stands. borrow: it does what the other mo
 moving between shots is a cause if "still" loses at least 10 points or "borrow" gains or loses at least 10 points in 288 fights, and
 the 95% range of the difference on the same starts leaves out 0.
 
---only-aim: only as it is and aim. --zealots: also 12 Marines + 4 Marauders vs 7 Zealots + 3 Stalkers, not counted in "both"."""
+--only-aim: only as it is and aim. --as-is: nothing replaced. --zealots: also 12 Marines + 4 Marauders vs 7 Zealots + 3 Stalkers, not counted in "both"."""
 import sys; sys.path[:0] = ["/app"]
 import json
 from collections import Counter
@@ -30,6 +30,7 @@ at = {n: i for i, n in enumerate(INPUTS)}
 fog = "--fog" in sys.argv; WAYS = ("as it is", *(() if "--no-scripts" in sys.argv else ("attack-move", "focus-fire")), "approach", "shoot", "aim"); seeds, maps, path, *other = [a for a in sys.argv[1:] if not a.startswith("--")]; seeds = int(seeds)
 if other: WAYS = ("as it is", "still", "borrow")
 if "--only-aim" in sys.argv: WAYS = ("as it is", "aim")
+if "--as-is" in sys.argv: WAYS = ("as it is",)
 g = battle.Game(); wins = {}
 
 
