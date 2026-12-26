@@ -1,6 +1,8 @@
 """How much of a training step is signal? Trains nothing.
 
-    python gradient_probe.py MODEL.zip [rollouts]     in the container, from /app
+    python gradient_probe.py MODEL.zip [rollouts] [--first]     in the container, from /app
+
+--first: in the two fights of army/fourth, with every enemy in sight and only the shared reward, as it trained.
 
 One model plays many rollouts, as long as those of a training. Each gives the direction in which the training would push
 the policy. If two rollouts agree on it, there is something to learn from one. If they do not, a step is mostly chance.
@@ -23,6 +25,8 @@ from seats import SeatRows  # noqa: E402
 NAMES = ("10 Marine vs 10 Marine", "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder",
          "12 Marine + 4 Marauder vs 7 Zealot + 3 Stalker", "10 Marine vs 20 Zergling")
 
+FIRST_NAMES = ("10 Marine vs 20 Zergling", "10 Marine vs 4 Zealot + 1 Stalker")
+
 
 def direction(model) -> tuple[np.ndarray, int]:
     """What PPO's first step on this rollout would follow: the advantages are scaled as there."""
@@ -37,12 +41,14 @@ def direction(model) -> tuple[np.ndarray, int]:
 
 
 def main():
-    path, rollouts = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 40
-    fights = {name: FIGHTS[name] for name in NAMES}
+    first = "--first" in sys.argv
+    path, *number = [a for a in sys.argv[1:] if not a.startswith("--")]
+    rollouts = int(number[0]) if number else 40
+    fights = {name: FIGHTS[name] for name in (FIRST_NAMES if first else NAMES)}
     seats = max(sum(f.ours.values()) for f in fights.values())
     maps = [Path(f"/maps/{name}.SC2Map") for name in MAPS if name not in HELD_OUT_MAPS]
-    for own_part in (0.0, 0.5):
-        games = ParallelGames([partial(ArmyEnv, fights, maps, seats, number=n, fog=True, own_part=own_part)
+    for own_part in (0.0,) if first else (0.0, 0.5):
+        games = ParallelGames([partial(ArmyEnv, fights, maps, seats, number=n, fog=not first, own_part=own_part)
                                for n in range(4)], start_method="fork")
         torch.set_num_threads(4)
         games.seed(12345)

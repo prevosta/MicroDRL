@@ -788,3 +788,15 @@ It is paused, not given up. The signal was measured on one model, at one point, 
 - *A stronger or different start.* The signal at that model is measurable, with a 95% range above 0. This also helps to tell the two readings apart: `army/copy`, from which PPO did learn, should show clearly more signal than `army/aimed`. If it does not, the measurement can not tell us when PPO is worth it, and we need another.
 
 The training that then returns starts with a cost for leaving its start from the first update, as the aim faded within 800,000 decisions, and its first snapshot decides whether it goes on.
+
+### Is the measure of signal any good? Written before the check was run
+
+`army/copy` is the start from which `army/fourth` did learn. It plays 80 rollouts as `army/fourth` trained: 20 Zerglings, 4 Zealots + 1 Stalker, every enemy in sight, all of the reward shared, rate and entropy bonus aside, which the measure does not use. 4 games, as for `army/aimed`. About 7 minutes.
+
+What counts, against the 0.2% (+-2.0%) of `army/aimed`:
+
+- *Clearly more signal:* the 95% range of `army/copy` is above 0, and so is that of the difference to `army/aimed`. Then the measure can tell a start from which PPO learns from one where it did not.
+- *The measure fails:* the range of `army/copy` reaches 0. PPO learned there, so a low value says nothing about whether it will, and "no measurable signal" is no reason against PPO any more.
+- *Undecided:* above 0, but not clearly above `army/aimed`. Then it needs more rollouts of both before it is used.
+
+The fights and the sight differ between the two, so a difference shows that the measure can see signal, not which of these makes it.
