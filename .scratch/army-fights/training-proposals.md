@@ -356,6 +356,23 @@ One run with each rate does not show it: another seed might swap them. Full repe
 - **Stop rule:** if the first new run with 1e-4 averages below 80%, the other three are not needed: the rate is no reliable cure.
 - **It does not show** that it holds for another copy, or over 5 million decisions. Every later training at 1e-4 tells us more about the second.
 
+**Result: we may not say that the smaller rate fixed it.** Run on 2026-12-26, commit 83f4aaa. Wins at 0.5 / 1.0 / 1.5 million decisions, 96 fights each, and their average:
+
+| Rate | Seed | 20 Zerglings | Average | 4 Zealots + 1 Stalker | Average |
+|---|---|---|---|---|---|
+| 1e-4 | 0 (`army/fourth`) | 97, 92, 96 | 95% | 51, 82, 99 | 77% |
+| 1e-4 | 1 | 97, 95, 100 | 97% | 69, 81, 90 | 80% |
+| 1e-4 | 2 | 82, 93, 91 | 88.5% | 71, 86, 85 | 81% |
+| 3e-4 | 0 (`army/third`) | 52, 58, 80 | 63% | 69, 96, 90 | 85% |
+| 3e-4 | 1 | 89, 93, 88 | 90% | 96, 76, 85 | 86% |
+| 3e-4 | 2 | 76, 49, 69 | 65% | 96, 94, 91 | 93% |
+
+- Both limits were missed: seed 1 with 3e-4 averaged 90%, not below 80%, and seed 2 with 1e-4 averaged 88.5%, not at least 90%.
+- **What the runs do suggest:** 1e-4 won more against Zerglings with each of the three seeds, by 32, 8 and 24 points, and none of its runs collapsed, while two of three with 3e-4 did. By the order of the six averages alone, chance gives a result this good in 2 of 20 cases, so it is likely but not shown.
+- **It has a price:** 3e-4 won more against the Zealots with each seed, by 5 to 12 points. `army/fourth` caught up after 1.5 million decisions.
+- Entropy at 1.25 to 1.5 million: 0.49 to 0.51 with 1e-4, 0.67 to 0.81 with 3e-4.
+- We keep 1e-4 for the next training.
+
 ### 8.2 The final model on maps it never saw, about 70 minutes of tests
 
 Magannatha and Ultralove, all three first-training fights, 144 each: 4 places of 3 kinds, both sides, 3 times. `--fights` with the three fights, `--kinds open choke ramp --maps MagannathaAIE_v2 UltraloveAIE_v2 --repeat 3`.
