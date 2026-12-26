@@ -85,6 +85,7 @@ def learn(options):
         else:
             network = {"net_arch": NETWORK}
             model = make_policy(rows, PossibleActions, policy_kwargs=network, seed=options.seed, **SETTINGS)
+        model.ent_coef = options.entropy
         if not options.resume:
             model.decisions = 0
         if options.copy and not options.resume:
@@ -206,6 +207,8 @@ def main():
     parser.add_argument("--variant", help="name shared by runs that differ only in their seed. Default: the run's name")
     parser.add_argument("--from", dest="start", type=Path, help="model to start from")
     parser.add_argument("--rate", type=float, default=SETTINGS["learning_rate"], help="learning rate. Default: 3e-4")
+    parser.add_argument("--entropy", type=float, default=SETTINGS["ent_coef"],
+                        help="reward for staying undecided between orders. Default: 0.01")
     parser.add_argument("--fall-from", type=float, metavar="PART", help="let the learning rate fall to a tenth, from "
                         "this part of the run (0 to below 1) to its end. Default: constant")
     parser.add_argument("--fog", action="store_true", help="hide from the units the enemies that they could not "
@@ -236,6 +239,7 @@ def main():
         options.fights, options.fog = run["fights"], run.get("fog", False)
         options.own_part = run.get("own_part", OWN_PART)
         options.rate = run["settings"]["learning_rate"]
+        options.entropy = run["settings"]["ent_coef"]
     elif out.exists():
         parser.error(f"{out} exists. Use --resume to go on with it, or another name")
     elif not options.fights:
@@ -260,7 +264,7 @@ def main():
             "variant": options.variant or options.name,
             "from": options.start.as_posix() if options.start else None,
             "settings": SETTINGS | {
-                "learning_rate": options.rate, "network": NETWORK, "games": options.games,
+                "learning_rate": options.rate, "ent_coef": options.entropy, "network": NETWORK, "games": options.games,
                 "fall_from": options.fall_from,
             },
         }, indent=2))
@@ -275,7 +279,7 @@ def main():
     command += [options.image, "sh", "-c", 'exec python -B train.py "$@" >> /run/log.txt 2>&1', "train"]
     command += [options.name, "--inside"]
     for option in (
-        "decisions", "games", "threads", "seed", "snapshots", "rate", "own_part", "lessons", "lesson_fights",
+        "decisions", "games", "threads", "seed", "snapshots", "rate", "entropy", "own_part", "lessons", "lesson_fights",
     ):
         command += [f"--{option.replace('_', '-')}", str(getattr(options, option))]
     command += ["--fall-from", str(options.fall_from)] if options.fall_from is not None else []

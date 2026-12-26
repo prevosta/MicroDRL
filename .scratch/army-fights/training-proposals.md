@@ -311,4 +311,11 @@ From the same copy, with `--rate 1e-4`. Everything else as in `army/third`.
 - Time: about 40 minutes of training, 80 to 90 with all tests.
 - Stopped if the snapshots at 2.5 and 3.0 million decisions average below 80% on 20 Zerglings.
 - Limits: those of section 6 and the two shooting limits above.
-- Also looked at: whether entropy rises as it did in `army/third`.
+
+**Expected for the entropy, written before the start.** In `army/third` it averaged 0.43, 0.54, 0.65, 0.77, 0.83 and 1.01 over each 500,000 decisions up to 3.0 million. The bonus for staying undecided (`ent_coef` 0.01) is the same in `army/fourth`, so I expect the same rise, only slower: about 0.5 at 1.5 million and 0.6 to 0.8 at 3.0 million. What each outcome would say:
+
+- It rises more slowly and Zergling wins fall as it rises: the bonus is a likely cause, and the smaller rate only delays the loss.
+- It rises as fast as in `army/third`: the smaller rate does not help against it.
+- It stays flat and the shooting is lost all the same: the bonus is not the cause.
+
+**The next candidate, if `army/fourth` fails with rising entropy: a smaller bonus,** `--entropy 0.001` instead of 0.01, everything else as in `army/fourth`. Its risk: the copy is already sure of its choices, and with less exploration it may not learn what wins against the Zealots. It gets its own plan and stop rule before it starts.
