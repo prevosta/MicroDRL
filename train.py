@@ -91,7 +91,8 @@ def learn(options):
         if options.copy and not options.resume:
             from lessons import give_lessons
 
-            report = give_lessons(model, options.copy, options.lesson_fights, options.lessons, options.seed)
+            report = give_lessons(model, options.copy, options.lesson_fights, options.lessons, options.seed,
+                                  tuple(options.copy_fights or ()))
             (out / "lessons.json").write_text(json.dumps(report, indent=2))
         if model.decisions < options.decisions:
             progress = _progress(out, options, seats)
@@ -217,6 +218,9 @@ def main():
                         "itself, from 0 to 1. The rest is for the whole army. Default: 0.5")
     parser.add_argument("--copy", choices=["kiting"], help="first teach a new policy to play like this rule. With "
                         "--decisions 0 it learns nothing else")
+    parser.add_argument("--copy-fights", nargs="+", choices=FIGHTS, metavar="FIGHT",
+                        help="the rule teaches the model of --from only in these fights. In the others it learns to "
+                        "stay as it is")
     parser.add_argument("--lessons", type=int, default=1, help="the rule plays the first, the pupil itself the others")
     parser.add_argument("--lesson-fights", type=int, default=300)
     parser.add_argument("--quick", action="store_true", help="skip the tests after the training")
@@ -244,8 +248,10 @@ def main():
         parser.error(f"{out} exists. Use --resume to go on with it, or another name")
     elif not options.fights:
         parser.error("--fights is needed")
-    if options.copy and options.start:
-        parser.error("--copy teaches a new policy, --from starts with another one")
+    if bool(options.copy and options.start) != bool(options.copy_fights):
+        parser.error("--copy-fights says where the rule teaches a model that --from names. All three go together")
+    if not set(options.copy_fights or ()) <= set(options.fights):
+        parser.error("--copy-fights must be among --fights")
     if options.fall_from is not None and (options.resume or not 0 <= options.fall_from < 1):
         parser.error("--fall-from is a part of a whole new run, from 0 to below 1")
     if options.start and not options.start.is_file():
@@ -260,7 +266,7 @@ def main():
             "commit": git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain")),
             "seed": options.seed, "decisions_planned": options.decisions, "fights": options.fights,
             "maps": options.maps, "fog": options.fog, "own_part": options.own_part,
-            "copy": options.copy, "opponent": "attack-move",
+            "copy": options.copy, "copy_fights": options.copy_fights, "opponent": "attack-move",
             "variant": options.variant or options.name,
             "from": options.start.as_posix() if options.start else None,
             "settings": SETTINGS | {
@@ -285,6 +291,7 @@ def main():
     command += ["--fall-from", str(options.fall_from)] if options.fall_from is not None else []
     command += ["--fights", *options.fights] + ["--resume"] * options.resume + ["--fog"] * options.fog
     command += ["--copy", options.copy] if options.copy else []
+    command += ["--copy-fights", *options.copy_fights] if options.copy_fights else []
     command += ["--from", "/from.zip"] if options.start else []
     tests, policy = options.runs / "tests/army-fights", f"army/{options.name}" + "+fog" * options.fog
     tested = set((out / "snapshots").glob("[0-9]*.zip"))

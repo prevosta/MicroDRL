@@ -1,4 +1,6 @@
-"""Teaches a new policy to play like a rule that is written by hand, before it learns from fights by itself."""
+"""Teaches a policy to play like a rule that is written by hand, before it learns from fights by itself."""
+import copy
+
 import numpy as np
 import torch
 
@@ -42,24 +44,40 @@ def returns_of(rewards: np.ndarray, dones: np.ndarray, gamma: float) -> tuple[np
     return returns, seen
 
 
-def record(rows, rule, fights: int, gamma: float, player=None) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+def fights_of(dones: np.ndarray, infos: list[list[dict]], seats: int) -> np.ndarray:
+    """The name of the fight of each row at each step, None if its end was not seen. infos: of each step, by row."""
+    names, now = np.full(dones.shape, None, dtype=object), np.full(dones.shape[1], None, dtype=object)
+    for step in reversed(range(len(dones))):
+        for row in np.flatnonzero(dones[step]):
+            now[row] = infos[step][row - row % seats]["fight"]  # only the first seat of a game tells
+        names[step] = now
+    return names
+
+
+def record(
+    rows, rule, fights: int, gamma: float, player=None, other=None, only=(),
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     """Observations of living units, what the rule does there, what the unit still got, and the share of fights won.
 
     rows: a SeatRows. player: chooses what is really played, the rule itself if None. Then the examples also hold
-    situations that only the pupil gets into."""
+    situations that only the pupil gets into. other: shows what to do in all fights but `only`, where the rule does."""
     now, kept, won = rows.reset(), [], []
     while len(won) < fights:
         living = np.flatnonzero(rows.living)
         seen = now[living]
         shown = np.asarray(rule(seen[:, :N_INPUTS], seen[:, N_INPUTS:] > 0.5))
+        shown = (shown, other(seen) if other else shown)
         actions = np.zeros(rows.num_envs, dtype=int)
-        actions[living] = shown if player is None else player(seen)
+        actions[living] = shown[0] if player is None else player(seen)
         now, rewards, dones, infos = rows.step(actions)
-        kept.append((living, seen, shown, rewards.copy(), dones.copy()))
+        kept.append((living, seen, shown, rewards.copy(), dones.copy(), infos))
         won += [info["won"] for info in infos if "episode" in info]
-    returns, ended = returns_of(np.array([k[3] for k in kept]), np.array([k[4] for k in kept]), gamma)
+    dones = np.array([k[4] for k in kept])
+    returns, ended = returns_of(np.array([k[3] for k in kept]), dones, gamma)
+    by_rule = np.isin(fights_of(dones, [k[5] for k in kept], rows.seats), list(only)) if other else ended
     examples = []
-    for step, (living, seen, shown, _, _) in enumerate(kept):
+    for step, (living, seen, shown, *_) in enumerate(kept):
+        shown = np.where(by_rule[step, living], *shown)
         # The rule may want a step that is blocked when all of them are. That can not be learned
         use = ended[step, living] & (seen[np.arange(len(seen)), N_INPUTS + shown] > 0.5)
         examples.append((seen[use], shown[use], returns[step, living][use]))
@@ -115,18 +133,27 @@ def teach_values(policy, observations: np.ndarray, actions: np.ndarray, returns:
             "value_error": round(float(missed**0.5), 3), "returns_spread": round(float(spread**0.5), 3)}
 
 
-def give_lessons(model, rule: str, fights: int, lessons: int, seed: int = 0) -> list[dict]:
+def give_lessons(model, rule: str, fights: int, lessons: int, seed: int = 0, only: tuple = ()) -> list[dict]:
     """The rule plays the first lesson. The pupil plays the others, and learns what the rule would have done there. At
-    the end the pupil plays once more, to learn what its own play earns."""
+    the end the pupil plays once more, to learn what its own play earns.
+
+    only: the names of the fights in which the rule teaches. In the others the pupil, which knows them already, learns
+    to go on as it was: what it was most likely to do before the lessons. It then plays from the first lesson on."""
+    model.policy.action_dist.distribution = None  # left from its last use, and in the way of a copy
+    before = copy.deepcopy(model.policy) if only else None
+
+    def as_before(seen):
+        return before.predict(seen, deterministic=True)[0]
+
     def pupil(seen):
         return model.predict(seen, deterministic=False)[0]
 
     def play(player):
-        return record(model.get_env(), RULES[rule], fights, model.gamma, player)
+        return record(model.get_env(), RULES[rule], fights, model.gamma, player, as_before if only else None, only)
 
     examples, report = [], []
     for number in range(lessons):
-        seen, shown, _, won = play(pupil if number else None)
+        seen, shown, _, won = play(pupil if number or only else None)
         examples.append((seen, shown))  # in the order of play, so that whole fights are held back
         merged = [np.concatenate(part) for part in zip(*examples)]
         report.append({"lesson": number + 1, "won": round(won, 3)} | teach_actions(model.policy, *merged, seed))

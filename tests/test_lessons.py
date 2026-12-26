@@ -6,7 +6,7 @@ import torch
 
 import army_env
 import train
-from lessons import RULES, give_lessons, returns_of, teach_values
+from lessons import RULES, fights_of, give_lessons, returns_of, teach_values
 from policy import PossibleActions
 from seats import SeatRows, make_policy
 from view import N_ACTIONS, N_INPUTS
@@ -69,6 +69,41 @@ def test_a_policy_learns_the_rule_and_what_it_earns(monkeypatch, lessons):
     # PPO goes on from there, with an optimizer that starts fresh
     assert not model.policy.optimizer.state
     model.learn(32)
+
+
+def test_each_decision_belongs_to_the_fight_that_it_was_in():
+    dones = np.array([[False, False, True, True], [True, True, False, False], [False, False, True, True], [False] * 4])
+    infos = [[{}, {}, {"fight": "b"}, {}], [{"fight": "a"}, {}, {}, {}], [{}, {}, {"fight": "c"}, {}], [{}] * 4]
+    assert fights_of(dones, infos, 2).tolist() == [
+        ["a", "a", "b", "b"], ["a", "a", "c", "c"], [None, None, "c", "c"], [None] * 4,
+    ]
+
+
+class TwoKinds(Shown):
+    """The second game always plays another fight. The second input tells them apart."""
+
+    def _look(self):
+        seen = super()._look()
+        seen[1, 0, 1] = 1
+        return seen
+
+    def step_wait(self):
+        *rest, infos = super().step_wait()
+        return *rest, [info | {"fight": name} for info, name in zip(infos, ("new", "old"))]
+
+
+def test_a_rule_teaches_some_fights_and_the_others_stay(monkeypatch):
+    monkeypatch.setattr("lessons.BATCH", 64)
+    monkeypatch.setitem(RULES, "made up", lambda inputs, allowed: inputs[:, 0].astype(int))
+    monkeypatch.setitem(RULES, "wrong", lambda inputs, allowed: 4 - inputs[:, 0].astype(int))
+    rows = SeatRows(TwoKinds(), 2)
+    model = make_policy(rows, PossibleActions, n_steps=8, batch_size=8, gamma=0.5, seed=0)
+    give_lessons(model, "made up", fights=400, lessons=1)
+    give_lessons(model, "wrong", fights=400, lessons=2, only=("new",))
+    seen = np.concatenate([rows.reset() for _ in range(100)])
+    seen = seen[seen.any(axis=1)]
+    chosen, first, old = model.predict(seen, deterministic=True)[0], seen[:, 0], seen[:, 1] == 1
+    assert (chosen == first)[old].mean() > 0.95 and (chosen == 4 - first)[~old].mean() > 0.95
 
 
 def test_the_own_part_is_the_same_everywhere():
