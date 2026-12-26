@@ -281,3 +281,34 @@ Two limits are added to those in section 6, both measured by Inputs in the model
 
 - moves with a loaded weapon and an enemy within 2: at most 10% (the copy 1%, the snapshot at 1.01 million 45%)
 - loaded shots with something in range that go at the weakest: at least 65% (the copy 82%, the snapshot 44%)
+
+### How `army/third` ended
+
+It went on on 2026-12-26 and was stopped by its rule at 3,405,615 decisions: 62.5% on 20 Zerglings over the snapshots at 2.5 and 3.0 million, with 80% needed. 96 fights a snapshot:
+
+| Decisions | 20 Zerglings | 4 Zealots + 1 Stalker |
+|---|---|---|
+| the copy it started from (480 fights) | 99.8% | 46% |
+| 0.5 million | 52% | 69% |
+| 1.0 million | 58% | 96% |
+| 1.5 million | 80% | 90% |
+| 2.0 million | 49% | 90% |
+| 2.5 million | 67% | 96% |
+| 3.0 million | 58% | 88% |
+| last five: average (lowest to highest) | 62.5% (49 to 80) | 92% (88 to 96) |
+
+- The recovery on Zerglings did not last: it goes up and down between snapshots.
+- At 2.5 million both shooting limits were missed on Zerglings (Inputs): 24% moves with a loaded weapon and an enemy within 2 (at most 10% wanted), 34% of shots at the weakest (at least 65% wanted).
+- The policy became steadily more random: entropy 0.43 on average in the first 500,000 decisions, 1.10 after 3.0 million. Whether that is a cause is not tested.
+
+### The next training: `army/fourth`
+
+From the same copy, with `--rate 1e-4`. Everything else as in `army/third`.
+
+    python train.py fourth --from runs/army/copy/model.zip --own-part 0 --rate 1e-4 \
+        --fights "10 Marine vs 20 Zergling" "10 Marine vs 4 Zealot + 1 Stalker"
+
+- Time: about 40 minutes of training, 80 to 90 with all tests.
+- Stopped if the snapshots at 2.5 and 3.0 million decisions average below 80% on 20 Zerglings.
+- Limits: those of section 6 and the two shooting limits above.
+- Also looked at: whether entropy rises as it did in `army/third`.
