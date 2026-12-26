@@ -62,6 +62,8 @@ Distances to units and buildings are measured to their edge, as a Planetary Fort
 The damage of a hit is worked out for each pair of units, with armour and bonus damage. It is 0 when the unit cannot hit
 the other at all, such as a Marauder and an air unit.
 
+Not in this list: a network with `mark_weakest` also works out, from these inputs, a mark on the weakest enemy that the unit may attack and has in range (`policy.weakest_in_range`, from `army/marksman` on).
+
 ## Actions: 61, impossible ones blocked
 
 | Action | Count | Blocked when |

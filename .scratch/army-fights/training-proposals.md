@@ -791,6 +791,10 @@ Only the last reaches 85% in both. The network works the mark out from the input
     python train.py marksman --from runs/army/aimed/model.zip --copy aim --copy-fights (the two equal fights) --mark-weakest --copy-weight 10 \
         --lessons 3 --lesson-fights 180 --decisions 0 --snapshots 0 --fog --own-part 0 --rate 1e-4 --entropy 0.001 --fights (the four of `army/aimed`)
 
+*In a bot:* one that plays `army/marksman` must ship this `policy.py`; an older one can not load the model. A built bot has to be tried before `army/marksman` goes into any.
+
+*The kiting rule plays too,* added before any result of `army/marksman`: the equal fights on the same starts as `army/marksman` and `army/aimed`, 1,152 of each kind. The 68% of the rule come from other fights. `army/marksman` is called better than the rule only if the 95% range of the difference is above 0. This is reported, and is no limit.
+
 If its last lesson stays below 85% where the rule teaches, it is not tested. That number asks for the same slot as the rule's, so ties count against it.
 
 ### Getting above the rule, not only level with it
