@@ -1,12 +1,17 @@
 """Why does a model lose equal fights against ranged enemies? Measures how it fights, and replaces one part of its play at a time.
-Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE [seeds per place] MAP,MAP [--fog] [--no-scripts] MODEL.zip
+Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE [seeds per place] MAP,MAP [--fog] [--no-scripts] MODEL.zip [OTHER.zip]
 
 Parts: approach: attack-move until the first enemy of the fight is in range of one of ours. shoot: whenever loaded with an enemy in
 range and the model would move or wait, attack the weakest in range. aim: when it attacks loaded, attack the weakest in range.
 Also played: attack-move and focus-fire. The same starts for all, most likely actions, the enemy attack-moves.
 
 Fixed before the first run: a part explains the loss if replacing it alone wins at least 10 points more in 288 fights, and the 95%
-range of the difference on the same starts is above 0."""
+range of the difference on the same starts is above 0.
+
+With OTHER.zip only the play between shots is replaced: not loaded and an enemy in range. still: when the model would move or wait,
+it attacks the weakest in range, so it stands. borrow: it does what the other model would do there. Fixed before the first run:
+moving between shots is a cause if "still" loses at least 10 points or "borrow" gains or loses at least 10 points in 288 fights, and
+the 95% range of the difference on the same starts leaves out 0."""
 import sys; sys.path[:0] = ["/app"]
 import json
 from collections import Counter
@@ -14,11 +19,13 @@ from pathlib import Path
 import numpy as np
 import army_test, battle
 from policy import ModelPolicy
+from terrain import DIRECTIONS
 from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, MOVE_PLACE, N_INPUTS, STEPS
 
 KINDS = ("10 Marine vs 10 Marine", "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder")
 at = {n: i for i, n in enumerate(INPUTS)}
-fog = "--fog" in sys.argv; WAYS = ("as it is", *(() if "--no-scripts" in sys.argv else ("attack-move", "focus-fire")), "approach", "shoot", "aim"); seeds, maps, path = [a for a in sys.argv[1:] if not a.startswith("--")]; seeds = int(seeds)
+fog = "--fog" in sys.argv; WAYS = ("as it is", *(() if "--no-scripts" in sys.argv else ("attack-move", "focus-fire")), "approach", "shoot", "aim"); seeds, maps, path, *other = [a for a in sys.argv[1:] if not a.startswith("--")]; seeds = int(seeds)
+if other: WAYS = ("as it is", "still", "borrow")
 g = battle.Game(); wins = {}
 
 
@@ -29,6 +36,7 @@ def play(kind, map_name, way):
     if way in ("attack-move", "focus-fire"): policy = {"attack-move": battle.AttackMove, "focus-fire": battle.FocusFire}[way](g.types)
     else:
         policy = ModelPolicy(g, path, fog=fog); predict = policy.model.predict
+        lender = ModelPolicy(g, other[0], fog=fog).model.predict if way == "borrow" else None
         def look(rows, **options):
             actions = predict(rows, deterministic=True)[0].copy(); e = rows[:, BLOCKS["enemies"]].reshape(len(rows), 8, -1)
             can = (rows[:, N_INPUTS + ATTACK_ENEMY : N_INPUTS + ATTACK_ENEMY + 8] > 0) & (e[..., 5] <= rows[:, [at["unit.range"]]])
@@ -39,6 +47,12 @@ def play(kind, map_name, way):
             c["loaded"] += loaded.sum(); c["idle"] += (loaded & idle).sum(); c["shots"] += (loaded & ~idle).sum()
             c["weakest"] += (loaded & hits & (life[np.arange(len(rows)), slot] <= life.min(1) + 1e-6)).sum()
             c["reloading"] += (~loaded & can.any(1)).sum(); c["steps"] += (~loaded & can.any(1) & idle).sum()
+            between = ~loaded & can.any(1); near = e[:, 0, 3:5] / np.maximum(np.hypot(*e[:, 0, 3:5].T), 1e-3)[:, None]
+            for i in np.flatnonzero(between):
+                a = actions[i]; c["between: " + ("waits" if a == 0 else "to place" if a == MOVE_PLACE else "stays" if not STEPS <= a < STEPS + 8 else
+                                                ("away", "sideways", "toward")[int(np.digitize(near[i] @ DIRECTIONS[a - STEPS], (-.35, .35)))])] += 1
+            if way == "still": actions = np.where(between & idle, weakest, actions)
+            if way == "borrow": actions = np.where(between, lender(rows, deterministic=True)[0], actions)
             if way == "approach" and not met[0]: actions[rows[:, N_INPUTS + ATTACK_MOVE] > 0] = ATTACK_MOVE
             if way == "shoot": actions = np.where(loaded & idle, weakest, actions)
             if way == "aim": actions = np.where(loaded & ~idle, weakest, actions)
@@ -66,7 +80,8 @@ def play(kind, map_name, way):
     print(json.dumps({"fight": kind, "map": map_name, "way": way, "fog": fog, "fights": len(fights), "won": mean("won"),
                       "joined within 1 s of our first shot": mean("joined"), "enemy life gone 3 s after it": mean("dealt"), "our life gone then": mean("taken"),
                       **({"loaded but moves or waits": c["idle"] / max(c["loaded"], 1), "loaded shots at the weakest": c["weakest"] / max(c["shots"], 1),
-                          "reloading and moves or waits": c["steps"] / max(c["reloading"], 1)} if c else {})}), flush=True)
+                          "reloading and moves or waits": c["steps"] / max(c["reloading"], 1),
+                          **{k: v / max(c["reloading"], 1) for k, v in sorted(c.items()) if k.startswith("between")}} if c else {})}), flush=True)
 
 
 for kind in KINDS:
