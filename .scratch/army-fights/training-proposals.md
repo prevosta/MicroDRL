@@ -369,7 +369,7 @@ One run with each rate does not show it: another seed might swap them. Full repe
 
 - Both limits were missed: seed 1 with 3e-4 averaged 90%, not below 80%, and seed 2 with 1e-4 averaged 88.5%, not at least 90%.
 - **What the runs do suggest:** 1e-4 won more against Zerglings with each of the three seeds, by 32, 8 and 24 points, and none of its runs collapsed, while two of three with 3e-4 did. By the order of the six averages alone, chance gives a result this good in 2 of 20 cases, so it is likely but not shown.
-- **It has a price:** 3e-4 won more against the Zealots with each seed, by 5 to 12 points. `army/fourth` caught up after 1.5 million decisions.
+- **It has a price:** 3e-4 won more against the Zealots with each seed, by 6 to 13 points. `army/fourth` caught up after 1.5 million decisions.
 - Entropy at 1.25 to 1.5 million: 0.49 to 0.51 with 1e-4, 0.67 to 0.81 with 3e-4.
 - We keep 1e-4 for the next training.
 
