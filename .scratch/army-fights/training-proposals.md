@@ -773,6 +773,26 @@ A is taken if it reaches 85% of loaded shots at the weakest in both equal fights
 - If it misses one, `army/aimed` stays the best model. 20 Marines are never taught, but no longer count as unseen either once they are a limit.
 - If only B reaches 85%, the change to the inputs, to the loading of models and to the bot is shown before anything is played with it.
 
+*Step 0, the equal fights (Inputs):* perfect aim gains `army/aimed` 8.7 points over both together (4.4 to 13.0): 10 Marines 68 to 78%, with Marauders 62 to 69%. So step 1 starts, and `army/marksman` must gain at least 4.4 points there. Always shooting when loaded adds nothing in these two.
+
+*The comparison* (`research/aim_lessons.py`): `army/aimed` played 540 fights once, all ways learned from them, 1,322 shots of whole fights held back. Any target as weak as the weakest counts as right. Only 1.9% of the decisions in the lessons are such shots, which is why the first lessons taught so little.
+
+| | At the weakest: 10 Marines / with Marauders | Other decisions as before |
+|---|---|---|
+| `army/aimed`, before | 67 / 52% | 100% |
+| The lessons as `army/aimed` had them | 73 / 57% | 95% |
+| A: the rule's shots count 10 times | 82 / 70% | 93% |
+| A: the same, 3 times as long | 83 / 70% | 93% |
+| B: marked | 88 / 72% | 94% |
+| **B: marked, the rule's shots count 10 times** | **99 / 93%** | 93% |
+
+Only the last reaches 85% in both. The network works the mark out from the inputs that it has (`policy.weakest_in_range`): the observations stay as they are, old models load as before, and a model that gets the mark first plays exactly as it did. The mark in the comparison left out unseen enemies; the one in `policy.py` leaves out all that the unit may not attack, as the rule does. Learning that way is measured again in the lessons themselves, on fights held back.
+
+    python train.py marksman --from runs/army/aimed/model.zip --copy aim --copy-fights (the two equal fights) --mark-weakest --copy-weight 10 \
+        --lessons 3 --lesson-fights 180 --decisions 0 --snapshots 0 --fog --own-part 0 --rate 1e-4 --entropy 0.001 --fights (the four of `army/aimed`)
+
+If its last lesson stays below 85% where the rule teaches, it is not tested. That number asks for the same slot as the rule's, so ties count against it.
+
 ### Getting above the rule, not only level with it
 
 Perfect aim gave `army/sixth` 70% and `army/seventh` 69%, the rule wins 68%. So step 1 alone is expected to be about level. Beyond it: replace one habit at a time in Inputs' probe, for example hurt units stepping back, or not wasting shots on an enemy that others already kill. 288 fights of each kind show a gain of about 6 points in minutes. What wins is taught, what does not is dropped. Each such habit gets its own plan.
