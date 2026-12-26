@@ -67,4 +67,41 @@ steps that are too large, and is slow to find it again. That is reasoning, not m
 within 2 in at most 10% of decisions ([rhythm_probe.py](rhythm_probe.py)), and at least 65% of its shots with something in range go
 at the weakest ([target_probe.py](target_probe.py)).
 
-One snapshot of one run, on one map.
+The parts above: one snapshot of one run, on one map.
+
+## The rest of the run, to 3.41 million
+
+The run was resumed unchanged and stopped by its rule. Shooting in each snapshot's own fights, 96 per fight, most likely action,
+Pylon ([limits_probe.py](limits_probe.py)). Moves: with a loaded weapon and an enemy within 2. Weakest: of its attacks with a loaded
+weapon and an enemy in range.
+
+| | Zerglings: won | moves | weakest | Zealots + Stalker: won | moves | weakest |
+|---|---|---|---|---|---|---|
+| Copy | 98% | 1% | 82% | 47% | 1% | not measured |
+| 1.01 million | 62% | 45% | 44% | 96% | 78% | not measured |
+| 1.50 million | 79% | 21% | 41% | 94% | 76% | 70% |
+| 2.50 million | 61% | 24% | 34% | 96% | 70% | 62% |
+| 3.01 million | 60% | 11% | 29% | 84% | 75% | 46% |
+
+- Against Zerglings it learned again to stand and shoot, but its choice of target got worse all the way. No snapshot meets both limits.
+- The best one, 1.50 million, does not shoot well either. It is only the one where neither mistake is at its worst. Whether it also
+  runs better was not measured.
+- Moving with a loaded weapon goes with many wins against the slow Zealots, so its limit is only for the Zerglings.
+
+**The target got less certain, and also wrong.** All models were asked about the same recorded decisions: loaded, at least two enemies in
+range, not all equally weak ([certainty_probe.py](certainty_probe.py)). Targets: how many it chooses between, in effect.
+
+| | Zerglings: targets | probability of the weakest | most likely is the weakest | Zealots + Stalker: targets | probability of the weakest | most likely is the weakest |
+|---|---|---|---|---|---|---|
+| Copy | 2.0 | 72% | 81% | 1.2 | 93% | 95% |
+| 1.01 million | 2.5 | 37% | 40% | 1.2 | 87% | 88% |
+| 1.50 million | 2.5 | 35% | 39% | 1.4 | 81% | 84% |
+| 2.01 million | 2.7 | 32% | 34% | 1.5 | 77% | 82% |
+| 2.50 million | 3.2 | 33% | 38% | 1.6 | 74% | 81% |
+| 3.01 million | 3.0 | 28% | 29% | 1.7 | 60% | 62% |
+| Pure chance | | 18% | | | 38% | |
+
+Against Zerglings most of the loss came before 1.01 million; the rest is slow. The entropy of the whole run rose from 0.43 to 1.10.
+Two causes fit, and neither was tested: steps that are too large, and the reward for trying things (`ent_coef` 0.01), which pulls
+towards even chances wherever the fights say little. The second alone would not explain that the most likely target is wrong too.
+Smaller steps would slow the second one, not stop it.
