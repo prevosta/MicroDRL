@@ -149,3 +149,10 @@ over both fights together, with the 95% range above 0.
 - **It also steps back less at 4.0 million.** No cost of that shows here, but stepping back wins fights, so it should not go on.
 - **The lessons gave only part of the aim:** "aimed" is far from always shooting at the weakest. Holding a policy near "aimed" keeps
   what it has; it does not give the rest.
+
+## How much is there to gain for "aimed"?
+
+Written before the test: step 0 of section 12 of the [training proposals](../training-proposals.md). "aimed" as it is, with every loaded
+shot at the weakest, and the same with a loaded unit that always shoots when an enemy is in range. 288 fights each way, same starts as
+above. The plan goes on only if better aim gains at least 5 points over the two equal fights together, with the 95% range above 0.
+20 Marines on both sides, and 12 Marines + 4 Marauders against 7 Adepts + 3 Stalkers, are played too and have no limit.
