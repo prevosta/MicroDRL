@@ -59,3 +59,46 @@ difference from the model as it is, in points.
   tested; it is the next part to replace.
 - **"fifth" aims worse than "fourth"** with Marauders, 55% against 75% of its loaded shots at the weakest, and still wins more. As in the
   third run, a training found better movement and lost aim on the way.
+
+## Is it the movement between shots?
+
+Written before the test. The same 288 fights, but only the play between shots is replaced: not loaded, and an enemy in range.
+
+| | "fifth" | "fourth" |
+|---|---|---|
+| still: where it would move or wait, it stands and attacks the weakest | yes | it never moves there |
+| borrow: it does what the other model would do | plays like "fourth" there | plays like "fifth" there |
+
+**Fixed now:** the movement is a cause if "still" loses at least 10 points, or "borrow" loses ("fifth") or gains ("fourth") at least 10
+points, with the 95% range leaving out 0. The two fights are judged apart.
+
+"sixth" (as "fifth", with a smaller entropy bonus) is played too, borrowing from "fifth", with the limit of "fourth": a gain of at least
+10 points. Also written before the test.
+
+### The result
+
+**Yes, the movement between shots is a cause, in both fights.** Won of 288 fights each, in brackets the 95% range of the difference from
+the model as it is, in points. Bold: meets the limit.
+
+| | "fifth": 10 Marines | with 5 Marauders | "fourth": 10 Marines | with 5 Marauders | "sixth": 10 Marines | with 5 Marauders |
+|---|---|---|---|---|---|---|
+| As it is | 68% | 56% | 39% | 42% | 60% | 61% |
+| Still | **53% (-21 to -8)** | **40% (-23 to -9)** | 38% (-6 to +4) | 41% (-7 to +6) | 45% (-22 to -9) | 39% (-29 to -15) |
+| Borrow | 59% (-16 to -2) | **44% (-19 to -5)** | **52% (+7 to +20)** | 49% (0 to +15) | 59% (-8 to +5) | 57% (-11 to +3) |
+
+"sixth" had a limit for "borrow" only; its "still" was not judged beforehand.
+
+- **It is stepping back.** Nearly all the movement goes away from the nearest enemy. Share of decisions between shots, as it is:
+
+| | "fourth" | "fifth" | "sixth" |
+|---|---|---|---|
+| Steps away: 10 Marines / with Marauders | 0.0% / 0.2% | 23% / 21% | 20% / 16% |
+| Sideways, toward or waits | 0% / 0% | 0.4% / 0.7% | 0% / 0.1% |
+| Loaded shots at the weakest | 70% / 75% | 68% / 55% | 59% / 48% |
+
+- **It is about half of what "fifth" gained on "fourth":** borrowing gives "fourth" 14 of the 29 points it is behind with Marines, and 8 of
+  the 15 with Marauders (this one misses the limit). The rest is not explained.
+- **"sixth" did find the movement.** It borrows nothing useful from "fifth" and loses 16 and 22 points when it stands. Over both fights
+  together it wins 61%, "fifth" 62%.
+- **"sixth" aims worst of the three.** Better aim gained "fifth" 7 and 12 points; it was not tried on "sixth".
+- Limits of the test: "still" and "borrow" can also change the target attacked between shots, not only the movement.
