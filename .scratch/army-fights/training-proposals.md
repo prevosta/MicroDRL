@@ -591,3 +591,44 @@ It starts from `army/fourth`, not from `army/fifth`: that one still aims well (7
 **One run each:** seeds changed results by up to 27 points in 8.1, so a small difference to `army/fifth` says nothing. Below 10 points we say that we do not know.
 
 **If it fails:** a new copy, taught by the kiting rule on all kinds of fights, equal armies too, and trained from there. The rule wins 74, 71 and 61% in equal fights, and the present copy, never taught there, 46% to 49%.
+
+### How `army/sixth` ended
+
+4,000,040 decisions on 2026-12-26, commit d0b4d6e, 34 minutes of training. **It missed the main limit and one more.** The stop rule did not apply: 51.6% on the equal fights over 2.4 and 3.2 million, 50% needed. The training had ended before that was known. Average of the last three snapshots, 288 fights of each kind, hidden enemies:
+
+| | Limit | `army/fifth` | `army/sixth` | |
+|---|---|---|---|---|
+| The two equal Terran fights together | at least 63% | 59% | 55% | **missed** |
+| 10 Marines on both sides | above 51% | 59% | 58% | met |
+| 10 Marines, 5 Marauders on both sides | above 55% | 59% | 52% | **missed** |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | at least 80% | 80% | 90% | met |
+| 20 Zerglings | at least 90% | 95.5% | 97% | met |
+
+By snapshot, the two equal fights together: 56, 47, 44, 59, 61%. `army/fifth`: 35, 48, 54, 59, 64%.
+
+Final model, 288 fights each, most likely / drawn actions:
+
+| | `army/fifth` | `army/sixth` |
+|---|---|---|
+| 10 Marines on both sides | 72 / 30% | 60 / 39% |
+| 10 Marines, 5 Marauders on both sides | 62 / 41% | 61 / 49% |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | 84 / 60% | 94 / 85% |
+| 20 Zerglings | 87 / 61% | 97 / 94% |
+
+- **The noise fell, but not to the limit:** in the two equal fights drawn play is 17 points below the most likely one, at most 15 were wanted. `army/fifth`: 31.
+- **The bonus was what raised the entropy:** it stayed at 0.73 to 0.78, and rose to 1.23 in `army/fifth`.
+- **Whether it changes the equal fights is not known:** 4 points apart, below the 10 we set.
+- It forgot less: 25 Zerglings, not trained, 56% at the last snapshot, `army/fifth` 21%.
+
+Fights it never trained on, hidden enemies:
+
+| | Kiting rule | `army/fourth` | `army/fifth` | `army/sixth` |
+|---|---|---|---|---|
+| Held out: 14 Marines, 3 Marauders on both sides | 59% | 44% | 60% | 59% |
+| Held out: 7 Banelings, 18 Zerglings | 96% | 99% | 97% | 100% |
+| Held out: 7 Adepts, 3 Stalkers | 76% | 33% | 56% | 49% |
+| 20 Marines on both sides | 71% | 40% | 55% | 39% |
+| 16 Marines against 5 Zealots, 3 Stalkers | 85% | 100% | 86% | 94% |
+| 16 Marines against 34 Zerglings | 98% | 99% | 95% | 97% |
+| 16 Marines against 8 Zealots | 89% | 100% | 99% | 100% |
+| both fights with Roaches | 100%, 97% | 100% | 100% | 100% |
