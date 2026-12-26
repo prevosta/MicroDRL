@@ -709,7 +709,7 @@ So the training gained nothing and lost skill, most in larger equal fights. `arm
 
 **The reward is not what prefers `army/seventh`.** In its own training fights, wins and reward fell together from the first to the last 800,000 decisions: 10 Marines 64 to 55% and 0.70 to 0.55, Zealots and Stalkers 94 to 82% and 1.95 to 1.61. This is the reward of whole fights, not discounted.
 
-**One step of the training shows no measurable signal** (`research/gradient_probe.py`). `army/aimed` played 40 rollouts of 9,486 decisions, without learning. If they agree on the direction in which to change the policy, one rollout holds signal.
+**One step of the training shows no measurable signal** (`research/gradient_probe.py`). *This measure failed its check afterwards (end of section 12): do not conclude from it whether PPO can learn.* `army/aimed` played 40 rollouts of 9,486 decisions, without learning. If they agree on the direction in which to change the policy, one rollout holds signal.
 
 | Reward | Signal in the power of one direction | 95% range |
 |---|---|---|
@@ -728,7 +728,8 @@ Written on 2026-12-26, before anything of it was run.
 ### Why training settles at 55 to 61% in equal fights
 
 - *Not because the reward prefers it.* Reward and wins fell together (section 11).
-- *Its steps carry no measurable signal,* so skills fade that nothing in a step protects. Inputs measured the fading: shots at the weakest 66 / 55% in `army/aimed`, 62 / 51% at 0.8 million decisions of `army/seventh`, 61 / 50% at 4.0 million. With its aim replaced, `army/seventh` wins 69% instead of 58%, +10.9 points (6.4 to 15.5). So the lost aim explains the loss. That chance is what wears it down fits, but is not proven.
+- *It lost its aim, and that explains the loss.* Inputs measured it: shots at the weakest 66 / 55% in `army/aimed`, 62 / 51% at 0.8 million decisions of `army/seventh`, 61 / 50% at 4.0 million. With its aim replaced, `army/seventh` wins 69% instead of 58%, +10.9 points (6.4 to 15.5).
+- *Why the aim fades is not known.* The first version of this section blamed steps that are mostly chance. The measure behind it failed its check (end of this section).
 - *The value estimates are weak.* Those of `army/aimed` explain 27% of what its fights really still brought, on fights held back from its lessons. The 91% in the log of `army/seventh` is no evidence against that: PPO compares the estimates there with targets that are partly made of the same estimates. How much could be explained at all is not known, as equal fights are partly chance.
 
 ### The lessons did not teach the aim either
@@ -779,15 +780,16 @@ Perfect aim gave `army/sixth` 70% and `army/seventh` 69%, the rule wins 68%. So 
 - *From `army/aimed` with a cost for leaving it,* about 90 minutes with tests. It protects 65 to 68%, which is about level with the rule, and an aim that is mostly not there.
 - *As before, without such a cost.* `army/seventh` gained nothing that way.
 
-It is paused, not given up. The signal was measured on one model, at one point, on the first step of each rollout, and a low value has two readings: too much chance in one rollout, or a policy at a peak of its reward. So it says nothing about PPO from another start.
+It is paused, not given up, because of what `army/seventh` did, not because of the measure of signal, which failed its check.
 
-*What would have to be shown before it returns,* with `research/gradient_probe.py` or lessons, without a training. One of these:
+*What would have to be shown before it returns.* The first list asked for a measurable signal in a step. That can not be used any more. Instead, both:
 
-- *A step from more fights.* Rollouts put together until their directions agree: signal at least as strong as noise, with a 95% range that leaves out 0. And that many decisions must still allow at least 50 such steps in the time given. `army/aimed` would need at least 420,000 decisions a step, so 21 million: too many.
-- *Better value estimates.* They explain clearly more of what fights held back still bring than the 27% of `army/aimed`, and the signal of a step rises with them, with ranges that do not overlap.
-- *A stronger or different start.* The signal at that model is measurable, with a 95% range above 0. This also helps to tell the two readings apart: `army/copy`, from which PPO did learn, should show clearly more signal than `army/aimed`. If it does not, the measurement can not tell us when PPO is worth it, and we need another.
+- *A stronger start:* `army/marksman` meets its limits, so that there is an aim to hold.
+- *Something that holds it:* a cost for leaving the start.
 
-The training that then returns starts with a cost for leaving its start from the first update, as the aim faded within 800,000 decisions, and its first snapshot decides whether it goes on.
+Better value estimates than the 27% of `army/aimed`, or steps from more fights, may help too. Only a short training would show that, with its own plan.
+
+The cost works from the first update, as the aim faded within 800,000 decisions, and its first snapshot decides whether it goes on.
 
 ### Is the measure of signal any good? Written before the check was run
 
@@ -800,3 +802,9 @@ What counts, against the 0.2% (+-2.0%) of `army/aimed`:
 - *Undecided:* above 0, but not clearly above `army/aimed`. Then it needs more rollouts of both before it is used.
 
 The fights and the sight differ between the two, so a difference shows that the measure can see signal, not which of these makes it.
+
+**Result: the measure fails.** 80 rollouts of 6,897 decisions: signal -0.2% (+-0.7%), so at most 0.5% of the power of a direction, and the range reaches 0. PPO did learn from this start, with rollouts of about that size.
+
+- "No measurable signal" is therefore no reason against PPO, neither from `army/aimed` nor from elsewhere. What was concluded from it above is taken back.
+- PPO makes hundreds of such steps, and a small part that always points the same way can add up. That is one explanation. A mistake in the measure is another, and was not looked for.
+- What stands without it: `army/seventh` gained nothing in 4 million decisions, lost skill in larger equal fights, and lost its aim.
