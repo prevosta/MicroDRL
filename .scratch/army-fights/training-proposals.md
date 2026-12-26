@@ -338,7 +338,7 @@ One run with each rate does not show it: another seed might swap them. Full repe
 
 ### 8.2 The final model on maps it never saw, about 70 minutes of tests
 
-Magannatha and Ultralove, all three first-training fights, 144 each: 4 places of 3 kinds, both sides, 3 times. `--set first-training --maps MagannathaAIE_v2 UltraloveAIE_v2 --repeat 3`.
+Magannatha and Ultralove, all three first-training fights, 144 each: 4 places of 3 kinds, both sides, 3 times. `--fights` with the three fights, `--kinds open choke ramp --maps MagannathaAIE_v2 UltraloveAIE_v2 --repeat 3`.
 
 | Player | All visible | Hidden enemies |
 |---|---|---|
@@ -347,7 +347,7 @@ Magannatha and Ultralove, all three first-training fights, 144 each: 4 places of
 | the kiting rule itself | yes | yes |
 | attack-moving | yes | the same: it does not look at enemies |
 
-Seven tests of 432 fights, about 10 minutes each; two at a time while no training runs, about 40 minutes. The kiting rule cannot be chosen in `army_test.py` yet: a small addition.
+Seven tests of 432 fights, about 10 minutes each; two at a time while no training runs, about 40 minutes. The kiting rule is chosen with `--policy kiting`.
 
 - **Holds on new maps:** at most 10 points fewer wins than on the training maps in each trained fight.
 - **Learned more than the rule:** at least 10 points more wins than the kiting rule against 4 Zealots + 1 Stalker.
