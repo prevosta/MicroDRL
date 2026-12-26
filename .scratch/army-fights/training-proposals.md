@@ -369,7 +369,7 @@ One run with each rate does not show it: another seed might swap them. Full repe
 
 - Both limits were missed: seed 1 with 3e-4 averaged 90%, not below 80%, and seed 2 with 1e-4 averaged 88.5%, not at least 90%.
 - **What the runs do suggest:** 1e-4 won more against Zerglings with each of the three seeds, by 32, 8 and 24 points, and none of its runs collapsed, while two of three with 3e-4 did. By the order of the six averages alone, chance gives a result this good in 2 of 20 cases, so it is likely but not shown.
-- **It has a price:** 3e-4 won more against the Zealots with each seed, by 5 to 12 points. `army/fourth` caught up after 1.5 million decisions.
+- **It has a price:** 3e-4 won more against the Zealots with each seed, by 6 to 13 points. `army/fourth` caught up after 1.5 million decisions.
 - Entropy at 1.25 to 1.5 million: 0.49 to 0.51 with 1e-4, 0.67 to 0.81 with 3e-4.
 - We keep 1e-4 for the next training.
 
@@ -427,3 +427,167 @@ Both limits below are met: nothing is lost on new maps, and it wins 46 points mo
 **Why Banelings before Stimpack:** they need less to be built, and stepping away is an action it already uses, while Stimpack is one it has never tried.
 
 **A smaller entropy bonus** (section 7) is no longer next. It stays ready if a later run loses its shooting while entropy rises.
+
+## 9. The next training: `army/fifth`, equal Terran armies
+
+**The look at larger fights,** 2026-12-26. The final model of `army/fourth`, which only ever trained with 10 Marines against 20 Zerglings and 4 Zealots + 1 Stalker, 96 fights each on the training maps. The scripts played at the same places. The model only knows enemies that its units could see, the scripts always know all.
+
+| Ours | Enemy | Attack-moving | `focus-fire` | `army/fourth`, hidden enemies |
+|---|---|---|---|---|
+| 16 Marines | 34 Zerglings | 19% | 100% | 99% |
+| 16 Marines | 5 Roaches, 14 Zerglings | 90% | 100% | 100% |
+| 12 Marines, 4 Marauders | 7 Roaches, 16 Zerglings | 79% | 96% | 100% |
+| 16 Marines | 8 Zealots | 21% | 79% | 100% |
+| 16 Marines | 5 Zealots, 3 Stalkers | 48% | 80% | 100% |
+| 12 Marines, 4 Marauders | 7 Zealots, 3 Stalkers | 29% | 57% | 84% |
+| 10 Marines | the same | 51% | 66% | **40%** |
+| 20 Marines | the same | 44% | 64% | **40%** |
+| 10 Marines, 5 Marauders | the same | 55% | 42% | **45%** |
+
+- **It carries over** to larger armies, to Roaches and to Marauders of our own, none of which it trained with. Against Zerg and Protoss it is as good as the better script or better.
+- **Its gap is an equal Terran army:** 42% over the three fights, where attack-moving wins 50%. Each of these differences alone could be chance, 288 fights together are uncertain by about 6 points.
+- So most of the fights planned in 8.3 have nothing left to teach. 7 Roaches + 16 Zerglings are out.
+
+**The training.** From the final model of `army/fourth`, 4,000,000 decisions, 5 snapshots, hidden enemies:
+
+    python train.py fifth --from runs/army/fourth/model.zip --fog --own-part 0 --rate 1e-4 --decisions 4000000 --snapshots 5 \
+        --fights "10 Marine vs 10 Marine" "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder" \
+                 "12 Marine + 4 Marauder vs 7 Zealot + 3 Stalker" "10 Marine vs 20 Zergling"
+
+The first two are its gap, the third has room above 84%, the fourth shows whether it forgets. 20 Marines on both sides stay untrained, to see whether what it learns carries over. Against `army/fourth` this changes two things together, the fights and the hidden enemies: 8.2 showed that hiding them costs almost nothing.
+
+**Success,** average of the last three snapshots, 96 fights for each snapshot and fight, hidden enemies, written before the start:
+
+| | Now | Limit |
+|---|---|---|
+| The two equal Terran fights together | 42% | at least 63%, 10 points above attack-moving |
+| Each of them | 40% and 45% | above attack-moving: 51% and 55% |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | 84% | at least 80% |
+| 20 Zerglings | 98% | at least 90% |
+
+**Stopped early** if one of these holds:
+
+- 20 Zerglings are below 80% in two snapshots in a row.
+- The snapshots at 2.4 and 3.2 million average below 50% in the two equal Terran fights: then it has not even reached attack-moving.
+
+**Time:** 45 to 60 minutes of training, because the armies are larger, and 100 to 115 in all with the usual final tests. If the final tests would take it past 2 hours, the ones with drawn actions are left out, and that is said.
+
+**Afterwards, reported but not used to choose anything:** the nine larger fights again, about 12 minutes, and the three held-out fights on all six maps, 144 each, for `army/fourth`, `army/fifth` and the kiting rule, about 6 minutes each.
+
+**If it fails:** equal armies may need something the policy has not tried, such as pulling hurt units back or spreading out before contact. Then we first look at how it loses these fights.
+
+### How `army/fifth` ended
+
+4,000,055 decisions on 2026-12-26, commit ec28bbf, 35 minutes of training. **It missed its main limit and met the others.** Average of the last three snapshots, 288 fights of each kind, hidden enemies:
+
+| | Before | Limit | Result | |
+|---|---|---|---|---|
+| The two equal Terran fights together | 42% | at least 63% | 59% | **missed** |
+| 10 Marines on both sides | 40% | above 51% | 59% | met |
+| 10 Marines, 5 Marauders on both sides | 45% | above 55% | 59% | met |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | 84% | at least 80% | 80.2% | met, just |
+| 20 Zerglings | 98% | at least 90% | 95.5% | met |
+
+By snapshot, 96 fights each:
+
+| | 0.8M | 1.6M | 2.4M | 3.2M | 4.0M | Final model, 288 fights |
+|---|---|---|---|---|---|---|
+| 10 Marines on both sides | 27% | 51% | 48% | 59% | 70% | 72% |
+| 10 Marines, 5 Marauders on both sides | 43% | 46% | 59% | 59% | 57% | 62% |
+| 7 Zealots, 3 Stalkers | 93% | 95% | 69% | 92% | 80% | 84% |
+| 20 Zerglings | 96% | 91% | 98% | 100% | 89% | 87% |
+
+- The equal fights were still rising at the end.
+- The final model forgot a little: 87% on 20 Zerglings, 98% before.
+- Entropy rose from 0.80 to 1.20.
+
+**Fights it never trained on,** hidden enemies. The nine larger fights on the training maps, 96 each, are those in the table above:
+
+| | `army/fourth` | `army/fifth` |
+|---|---|---|
+| 20 Marines on both sides | 40% | 55% |
+| 16 Marines against 5 Zealots, 3 Stalkers | 100% | 86% |
+| 16 Marines against 34 Zerglings | 99% | 95% |
+| 16 Marines against 8 Zealots | 100% | 99% |
+| both fights with Roaches | 100% | 100% |
+
+**The three held-out fights,** 144 each, six maps. The scripts' numbers are those of `docs/facts.md`:
+
+| | Attack-moving | `focus-fire` | Kiting rule | `army/fourth` | `army/fifth` |
+|---|---|---|---|---|---|
+| 14 Marines, 3 Marauders on both sides | 49% | 49% | 59% | 44% | 60% |
+| 12 Marines, 4 Marauders against 7 Banelings, 18 Zerglings | 33% | 97% | 96% | 99% | 97% |
+| 12 Marines, 4 Marauders against 7 Adepts, 3 Stalkers | 63% | 73% | **76%** | 33% | 56% |
+
+- What it learned about equal armies carries over to armies it never saw, but only to the level of the kiting rule, which nobody trained.
+- **Against Adepts it is worse than every script.** So the gap is not only an equal Terran army, but probably ranged enemies in general.
+- Banelings need no training of their own in this fight.
+
+**The bar: the kiting rule in the nine larger fights,** 96 each, training maps, hidden enemies. Run afterwards, because the held-out fights showed that it is hard to beat:
+
+| Ours | Enemy | Kiting rule | `army/fourth` | `army/fifth` |
+|---|---|---|---|---|
+| 10 Marines | the same | 74% | 40% | 74% |
+| 20 Marines | the same | 71% | 40% | 55% |
+| 10 Marines, 5 Marauders | the same | 61% | 45% | 60% |
+| 16 Marines | 34 Zerglings | 98% | 99% | 95% |
+| 16 Marines | 5 Roaches, 14 Zerglings | 100% | 100% | 100% |
+| 12 Marines, 4 Marauders | 7 Roaches, 16 Zerglings | 97% | 100% | 100% |
+| 16 Marines | 8 Zealots | 89% | 100% | 99% |
+| 16 Marines | 5 Zealots, 3 Stalkers | 85% | 100% | 86% |
+| 12 Marines, 4 Marauders | 7 Zealots, 3 Stalkers | 72% | 84% | 86% |
+
+- In equal Terran fights `army/fifth` has only caught up with the rule, and with 20 Marines it is behind it.
+- **The copy does not play like the rule here.** It was taught on Zerglings and 4 Zealots + 1 Stalker only, and in the same nine fights it wins 47, 46, 49, 99, 100, 90, 78, 83 and 41%, in the order of the table. So `army/fourth` did not lose the rule's skill against equal armies in training: the copy never had it.
+
+**Most likely and drawn actions** of the final model, 288 fights each, hidden enemies:
+
+| | Most likely | Drawn, as in training |
+|---|---|---|
+| 10 Marines on both sides | 72% | 30% |
+| 10 Marines, 5 Marauders on both sides | 62% | 41% |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | 84% | 60% |
+| 20 Zerglings | 87% | 61% |
+
+`army/fourth` lost at most 6 points by drawing, in its own fights with all enemies visible. The training only sees drawn play, so it judged good moves in badly played fights.
+
+**First fights it did not train on,** average of its five snapshots: 25 Zerglings 37% (21 to 46, the last one 21), 4 Zealots + 1 Stalker 97% (94 to 100, falling).
+
+## 10. The next training: `army/sixth`, the same with a smaller entropy bonus
+
+**Why.** Written on 2026-12-26, after `army/fifth`:
+
+- Its drawn play, the only play the training sees, is far below its most likely play: 30% against 72% with 10 Marines on both sides. Entropy rose to 1.20.
+- It lost aim on the way. Inputs replaced one part of its play at a time, 288 fights each: with every loaded shot at the weakest enemy it wins 12 points more (6 to 19) with 10 Marines and 5 Marauders on both sides, and 7 more (0 to 13) with 10 Marines. Arriving one by one costs it nothing, and nor, as far as can be seen, does holding fire.
+- In `army/third`, `army/fourth` and `army/fifth` the aim faded while entropy rose. That fits, but does not prove, that the bonus for staying undecided is the cause.
+
+**What.** The same command as `army/fifth`, from the same model, with one change, `--entropy 0.001` instead of 0.01:
+
+    python train.py sixth --from runs/army/fourth/model.zip --fog --own-part 0 --rate 1e-4 --entropy 0.001 --decisions 4000000 --snapshots 5 \
+        --fights "10 Marine vs 10 Marine" "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder" \
+                 "12 Marine + 4 Marauder vs 7 Zealot + 3 Stalker" "10 Marine vs 20 Zergling"
+
+It starts from `army/fourth`, not from `army/fifth`: that one still aims well (75% of loaded shots at the weakest with Marauders, 55% in `army/fifth`), and `army/fifth` is then a clean comparison.
+
+**The risk:** with less trying it may not find what `army/fifth` found, moving between shots with an enemy in range (21% to 23% of these decisions, `army/fourth` 0%).
+
+**Success,** average of the last three snapshots, hidden enemies, 288 fights of each kind, written before the start:
+
+| | `army/fifth` | Limit |
+|---|---|---|
+| The two equal Terran fights together | 59% | at least 63%, as before. The kiting rule: 68% |
+| Each of them | 59% and 59% | above attack-moving: 51% and 55% |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | 80% | at least 80% |
+| 20 Zerglings | 95.5% | at least 90% |
+
+**Did the change do what it is for?** Final model, 288 fights both ways: drawn play at most 15 points below the most likely one in the two equal fights together (`army/fifth`: 31 points). If this is met but the wins are not, the noise was not what held the training back.
+
+**Reported, no limits:** entropy; Inputs' share of shots at the weakest and movement between shots, on the first two snapshots and the final model, after the training because of the memory; the nine larger fights and the three held-out ones, above all the Adepts.
+
+**Stopped early,** as before: 20 Zerglings below 80% in two snapshots in a row, or the two equal fights below 50% on average at 2.4 and 3.2 million.
+
+**Time:** 35 minutes of training, 90 in all, as `army/fifth`. The nine and the held-out fights after it: about 20 minutes.
+
+**One run each:** seeds changed results by up to 27 points in 8.1, so a small difference to `army/fifth` says nothing. Below 10 points we say that we do not know.
+
+**If it fails:** a new copy, taught by the kiting rule on all kinds of fights, equal armies too, and trained from there. The rule wins 74, 71 and 61% in equal fights, and the present copy, never taught there, 46% to 49%.
