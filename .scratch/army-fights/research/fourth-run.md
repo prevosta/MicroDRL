@@ -55,3 +55,17 @@ snapshots at 4.0, 4.5 and 5.0 million. The limit is on the mean of both, fixed b
 | the copy | 0.000 | 0.090 | **0.045, met** | 0.193 |
 
 The copy itself has 0.026 and 0.023, the first model 0.435 and 0.363.
+
+## Repeats with other random starts
+
+Four runs of 1.5 million, two for each learning rate. 20 Zerglings, 96 fights, own fights, most likely action, Pylon:
+
+| | 1.0 million: won | moves when loaded | at the weakest | 1.5 million: won | moves when loaded | at the weakest |
+|---|---|---|---|---|---|---|
+| 1e-4, seed 1 | 93% | 32% | 66% | 99% | 22% | 56% |
+| 1e-4, seed 2 | 98% | 10% | 62% | 94% | 28% | 66% |
+| 3e-4, seed 1 | 91% | 28% | 44% | 91% | 33% | 35% |
+| 3e-4, seed 2 | 57% | 49% | 44% | 66% | 45% | 44% |
+
+The aim fell about equally in both 3e-4 runs, though only one collapsed. What differs between them is moving with a loaded weapon.
+That fits, and is not proof: the third run at 3.0 million moved in only 11% and won 60%. The smaller rate kept the better aim in both seeds.
