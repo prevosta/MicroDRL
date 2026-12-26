@@ -102,3 +102,10 @@ the model as it is, in points. Bold: meets the limit.
   together it wins 61%, "fifth" 62%.
 - **"sixth" aims worst of the three.** Better aim gained "fifth" 7 and 12 points; it was not tried on "sixth".
 - Limits of the test: "still" and "borrow" can also change the target attacked between shots, not only the movement.
+
+## How much would better aim give "sixth"?
+
+Written before the test. "sixth" as it is, and always aiming at the weakest in range when loaded, 288 fights each way, same starts and
+settings as above. **Fixed now** (by Curriculum): if both equal fights together gain at least 5 points, with the 95% range above 0, the
+next training teaches "sixth" only the aim. Otherwise it gets the whole kiting rule as its teacher in the equal fights.
+12 Marines + 4 Marauders against 7 Zealots + 3 Stalkers is played too, to see whether aim should be taught there. It has no limit.
