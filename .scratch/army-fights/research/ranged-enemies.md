@@ -71,3 +71,6 @@ Written before the test. The same 288 fights, but only the play between shots is
 
 **Fixed now:** the movement is a cause if "still" loses at least 10 points, or "borrow" loses ("fifth") or gains ("fourth") at least 10
 points, with the 95% range leaving out 0. The two fights are judged apart.
+
+"sixth" (as "fifth", with a smaller entropy bonus) is played too, borrowing from "fifth", with the limit of "fourth": a gain of at least
+10 points. Also written before the test.
