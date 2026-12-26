@@ -678,3 +678,45 @@ If it misses one, no training starts, and we look at why.
 - *Time:* 10 minutes of lessons, 15 of tests, 35 of training, 55 of tests: 115 minutes. If it gets longer, the tests with drawn actions are left out.
 
 **Unseen fights.** None of these is taught or trained, so they still count: 20 Marines on both sides, 16 Marines against 5 Zealots + 3 Stalkers, and the three held-out ones (14 Marines + 3 Marauders on both sides, Banelings, Adepts). They are played by `army/aimed` and `army/seventh` afterwards, about 25 minutes together, and choose nothing. The numbers to compare with, kiting rule / `army/sixth`: 20 Marines 71 / 39%, 14 Marines + 3 Marauders 59 / 59%, Adepts 76 / 49%.
+
+### How `army/aimed` and `army/seventh` ended
+
+`army/aimed` met its three limits. `army/seventh` trained for 4,000,049 decisions and missed the one that decides. It was not stopped early: the equal fights stood at 62% at 1.6 and 2.4 million decisions.
+
+Limits, most likely actions, hidden enemies. `army/aimed`: 288 fights of each kind. `army/seventh`: average of the last three snapshots, 96 of each kind in each.
+
+| | `army/aimed` | Limit | `army/seventh` | Limit |
+|---|---|---|---|---|
+| The two equal Terran fights together | 67.7% | 66%, met | 60.9% | 73%, **missed** |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | 97% | 88%, met | 86.8% | 85%, met |
+| 20 Zerglings | 98% | 90%, met | 98.3% | 90%, met |
+
+The equal fights by snapshot: 58.3, 60.9, 63.0, 61.5, 58.3%. The final model in 288 fights of each kind: 62 and 65% in the equal fights, 84% against Zealots and Stalkers, 98% against Zerglings. Its 4 points below `army/aimed` in the equal fights may be chance; its 13 points against Zealots and Stalkers are not.
+
+Unseen fights, 144 of each of the first three and 96 of each of the others. The rule's numbers are from earlier tests:
+
+| | Kiting rule | `army/aimed` | `army/seventh` |
+|---|---|---|---|
+| 14 Marines + 3 Marauders on both sides | 59% | 67% | 53% |
+| 7 Banelings + 18 Zerglings | 96% | 100% | 100% |
+| 7 Adepts + 3 Stalkers | 76% | 47% | 47% |
+| 20 Marines on both sides | 71% | 51% | 34% |
+| 34 Zerglings | | 98% | 98% |
+| 8 Zealots | | 100% | 97% |
+| 5 Zealots + 3 Stalkers | | 93% | 96% |
+
+So the training gained nothing and lost skill, most in larger equal fights. `army/aimed` stays the best model.
+
+**The reward is not what prefers `army/seventh`.** In its own training fights, wins and reward fell together from the first to the last 800,000 decisions: 10 Marines 64 to 55% and 0.70 to 0.55, Zealots and Stalkers 94 to 82% and 1.95 to 1.61. This is the reward of whole fights, not discounted.
+
+**One step of the training shows no measurable signal** (`research/gradient_probe.py`). `army/aimed` played 40 rollouts of 9,486 decisions, without learning. If they agree on the direction in which to change the policy, one rollout holds signal.
+
+| Reward | Signal in the power of one direction | 95% range |
+|---|---|---|
+| All shared (`--own-part 0`, as trained) | 0.2% | up to 2.2% |
+| Half for the unit's own part | 1.2% | up to 3.7% |
+
+- At best, then, a rollout is 98% noise. As much signal as noise would need at least 45 rollouts together, about 420,000 decisions, where the training used about 14,000.
+- It does not say why. Too much chance in one rollout looks like this, and so does a policy that already stands at a peak of its reward, where nothing nearby is better.
+- The two rewards cannot be told apart here. The value estimates were learned for the shared one, which puts the other at a disadvantage.
+- It covers the first step on each rollout, with 4 games instead of 6.
