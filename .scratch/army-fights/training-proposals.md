@@ -644,12 +644,16 @@ Written on 2026-12-26, before anything of it was run. It replaces the new copy t
 
 So neither teacher is good at both. The rule's aim and the model's movement together may be.
 
-**Step 1: `army/aimed`, lessons only.** `army/sixth` is the pupil. In the two equal Terran fights a loaded unit with enemies in range learns to shoot the weakest (`--copy aim`). Everything else, and all of the other two fights, stays as `army/sixth` plays: it learns its own most likely actions there. 3 lessons of 300 fights, about 10 minutes.
+**Step 1: `army/aimed`, lessons only.** `army/sixth` is the pupil. In the two equal Terran fights a loaded unit with enemies in range learns to shoot the weakest (`--copy aim`). Everything else, and all of the other two fights, stays as `army/sixth` plays: it learns its own most likely actions there. 3 lessons of 180 fights, about 7 minutes.
+
+*Changed after a first start:* with 300 fights a lesson, the examples of the third left less than 3 GB of memory free on the computer. The run was stopped before that lesson was learned, its model was never tested, and it started again with 180. The limits stay.
 
     python train.py aimed --from runs/army/sixth/model.zip --copy aim --copy-fights "10 Marine vs 10 Marine" "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder" \
-        --lessons 3 --lesson-fights 300 --decisions 0 --snapshots 0 --fog --own-part 0 --rate 1e-4 --entropy 0.001 --fights (the four of `army/sixth`)
+        --lessons 3 --lesson-fights 180 --decisions 0 --snapshots 0 --fog --own-part 0 --rate 1e-4 --entropy 0.001 --fights (the four of `army/sixth`)
 
 *Only if perfect aim is worth it:* Inputs measures it on `army/sixth` first. If both fights together gain less than 5 points, or the 95% range of the gain reaches 0, the whole kiting rule teaches in the equal fights instead (`--copy kiting`), with the same limits.
+
+*Measured before the start,* 288 fights each way: +8.9 points for both fights together (4.4 to 13.3), so the aim it is. 10 Marines 60% to 74%, 10 Marines + 5 Marauders 61% to 65% (alone unclear). Against 7 Zealots + 3 Stalkers 94% to 97%, unclear, and not taught.
 
 *Limit before any training,* 288 fights of each kind, most likely actions, hidden enemies:
 
