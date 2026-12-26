@@ -20,6 +20,7 @@ for path in paths:
         f, c, won = army_test.FIGHTS[kind], Counter(), []
         g.start(Path("/maps/PylonAIE_v4.SC2Map")); places, enemy = [p for p in g.places(8) if p.kind != "base"], battle.AttackMove(g.types)
         policy = ModelPolicy(g, path); predict = policy.model.predict
+        def told(): return f"{Path(path).stem}, {kind}: won {np.mean(won):.0%} of {len(won)}; moves when loaded with an enemy within 2: {c['moves'] / max(c['close'], 1):.0%} of {c['close']}; attacks at the weakest: {c['weakest'] / max(c['shots'], 1):.0%} of {c['shots']}"
         def look(rows, **options):
             actions = predict(rows, deterministic=True)[0]; e = rows[:, BLOCKS["enemies"]].reshape(len(rows), 8, -1)
             can = (rows[:, N_INPUTS + ATTACK_ENEMY : N_INPUTS + ATTACK_ENEMY + 8] > 0) & (e[..., 5] <= rows[:, [at["unit.range"]]])
@@ -39,5 +40,6 @@ for path in paths:
                     while not g.over:
                         ours, theirs = list(g.ours.values()), list(g.theirs.values()); g.step(policy(ours, theirs) + enemy(theirs, ours))
                     won.append(g.result()["won"])
-        print(f"{Path(path).stem}, {kind}: won {np.mean(won):.0%} of {len(won)}; moves when loaded with an enemy within 2: {c['moves'] / max(c['close'], 1):.0%} of {c['close']}; attacks at the weakest: {c['weakest'] / max(c['shots'], 1):.0%} of {c['shots']}", flush=True)
+                    if len(won) % 16 == 0: print("so far:", told(), file=sys.stderr, flush=True)
+        print(told(), flush=True)
 g.close()
