@@ -552,3 +552,42 @@ By snapshot, 96 fights each:
 `army/fourth` lost at most 6 points by drawing, in its own fights with all enemies visible. The training only sees drawn play, so it judged good moves in badly played fights.
 
 **First fights it did not train on,** average of its five snapshots: 25 Zerglings 37% (21 to 46, the last one 21), 4 Zealots + 1 Stalker 97% (94 to 100, falling).
+
+## 10. The next training: `army/sixth`, the same with a smaller entropy bonus
+
+**Why.** Written on 2026-12-26, after `army/fifth`:
+
+- Its drawn play, the only play the training sees, is far below its most likely play: 30% against 72% with 10 Marines on both sides. Entropy rose to 1.20.
+- It lost aim on the way. Inputs replaced one part of its play at a time, 288 fights each: with every loaded shot at the weakest enemy it wins 12 points more (6 to 19) with 10 Marines and 5 Marauders on both sides, and 7 more (0 to 13) with 10 Marines. Arriving one by one costs it nothing, and nor, as far as can be seen, does holding fire.
+- In `army/third`, `army/fourth` and `army/fifth` the aim faded while entropy rose. That fits, but does not prove, that the bonus for staying undecided is the cause.
+
+**What.** The same command as `army/fifth`, from the same model, with one change, `--entropy 0.001` instead of 0.01:
+
+    python train.py sixth --from runs/army/fourth/model.zip --fog --own-part 0 --rate 1e-4 --entropy 0.001 --decisions 4000000 --snapshots 5 \
+        --fights "10 Marine vs 10 Marine" "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder" \
+                 "12 Marine + 4 Marauder vs 7 Zealot + 3 Stalker" "10 Marine vs 20 Zergling"
+
+It starts from `army/fourth`, not from `army/fifth`: that one still aims well (75% of loaded shots at the weakest with Marauders, 55% in `army/fifth`), and `army/fifth` is then a clean comparison.
+
+**The risk:** with less trying it may not find what `army/fifth` found, moving between shots with an enemy in range (21% to 23% of these decisions, `army/fourth` 0%).
+
+**Success,** average of the last three snapshots, hidden enemies, 288 fights of each kind, written before the start:
+
+| | `army/fifth` | Limit |
+|---|---|---|
+| The two equal Terran fights together | 59% | at least 63%, as before. The kiting rule: 68% |
+| Each of them | 59% and 59% | above attack-moving: 51% and 55% |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | 80% | at least 80% |
+| 20 Zerglings | 95.5% | at least 90% |
+
+**Did the change do what it is for?** Final model, 288 fights both ways: drawn play at most 15 points below the most likely one in the two equal fights together (`army/fifth`: 31 points). If this is met but the wins are not, the noise was not what held the training back.
+
+**Reported, no limits:** entropy; Inputs' share of shots at the weakest and movement between shots, on the first two snapshots and the final model, after the training because of the memory; the nine larger fights and the three held-out ones, above all the Adepts.
+
+**Stopped early,** as before: 20 Zerglings below 80% in two snapshots in a row, or the two equal fights below 50% on average at 2.4 and 3.2 million.
+
+**Time:** 35 minutes of training, 90 in all, as `army/fifth`. The nine and the held-out fights after it: about 20 minutes.
+
+**One run each:** seeds changed results by up to 27 points in 8.1, so a small difference to `army/fifth` says nothing. Below 10 points we say that we do not know.
+
+**If it fails:** a new copy, taught by the kiting rule on all kinds of fights, equal armies too, and trained from there. The rule wins 74, 71 and 61% in equal fights, and the present copy, never taught there, 46% to 49%.
