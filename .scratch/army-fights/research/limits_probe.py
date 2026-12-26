@@ -1,5 +1,5 @@
 """Does a model shoot when it should, and at the weakest? The two limits for a snapshot, with its most likely actions.
-Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE [seeds per place] MODEL.zip ...
+Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE [seeds per place] [all or zerglings] MODEL.zip ...
 
 Moves: of the decisions with a loaded weapon and an enemy within 2, how many step or move away (limit: at most 10%).
 Weakest: of the attacks with a loaded weapon and an enemy in range, how many go to the weakest in range (limit: at least 65%).
@@ -14,9 +14,9 @@ from view import ATTACK_ENEMY, BLOCKS, INPUTS, MOVE_PLACE, N_INPUTS, STEPS
 
 KINDS = ("10 Marine vs 20 Zergling", "10 Marine vs 4 Zealot + 1 Stalker")
 at = {n: i for i, n in enumerate(INPUTS)}
-g = battle.Game(); seeds, paths = int(sys.argv[1]), sys.argv[2:]
+g = battle.Game(); seeds, paths = int(sys.argv[1]), sys.argv[3:]
 for path in paths:
-    for kind in KINDS:
+    for kind in KINDS[: 1 if sys.argv[2] == "zerglings" else None]:
         f, c, won = army_test.FIGHTS[kind], Counter(), []
         g.start(Path("/maps/PylonAIE_v4.SC2Map")); places, enemy = [p for p in g.places(8) if p.kind != "base"], battle.AttackMove(g.types)
         policy = ModelPolicy(g, path); predict = policy.model.predict
