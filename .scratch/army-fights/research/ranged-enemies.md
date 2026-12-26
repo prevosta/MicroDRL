@@ -59,3 +59,15 @@ difference from the model as it is, in points.
   tested; it is the next part to replace.
 - **"fifth" aims worse than "fourth"** with Marauders, 55% against 75% of its loaded shots at the weakest, and still wins more. As in the
   third run, a training found better movement and lost aim on the way.
+
+## Is it the movement between shots?
+
+Written before the test. The same 288 fights, but only the play between shots is replaced: not loaded, and an enemy in range.
+
+| | "fifth" | "fourth" |
+|---|---|---|
+| still: where it would move or wait, it stands and attacks the weakest | yes | it never moves there |
+| borrow: it does what the other model would do | plays like "fourth" there | plays like "fifth" there |
+
+**Fixed now:** the movement is a cause if "still" loses at least 10 points, or "borrow" loses ("fifth") or gains ("fourth") at least 10
+points, with the 95% range leaving out 0. The two fights are judged apart.
