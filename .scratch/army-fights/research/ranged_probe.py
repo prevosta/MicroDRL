@@ -1,5 +1,5 @@
 """Why does a model lose equal fights against ranged enemies? Measures how it fights, and replaces one part of its play at a time.
-Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE [seeds per place] MAP,MAP [--fog] [--no-scripts] MODEL.zip [OTHER.zip]
+Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE [seeds per place] MAP,MAP [--fog] [--no-scripts] [--only-aim] [--zealots] MODEL.zip [OTHER.zip]
 
 Parts: approach: attack-move until the first enemy of the fight is in range of one of ours. shoot: whenever loaded with an enemy in
 range and the model would move or wait, attack the weakest in range. aim: when it attacks loaded, attack the weakest in range.
@@ -11,7 +11,9 @@ range of the difference on the same starts is above 0.
 With OTHER.zip only the play between shots is replaced: not loaded and an enemy in range. still: when the model would move or wait,
 it attacks the weakest in range, so it stands. borrow: it does what the other model would do there. Fixed before the first run:
 moving between shots is a cause if "still" loses at least 10 points or "borrow" gains or loses at least 10 points in 288 fights, and
-the 95% range of the difference on the same starts leaves out 0."""
+the 95% range of the difference on the same starts leaves out 0.
+
+--only-aim: only as it is and aim. --zealots: also 12 Marines + 4 Marauders vs 7 Zealots + 3 Stalkers, not counted in "both"."""
 import sys; sys.path[:0] = ["/app"]
 import json
 from collections import Counter
@@ -23,9 +25,11 @@ from terrain import DIRECTIONS
 from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, MOVE_PLACE, N_INPUTS, STEPS
 
 KINDS = ("10 Marine vs 10 Marine", "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder")
+if "--zealots" in sys.argv: KINDS += tuple(n for n, f in army_test.FIGHTS.items() if f.theirs == {"Zealot": 7, "Stalker": 3})
 at = {n: i for i, n in enumerate(INPUTS)}
 fog = "--fog" in sys.argv; WAYS = ("as it is", *(() if "--no-scripts" in sys.argv else ("attack-move", "focus-fire")), "approach", "shoot", "aim"); seeds, maps, path, *other = [a for a in sys.argv[1:] if not a.startswith("--")]; seeds = int(seeds)
 if other: WAYS = ("as it is", "still", "borrow")
+if "--only-aim" in sys.argv: WAYS = ("as it is", "aim")
 g = battle.Game(); wins = {}
 
 
@@ -61,7 +65,7 @@ def play(kind, map_name, way):
     for seed in range(seeds):
         for n, place in enumerate(places):
             for side in (1, 2):
-                g.stage(f.ours, f.theirs, place, side, 100 * seed + n); policy.reset(); enemy.reset(); met[0] = False
+                g.stage(f.ours, f.theirs, place, side, 100 * seed + n, f.enemy_race); policy.reset(); enemy.reset(); met[0] = False
                 before, first, early, start = {}, {}, None, g.frame
                 full = sum(u.health for u in g.theirs.values()), sum(u.health for u in g.ours.values())
                 while not g.over:
@@ -89,4 +93,7 @@ for kind in KINDS:
         for map_name in maps.split(","): play(kind, map_name, way)
         d = np.array(wins[kind, way], float) - np.array(wins[kind, "as it is"], float); off = 1.96 * d.std() / np.sqrt(len(d))
         print(f"=== {kind}, {way}: won {np.mean(wins[kind, way]):.0%} of {len(d)}, against the model as it is {d.mean():+.0%} ({d.mean() - off:+.0%} to {d.mean() + off:+.0%})", flush=True)
+for way in WAYS[1:]:
+    d = np.concatenate([np.array(wins[k, way], float) - np.array(wins[k, "as it is"], float) for k in KINDS[:2]]); off = 1.96 * d.std() / np.sqrt(len(d))
+    print(f"=== both equal fights, {way}: {d.mean():+.1%} ({d.mean() - off:+.1%} to {d.mean() + off:+.1%}) of {len(d)}", flush=True)
 g.close()
