@@ -475,3 +475,50 @@ The first two are its gap, the third has room above 84%, the fourth shows whethe
 **Afterwards, reported but not used to choose anything:** the nine larger fights again, about 12 minutes, and the three held-out fights on all six maps, 144 each, for `army/fourth`, `army/fifth` and the kiting rule, about 6 minutes each.
 
 **If it fails:** equal armies may need something the policy has not tried, such as pulling hurt units back or spreading out before contact. Then we first look at how it loses these fights.
+
+### How `army/fifth` ended
+
+4,000,055 decisions on 2026-12-26, commit ec28bbf, 35 minutes of training. **It missed its main limit and met the others.** Average of the last three snapshots, 288 fights of each kind, hidden enemies:
+
+| | Before | Limit | Result | |
+|---|---|---|---|---|
+| The two equal Terran fights together | 42% | at least 63% | 59% | **missed** |
+| 10 Marines on both sides | 40% | above 51% | 59% | met |
+| 10 Marines, 5 Marauders on both sides | 45% | above 55% | 59% | met |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | 84% | at least 80% | 80.2% | met, just |
+| 20 Zerglings | 98% | at least 90% | 95.5% | met |
+
+By snapshot, 96 fights each:
+
+| | 0.8M | 1.6M | 2.4M | 3.2M | 4.0M | Final model, 288 fights |
+|---|---|---|---|---|---|---|
+| 10 Marines on both sides | 27% | 51% | 48% | 59% | 70% | 72% |
+| 10 Marines, 5 Marauders on both sides | 43% | 46% | 59% | 59% | 57% | 62% |
+| 7 Zealots, 3 Stalkers | 93% | 95% | 69% | 92% | 80% | 84% |
+| 20 Zerglings | 96% | 91% | 98% | 100% | 89% | 87% |
+
+- The equal fights were still rising at the end.
+- The final model forgot a little: 87% on 20 Zerglings, 98% before.
+- Entropy rose from 0.80 to 1.20.
+
+**Fights it never trained on,** hidden enemies. The nine larger fights on the training maps, 96 each, are those in the table above:
+
+| | `army/fourth` | `army/fifth` |
+|---|---|---|
+| 20 Marines on both sides | 40% | 55% |
+| 16 Marines against 5 Zealots, 3 Stalkers | 100% | 86% |
+| 16 Marines against 34 Zerglings | 99% | 95% |
+| 16 Marines against 8 Zealots | 100% | 99% |
+| both fights with Roaches | 100% | 100% |
+
+**The three held-out fights,** 144 each, six maps. The scripts' numbers are those of `docs/facts.md`:
+
+| | Attack-moving | `focus-fire` | Kiting rule | `army/fourth` | `army/fifth` |
+|---|---|---|---|---|---|
+| 14 Marines, 3 Marauders on both sides | 49% | 49% | 59% | 44% | 60% |
+| 12 Marines, 4 Marauders against 7 Banelings, 18 Zerglings | 33% | 97% | 96% | 99% | 97% |
+| 12 Marines, 4 Marauders against 7 Adepts, 3 Stalkers | 63% | 73% | **76%** | 33% | 56% |
+
+- What it learned about equal armies carries over to armies it never saw, but only to the level of the kiting rule, which nobody trained.
+- **Against Adepts it is worse than every script.** So the gap is not only an equal Terran army, but probably ranged enemies in general.
+- Banelings need no training of their own in this fight.
