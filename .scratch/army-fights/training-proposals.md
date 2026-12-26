@@ -538,4 +538,17 @@ By snapshot, 96 fights each:
 | 12 Marines, 4 Marauders | 7 Zealots, 3 Stalkers | 72% | 84% | 86% |
 
 - In equal Terran fights `army/fifth` has only caught up with the rule, and with 20 Marines it is behind it.
-- `army/fourth` started as a copy of this rule. So its training against Zerglings and Zealots made it lose what the rule can do against ranged enemies: 74% became 40% with 10 Marines on both sides. How the copy itself plays these fights is not tested.
+- **The copy does not play like the rule here.** It was taught on Zerglings and 4 Zealots + 1 Stalker only, and in the same nine fights it wins 47, 46, 49, 99, 100, 90, 78, 83 and 41%, in the order of the table. So `army/fourth` did not lose the rule's skill against equal armies in training: the copy never had it.
+
+**Most likely and drawn actions** of the final model, 288 fights each, hidden enemies:
+
+| | Most likely | Drawn, as in training |
+|---|---|---|
+| 10 Marines on both sides | 72% | 30% |
+| 10 Marines, 5 Marauders on both sides | 62% | 41% |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | 84% | 60% |
+| 20 Zerglings | 87% | 61% |
+
+`army/fourth` lost at most 6 points by drawing, in its own fights with all enemies visible. The training only sees drawn play, so it judged good moves in badly played fights.
+
+**First fights it did not train on,** average of its five snapshots: 25 Zerglings 37% (21 to 46, the last one 21), 4 Zealots + 1 Stalker 97% (94 to 100, falling).
