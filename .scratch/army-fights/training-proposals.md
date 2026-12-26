@@ -309,8 +309,9 @@ From the same copy, with `--rate 1e-4`. Everything else as in `army/third`.
         --fights "10 Marine vs 20 Zergling" "10 Marine vs 4 Zealot + 1 Stalker"
 
 - Time: about 40 minutes of training, 80 to 90 with all tests.
+- Stopped at 1.0 million if, at both 0.5 and 1.0 million, less than 65% of the loaded attacks go at the weakest Zergling and 20 Zerglings are won below 80%. Added just after the start, before the first snapshot existed. `army/third` had 44% and 58% at 1.0 million, the copy has 82% and 99.8%.
 - Stopped if the snapshots at 2.5 and 3.0 million decisions average below 80% on 20 Zerglings.
-- Limits: those of section 6 and the two shooting limits above.
+- Limits: those of section 6 and the two shooting limits above, the one on moves only against Zerglings: against Zealots the better snapshots move often with a loaded weapon.
 
 **Expected for the entropy, written before the start.** In `army/third` it averaged 0.43, 0.54, 0.65, 0.77, 0.83 and 1.01 over each 500,000 decisions up to 3.0 million. The bonus for staying undecided (`ent_coef` 0.01) is the same in `army/fourth`, so I expect the same rise, only slower: about 0.5 at 1.5 million and 0.6 to 0.8 at 3.0 million. What each outcome would say:
 
