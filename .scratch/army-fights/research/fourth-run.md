@@ -43,3 +43,15 @@ steps slowed the loss and did not stop it, as expected; here it did not matter f
 until 4.0 million (92%) and was 81% at the end.
 
 One run with one random start each, so part of the difference between the two runs can be luck. Only the two fights it trained on.
+
+## The old retreat habits did not come back
+
+Probability of each habit in recorded situations against 20 Zerglings ([habit_curve.py](habit_curve.py), `--ask`), average of the
+snapshots at 4.0, 4.5 and 5.0 million. The limit is on the mean of both, fixed before the run.
+
+| Situations from the fights of | running early | loaded, but not shooting | mean of both | limit |
+|---|---|---|---|---|
+| the first model | 0.000 | 0.048 | **0.024, met** | 0.231 |
+| the copy | 0.000 | 0.090 | **0.045, met** | 0.193 |
+
+The copy itself has 0.026 and 0.023, the first model 0.435 and 0.363.
