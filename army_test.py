@@ -22,6 +22,7 @@ OUT = "runs/tests/army-fights"
 MAPS = ("LeyLinesAIE_v3", "PersephoneAIE_v4", "PylonAIE_v4", "TorchesAIE_v4", "MagannathaAIE_v2", "UltraloveAIE_v2")
 HELD_OUT_MAPS = {"MagannathaAIE_v2", "UltraloveAIE_v2"}  # never trained on
 SCRIPTS = ("attack-move", "focus-fire")
+RULES = ("kiting",)  # in lessons.py. They know only what a model knows
 KINDS = ("open", "choke", "ramp", "base")  # of places
 PLACES = 4  # on each map of each kind
 
@@ -98,10 +99,10 @@ def play(options):
             replay = f"{options.name}-{map_name}.SC2Replay" if options.replays else None
             game.start(Path(f"/maps/{map_name}.SC2Map"), seed=options.seed)
             enemy = scripts[options.opponent](game.types)
-            if options.model:
+            if options.model or options.policy.startswith(RULES):
                 from policy import ModelPolicy
 
-                policy = ModelPolicy(game, options.model, options.fog, options.draw)
+                policy = ModelPolicy(game, options.model or options.policy.split("+")[0], options.fog, options.draw)
             else:
                 policy = scripts[options.policy](game.types)
             value = game.types.army_value
@@ -172,8 +173,8 @@ def name_of(model: Path) -> str:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--policy", default="attack-move", help="commands our army: " + ", ".join(SCRIPTS) + ", or the "
-                        "zip of a model in runs/")
+    parser.add_argument("--policy", default="attack-move", help="commands our army: " + ", ".join(SCRIPTS + RULES) +
+                        ", or the zip of a model in runs/")
     parser.add_argument("--opponent", choices=SCRIPTS, default="attack-move", help="commands the enemies")
     parser.add_argument("--maps", nargs="+", choices=MAPS, default=MAPS)
     parser.add_argument("--fights", nargs="+", choices=FIGHTS, default=list(FIGHTS), metavar="FIGHT")
@@ -207,12 +208,14 @@ def main():
         if not model.is_file():
             parser.error(f"no file {model}")
         options.policy = name_of(model) + "+fog" * options.fog + "+drawn" * options.draw
-    elif options.policy not in SCRIPTS:
+    elif options.policy not in SCRIPTS + RULES:
         parser.error(f"unknown policy {options.policy}")
-    elif options.fog:
-        parser.error("--fog is only for models: the scripts always know where every enemy is")
+    elif options.fog and options.policy in SCRIPTS:
+        parser.error(f"--fog is only for models and {', '.join(RULES)}: the others always know where every enemy is")
     elif options.draw:
         parser.error("--draw is only for models")
+    elif options.fog:
+        options.policy += "+fog"
     name = f"{datetime.now():%Y%m%d-%H%M%S}-{options.policy.replace('/', '-')}-{options.opponent}"
     commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
     options.out.mkdir(parents=True, exist_ok=True)

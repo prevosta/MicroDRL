@@ -6,9 +6,10 @@ from stable_baselines3.common.policies import ActorCriticPolicy
 from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 
 import battle
+from lessons import RULES
 from missions import attack_the_enemy
 from sight import Sight
-from view import N_ACTIONS, View
+from view import N_ACTIONS, N_INPUTS, View
 
 BLOCKED = -1e8  # the score of an action that is impossible now
 
@@ -36,14 +37,25 @@ class PossibleActions(ActorCriticPolicy):
         return self.action_dist.proba_distribution(action_logits=scores)
 
 
+class Rule:
+    """A rule written by hand, in the place of a model: it knows the same inputs."""
+
+    def __init__(self, choose):
+        self.choose = choose
+
+    def predict(self, rows: np.ndarray, deterministic: bool = True):
+        return np.array(self.choose(rows[:, :N_INPUTS], rows[:, N_INPUTS:] > 0.5)), None
+
+
 class ModelPolicy:
     """A trained model as a script, for battle.Game.fight."""
 
     def __init__(self, game: battle.Game, path, fog: bool = False, draw: bool = False):
-        """fog: keep enemies from the model that its units could not see in a real game. draw: choose actions by their
-        probability, as in training, instead of the most likely one."""
+        """path: a model's file or a rule's name. fog: keep enemies from it that its units could not see in a real game.
+        draw: choose actions by their probability, as in training, instead of the most likely one."""
         torch.set_num_threads(1)  # More are not faster for so few units, and would slow a training next to it
-        self.game, self.model = game, PPO.load(path, device="cpu")
+        self.game = game
+        self.model = Rule(RULES[path]) if path in RULES else PPO.load(path, device="cpu")
         self.view, self.fog = View(game.unit_data, game.start_raw), fog
         self.draw = draw
 
