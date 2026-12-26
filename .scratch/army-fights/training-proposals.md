@@ -320,3 +320,55 @@ From the same copy, with `--rate 1e-4`. Everything else as in `army/third`.
 - It stays flat and the shooting is lost all the same: the bonus is not the cause.
 
 **The next candidate, if `army/fourth` fails with rising entropy: a smaller bonus,** `--entropy 0.001` instead of 0.01, everything else as in `army/fourth`. Its risk: the copy is already sure of its choices, and with less exploration it may not learn what wins against the Zealots. It gets its own plan and stop rule before it starts.
+
+## 8. What comes after `army/fourth`
+
+**A plan, nothing run.** Written on 2026-12-26 while `army/fourth` was still training, before its final tests. One training at a time, each within 2 hours. Times are estimates from 2.5 minutes for 96 fights and about 2,200 decisions a second.
+
+### 8.1 Is it the learning rate? Four short runs, about 75 minutes together
+
+One run with each rate does not show it: another seed might swap them. Full repeats take about 80 minutes each and are not needed, because the two runs differed early: 52% against 97% on 20 Zerglings at 0.5 million decisions, 58% against 92% at 1.0 million.
+
+- Seeds 1 and 2, each with `--rate 1e-4` and with the old 3e-4. From the same copy, otherwise as `army/fourth`, but `--decisions 1500000 --snapshots 3 --quick`: about 12 minutes of training and 5 more of tests each.
+- **Measured:** the average of the three snapshots on 20 Zerglings. For seed 0 it is 95% with 1e-4 (97, 92, 96) and 63% with 3e-4 (52, 58, 80).
+- **We say that the smaller rate fixed it** if both new runs with 1e-4 average at least 90% and both with 3e-4 stay below 80%. Then all three runs of one kind are better than all three of the other, which chance alone gives in 1 of 20 cases.
+- **Anything else:** we say only what the runs won, and look at the seeds that broke the pattern.
+- **Stop rule:** if the first new run with 1e-4 averages below 80%, the other three are not needed: the rate is no reliable cure.
+- **It does not show** that it holds for another copy, or over 5 million decisions. Every later training at 1e-4 tells us more about the second.
+
+### 8.2 The final model on maps it never saw, about 70 minutes of tests
+
+Magannatha and Ultralove, all three first-training fights, 144 each: 4 places of 3 kinds, both sides, 3 times. `--set first-training --maps MagannathaAIE_v2 UltraloveAIE_v2 --repeat 3`.
+
+| Player | All visible | Hidden enemies |
+|---|---|---|
+| final model of `army/fourth` | yes | yes |
+| the copy it started from | yes | yes |
+| the kiting rule itself | yes | yes |
+| attack-moving | yes | the same: it does not look at enemies |
+
+Seven tests of 432 fights, about 10 minutes each; two at a time while no training runs, about 40 minutes. The kiting rule cannot be chosen in `army_test.py` yet: a small addition.
+
+- **Holds on new maps:** at most 10 points fewer wins than on the training maps in each trained fight.
+- **Learned more than the rule:** at least 10 points more wins than the kiting rule against 4 Zealots + 1 Stalker.
+- 144 fights are uncertain by about 8 points near 50% and 4 near 95%.
+- These maps report, they do not choose: no training and no snapshot is picked by them.
+
+### 8.3 The next harder training
+
+**First a look, no training:** the final model of `army/fourth` on the nine larger fights of `army_test.py` that may be trained on, 96 each on the four training maps, with hidden enemies: about 25 minutes. It has never commanded a Marauder, faced a Roach or fought an equal army of Marines. This says which fights are worth training: those it wins between 10% and 90%.
+
+**The order I propose:**
+
+1. **Hidden enemies and more kinds of fights: `army/fifth`,** from the final model of `army/fourth`, `--fog --rate 1e-4 --own-part 0`.
+   - Hiding enemies gets a run of its own only if 8.2 shows that it costs the model more than 5 points in a trained fight. If it costs less, there is nothing for that run to gain, and hidden enemies simply become the normal setting, together with the new fights.
+   - Four fights: the two trained ones, so that we notice forgetting, 10 Marines against 10 Marines, and one with Marauders against 7 Roaches + 16 Zerglings. The look above can change the last two.
+   - 4,000,000 decisions, 5 snapshots, `--quick`, then the final model once, most likely action, 288 fights each: about 30 minutes of training and 90 to 110 in all. The full tests at the end would take it past 2 hours.
+   - Stopped if one of the two old fights falls below 80% in two snapshots in a row.
+   - Success, average of the last three snapshots: both new fights at least 10 points above what the final model of `army/fourth` wins there, both old ones at least 90%.
+2. **An enemy ability: Banelings.** Needs a new fight, because Banelings with 18 Zerglings against Marines and Marauders are held out for testing. For example 10 Marines against Zerglings and 3 or 4 Banelings, sized so that attack-moving wins some but not most. Nothing else has to be built. The kiting rule bunches the Marines, which is wrong here, so this also shows whether the model can leave what it was taught.
+3. **Our ability: Stimpack.** The policy can order it, but the test fights do not give our army the upgrade yet: that has to be built and checked first. It needs fights that are hard without it, and the policy has never tried it, so it may have to be shown how.
+
+**Why Banelings before Stimpack:** they need less to be built, and stepping away is an action it already uses, while Stimpack is one it has never tried.
+
+**A smaller entropy bonus** (section 7) is no longer next. It stays ready if a later run loses its shooting while entropy rises.
