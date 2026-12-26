@@ -705,6 +705,8 @@ Unseen fights, 144 of each of the first three and 96 of each of the others. The 
 | 8 Zealots | | 100% | 97% |
 | 5 Zealots + 3 Stalkers | | 93% | 96% |
 
+The snapshots of `army/seventh` on two fights from before, which it did not train on, 96 of each: 25 Zerglings 55, 52, 43, 45, 33%; 4 Zealots + 1 Stalker 99, 100, 96, 97, 98%. So it also forgot part of the harder Zergling fight. With drawn actions the final model wins 48 and 63% of the equal fights, 83% against Zealots and Stalkers, 95% against Zerglings.
+
 So the training gained nothing and lost skill, most in larger equal fights. `army/aimed` stays the best model.
 
 **The reward is not what prefers `army/seventh`.** In its own training fights, wins and reward fell together from the first to the last 800,000 decisions: 10 Marines 64 to 55% and 0.70 to 0.55, Zealots and Stalkers 94 to 82% and 1.95 to 1.61. This is the reward of whole fights, not discounted.
