@@ -720,3 +720,55 @@ So the training gained nothing and lost skill, most in larger equal fights. `arm
 - It does not say why. Too much chance in one rollout looks like this, and so does a policy that already stands at a peak of its reward, where nothing nearby is better.
 - The two rewards cannot be told apart here. The value estimates were learned for the shared one, which puts the other at a disadvantage.
 - It covers the first step on each rollout, with 4 games instead of 6.
+
+## 12. The next step: teach the aim until it is learned, no PPO training yet
+
+Written on 2026-12-26, before anything of it was run.
+
+### Why training settles at 55 to 61% in equal fights
+
+- *Not because the reward prefers it.* Reward and wins fell together (section 11).
+- *Its steps carry no measurable signal,* so skills fade that nothing in a step protects. Inputs measured the fading: shots at the weakest 66 / 55% in `army/aimed`, 62 / 51% at 0.8 million decisions of `army/seventh`, 61 / 50% at 4.0 million. With its aim replaced, `army/seventh` wins 69% instead of 58%, +10.9 points (6.4 to 15.5). So the lost aim explains the loss. That chance is what wears it down fits, but is not proven.
+- *The value estimates are weak.* Those of `army/aimed` explain 27% of what its fights really still brought, on fights held back from its lessons. The 91% in the log of `army/seventh` is no evidence against that: PPO compares the estimates there with targets that are partly made of the same estimates. How much could be explained at all is not known, as equal fights are partly chance.
+
+### The lessons did not teach the aim either
+
+The teacher shoots the weakest in 100% of the loaded shots, `army/aimed` in 66 / 55%, `army/sixth` before the lessons in 59 / 48%. The 93% agreement that the lessons report hides this: it counts all decisions, and most are not such shots. So holding the policy near `army/aimed` would hold an aim that is mostly not there.
+
+Two possible causes: the lessons are too few or too weak on these shots, or the target is hard to read from the inputs. The network must find the smallest of up to eight health values, only among enemies in range, often with small differences.
+
+### Step 0, no training: what is there to gain? About 50 minutes, one container
+
+`army/aimed` with one part of its play replaced at a time (Inputs' probe), 288 fights each, hidden enemies: as it is; every loaded shot at the weakest; the same, and a loaded unit with an enemy in range always shoots. In the two equal fights, 20 Marines on both sides, and 7 Adepts + 3 Stalkers.
+
+- It tells whether aim closes the gap to the rule with 20 Marines (51 against 71%).
+- It tests the likely cause with Adepts (47 against 76%): held fire. Against Zealots and Stalkers `army/sixth` moves or waits in 36% of its loaded decisions, where the rule shoots. Not measured with Adepts yet.
+- The Adept fight then steers our choices and no longer counts as unseen. Its replacement: 14 Marines + 4 Marauders against 8 Adepts + 4 Stalkers, if the rule wins 55 to 85% of it; otherwise the numbers are changed before any model plays it.
+- *Goes on* only if better aim gains at least 5 points over the two equal fights together, with a 95% range above 0.
+
+### Step 1: `army/marksman`, lessons only. About 45 minutes with tests
+
+From `army/aimed`, the same fights and teacher. Two ways are learned from the same recorded fights, and compared on fights held back, before any game is played:
+
+- *A:* the shots of the teacher count more, and are learned for longer. Changes no input.
+- *B:* one more input per enemy: "the weakest in range". Its weights start at 0, so the model first plays as before. Older models must still load, and the bot needs the same input.
+
+A is taken if it reaches 85% of loaded shots at the weakest in both equal fights, otherwise B if it does. *If neither does, it stops there:* no game is played with them.
+
+| Limit, 288 fights of each kind, most likely actions, hidden enemies | |
+|---|---|
+| The two equal Terran fights together | at least 70% (rule 68%, `army/aimed` 68%) |
+| 20 Marines on both sides | at least 60% (rule 71%, `army/aimed` 51%) |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | at least 88% |
+| 20 Zerglings | at least 90% |
+
+If it misses one, `army/aimed` stays the best model. 20 Marines are never taught, but they no longer count as unseen either once they are a limit.
+
+### Getting above the rule, not only level with it
+
+Perfect aim gave `army/sixth` 70% and `army/seventh` 69%, the rule wins 68%. So step 1 alone is expected to be about level. Beyond it: replace one habit at a time in Inputs' probe, for example hurt units stepping back, or not wasting shots on an enemy that others already kill. 288 fights of each kind show a gain of about 6 points in minutes. What wins is taught, what does not is dropped. Each such habit gets its own plan.
+
+### Dropped
+
+- *PPO from `army/aimed` with a cost for leaving it.* About 90 minutes with tests. It protects 65 to 68%, which is level with the rule at best, and an aim that is mostly not there. The steps would still show no signal, so there is nothing to expect beyond it. It comes back if a training starts from a model that is worth holding, and a step is shown to carry signal.
+- *More PPO as before,* for the same reasons.
