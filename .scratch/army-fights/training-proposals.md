@@ -709,7 +709,7 @@ So the training gained nothing and lost skill, most in larger equal fights. `arm
 
 **The reward is not what prefers `army/seventh`.** In its own training fights, wins and reward fell together from the first to the last 800,000 decisions: 10 Marines 64 to 55% and 0.70 to 0.55, Zealots and Stalkers 94 to 82% and 1.95 to 1.61. This is the reward of whole fights, not discounted.
 
-**One step of the training shows no measurable signal** (`research/gradient_probe.py`). `army/aimed` played 40 rollouts of 9,486 decisions, without learning. If they agree on the direction in which to change the policy, one rollout holds signal.
+**One step of the training shows no measurable signal** (`research/gradient_probe.py`). *This measure failed its check afterwards (end of section 12): do not conclude from it whether PPO can learn.* `army/aimed` played 40 rollouts of 9,486 decisions, without learning. If they agree on the direction in which to change the policy, one rollout holds signal.
 
 | Reward | Signal in the power of one direction | 95% range |
 |---|---|---|
@@ -728,7 +728,8 @@ Written on 2026-12-26, before anything of it was run.
 ### Why training settles at 55 to 61% in equal fights
 
 - *Not because the reward prefers it.* Reward and wins fell together (section 11).
-- *Its steps carry no measurable signal,* so skills fade that nothing in a step protects. Inputs measured the fading: shots at the weakest 66 / 55% in `army/aimed`, 62 / 51% at 0.8 million decisions of `army/seventh`, 61 / 50% at 4.0 million. With its aim replaced, `army/seventh` wins 69% instead of 58%, +10.9 points (6.4 to 15.5). So the lost aim explains the loss. That chance is what wears it down fits, but is not proven.
+- *It lost its aim, and that explains the loss.* Inputs measured it: shots at the weakest 66 / 55% in `army/aimed`, 62 / 51% at 0.8 million decisions of `army/seventh`, 61 / 50% at 4.0 million. With its aim replaced, `army/seventh` wins 69% instead of 58%, +10.9 points (6.4 to 15.5).
+- *Why the aim fades is not known.* The first version of this section blamed steps that are mostly chance. The measure behind it failed its check (end of this section).
 - *The value estimates are weak.* Those of `army/aimed` explain 27% of what its fights really still brought, on fights held back from its lessons. The 91% in the log of `army/seventh` is no evidence against that: PPO compares the estimates there with targets that are partly made of the same estimates. How much could be explained at all is not known, as equal fights are partly chance.
 
 ### The lessons did not teach the aim either
@@ -746,7 +747,7 @@ Two possible causes: the lessons are too few or too weak on these shots, or the 
 - The Adept fight then steers our choices and no longer counts as unseen. Its replacement: 14 Marines + 4 Marauders against 8 Adepts + 4 Stalkers, if the rule wins 55 to 85% of it; otherwise the numbers are changed before any model plays it.
 - *Goes on* only if better aim gains at least 5 points over the two equal fights together, with a 95% range above 0.
 
-### Step 1: `army/marksman`, lessons only. About 45 minutes with tests
+### Step 1: `army/marksman`, lessons only. About 80 minutes with tests
 
 From `army/aimed`, the same fights and teacher. Two ways are learned from the same recorded fights, and compared on fights held back, before any game is played:
 
@@ -755,20 +756,55 @@ From `army/aimed`, the same fights and teacher. Two ways are learned from the sa
 
 A is taken if it reaches 85% of loaded shots at the weakest in both equal fights, otherwise B if it does. *If neither does, it stops there:* no game is played with them.
 
-| Limit, 288 fights of each kind, most likely actions, hidden enemies | |
-|---|---|
-| The two equal Terran fights together | at least 70% (rule 68%, `army/aimed` 68%) |
-| 20 Marines on both sides | at least 60% (rule 71%, `army/aimed` 51%) |
-| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | at least 88% |
-| 20 Zerglings | at least 90% |
+*Limits, changed on 2026-12-26 before step 0 gave any number and before `army/marksman` existed.* The first draft asked for 70% in the equal fights. That is about what perfect aim gave the other models, so a good `army/marksman` could miss it by chance. It is now compared with `army/aimed`: both play the same starts (`army_test.py --seed 50000`, not used so far), most likely actions, hidden enemies, and the 95% range is that of the difference on the same starts.
 
-If it misses one, `army/aimed` stays the best model. 20 Marines are never taught, but they no longer count as unseen either once they are a limit.
+| | Fights of each model | Limit |
+|---|---|---|
+| The two equal Terran fights together | 1,152 of each kind | the gain on `army/aimed` has a 95% range above 0, and is at least half of what perfect aim gains in step 0 |
+| 20 Marines on both sides | 576 | the same, if step 0 shows a gain there with a range above 0; otherwise only reported |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | 288 | at least 88% |
+| 20 Zerglings | 288 | at least 90% |
+
+- With 2,304 equal fights each, the difference is uncertain by about 3 points. A true gain of 5 points, the least with which step 1 starts, would then be seen about 19 times in 20.
+- Half of the gain, because 85% aim is not perfect aim.
+- *Time:* these tests are about an hour, instead of the 25 minutes in the first draft. Step 1 takes about 80 minutes, all together.
+- If it misses one, `army/aimed` stays the best model. 20 Marines are never taught, but no longer count as unseen either once they are a limit.
+- If only B reaches 85%, the change to the inputs, to the loading of models and to the bot is shown before anything is played with it.
 
 ### Getting above the rule, not only level with it
 
 Perfect aim gave `army/sixth` 70% and `army/seventh` 69%, the rule wins 68%. So step 1 alone is expected to be about level. Beyond it: replace one habit at a time in Inputs' probe, for example hurt units stepping back, or not wasting shots on an enemy that others already kill. 288 fights of each kind show a gain of about 6 points in minutes. What wins is taught, what does not is dropped. Each such habit gets its own plan.
 
-### Dropped
+### Paused: PPO training
 
-- *PPO from `army/aimed` with a cost for leaving it.* About 90 minutes with tests. It protects 65 to 68%, which is level with the rule at best, and an aim that is mostly not there. The steps would still show no signal, so there is nothing to expect beyond it. It comes back if a training starts from a model that is worth holding, and a step is shown to carry signal.
-- *More PPO as before,* for the same reasons.
+- *From `army/aimed` with a cost for leaving it,* about 90 minutes with tests. It protects 65 to 68%, which is about level with the rule, and an aim that is mostly not there.
+- *As before, without such a cost.* `army/seventh` gained nothing that way.
+
+It is paused, not given up, because of what `army/seventh` did, not because of the measure of signal, which failed its check.
+
+*What would have to be shown before it returns.* The first list asked for a measurable signal in a step. That can not be used any more. Instead, both:
+
+- *A stronger start:* `army/marksman` meets its limits, so that there is an aim to hold.
+- *Something that holds it:* a cost for leaving the start.
+
+Better value estimates than the 27% of `army/aimed`, or steps from more fights, may help too. Only a short training would show that, with its own plan.
+
+The cost works from the first update, as the aim faded within 800,000 decisions, and its first snapshot decides whether it goes on.
+
+### Is the measure of signal any good? Written before the check was run
+
+`army/copy` is the start from which `army/fourth` did learn. It plays 80 rollouts as `army/fourth` trained: 20 Zerglings, 4 Zealots + 1 Stalker, every enemy in sight, all of the reward shared, rate and entropy bonus aside, which the measure does not use. 4 games, as for `army/aimed`. About 7 minutes.
+
+What counts, against the 0.2% (+-2.0%) of `army/aimed`:
+
+- *Clearly more signal:* the 95% range of `army/copy` is above 0, and so is that of the difference to `army/aimed`. Then the measure can tell a start from which PPO learns from one where it did not.
+- *The measure fails:* the range of `army/copy` reaches 0. PPO learned there, so a low value says nothing about whether it will, and "no measurable signal" is no reason against PPO any more.
+- *Undecided:* above 0, but not clearly above `army/aimed`. Then it needs more rollouts of both before it is used.
+
+The fights and the sight differ between the two, so a difference shows that the measure can see signal, not which of these makes it.
+
+**Result: the measure fails.** 80 rollouts of 6,897 decisions: signal -0.2% (+-0.7%), so at most 0.5% of the power of a direction, and the range reaches 0. PPO did learn from this start, with rollouts of about that size.
+
+- "No measurable signal" is therefore no reason against PPO, neither from `army/aimed` nor from elsewhere. What was concluded from it above is taken back.
+- PPO makes hundreds of such steps, and a small part that always points the same way can add up. That is one explanation. A mistake in the measure is another, and was not looked for.
+- What stands without it: `army/seventh` gained nothing in 4 million decisions, lost skill in larger equal fights, and lost its aim.
