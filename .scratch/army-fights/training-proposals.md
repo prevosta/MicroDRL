@@ -321,6 +321,25 @@ From the same copy, with `--rate 1e-4`. Everything else as in `army/third`.
 
 **The next candidate, if `army/fourth` fails with rising entropy: a smaller bonus,** `--entropy 0.001` instead of 0.01, everything else as in `army/fourth`. Its risk: the copy is already sure of its choices, and with less exploration it may not learn what wins against the Zealots. It gets its own plan and stop rule before it starts.
 
+### How `army/fourth` ended
+
+5,000,011 decisions on 2026-12-26, commit e241703, about 47 minutes. Average of the last five snapshots, 480 fights for each kind, most likely action, all enemies visible, training maps:
+
+| | Limit | The copy | `army/third` | `army/fourth` | |
+|---|---|---|---|---|---|
+| 20 Zerglings, won | at least 90% | 99.8% | 62.5% | 99.8% (99 to 100) | met |
+| 4 Zealots + 1 Stalker, won | at least 56% | 46% | 92% | 99% (98 to 100) | met |
+| 25 Zerglings (not trained), enemy value killed | at least 68.5% | 73.5% | not tested | 89% | met |
+| 25 Zerglings, won | none | 10% | not tested | 52% (35 to 62) | |
+| Early running and not shooting, on the first model's / the copy's situations | below 0.231 / 0.193 | 0.026 / 0.023 | not measured | 0.024 / 0.045 | met |
+| Moves with a loaded weapon and a Zergling within 2, final model | at most 10% | 1% | 11% at 3.0 million | 2% | met |
+| Loaded attacks at the weakest Zergling in range, final model | at least 65% | 82% | 29% at 3.0 million | 56% | **missed** |
+
+- The final model, 288 fights each: 99% and 100% with its most likely actions, 93% and 99% with drawn ones.
+- **The aim still got worse, only more slowly,** and levelled off from 2.5 million. It wins all the same, so the limit was stricter than this fight needs. How the model makes up for it is not measured.
+- **Entropy** rose from 0.34 to 0.54 at 3.0 million and 0.75 at the end; 0.6 to 0.8 at 3.0 million was expected. It rose without a loss of wins.
+- One run. Whether the learning rate is the reason is checked in 8.1.
+
 ## 8. What comes after `army/fourth`
 
 Written on 2026-12-26 while `army/fourth` was still training, before its final tests. One training at a time, each within 2 hours. Times are estimates from 2.5 minutes for 96 fights and about 2,200 decisions a second.
@@ -350,6 +369,20 @@ Magannatha and Ultralove, all three first-training fights, 144 each: 4 places of
 
 Seven tests of 432 fights, about 10 minutes each; two at a time while no training runs, about 40 minutes. The kiting rule is chosen with `--policy kiting`.
 
+**Results,** wins in 144 fights each, final model of `army/fourth`:
+
+| Player | 20 Zerglings | 25 Zerglings | 4 Zealots + 1 Stalker |
+|---|---|---|---|
+| `army/fourth` | 99% | 55% | 100% |
+| `army/fourth`, hidden enemies | 98% | 51% | 100% |
+| the copy | 100% | 12% | 49% |
+| the copy, hidden enemies | 99% | 15% | 53% |
+| the kiting rule | 100% | 15% | 54% |
+| the kiting rule, hidden enemies | 99% | 8% | 58% |
+| attack-moving | 15% | 4% | 8% |
+
+Both limits below are met: nothing is lost on new maps, and it wins 46 points more than the rule against the Zealots. Hidden enemies cost it 4 points at most, within chance.
+
 - **Holds on new maps:** at most 10 points fewer wins than on the training maps in each trained fight.
 - **Learned more than the rule:** at least 10 points more wins than the kiting rule against 4 Zealots + 1 Stalker.
 - 144 fights are uncertain by about 8 points near 50% and 4 near 95%.
@@ -363,6 +396,7 @@ Seven tests of 432 fights, about 10 minutes each; two at a time while no trainin
 
 1. **Hidden enemies and more kinds of fights: `army/fifth`,** from the final model of `army/fourth`, `--fog --rate 1e-4 --own-part 0`.
    - Hiding enemies gets a run of its own only if 8.2 shows that it costs the model more than 5 points in a trained fight. If it costs less, there is nothing for that run to gain, and hidden enemies simply become the normal setting, together with the new fights.
+   - **8.2 decided it:** 1 point on 20 Zerglings, 0 on the Zealots. So both come together.
    - Four fights: the two trained ones, so that we notice forgetting, 10 Marines against 10 Marines, and one with Marauders against 7 Roaches + 16 Zerglings. The look above can change the last two.
    - 4,000,000 decisions, 5 snapshots, `--quick`, then the final model once, most likely action, 288 fights each: about 30 minutes of training and 90 to 110 in all. The full tests at the end would take it past 2 hours.
    - Stopped if one of the two old fights falls below 80% in two snapshots in a row.
