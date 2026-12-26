@@ -323,7 +323,7 @@ From the same copy, with `--rate 1e-4`. Everything else as in `army/third`.
 
 ## 8. What comes after `army/fourth`
 
-**A plan, nothing run.** Written on 2026-12-26 while `army/fourth` was still training, before its final tests. One training at a time, each within 2 hours. Times are estimates from 2.5 minutes for 96 fights and about 2,200 decisions a second.
+Written on 2026-12-26 while `army/fourth` was still training, before its final tests. One training at a time, each within 2 hours. Times are estimates from 2.5 minutes for 96 fights and about 2,200 decisions a second.
 
 ### 8.1 Is it the learning rate? Four short runs, about 75 minutes together
 
@@ -333,6 +333,7 @@ One run with each rate does not show it: another seed might swap them. Full repe
 - **Measured:** the average of the three snapshots on 20 Zerglings. For seed 0 it is 95% with 1e-4 (97, 92, 96) and 63% with 3e-4 (52, 58, 80).
 - **We say that the smaller rate fixed it** if both new runs with 1e-4 average at least 90% and both with 3e-4 stay below 80%. Then all three runs of one kind are better than all three of the other, which chance alone gives in 1 of 20 cases.
 - **Anything else:** we say only what the runs won, and look at the seeds that broke the pattern.
+- **Order:** seed 1 with 1e-4, seed 1 with 3e-4, seed 2 with 1e-4, seed 2 with 3e-4. Runs `army/rate-1e-4-seed-1` and so on, from commit 83f4aaa.
 - **Stop rule:** if the first new run with 1e-4 averages below 80%, the other three are not needed: the rate is no reliable cure.
 - **It does not show** that it holds for another copy, or over 5 million decisions. Every later training at 1e-4 tells us more about the second.
 
