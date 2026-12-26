@@ -1,5 +1,5 @@
 """Why does a model lose equal fights against ranged enemies? Measures how it fights, and replaces one part of its play at a time.
-Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE [seeds per place] MAP,MAP [--fog] MODEL.zip
+Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE [seeds per place] MAP,MAP [--fog] [--no-scripts] MODEL.zip
 
 Parts: approach: attack-move until the first enemy of the fight is in range of one of ours. shoot: whenever loaded with an enemy in
 range and the model would move or wait, attack the weakest in range. aim: when it attacks loaded, attack the weakest in range.
@@ -18,7 +18,7 @@ from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, MOVE_PLACE, N_INPUTS
 
 KINDS = ("10 Marine vs 10 Marine", "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder")
 at = {n: i for i, n in enumerate(INPUTS)}
-fog = "--fog" in sys.argv; seeds, maps, path = [a for a in sys.argv[1:] if a != "--fog"]; seeds = int(seeds)
+fog = "--fog" in sys.argv; WAYS = ("as it is", *(() if "--no-scripts" in sys.argv else ("attack-move", "focus-fire")), "approach", "shoot", "aim"); seeds, maps, path = [a for a in sys.argv[1:] if not a.startswith("--")]; seeds = int(seeds)
 g = battle.Game(); wins = {}
 
 
@@ -70,7 +70,7 @@ def play(kind, map_name, way):
 
 
 for kind in KINDS:
-    for way in ("as it is", "attack-move", "focus-fire", "approach", "shoot", "aim"):
+    for way in WAYS:
         for map_name in maps.split(","): play(kind, map_name, way)
         d = np.array(wins[kind, way], float) - np.array(wins[kind, "as it is"], float); off = 1.96 * d.std() / np.sqrt(len(d))
         print(f"=== {kind}, {way}: won {np.mean(wins[kind, way]):.0%} of {len(d)}, against the model as it is {d.mean():+.0%} ({d.mean() - off:+.0%} to {d.mean() + off:+.0%})", flush=True)

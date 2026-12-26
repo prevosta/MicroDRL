@@ -24,7 +24,7 @@ situations with the Stalker alone (the rule: never). That may pull units forward
 
 ## The test, after "fifth"
 
-[ranged_probe.py](ranged_probe.py), written and not yet run. 10 Marines, and 10 Marines + 5 Marauders, on both sides, 288 fights each way,
+[ranged_probe.py](ranged_probe.py). 10 Marines, and 10 Marines + 5 Marauders, on both sides, 288 fights each way,
 same starts, hidden enemies as in training. "fourth" and "fifth" each play as they are, and with one part replaced:
 
 | Part replaced | Tests |
@@ -36,3 +36,26 @@ same starts, hidden enemies as in training. "fourth" and "fifth" each play as th
 It also tells how many of ours shoot within a second of our first shot, the life lost on both sides three seconds after it, and how
 often it moves with a loaded weapon. Attack-moving and `focus-fire` play the same starts. **Fixed now:** a part explains the loss if
 replacing it alone wins at least 10 points more, with the 95% range above 0.
+
+## The result
+
+Won of 288 fights each way on Ley Lines, Persephone and Pylon, hidden enemies, most likely actions. In brackets: the 95% range of the
+difference from the model as it is, in points.
+
+| | "fifth": 10 Marines | "fifth": 10 Marines + 5 Marauders | "fourth": 10 Marines | "fourth": 10 Marines + 5 Marauders |
+|---|---|---|---|---|
+| As it is | 68% | 56% | 39% | 42% |
+| Attack-move until contact | 65% (-10 to +3) | 59% (-3 to +10) | 35% (-10 to +3) | 38% (-10 to +3) |
+| Always shoot when loaded | 69% (-1 to +3) | 61% (-1 to +12) | 39% (no change) | 42% (no change) |
+| Always aim at the weakest | 74% (0 to +13) | **69% (+6 to +19)** | 43% (-2 to +10) | 44% (-4 to +9) |
+| Attack-moving | 50% | 54% | same starts, not repeated | |
+| `focus-fire` | 60% | 46% | same starts, not repeated | |
+
+- **"fourth": none of the three explains its losses.** It never moves with a loaded weapon there, arriving together does not help, and
+  neither does better aim.
+- **"fifth" with Marauders: aim is a cause,** by the limit set beforehand: +12 points. With Marines only it is +7, below the limit.
+- **What sets "fifth" apart:** between shots, with an enemy in range, it moves or waits in 23% and 21% of decisions, "fourth" in 0.0%
+  and 0.2%. And 62% of its Marines shoot within a second of the first shot, against 46%. Whether that movement is what wins is not
+  tested; it is the next part to replace.
+- **"fifth" aims worse than "fourth"** with Marauders, 55% against 75% of its loaded shots at the weakest, and still wins more. As in the
+  third run, a training found better movement and lost aim on the way.
