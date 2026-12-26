@@ -522,3 +522,20 @@ By snapshot, 96 fights each:
 - What it learned about equal armies carries over to armies it never saw, but only to the level of the kiting rule, which nobody trained.
 - **Against Adepts it is worse than every script.** So the gap is not only an equal Terran army, but probably ranged enemies in general.
 - Banelings need no training of their own in this fight.
+
+**The bar: the kiting rule in the nine larger fights,** 96 each, training maps, hidden enemies. Run afterwards, because the held-out fights showed that it is hard to beat:
+
+| Ours | Enemy | Kiting rule | `army/fourth` | `army/fifth` |
+|---|---|---|---|---|
+| 10 Marines | the same | 74% | 40% | 74% |
+| 20 Marines | the same | 71% | 40% | 55% |
+| 10 Marines, 5 Marauders | the same | 61% | 45% | 60% |
+| 16 Marines | 34 Zerglings | 98% | 99% | 95% |
+| 16 Marines | 5 Roaches, 14 Zerglings | 100% | 100% | 100% |
+| 12 Marines, 4 Marauders | 7 Roaches, 16 Zerglings | 97% | 100% | 100% |
+| 16 Marines | 8 Zealots | 89% | 100% | 99% |
+| 16 Marines | 5 Zealots, 3 Stalkers | 85% | 100% | 86% |
+| 12 Marines, 4 Marauders | 7 Zealots, 3 Stalkers | 72% | 84% | 86% |
+
+- In equal Terran fights `army/fifth` has only caught up with the rule, and with 20 Marines it is behind it.
+- `army/fourth` started as a copy of this rule. So its training against Zerglings and Zealots made it lose what the rule can do against ranged enemies: 74% became 40% with 10 Marines on both sides. How the copy itself plays these fights is not tested.
