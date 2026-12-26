@@ -109,3 +109,18 @@ Written before the test. "sixth" as it is, and always aiming at the weakest in r
 settings as above. **Fixed now** (by Curriculum): if both equal fights together gain at least 5 points, with the 95% range above 0, the
 next training teaches "sixth" only the aim. Otherwise it gets the whole kiting rule as its teacher in the equal fights.
 12 Marines + 4 Marauders against 7 Zealots + 3 Stalkers is played too, to see whether aim should be taught there. It has no limit.
+
+### The result
+
+**The limit is met: +8.9 points over both equal fights together (+4.4 to +13.3).** Most of it comes from the Marines.
+
+| | As it is | Always aim at the weakest | Difference |
+|---|---|---|---|
+| 10 Marines | 60% | 74% | +14 (+8 to +20) |
+| 10 Marines + 5 Marauders | 61% | 65% | +4 (-3 to +10) |
+| 12 Marines + 4 Marauders vs 7 Zealots + 3 Stalkers | 94% | 97% | +2 (-1 to +5) |
+
+- With Marauders the gain alone is not shown to be more than chance.
+- Against Zealots and Stalkers there is little left to win, and no gain is shown. "sixth" moves or waits in 36% of loaded decisions
+  there, which this test leaves alone.
+- Among enemies with equally little life, the test takes the first in the list. A lesson that breaks ties differently may give something else.
