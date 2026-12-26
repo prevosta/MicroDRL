@@ -639,7 +639,7 @@ Written on 2026-12-26, before anything of it was run. It replaces the new copy t
 
 **What wins equal fights,** measured by Inputs (`research/ranged-enemies.md`), 288 fights each:
 
-- *Stepping back between shots.* `army/fifth` and `army/sixth` found it. Without it they win 14 to 22 points less. The kiting rule never does it against ranged enemies.
+- *Stepping back between shots.* `army/fifth` and `army/sixth` found it. Without it they win 15 to 22 points less. The kiting rule never does it against ranged enemies.
 - *Aiming at the weakest enemy in range.* The kiting rule always does it. In every training so far it faded: 59% and 48% of the loaded shots of `army/sixth`, 70% and 75% of `army/fourth`. With perfect aim `army/fifth` wins 7 and 12 points more.
 
 So neither teacher is good at both. The rule's aim and the model's movement together may be.
