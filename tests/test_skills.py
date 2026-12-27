@@ -1,9 +1,12 @@
 """When a Tank sieges, a Cyclone locks on, a Medivac heals and an SCV repairs, by the rules of skills.py. Without the game, with the inputs as view.py makes them."""
 import pytest
+from s2clientprotocol import raw_pb2
 from sc2.ids.ability_id import AbilityId
 
+import view
 from lessons import RULES
-from skills import advance, BOOST, CARGO, boost, carry, ghost, heal, lock_on, mine, repair, siege
+from missions import Mission
+from skills import BOOST, CARGO, advance, boost, carry, ghost, heal, lock_on, mine, repair, siege
 from test_view import BURROWED, CYCLONE, GHOST, MINE, TEMPLAR, MARINE, MEDIVAC, SCV, SIEGED, TANK, ZERGLING, abilities, enemy, look, seeing, unit
 from view import ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, STEPS, USE
 
@@ -219,3 +222,12 @@ def test_without_a_known_enemy_a_unit_goes_to_the_place_of_the_mission():
     assert advance(*seen)[0] == RULES["step-back-advance"](*seen)[0] == ATTACK_PLACE and v.orders([ATTACK_PLACE])
     seen = look(v, ours, [enemy(11, ZERGLING, 28, 30)])
     assert advance(*seen)[0] == -1
+
+
+def test_an_enemy_that_just_went_out_of_sight_is_still_known():
+    v, ours, near = seeing(), [unit(1, MARINE, 20, 30)], enemy(11, ZERGLING, 28, 30)
+    look(v, ours, [near])
+    raw = raw_pb2.ObservationRaw(units=[*ours, near])
+    said = [advance(*v.build(raw, frame, ours, [Mission("attack", (60, 30), 3)], 1.0, {}, frozenset({11})))[0]
+            for frame in (22, view.MEMORY - 5, view.MEMORY + 5)]
+    assert said == [-1, -1, ATTACK_PLACE]

@@ -1,7 +1,7 @@
 """Does a policy go to an enemy that it cannot see? Section 24 of training-proposals.md. Nobody learns. In the microdrl image, from /app:
 
     python -B FILE OUT MAPS EACH OPPONENT PLAYER...       a player: attack-move, a rule, or NAME for /models/NAME/model.zip. NAME+all sees the
-                                                    whole map. EACH places of each kind, once from each side, for each of FIGHTS
+                                                    whole map, NAME+advance goes to the mission's place while no enemy is known. EACH places of each kind, once from each side, for each of FIGHTS
 
 Each fight is one line in OUT. A fight is stopped after a minute if none of ours has seen an enemy by then, as nothing changes any more: "never met".
 Beside the result: which share of our units ever saw an enemy, and what was chosen, and with which inputs, while no enemy was known."""
@@ -57,8 +57,8 @@ class Watched(ModelPolicy):
 def player_of(game, name: str):
     if name in battle.SCRIPTS:
         return battle.SCRIPTS[name](game.types)
-    name, _, everything = name.partition("+")
-    return Watched(game, name if name in RULES else f"/models/{name}/model.zip", fog=not everything)
+    name, _, how = name.partition("+")
+    return Watched(game, name if name in RULES else f"/models/{name}/model.zip", fog=how != "all", advance=how == "advance")
 
 
 def middle(side) -> np.ndarray:

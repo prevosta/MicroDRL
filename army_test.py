@@ -187,6 +187,7 @@ def play(options):
     game = battle.Game()
     snapshot = {} if options.decisions is None else {"decisions": options.decisions}  # only for these
     fog = {"fog": True} if options.fog else {}
+    fog |= {"advance": True} if options.advance else {}
     standard = options.places == PLACES and options.seed == 0  # the places and starts that belong to a set
     try:
         for map_name in options.maps:
@@ -196,7 +197,8 @@ def play(options):
             if options.model or options.policy.startswith(RULES):
                 from policy import ModelPolicy
 
-                policy = ModelPolicy(game, options.model or options.policy.split("+")[0], options.fog, options.draw)
+                policy = ModelPolicy(game, options.model or options.policy.split("+")[0], options.fog, options.draw,
+                                     options.advance)
             else:
                 policy = battle.SCRIPTS[options.policy](game.types)
             value, trade = game.types.army_value, functools.partial(trade_value, game.types.value)
@@ -301,6 +303,8 @@ def main():
                         "in a real game. Its results get a name of their own")
     parser.add_argument("--draw", action="store_true", help="a model draws its actions by their probability, as in "
                         "training, instead of the most likely one. Its results get a name of their own")
+    parser.add_argument("--advance", action="store_true", help="units of a model or rule attack-move to the place of the "
+                        "mission while no enemy is known. Its results get a name of their own")
     for hidden in ("--name", "--commit", "--model"):  # set for the container
         parser.add_argument(hidden, help=argparse.SUPPRESS)
     options = parser.parse_args()
@@ -325,8 +329,11 @@ def main():
         parser.error(f"--fog is only for models and {', '.join(RULES)}: the others always know where every enemy is")
     elif options.draw:
         parser.error("--draw is only for models")
-    elif options.fog:
-        options.policy += "+fog"
+    elif options.advance and options.policy in SCRIPTS:
+        parser.error("--advance is only for models and rules")
+    else:
+        options.policy += "+fog" * options.fog
+    options.policy += "+advance" * options.advance
     name = f"{datetime.now():%Y%m%d-%H%M%S}-{options.policy.replace('/', '-')}-{options.opponent}"
     commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
     options.out.mkdir(parents=True, exist_ok=True)
@@ -345,6 +352,7 @@ def main():
     command += ["--maps", *options.maps, "--kinds", *options.kinds, "--fights", *options.fights]
     command += ["--replays" if options.replays else "--no-replays"] + ["--model", "/model.zip"] * bool(model)
     command += ["--fog"] * options.fog + ["--draw"] * options.draw + ["--progress"] * options.progress
+    command += ["--advance"] * options.advance
     command += ["--decisions", str(options.decisions)] if options.decisions is not None else []
 
     records = []

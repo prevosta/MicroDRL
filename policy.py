@@ -6,6 +6,7 @@ from stable_baselines3.common.policies import ActorCriticPolicy
 from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 
 import battle
+import skills
 from lessons import RULES
 from missions import attack_the_enemy
 from sight import Sight
@@ -78,16 +79,18 @@ class Rule:
 class ModelPolicy:
     """A trained model as a script, for battle.Game.fight."""
 
-    def __init__(self, game: battle.Game, path, fog: bool = False, draw: bool = False):
+    def __init__(self, game: battle.Game, path, fog: bool = False, draw: bool = False, advance: bool = False):
         """path: a model's file or a rule's name. fog: keep enemies from it that its units could not see in a real game.
-        draw: choose actions by their probability, as in training, instead of the most likely one."""
+        draw: choose actions by their probability, as in training, instead of the most likely one.
+        advance: units attack-move to the place of the mission while no enemy is known, whatever the model says. An enemy out
+        of sight that the view still remembers is known."""
         torch.set_num_threads(1)  # More are not faster for so few units, and would slow a training next to it
         self.game = game
         self.model = Rule(RULES[path]) if path in RULES else PPO.load(path, device="cpu")
         # A model from before some inputs were added gets only those that it knows: they are the first ones
         self.known = N_INPUTS if path in RULES else self.model.policy.features_extractor.inputs
         self.view, self.fog = View(game.unit_data, game.start_raw), fog
-        self.draw = draw
+        self.draw, self.advance = draw, advance
 
     def reset(self):
         self.view.reset()
@@ -103,4 +106,8 @@ class ModelPolicy:
             self.view.observe(self.game.client, self.game.observation, ours, missions, time_left, hidden)
         )
         rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
-        return self.view.orders(self.model.predict(rows, deterministic=not self.draw)[0])
+        actions = self.model.predict(rows, deterministic=not self.draw)[0]
+        if self.advance:
+            place = skills.advance(inputs, allowed)
+            actions = np.where(place >= 0, place, actions)
+        return self.view.orders(actions)
