@@ -1,8 +1,9 @@
 """Tables of what pro_play.py measured, with 95% ranges drawn by game.
 
-    python pro_play_table.py measures.jsonl [more.jsonl ...]     one block of Markdown tables for each file
+    python pro_play_table.py [--by-fight] measures.jsonl [more.jsonl ...]     one block of Markdown tables for each file
 
-A range redraws whole games, since the fights of one game are alike. Below 5 games there is no range, only the number."""
+A range redraws whole games, since the fights of one game are alike. Below 5 games there is no range, only the number.
+With --by-fight it redraws fights: for our tests, where each fight is a new start."""
 import collections
 import json
 import sys
@@ -11,6 +12,11 @@ import numpy as np
 
 WORKERS = {"SCV", "Drone", "Probe", "MULE"}
 FEWEST_GAMES, DRAWS = 5, 2000
+BY_FIGHT = "--by-fight" in sys.argv
+
+
+def group(r):
+    return (r["game"], r["window"]) if BY_FIGHT else r["game"].split("-")[0]  # both players of one game are one game
 
 
 def value(records, get) -> str:
@@ -18,7 +24,7 @@ def value(records, get) -> str:
     sums = collections.defaultdict(lambda: [0.0, 0])
     for r in records:
         if (v := get(r)) is not None:
-            entry = sums[r["game"].split("-")[0]]  # both players of one game are one game
+            entry = sums[group(r)]
             entry[0] += v
             entry[1] += 1
     if not sums:
@@ -95,13 +101,13 @@ def steps(shots):
 
 def main():
     sys.stdout.reconfigure(encoding="utf8")
-    for file in sys.argv[1:]:
+    for file in [a for a in sys.argv[1:] if a != "--by-fight"]:
         with open(file, encoding="utf8") as lines:
             every = collections.defaultdict(list)
             for line in lines:
                 r = json.loads(line)
                 every[r["what"]].append(r)
-        print(f"\n## {file}: {len({r['game'].split('-')[0] for g in every.values() for r in g})} games")
+        print(f"\n## {file}: {len({group(r) for g in every.values() for r in g})} {'fights' if BY_FIGHT else 'games'}")
         targets(every["shot"])
         steps(every["shot"])
         went = [("goes back (range units)", lambda r: r["went"]), ("healthy units beside it", lambda r: r["mates_went"]),

@@ -25,7 +25,7 @@ SHOOTERS = {"Marine", "Marauder", "Reaper", "Ghost", "Hellion", "Hellbat", "Cycl
 class Game:
     def __init__(self, path: Path):
         data = np.load(path)
-        self.name, self.rows, self.player = path.stem, data["rows"], int(data["player"])
+        self.name, self.rows, self.player = path.stem, data["rows"].reshape(-1, 24), int(data["player"])
         self.inside = {(int(w), int(f), int(u)) for w, f, _, u in data["inside"]} if "inside" in data else set()  # in a Medivac or Bunker: no row, but alive
         kinds = {int(k): v for k, v in json.loads(str(data["types"])).items()}
         self.kind = {k: NAMES.get(v["name"], v["name"]) for k, v in kinds.items()}
