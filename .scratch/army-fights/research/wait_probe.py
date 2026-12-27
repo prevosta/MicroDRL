@@ -25,6 +25,9 @@ MINUTE = battle.TIME_LIMIT // 2
 LONGEST = 120_000  # game frames in one replay: one above 4 MiB breaks the connection to the game when it is saved
 # A model with the name of a rule, as stim, is written ./stim
 SHOWN = [k for k, name in enumerate(INPUTS) if name.startswith("mission.")]
+ENEMY = [name.split(".")[1] for name in INPUTS if name.startswith("enemies1.")]
+GAP, UNSEEN = ENEMY.index("distance"), ENEMY.index("unseen")
+SIGHT = 8.5  # from edge to edge. Marines see 9, and most others 9 to 10
 AT = {name: INPUTS.index(f"mission.{name}") for name in ("path_x", "path_y", "x", "y")}
 
 
@@ -34,6 +37,9 @@ class Watched(ModelPolicy):
     def reset(self):
         super().reset()
         self.chosen, self.rows, self.towards = collections.Counter(), [], []
+        # Decisions of units: all, those in which all known enemies are only remembered, and those of them in which the unit itself sees the
+        # place of the nearest one, so that it is empty. Then what they do there
+        self.memory, self.at_empty = collections.Counter(), collections.Counter()
 
     def __call__(self, ours, theirs):
         predict = self.model.predict
@@ -41,6 +47,13 @@ class Watched(ModelPolicy):
         def watched(rows, **options):
             actions, state = predict(rows, **options)
             unknown = rows[:, BLOCKS["enemies"]].reshape(len(rows), 8, -1)[:, :, 0].max(axis=1) <= 0
+            slots = rows[:, BLOCKS["enemies"]].reshape(len(rows), 8, -1)
+            there, gap, gone = slots[:, :, 0] > 0, slots[:, :, GAP] * 10, slots[:, :, UNSEEN] > 0
+            only = there.any(axis=1) & (gone | ~there).all(axis=1)
+            empty = only & (np.where(there, gap, np.inf).min(axis=1) < SIGHT)
+            self.memory.update({"all": len(rows), "only remembered": int(only.sum()), "place empty": int(empty.sum())})
+            for action in np.asarray(actions)[empty]:
+                self.at_empty[next(kind for kind, those in ACTION_KINDS.items() if action in those)] += 1
             for row, action in zip(rows[unknown], np.asarray(actions)[unknown]):
                 self.chosen[next(kind for kind, those in ACTION_KINDS.items() if action in those)] += 1
                 self.rows.append(row[SHOWN])
@@ -141,6 +154,7 @@ if __name__ == "__main__":
                                 "player": name, "opponent": opponent, "map": map_name, "place": place.name, "side": side, "seed": seed + number,
                                 "fight": kind, "part": part, "start_frame": start, "end_frame": game.frame, "ours_value": price(fight.ours),
                                 "theirs_value": price(fight.theirs), "ours_value_left": price(result["ours_left"]),
-                                "theirs_value_left": price(result["theirs_left"]), **result, **seen}) + "\n")
+                                "theirs_value_left": price(result["theirs_left"]), **result, **seen,
+                                **({"memory": dict(policy.memory), "at_empty": dict(policy.at_empty)} if hasattr(policy, "memory") else {})}) + "\n")
             save()
     game.close()
