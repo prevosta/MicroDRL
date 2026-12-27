@@ -10,8 +10,7 @@ armies. SCVs and landed Vikings are in, and the policy learns repair and all tha
   casts Lock On by itself, so that is not "weapons only". Only the **Widow Mine** cannot: without burrowing it does nothing.
 - **Actions stay 61. Inputs grow once, from 379 to 428** (2026-12-27), together with the enemies' shields. Old models load and get only what they knew. They
   also play the old fights identically, if two rules are kept, which are under "What to build".
-- **The weapon values come from the game's own data, and real hits agree** (2026-12-27, [facts](../../docs/facts.md)), but for Cyclones, which use Lock On by themselves. Probe 1
-  does that, in about 10 minutes, and should come before Curriculum's first measurement.
+- **The weapon values come from the game's own data, and real hits agree** (2026-12-27, [facts](../../docs/facts.md)), but for Cyclones, which use Lock On by themselves.
 
 ## The units
 
