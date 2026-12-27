@@ -98,6 +98,9 @@ UPGRADED = _named(
 RESTRAINT = _named(
     # The rule wins 13 points less when it uses Stimpack: .scratch/army-fights/upgrades.md, section 6
     Fight(TEN, {"Hellion": 7}, "Terran", upgrades=(("Stimpack",), ())),
+    # More than 50 points less: section 7
+    Fight({"Marine": 14}, {"Ghost": 6}, "Terran", held_out=True, upgrades=(("Stimpack",), ())),
+    Fight({"Marine": 14}, {"Immortal": 3}, "Protoss", held_out=True, upgrades=(("Stimpack",), ())),
 )
 FIGHTS = PLAIN | FRESH | HARD | UPGRADED | RESTRAINT
 

@@ -129,8 +129,35 @@ and Torches, 288 each. The limit, written before the search: at least 10 points 
 - **One fight punishes Stimpack: 7 Hellions.** It is in `army_test.py` in a group of its own, `RESTRAINT`, so that the set `upgrades-v1` stays
   as it is. On all six maps, 144 each: rule 60% without, 43% with, `army/marksman` 29%.
 - A likely reason, not tested: Hellions hurt several Marines at once, and with 10 health less a Marine dies to fewer hits.
-- **It is one example.** A policy could learn "not against Hellions" instead of when it pays. In lessons, `kiting` has to be the teacher there.
+- **It is one example for lessons;** section 7 has two others, kept out of them. A policy could learn "not against Hellions" instead of when it pays. In lessons, `kiting` has to be the teacher there.
 - Banelings, Reapers and Stalkers did not punish it. Banelings with Zerglings, all fast: 4% without, 69% with (48 fights).
 - Not usable: sieged Siege Tanks and 2 Colossi with 2 Zealots, which the rule never beat either way. With 3 sieged tanks the game itself
   ended the match as a defeat for both, probably because nobody fought for long.
 - Not tried: units that start with little health. The rule leaves Stimpack alone at 20 health or less, and staging cannot set health yet.
+
+## 7. Two more fights that punish Stimpack, kept out of all lessons
+
+**6 Ghosts and 3 Immortals, each against 14 Marines with only Stimpack.** Rule with and without it, 288 fights each on Persephone, Pylon and
+Torches. The limit was the one of section 6, written before the search:
+
+| Ours | Enemy | Without | With | Difference, in points |
+|---|---|---|---|---|
+| 14 Marines | 6 Ghosts | 63% | 9% | **-53.8 (-60.1 to -47.5)** |
+| 14 Marines | 3 Immortals | 76% | 24% | **-52.8 (-59.1 to -46.5)** |
+
+Both are in `RESTRAINT` in `army_test.py`, marked `held_out`.
+
+**The search** ([restraint_probe.py](research/restraint_probe.py)) had 17 fights on Ley Lines, 48 each way, in two rounds:
+
+- Round 1 changed the number of enemies, against 16 Marines. Nothing punished Stimpack, but one enemy more or less often flipped the
+  fight from always to never won. There, 3 Immortals cost only 4 points and 5 Ghosts none.
+- Round 2 changed the number of our Marines instead. It was added after seeing round 1. It gave the two fights above (-54 and -60 points).
+- Stimpack helped clearly in 9 of the 17, most against 1 Ultralisk (4 to 100%) and 1 Thor (10 to 96%). In the other 6, Archons, Ghosts,
+  Immortals or Hellbats alone, there was no clear difference.
+
+What to keep in mind:
+
+- **The cost depends on the size of the fight**, not only on the enemy: with 16 Marines instead of 14, Immortals hardly punish it.
+- A likely reason, not tested: Ghosts and Immortals need 3 hits for a Marine with 45 health and 2 with 35, and they shoot farther than
+  Marines, so moving faster does not avoid the hits. A Thor needs one volley either way, and there Stimpack only helps.
+- It is the rule's way of using Stimpack that loses, at the start of the fight. Another use, or none by some Marines, was not tried.
