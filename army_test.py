@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent
 OUT = "runs/tests/army-fights"
 MAPS = ("LeyLinesAIE_v3", "PersephoneAIE_v4", "PylonAIE_v4", "TorchesAIE_v4", "MagannathaAIE_v2", "UltraloveAIE_v2")
 HELD_OUT_MAPS = {"MagannathaAIE_v2", "UltraloveAIE_v2"}  # never trained on
-SCRIPTS = ("attack-move", "focus-fire")
+SCRIPTS = ("attack-move", "focus-fire", "attack-move-stim")
 RULES = ("kiting", "kiting-stim")  # in lessons.py. They know only what a model knows
 KINDS = ("open", "choke", "ramp", "base")  # of places
 PLACES = 4  # on each map of each kind
@@ -95,7 +95,11 @@ UPGRADED = _named(
     # Sized on 24 fights on Ley Lines
     Fight(BIO, {"Zealot": 8, "Stalker": 3}, "Protoss", held_out=True, upgrades=(SHELLS, ("Charge",))),
 )
-FIGHTS = PLAIN | FRESH | HARD | UPGRADED
+RESTRAINT = _named(
+    # The rule wins 13 points less when it uses Stimpack: .scratch/army-fights/upgrades.md, section 6
+    Fight(TEN, {"Hellion": 7}, "Terran", upgrades=(("Stimpack",), ())),
+)
+FIGHTS = PLAIN | FRESH | HARD | UPGRADED | RESTRAINT
 
 
 # What a policy has to play to be compared with others: fights and kinds of places, on all maps, both sides. When any of
@@ -118,7 +122,6 @@ def play(options):
     """Play the fights. Runs in the container."""
     import battle
 
-    scripts = {"attack-move": battle.AttackMove, "focus-fire": battle.FocusFire}
     game = battle.Game()
     snapshot = {} if options.decisions is None else {"decisions": options.decisions}  # only for these
     fog = {"fog": True} if options.fog else {}
@@ -127,13 +130,13 @@ def play(options):
         for map_name in options.maps:
             replay = f"{options.name}-{map_name}.SC2Replay" if options.replays else None
             game.start(Path(f"/maps/{map_name}.SC2Map"), seed=options.seed)
-            enemy = scripts[options.opponent](game.types)
+            enemy = battle.SCRIPTS[options.opponent](game.types)
             if options.model or options.policy.startswith(RULES):
                 from policy import ModelPolicy
 
                 policy = ModelPolicy(game, options.model or options.policy.split("+")[0], options.fog, options.draw)
             else:
-                policy = scripts[options.policy](game.types)
+                policy = battle.SCRIPTS[options.policy](game.types)
             value = game.types.army_value
             for number, place in enumerate(game.places(options.places)):
                 if place.kind not in options.kinds:
@@ -206,7 +209,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--policy", default="attack-move", help="commands our army: " + ", ".join(SCRIPTS + RULES) +
                         ", or the zip of a model in runs/")
-    parser.add_argument("--opponent", choices=SCRIPTS, default="attack-move", help="commands the enemies")
+    parser.add_argument("--opponent", choices=SCRIPTS, default="attack-move", help="commands the enemies. attack-move-stim is for "
+                        "fights in which they have Stimpack")
     parser.add_argument("--maps", nargs="+", choices=MAPS, default=MAPS)
     parser.add_argument("--fights", nargs="+", choices=FIGHTS, default=list(PLAIN), metavar="FIGHT",
                         help="by default all without upgrades")

@@ -21,6 +21,7 @@ from sc2.player import Bot, Computer
 from sc2.position import Point2
 from sc2.sc2process import SC2Process
 
+import abilities
 from battlefield import Ground, Place, without_bases
 from upgrades import messages, numbers
 
@@ -194,7 +195,27 @@ class FocusFire(AttackMove):
         return AbilityId.MOVE_MOVE, spot
 
 
-SCRIPTS = {"attack-move": AttackMove, "focus-fire": FocusFire}
+class AttackMoveStim(AttackMove):
+    """Attack-moves, and uses Stimpack at the same moments as the rule kiting-stim. Only for armies that have it."""
+
+    REACH = 1.0  # how far beyond its range an enemy may be
+
+    def __call__(self, ours: list, theirs: list) -> list:
+        return self._stims(ours, theirs) + super().__call__(ours, theirs)  # using it does not disturb other orders
+
+    def _stims(self, ours: list, theirs: list) -> list:
+        orders = []
+        for unit, gaps in zip(ours, _gaps(ours, theirs)):
+            stim = next((a for a in abilities.of(unit.unit_type) if a.speeds_up), None)
+            if stim is None or stim.buff in unit.buff_ids or life(unit) <= 2 * stim.health:
+                continue
+            weapons = [self.types.weapon(unit, e) for e in theirs]
+            if any(w and gap <= w.reach + unit.radius + e.radius + self.REACH for w, gap, e in zip(weapons, gaps, theirs)):
+                orders.append(raw_pb2.ActionRawUnitCommand(unit_tags=[unit.tag], ability_id=stim.order))
+        return orders
+
+
+SCRIPTS = {"attack-move": AttackMove, "focus-fire": FocusFire, "attack-move-stim": AttackMoveStim}
 
 
 def spots(army: Army, middle: tuple[float, float], rng: np.random.Generator) -> list[tuple[str, Point2]]:

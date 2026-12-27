@@ -6,11 +6,12 @@ import numpy as np
 import pytest
 from sc2.ids.ability_id import AbilityId
 
+import abilities
 import army_test
 import battle
 import battlefield
 import upgrades
-from battle import AttackMove, FocusFire, Game, Weapon, spots
+from battle import AttackMove, AttackMoveStim, FocusFire, Game, Weapon, spots
 from battlefield import CHOKE, KINDS, RAMP, ROOM, WAY, Ground
 
 MARINE, ZERGLING, MEDIVAC = 48, 105, 54
@@ -24,9 +25,10 @@ TYPES.weapons = {
 }
 
 
-def unit(tag, x, y, kind=MARINE, health=45, flying=False):
+def unit(tag, x, y, kind=MARINE, health=45, flying=False, buffs=()):
     return SimpleNamespace(
-        tag=tag, unit_type=kind, pos=SimpleNamespace(x=x, y=y), radius=0.375, health=health, shield=0, is_flying=flying
+        tag=tag, unit_type=kind, pos=SimpleNamespace(x=x, y=y), radius=0.375, health=health, shield=0, is_flying=flying,
+        buff_ids=buffs,
     )
 
 
@@ -217,7 +219,7 @@ def test_the_fights_of_the_test():
     names = {*battle.SCRIPTS}
     assert names == set(army_test.SCRIPTS)
     assert {f.enemy_race for f in army_test.FIGHTS.values()} == {"Terran", "Zerg", "Protoss"}
-    for fight in army_test.FIGHTS.values():
+    for fight in army_test.PLAIN.values():
         assert (fight.ours == fight.theirs) == (fight.enemy_race == "Terran")
     assert army_test.HELD_OUT_MAPS < set(army_test.MAPS)
     assert {f.enemy_race for f in army_test.FIGHTS.values() if f.held_out} == {"Terran", "Zerg", "Protoss"}
@@ -239,6 +241,7 @@ def test_fights_with_upgrades_are_apart():
     assert not {*army_test.FRESH, *army_test.HARD} & {*plain, *upgraded}
     assert len(army_test.SETS["base-v1"][0]) == 12 and len(army_test.SETS["first-training"][0]) == 3
     assert "10 Marine [Stimpack] vs 20 Zergling" in upgraded
+    assert army_test.SETS["upgrades-v1"][0] == list(upgraded) and len(upgraded) == 6
     assert not any("," in name for name in upgraded)  # the dashboard splits lists of fights there
     for fight in upgraded.values():
         assert all(name in upgrades.UPGRADES for side in fight.upgrades for name in side)
@@ -252,3 +255,13 @@ def test_telling_the_map_about_upgrades():
     words = " ".join(texts).split()
     assert len(words) == 3 * len({game for games in upgrades.UPGRADES.values() for game in games})
     assert len(upgrades.numbers(upgrades.UPGRADES)) == len(words) // 3
+
+
+def test_an_attack_that_uses_stimpack():
+    stim, = abilities.of(MARINE)
+    theirs = [unit(11, 6.7, 0, ZERGLING)]  # the weapon reaches 5.75 between their middles, and 1 more counts as near
+    ours = [unit(1, 0, 0), unit(2, 0, 0, health=20), unit(3, 0, 0, buffs=[stim.buff]), unit(4, -0.1, 0), unit(5, 0, 0, MEDIVAC)]
+    script, plain = AttackMoveStim(TYPES), AttackMove(TYPES)
+    first, *others = script(ours, theirs)
+    assert (list(first.unit_tags), first.ability_id) == ([1], stim.order)
+    assert others == plain(ours, theirs)
