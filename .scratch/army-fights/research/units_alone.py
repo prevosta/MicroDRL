@@ -7,7 +7,8 @@ Nobody learns. Weapons only, no upgrades, hidden enemies, most likely actions. I
     python -B FILE measure OUT MODEL NUMBER:OURS:THEIRS...  90 starts on three other maps
 
 Each fight is one line in OUT. A replay of each map is saved next to it, unless --no-replays is last. --maps=A,B, first after `measure`, plays
-only on these maps. --model-only, after it, leaves out the rules."""
+only on these maps. --model-only, after it, leaves out the rules. Or, in this order, --players=model,step-back --seed=90000 --each=3 for others
+than the model and all its rules, other starts than those of 60000, and how many places of each kind on a map (5)."""
 import sys; sys.path[:0] = ["/app"]
 import functools
 import json
@@ -151,6 +152,10 @@ if __name__ == "__main__":
         maps = rest.pop(0).removeprefix("--maps=").split(",")
     alone = rest[0] == "--model-only"  # the rules have played these starts before
     rest = rest[alone:]
+    given = {}
+    while rest[0].startswith(("--players=", "--seed=", "--each=")):
+        given.update([rest.pop(0)[2:].split("=")])
+    seed, each = int(given.get("seed", 60000)), int(given.get("each", 5))
     replays = rest[-1] != "--no-replays"
     rest = rest if replays else rest[:-1]
     player = Player(rest[0], rest[1] if what == "measure" else None, replays)
@@ -167,7 +172,8 @@ if __name__ == "__main__":
                     if "step-back" in rules_of(unit) and enemy not in UNITS[unit][1]:
                         print(number, player.play(number, *sizes, ["step-back", *(f"step-back {s}" for s in SHARES)], 4, 500), flush=True)
                 else:
-                    print(map_name, number, player.play(number, *sizes, ("model",) if alone else ("model", *rules_of(unit)), 5, 60000), flush=True)
+                    print(map_name, number, player.play(number, *sizes, given["players"].split(",") if "players" in given else
+                                                       ("model",) if alone else ("model", *rules_of(unit)), each, seed), flush=True)
             except Exception as error:
                 print(json.dumps({"number": number, "stopped": repr(error)[:200]}), flush=True)
                 player.again(map_name)
