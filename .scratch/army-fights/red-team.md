@@ -136,7 +136,7 @@ they lose when the enemy is no longer a script?
 
 ## Part 2: our AI in the micro arena against the seven
 
-**Played on 2026-12-27 against attack-moving; against sharpy still to come.** `build_zip.py` packs a model with `ladder_bot.py`, and
+**Played on 2026-12-27, against attack-moving and against sharpy.** `build_zip.py` packs a model with `ladder_bot.py`, and
 `ladder_test.py` plays it in a container without a network. Nothing was uploaded.
 
 ### Result against attack-moving: both models win twice as many rounds as attack-moving
@@ -167,6 +167,22 @@ ended by time. The arena has no fog: our bot saw the whole enemy army at the sta
   Single rounds have only 10 tries. `careful` won all 40 tries of the four rounds with Marauders and Marines against Zealots and Stalkers
   or against the same army, `steady` 18; this was picked out afterwards, so it is a hint. The six rounds without a model's
   units should be as good as attack-moving; 40% against 27% is within what chance does now and then.
+
+### Result against sharpy-micro-T: we still lose most rounds
+
+10 games for each model, all Terran against Terran, 100 rounds each; attack-moving has 90 rounds from before. No round had a problem.
+
+| | attack-moving | `army/steady` | `army/careful` |
+|---|---|---|---|
+| Rounds won | 19 of 90 (21%) | 23 of 100 (23%) | 32 of 100 (32%) |
+| Defended / attacked | 24% / 18% | 24% / 22% | 32% / 32% |
+| Only Marines and Marauders | 6 of 36 | 10 of 40 | 18 of 40 |
+| - of these, 5 Marauders and 10 Marines | 0 of 18 | 0 of 20 | 9 of 20 |
+| Trade for each 100 of our army | -36 | -31 | -24 |
+
+- `steady` is not better than attack-moving here, although it wins twice as many rounds against an enemy that attack-moves.
+- `careful` over all rounds: 32% against 21% can be chance. Its lead with Marauders fits what was seen against attack-moving, but the
+  split was looked at afterwards and has few tries. sharpy-v1 has three fights with Marauders and tells more.
 
 ### Next: the same rounds with a model that commands Reapers
 

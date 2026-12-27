@@ -95,7 +95,8 @@ What our side wins when all it does is attack-move (`python ladder_test.py`). Ev
 | sharpy-micro-T, 9 games | 90 | 21% | | |
 
 - **Our packed models win 64% of all rounds against attack-moving, attack-moving itself 31%** (`army/steady` and `army/careful`, 300 rounds
-  each, 2026-12-27). With only Marines and Marauders 75% and 78%, against 32%. Details: `.scratch/army-fights/red-team.md`, part 2.
+  each, 2026-12-27). With only Marines and Marauders 75% and 78%, against 32%. Against sharpy-micro-T they win only 23%
+  and 32% of 100 rounds each, attack-moving 21% of 90. Details: `.scratch/army-fights/red-team.md`, part 2.
 - The game's own AI is about as strong as attack-moving, whatever its difficulty. sharpy-micro-T is clearly stronger.
 - Against an attack-moving enemy, 13 of the 30 rounds were never won in 30 tries: rounds 5, 6, 7, 9 and 10 against
   Protoss, and all but 3 and 4 against Zerg. Whether they can be won at all is not known.
