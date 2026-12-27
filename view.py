@@ -32,7 +32,8 @@ WORKERS = {t.value for t in (UnitTypeId.SCV, UnitTypeId.PROBE, UnitTypeId.DRONE,
 BUNKER = UnitTypeId.BUNKER.value
 THROWN = {a.thrown for a in abilities.ABILITIES if a.thrown}
 # What shows on a unit and changes how fast it moves and shoots. The game's data keeps telling the normal values
-FASTER = {BuffId.STIMPACK.value: (1.5, 1.5), BuffId.STIMPACKMARAUDER.value: (1.5, 1.5), BuffId.SLOW.value: (0.5, 1.0)}
+FASTER = {BuffId.STIMPACK.value: (1.5, 1.5), BuffId.STIMPACKMARAUDER.value: (1.5, 1.5), BuffId.SLOW.value: (0.5, 1.0),
+          BuffId.MEDIVACSPEEDBOOST.value: (1.7, 1.0)}
 PER_LEVEL = {UnitTypeId.ROACH.value: 2}  # damage that an attack upgrade adds to each hit, where it is not 1
 ATTACK, MOVE = AbilityId.ATTACK_ATTACK.value, AbilityId.MOVE_MOVE.value
 ATTACKS = {ATTACK, AbilityId.ATTACK.value}
@@ -110,6 +111,7 @@ class Kind:
         self.weapons = list(data.weapons)
         if data.unit_id == BUNKER:  # the game does not tell that it shoots, so we think it is full of Marines
             self.weapons = [data_pb2.Weapon(type=data_pb2.Weapon.Any, damage=6, attacks=4, range=6, speed=0.61)]
+        self.room = data.cargo_size if self.speed else 0  # that it takes in a Medivac. 0 if it cannot get in
         self.area = abilities.area_damage(data.unit_id)
         self.abilities = abilities.of(data.unit_id)[:SLOTS]
         self.lock_range = max((a.range for a in self.abilities if a.on_target), default=0)
@@ -517,9 +519,20 @@ class View:
         out[..., 0] += bonus[slots] * light[:, None]
         return out
 
-    def _needs(self, ability: abilities.Ability) -> np.ndarray:
-        """Which of our units it can heal."""
-        return (self.us.life < self.us.full) & np.array([bool(ability.works_on & k.attributes) for k in self.us.kinds])
+    def _needs(self, ability: abilities.Ability, i: int) -> np.ndarray:
+        """Which of our units it can heal, if unit i does it."""
+        us = self.us
+        needs = (us.life < us.full) & np.array([bool(ability.works_on & k.attributes) for k in us.kinds])
+        if ability.alone:
+            taken = {o.target_unit_tag for j, u in enumerate(us.units) if j != i
+                     for o in u.orders[:1] if o.ability_id == ability.order}
+            needs &= np.array([tag not in taken for tag in us.tags])
+        return needs
+
+    def _fits(self, unit) -> np.ndarray:
+        """Which of our units have room in this one."""
+        room = np.array([k.room for k in self.us.kinds])
+        return (room > 0) & (room <= unit.cargo_space_max - unit.cargo_space_taken)
 
     def _ally_slots(self) -> np.ndarray:
         us, n = self.us, len(self.us)
@@ -536,7 +549,7 @@ class View:
         for j, kind in enumerate(us.kinds):
             for a in kind.abilities:
                 if a.works_on:  # first those it can heal, the most hurt before the others
-                    needs = self._needs(a) & (edge[j] <= TREAT)
+                    needs = self._needs(a, j) & (edge[j] <= TREAT)
                     rank[j] = np.lexsort((edge[j], np.where(needs, us.life / us.full, 1), ~needs))
         slots, i = rank[:, :k], np.arange(n)[:, None]
         self.ally_slots[:, :k], self.ally_edges[:, :k] = slots, edge[i, slots]
@@ -594,14 +607,16 @@ class View:
         for i, (u, kind) in enumerate(zip(us.units, us.kinds)):
             for slot, a in enumerate(kind.abilities):
                 key = u.tag, a.name
-                ready = a.order in offered.get(u.tag, ())
+                ready = a.order in offered.get(u.tag, ()) or a.drops in offered.get(u.tag, ())
                 if ready:
                     ready_now.add(key)
                     self.used.pop(key, None)
                 elif key in self.ready_before:
                     self.used[key] = frame
                 since = frame - self.used[key] if key in self.used else a.cooldown
-                if a.comes:  # it goes on until the target is well, another order comes, or energy or money run out
+                if a.drops:
+                    active = u.cargo_space_taken > 0
+                elif a.comes:  # it goes on until the target is well, another order comes, or energy or money run out
                     active = bool(u.orders) and u.orders[0].ability_id == a.order
                 elif a.on_target:  # the game does not tell whose it is, but only this unit's own can follow its own use
                     active = since < a.duration and any(a.buff in e.buff_ids for e in self.them.units)
@@ -616,7 +631,7 @@ class View:
                     continue
                 first = USE + slot * AIMS
                 spot = "spot" in a.aims
-                allowed[i, first] = "self" in a.aims or spot
+                allowed[i, first] = u.cargo_space_taken > 0 if a.drops else "self" in a.aims or spot
                 if spot or "enemy" in a.aims:
                     # A spot is a point: its distance is to the middle of the enemy
                     near = self._near(self.enemy_edges[i], self.enemy_slots[i], self.them, us.radius[i], spot, a.range)
@@ -625,7 +640,9 @@ class View:
                     reach = math.inf if a.comes else a.range
                     near = self._near(self.ally_edges[i], self.ally_slots[i], us, us.radius[i], spot, reach)
                     if a.works_on:
-                        near &= self._needs(a)[self.ally_slots[i]]
+                        near &= self._needs(a, i)[self.ally_slots[i]]
+                    if a.drops:
+                        near &= self._fits(u)[self.ally_slots[i]]
                     allowed[i, first + 1 + ENEMIES : first + AIMS] = near
         self.ready_before = ready_now
         return out.reshape(len(us), -1)
@@ -723,6 +740,9 @@ class View:
         a, tag = own[slot], self.us.tags[i]
         if aim == 0:
             at, target = self.us.at[i], tag
+            if a.drops:
+                now = self.us.units[i].orders
+                return None if now and now[0].ability_id == a.drops else self._at_spot(tag, a.drops, at)
             if "self" in a.aims:
                 return raw_pb2.ActionRawUnitCommand(unit_tags=[tag], ability_id=a.order)
         else:

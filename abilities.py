@@ -36,6 +36,8 @@ class Ability:
     heals: bool = False
     works_on: frozenset[int] = frozenset()  # attributes, of which its target needs one. Empty: any
     comes: bool = False  # the unit goes to its target by itself, so any distance will do
+    alone: bool = False  # the game refuses it on a target that another unit already uses it on
+    drops: int | None = None  # it takes allies in, and with this order the unit lets them all out where it is
     by_itself: bool = False  # the game uses it by itself until that is switched off. It can only be toggled, not set
     speeds_up: bool = False
     changes_form: bool = False  # then range, radius and damage are of the weapon it leads to, and duration is of the change
@@ -69,7 +71,15 @@ ABILITIES = (
     ),
     Ability(
         "Heal", (U.MEDIVAC.value,), A.MEDIVACHEAL_HEAL.value, aims=frozenset({"ally"}), range=4, heals=True,
-        works_on=frozenset({Biological}), comes=True, by_itself=True,
+        works_on=frozenset({Biological}), comes=True, alone=True, by_itself=True,
+    ),
+    Ability(
+        "Boost", (U.MEDIVAC.value,), A.EFFECT_MEDIVACIGNITEAFTERBURNERS.value, aims=frozenset({"self"}), cooldown=320,
+        duration=128, buff=BuffId.MEDIVACSPEEDBOOST.value, speeds_up=True,
+    ),
+    Ability(
+        "Cargo", (U.MEDIVAC.value,), A.LOAD_MEDIVAC.value, aims=frozenset({"self", "ally"}), range=1, comes=True,
+        drops=A.UNLOADALLAT_MEDIVAC.value,
     ),
     Ability(  # the cooldown starts when the lock ends, so this is the longest time between two
         "Lock On", (U.CYCLONE.value,), A.LOCKON_LOCKON.value, aims=frozenset({"enemy"}), range=7, damage=400, cooldown=293,

@@ -235,6 +235,8 @@ def spots(army: Army, middle: tuple[float, float], rng: np.random.Generator) -> 
 class Game:
     """One StarCraft II program. Plays fights one after the other on one map until `start` is called again."""
 
+    inside = frozenset()  # tags of our units in a Medivac
+
     def __init__(self):
         self.loop = asyncio.new_event_loop()
         self.process = None
@@ -348,7 +350,7 @@ class Game:
                 break
         else:
             raise RuntimeError(f"The armies did not appear: {self.armies()}")
-        self.start_frame = self.frame
+        self.start_frame, self.inside = self.frame, set()
 
     async def _upgrade(self, upgrades: Upgrades):
         """Take back the upgrades of the last fight and give those of the next.
@@ -402,6 +404,26 @@ class Game:
             {tag: now.get(tag, u) for tag, u in side.items() if tag not in self.dead}
             for side in (self.ours, self.theirs)
         )
+        self._look_inside()
+
+    def _look_inside(self):
+        """Units of ours in a Medivac are not in the game's list. They live, with the health they have there."""
+        self.inside = set()
+        for carrier in list(self.ours.values()):
+            for p in carrier.passengers:
+                if p.tag in self.ours:
+                    self.inside.add(p.tag)
+                    unit = raw_pb2.Unit()
+                    unit.CopyFrom(self.ours[p.tag])
+                    unit.health, unit.shield, unit.energy = p.health, p.shield, p.energy
+                    unit.pos.CopyFrom(carrier.pos)
+                    del unit.orders[:]
+                    self.ours[p.tag] = unit
+
+    @property
+    def outside(self) -> dict:
+        """Our living units that can see, act and be shot at, by tag."""
+        return {tag: u for tag, u in self.ours.items() if tag not in self.inside}
 
     def fight(self, policy, enemy=None) -> dict:
         """Play the staged fight to its end. policy, enemy: scripts. No enemy if the computer commands it."""
@@ -409,7 +431,7 @@ class Game:
             if script:
                 script.reset()
         while not self.over:
-            ours, theirs = list(self.ours.values()), list(self.theirs.values())
+            ours, theirs = list(self.outside.values()), list(self.theirs.values())
             self.step(policy(ours, theirs) + (enemy(theirs, ours) if enemy else []))
         return self.result()
 
