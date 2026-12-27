@@ -1385,6 +1385,22 @@ Written on 2026-12-27, while the tests of `army/careful` were running and before
 
     If so, the lesson is one and the same for all units: step back from whom you outrange. It would then be taught in those fights, whichever unit it is, and the model left as it is in the others. *That would change step B,* which chooses whole units. It is proposed to Orchestrator with all five results, not decided here.
 
+12. *Marauders and Ghosts came out,* 90 starts in each of 7 fights, three maps, before any Reaper or Siege Tank was judged. Points of `army/steady` less `step-back`:
+
+    | Enemy, its range | Marauders (6) | Ghosts (6) |
+    |---|---|---|
+    | All together | 41 against 65%: -24 (-30 to -18), trade -19 (-24 to -14) | 11 against 59%: -48 (-55 to -41), trade -48 (-54 to -42) |
+    | Marine, 5 | -63 | -71 |
+    | Hydralisk, 5 | not usable | -69 |
+    | Adept, 4 | -43 | -61 |
+    | Roach, 4 | -60 (kept out) | -43 |
+    | Hellbat, 2 | -18 | -53 (kept out) |
+    | Marauder, 6 | -8 (-22 to 7) | not usable |
+    | Zealot, melee | +23 (kept out) | -10 (-23 to 3, kept out) |
+    | Zergling, melee | +2 (-10 to 13) | -30 (-43 to -17) |
+
+    **Both fall short,** in wins and in trade. The guess of point 11 holds for all enemies that shoot less far. *It does not explain Ghosts against Zerglings.* Those are melee, and the model is still behind.
+
 **The lots,** drawn before any fight with seed 20261228, two enemies of different races for each unit. They stay out of all lessons and of choosing the share above:
 
 | Unit | Kept out | May be taught |
