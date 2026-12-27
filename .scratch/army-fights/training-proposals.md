@@ -1472,6 +1472,7 @@ If a kept-out fight can not be sized, the next in the row takes its place. A uni
 
 1. *Who is compared.* `army/careful`, as the lessons start from it, not `army/steady`. It plays all 38 usable fights on the starts of step A (90 each, seed 60000) before the first lesson, about half an hour.
 2. *The teacher of a fight* is the rule that trades better there in the sizing on Ley Lines, `kiting` or `step-back`.
+   *With the share of 0.95* (written on 2026-12-27 at 14:30, when one of its three maps was known): `step-back` counts with its fights at 0.95 on Ley Lines, from the comparison of the shares. The kept-out fights were not played there; for them it counts with 0.8, which can only make it look worse, and it teaches nothing there anyway.
 3. **Taught:** the teacher is ahead of the model by at least 10 points of wins or 10 trade for each 100 of ours, with that 95% range above 0, and the other of the two is not worse with its range below 0.
 4. **Held as it is:** every other fight that is not kept out. It is never taught, also if the rule looks a little better.
 5. **A kept-out enemy is never chosen,** neither to teach nor to hold. By the same sentence it is marked beforehand as "should gain" or "should hold".
