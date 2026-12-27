@@ -36,15 +36,21 @@ and a new kind of enemy at once we could not tell which of them made a model wor
 - **Stop** if it gets worse on the fixed tests.
 - **The user sees its plan first,** with a stop rule and the time it takes, however short it is.
 
-## Naming and plugging in opponents (agreed with Curriculum on 2026-12-27; Viewer has not answered yet)
+## Naming and plugging in opponents (agreed between Inputs, Curriculum and Viewer on 2026-12-27)
 
 - **Name:** a script keeps its name. Others get a prefix: `model-steady` for `runs/army/steady/model.zip`, `bot-NAME` for a downloaded bot. No colon or
   slash, as names go into file names. In a training it stays `"FIGHT against model-steady"`.
 - **What it is:** what scripts are today, a call `(its units, its enemies) -> orders`. It is made once for a game, from the game instead of only its unit
   types, and may have a `reset()` that is called before each fight, as models and bots remember things.
 - **One place makes them** from their name, used by tests and trainings alike.
-- **Downloaded bots are untrusted:** only in a container without network, our repository or `.env`. So `bot-NAME` may have to be a small piece that talks to
-  that container. Not for trainings before the user has seen a plan.
+- **Downloaded bots join as a second player** (from Viewer, by reading the bots; none has played on our maps yet). They are finished programs that speak the
+  ladder protocol, read the game themselves and step it at their own pace. So a bot is chosen before the game starts, the game has two participants, and
+  nothing commands the enemies for it. What makes an opponent from its name therefore returns two parts: how it joins (nothing for scripts and models) and
+  its call (nothing for bots).
+- **Bots are untrusted:** they run beside the game in a container without network, as a user that cannot read our code, and everything they ask passes a relay
+  that blocks cheats, chat and ending the game. That container gets only the files it needs, not the repository or `.env`.
+- **Bots only in tests:** each game needs a second StarCraft II. Viewer measures the cost, and whether a bot also commands units of another race.
+- `Game._start` in `battle.py` may be split into joining and reading the data, after Viewer's results.
 - **Files** (all four points from Curriculum): the test containers get `runs/army` read-only at one fixed place, for example `/models`.
 - **Hidden enemies:** a model as an opponent does not know where hidden enemies are, as ours. The records say so in `opponent_fog`, so that nobody compares
   it with a script or bot that sees everything.
@@ -53,4 +59,4 @@ and a new kind of enemy at once we could not tell which of them made a model wor
 
 ## Who
 
-Step 1 changes `view.py` and `battle.py` (Inputs) and the opponents in `army_test.py` (Curriculum). Step 2 is a training, so Curriculum plans it.
+Step 1 changes `view.py` and `battle.py` (Inputs) and the opponents in `army_test.py` (Curriculum); bots are Viewer's, in `red_team.py`. Step 2 is a training, so Curriculum plans it.
