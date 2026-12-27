@@ -1,0 +1,72 @@
+# Upgrades and Stimpack in our fights: findings and plan
+
+Written on 2026-12-26. Nothing in the code is changed yet; the probes are in [research](research).
+
+## 1. A fight can give each side its own upgrades: checked in the game
+
+- The library that our maps already load can set the level of one upgrade for one player, and 0 takes it back. The micro arena does the same
+  between its rounds. We already replace the start script of our maps, so it gets one small trigger that reads a chat message from our
+  program: `1 Stimpack 1 2 Charge 1` means player, upgrade, level.
+- [upgrades_probe.py](research/upgrades_probe.py) measured units of both players before, with and after each upgrade: Stimpack (Marine and
+  Marauder), Combat Shield, infantry weapons 1 and armour 1, Zergling speed and attack speed, Charge, Adept glaives, Roach and Baneling
+  speed, Protoss weapons 1 and shields 1, Roach attack 1. Each had its effect, for that player only, and was gone after level 0 and on a new
+  map. Zergling attack level 2 worked together with level 1. Concussive Shells: checked for us only; the Zealot that is hit walks at half speed.
+- Not checked: whether the chat shows in replays and videos, and the variant of the maps in which the game's computer player thinks.
+
+## 2. What the policy sees
+
+The game's unit data stays at the base values when an upgrade is there, and `view.py` takes speed and time between shots from it.
+
+| | Base, what the input says | Measured with the upgrade | What tells the policy now |
+|---|---|---|---|
+| Marine, Marauder with Stimpack active: speed | 2.25 | 3.38 | "active" flag, for our own |
+| the same: frames between shots | 13.8 / 24.0 | about 9.6 / 16.5 | "active" flag; the real cooldown is an input |
+| Zergling speed | 2.95 | 4.70 | velocity |
+| Zergling attack speed: frames | 11.1 | about 8.3 | nothing |
+| Zealot with Charge: speed | 2.25 | 3.38 | velocity |
+| Adept glaives: frames | 36 | about 25 | nothing |
+| Roach speed | 2.25 | 3.00 | velocity |
+| Baneling speed | 2.50 | 2.95 | velocity |
+| Hit by Concussive Shells: speed | 2.25 | 1.12 | velocity |
+| Combat Shield; attack and armour levels | right | | health, and the damage of a hit |
+
+Two small errors besides: a Roach's attack level counts 2, `view.py` counts 1; the level of Protoss shields is not used.
+
+- **None of this blocks Stimpack.** The policy already sees that it is ready and active, what it costs, and its real cooldown.
+- **Cheap to fix, about 40 lines:** speed and time between shots of our own units from our known upgrades, and of all units from what shows
+  on them (Stimpack, slowed). The inputs keep their number and meaning, and stay exactly the same in fights without upgrades, so every model
+  still loads and plays the old fights as before.
+- **Not worth it now:** an enemy's hidden upgrades. A real game does not tell them either. Velocity shows speed; attack speed would have to
+  be guessed.
+
+## 3. Three fights that are hard without Stimpack
+
+The kiting rule, with and without this addition: a unit uses Stimpack when an enemy is in range or at most 1 beyond, it is not active,
+and the unit has more than twice the health that it costs. Our army has the upgrades both times; only their use differs. 288 fights each
+on Ley Lines, Persephone and Pylon, hidden enemies ([stim_probe.py](research/stim_probe.py)):
+
+| Ours | Enemy | Without using it | Using it |
+|---|---|---|---|
+| 16 Marines | 40 Zerglings with speed | 0% | 54% |
+| 16 Marines | 8 Zealots with Charge | 1% | 82% |
+| 12 Marines + 4 Marauders | 10 Roaches, 22 Zerglings with speed | 0% | 63% |
+
+Ours have Stimpack and Combat Shield, in the last fight also Concussive Shells. The sizes were chosen on 48 fights each on Pylon, and
+matter much: 9 Zealots instead of 8 gave 13%, 11 Roaches + 24 Zerglings 2%.
+
+**What that means for learning:** without Stimpack there is almost nothing to win, so a policy that never tried it would hardly find it by
+itself. Lessons from the rule, as for `army/marksman`, fit better than PPO. The rule using Stimpack is the bar.
+
+## 4. Plan
+
+1. **Upgrades in fights.** `Fight` gets the upgrades of each side, `Game.stage` sets them before the units appear and takes the old ones
+   back, and stops with an error if what the game shows (our upgrades, levels, health) is not as planned. They become part of a fight's
+   name and of the result records, so that the dashboard does not mix fights with and without them. Fights without upgrades send
+   nothing and keep their names. Tests in the game: both sides, no leak, a replay that opens.
+2. **The three fights and the rule** in `army_test.py` and `lessons.py`.
+3. **The cheap fix of the inputs** from section 2, with a test that fights without upgrades give the same inputs as before.
+4. **Check that nothing old changed:** `army/marksman` on 10 Marines on both sides, the same starts before and after.
+5. **Then a look, no training:** `army/marksman` as it is in the three fights. Whether and how to teach Stimpack is a plan of its own.
+
+Steps 1 to 3 touch `battle.py`, `battlefield.py`, `army_test.py`, `army_env.py`, `lessons.py`, `view.py` and `dashboard/collect.py`, so
+nothing else should change them meanwhile.
