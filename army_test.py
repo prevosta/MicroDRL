@@ -3,15 +3,19 @@
     python army_test.py                                      attack-moving against attack-moving, the reference
     python army_test.py --policy focus-fire --maps PylonAIE_v4
     python army_test.py --policy runs/army/steady/model.zip --fog --progress
+    python army_test.py --set sharpy-v1 --opponent bot-sharpy-micro-T        against a downloaded bot
+    python army_test.py --opponent model-steady                              against a frozen model of ours
 
 Each fight adds a line to a file in runs/tests/army-fights, as soon as it ends. We are Terran. Mirrored fights are even.
 The others are not: compare a policy with what attack-moving reaches in the same fights.
 """
 import argparse
 import functools
+import hashlib
 import json
 import subprocess
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -176,30 +180,89 @@ SETS = {
 }
 
 
+# Against downloaded bots, whose fights take long: how many places of each kind, on each map. sharpy commands all these
+# enemies. Written down before it was played: .scratch/army-fights/red-team.md
+SHARPY_SET, SHARPY_PLACES = "sharpy-v1", 1
+_BIO_STIM = "10 Marine + 5 Marauder [Combat Shield & Concussive Shells & Stimpack]"
+SETS[SHARPY_SET] = ([
+    "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder", f"{_BIO_STIM} vs {_BIO_STIM}",
+    "16 Marine vs 5 Zealot + 3 Stalker", "16 Marine [Combat Shield & Stimpack] vs 8 Zealot [Charge]",
+    "12 Marine + 4 Marauder vs 7 Roach + 16 Zergling", "16 Marine [Combat Shield & Stimpack] vs 40 Zergling [Zergling speed]",
+], KINDS[:3])
+
+# Opponents that are no scripts join as a second player: see second.py. The prefix, and where their files are
+JOINED = {"model-": ("runs/army", "model.zip"), "bot-": ("runs/ladder/opponents", None)}  # None: NAME.zip
+# In the container. Only root can look into /root, so a bot cannot, and /app is not there when a bot plays
+OPPONENTS, RESULTS, REPLAY_MAPS, MODEL, OURS = (
+    f"/root/{name}" for name in ("opponents", "out", "replay-maps", "model.zip", "ours"))
+
+
+def opponent_file(name: str, folder: Path | None = None) -> Path | None:
+    """The file of an opponent that joins as a second player. None for a script. folder: has one for each opponent."""
+    for prefix, (usual, file) in JOINED.items():
+        if name.startswith(prefix):
+            own = name[len(prefix):]
+            return (folder or ROOT / usual) / own / (file or f"{own}.zip")
+    return None
+
+
 def set_of(fight: str, place_kind: str) -> str | None:
-    return next((name for name, (fights, kinds) in SETS.items() if fight in fights and place_kind in kinds), None)
+    """Of the sets that are played at PLACES places."""
+    return next((name for name, (fights, kinds) in SETS.items()
+                 if name != SHARPY_SET and fight in fights and place_kind in kinds), None)
+
+
+# What a record says about how a fight went. Without an answer if it had a problem
+RESULT = ("ours_left", "theirs_left", "ours_value_left", "theirs_value_left", "destroyed", "lost", "won", "end", "frames")
+
+
+def say(record: dict):
+    print(json.dumps({"at": f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}", **record}), flush=True)
 
 
 def play(options):
     """Play the fights. Runs in the container."""
     import battle
+    from second import opponent
 
-    game = battle.Game()
-    snapshot = {} if options.decisions is None else {"decisions": options.decisions}  # only for these
-    fog = {"fog": True} if options.fog else {}
+    game = policy = enemy = replay = None
+    file = opponent_file(options.opponent, Path(OPPONENTS))
+    extra = {} if options.decisions is None else {"decisions": options.decisions}  # only for snapshots
+    extra |= {"fog": True} if options.fog else {}
+    if file:  # a bot sees everything, as our games reveal the map. A model's folder can be overwritten, so say which it was
+        extra |= {"opponent_fog": options.opponent.startswith("model-"),
+                  "opponent_file": hashlib.sha256(file.read_bytes()).hexdigest()[:12]}
     standard = options.places == PLACES and options.seed == 0  # the places and starts that belong to a set
+    parts = Counter()  # games on each map
+
+    def begin(map_name):
+        """Start a game on this map, with everything that belongs to it."""
+        nonlocal policy, enemy, replay
+        game.start(Path(f"/maps/{map_name}.SC2Map"), seed=options.seed, second=second)
+        enemy = script and script(game.types)
+        if options.model or options.policy.startswith(RULES):
+            from policy import ModelPolicy
+
+            policy = ModelPolicy(game, options.model or options.policy.split("+")[0], options.fog, options.draw)
+        else:
+            policy = battle.SCRIPTS[options.policy](game.types)
+        parts[map_name] += 1
+        part = f"-{parts[map_name]}" if parts[map_name] > 1 else ""
+        replay = f"{options.name}-{map_name}{part}.SC2Replay" if options.replays else None  # about 10 KB for each fight
+
+    def save_replay():
+        if replay:
+            try:
+                game.save_replay(Path(RESULTS) / replay, Path(REPLAY_MAPS))
+            except Exception as error:  # the results are safe already, and worth more than the replay
+                print(f"No replay {replay}: {error}", file=sys.stderr, flush=True)
+
+    second, script = opponent(options.opponent, Path(OPPONENTS))
+    game = battle.Game()
+    played = failed = 0
     try:
         for map_name in options.maps:
-            replay = f"{options.name}-{map_name}.SC2Replay" if options.replays else None  # about 10 KB for each fight
-            game.start(Path(f"/maps/{map_name}.SC2Map"), seed=options.seed)
-            enemy = battle.SCRIPTS[options.opponent](game.types)
-            if options.model or options.policy.startswith(RULES):
-                from policy import ModelPolicy
-
-                policy = ModelPolicy(game, options.model or options.policy.split("+")[0], options.fog, options.draw)
-            else:
-                policy = battle.SCRIPTS[options.policy](game.types)
-            value, trade = game.types.army_value, functools.partial(trade_value, game.types.value)
+            begin(map_name)
             for number, place in enumerate(game.places(options.places)):
                 if place.kind not in options.kinds:
                     continue
@@ -210,33 +273,45 @@ def play(options):
                     for repeat in range(options.repeat):
                         seed = options.seed + 1000 * repeat + number
                         for side in (1, 2):
-                            game.stage(fight.ours, fight.theirs, place, side, seed, fight.enemy_race, fight.upgrades)
-                            start = game.frame
-                            result = game.fight(policy, enemy)
-                            print(json.dumps({
-                                "test": "army-fights", "at": f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
-                                "commit": options.commit, "policy": options.policy, "opponent": options.opponent,
-                                "enemy_race": fight.enemy_race, "map": map_name, "place": place.name, "round": None,
-                                "game": f"{options.name}/{map_name}/{place.name}/{kind}/{seed}",
-                                "side": side,
+                            value, trade = game.types.army_value, functools.partial(trade_value, game.types.value)
+                            record = {
+                                "test": "army-fights", "commit": options.commit, "policy": options.policy,
+                                "opponent": options.opponent, "enemy_race": fight.enemy_race, "map": map_name,
+                                "place": place.name, "round": None,
+                                "game": f"{options.name}/{map_name}/{place.name}/{kind}/{seed}", "side": side,
                                 "defends": None, "ours": fight.ours, "theirs": fight.theirs,
-                                "ours_value": value(fight.ours), "theirs_value": value(fight.theirs),
+                                "ours_value": value(fight.ours), "theirs_value": value(fight.theirs), "seed": seed,
+                                "held_out": fight.held_out or map_name in HELD_OUT_MAPS, "fight": kind,
+                                "set": PROGRESS_SET if options.progress else options.set or (
+                                    set_of(kind, place.kind) if standard and repeat == 0 else None),
+                                "replay": replay, **extra, **upgrades,
+                            }
+                            played += 1
+                            try:
+                                game.stage(fight.ours, fight.theirs, place, side, seed, fight.enemy_race, fight.upgrades)
+                                start = game.frame
+                                result = game.fight(policy, enemy)
+                            except Exception as error:
+                                if not second:
+                                    raise
+                                # A bot that crashes or stalls has not lost: nobody has. Go on with a new game
+                                failed += 1
+                                say(record | dict.fromkeys(RESULT) | {"problem": f"{type(error).__name__}: {error}"})
+                                if failed > max(2, played / 20):
+                                    raise RuntimeError(f"{failed} of {played} fights had a problem") from error
+                                save_replay()
+                                game.close()
+                                game, second = battle.Game(), opponent(options.opponent, Path(OPPONENTS))[0]
+                                begin(map_name)
+                                continue
+                            say(record | {
                                 "ours_value_left": value(result["ours_left"]),
-                                "theirs_value_left": value(result["theirs_left"]), "seed": seed,
+                                "theirs_value_left": value(result["theirs_left"]),
                                 "destroyed": trade(fight.theirs) - trade(result["theirs_left"]),
                                 "lost": trade(fight.ours) - trade(result["ours_left"]),
-                                "held_out": fight.held_out or map_name in HELD_OUT_MAPS, "problem": None,
-                                "fight": kind, "set": PROGRESS_SET if options.progress else (
-                                    set_of(kind, place.kind) if standard and repeat == 0 else None),
-                                "replay": replay, "start_frame": start,
-                                "end_frame": game.frame,
-                                **result, **snapshot, **fog, **upgrades,
-                            }), flush=True)
-            if replay:
-                try:
-                    game.save_replay(Path("/out") / replay, Path("/replay-maps"))
-                except Exception as error:  # the results are safe already, and worth more than the replay
-                    print(f"No replay of {map_name}: {error}", file=sys.stderr, flush=True)
+                                "problem": None, "start_frame": start, "end_frame": game.frame, **result,
+                            })
+            save_replay()
     finally:
         game.close()
 
@@ -262,6 +337,26 @@ def table(records: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def nobody_hurt(record: dict) -> bool:
+    """The armies never fought: the time was up, and all live. Such a fight tells nothing about how well we fight."""
+    return record["end"] == "time" and record["ours_left"] == record["ours"] and record["theirs_left"] == record["theirs"]
+
+
+def summary(records: list[dict]) -> str:
+    """All fights together, and apart from them those in which nobody was hurt."""
+    def line(title, some):
+        if not some:
+            return f"{title}: none"
+        wins = sum(r["won"] for r in some)
+        low, high = likely(wins, len(some))
+        trade = sum(100 * (r["destroyed"] - r["lost"]) / r["ours_value"] for r in some) / len(some)
+        return f"{title}: {wins} of {len(some)} won, {wins / len(some):.0%} ({low:.0%} to {high:.0%}), trade {trade:+.0f} for each 100 of our army"
+
+    fought = [r for r in records if not nobody_hurt(r)]
+    return "\n".join([line("All", records), line("Fights in which somebody was hurt", fought),
+                      f"Time was up and nobody was hurt: {len(records) - len(fought)}"])
+
+
 def name_of(model: Path) -> str:
     """How results name a model: its run's folder inside runs/, then the file unless it is the final model."""
     parts = model.with_suffix("").parts
@@ -277,8 +372,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--policy", default="attack-move", help="commands our army: " + ", ".join(SCRIPTS + RULES) +
                         ", or the zip of a model in runs/")
-    parser.add_argument("--opponent", choices=SCRIPTS, default="attack-move", help="commands the enemies. attack-move-stim is for "
-                        "fights in which they have Stimpack")
+    parser.add_argument("--opponent", default="attack-move", help=f"commands the enemies: {', '.join(SCRIPTS)}, model-NAME for "
+                        "runs/army/NAME, or bot-NAME for a downloaded bot in runs/ladder/opponents. attack-move-stim is for fights "
+                        "in which they have Stimpack")
+    parser.add_argument("--opponents", type=Path, help="another folder to look for NAME in")
     parser.add_argument("--maps", nargs="+", choices=MAPS, default=MAPS)
     parser.add_argument("--fights", nargs="+", choices=FIGHTS, default=list(PLAIN), metavar="FIGHT",
                         help="by default all without upgrades")
@@ -313,7 +410,13 @@ def main():
         options.places, options.repeat, options.seed = 1, 1, PROGRESS_SEED
     if options.set:
         options.fights, options.kinds = SETS[options.set]
-        options.maps, options.places, options.repeat, options.seed = MAPS, PLACES, 1, 0
+        options.maps, options.repeat, options.seed = MAPS, 1, 0
+        options.places = SHARPY_PLACES if options.set == SHARPY_SET else PLACES
+    opponent = opponent_file(options.opponent, options.opponents)
+    if opponent and not opponent.is_file():
+        parser.error(f"no file {opponent}")
+    if not opponent and options.opponent not in SCRIPTS:
+        parser.error(f"unknown opponent {options.opponent}")
     model = Path(options.policy).resolve() if options.policy.endswith(".zip") else None
     if model:
         if not model.is_file():
@@ -330,22 +433,31 @@ def main():
     name = f"{datetime.now():%Y%m%d-%H%M%S}-{options.policy.replace('/', '-')}-{options.opponent}"
     commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
     options.out.mkdir(parents=True, exist_ok=True)
-    command = ["docker", "run", "--rm", "--init", "--name", "microdrl-army-test", "--network", "none", "--memory", "3g"]
-    folders = [(ROOT, "/app:ro"), (options.map_folder, "/maps:ro"), (options.out, "/out")]
+    command = ["docker", "run", "--rm", "--init", "--name", "microdrl-army-test", "--network", "none"]
+    # A second player has a StarCraft II of its own
+    command += ["--memory", "3500m" if opponent else "3g", "--security-opt", "no-new-privileges"]
+    folders = [(options.map_folder, "/maps:ro"), (options.out, RESULTS)]
+    if options.opponent.startswith("bot-"):  # it may see nothing of the project: only our code, where it cannot look
+        folders += [(file, f"{OURS}/{file.name}:ro") for file in sorted(ROOT.glob("*.py"))]
+        command += ["-w", OURS]
+    else:
+        folders.append((ROOT, "/app:ro"))
     if options.replays:
         kept = kept_maps(options.out)
         kept.mkdir(parents=True, exist_ok=True)
-        folders.append((kept, "/replay-maps"))
+        folders.append((kept, REPLAY_MAPS))
+    folders += [(model, f"{MODEL}:ro")] if model else []
+    folders += [(opponent, f"{OPPONENTS}/{opponent.parent.name}/{opponent.name}:ro")] if opponent else []
     for folder, target in folders:
         command += ["-v", f"{folder.resolve()}:{target}"]
-    command += ["-v", f"{model}:/model.zip:ro"] if model else []
     command += [options.image, "python", "-B", "army_test.py", "--name", name, "--commit", commit]
     for option in ("policy", "opponent", "places", "repeat", "seed"):
         command += [f"--{option}", str(getattr(options, option))]
     command += ["--maps", *options.maps, "--kinds", *options.kinds, "--fights", *options.fights]
-    command += ["--replays" if options.replays else "--no-replays"] + ["--model", "/model.zip"] * bool(model)
+    command += ["--replays" if options.replays else "--no-replays"] + ["--model", MODEL] * bool(model)
     command += ["--fog"] * options.fog + ["--draw"] * options.draw + ["--progress"] * options.progress
     command += ["--decisions", str(options.decisions)] if options.decisions is not None else []
+    command += ["--set", options.set] if options.set == SHARPY_SET else []
 
     records = []
     file = options.out / f"{name}.jsonl"
@@ -356,8 +468,13 @@ def main():
                 results.write(line)
             if len(records) % 100 == 0:
                 print(f"{len(records)} fights, now on {records[-1]['map']}", file=sys.stderr, flush=True)
+    trusted = [r for r in records if not r["problem"]]
+    if trusted:
+        print(table(trusted) + "\n" + summary(trusted))
+    for text, count in Counter(r["problem"] for r in records if r["problem"]).items():
+        print(f"{count} left out: {text}")
     if records:
-        print(table(records) + f"\nSaved to {file}")
+        print(f"\nSaved to {file}")
     if container.returncode:
         sys.exit(f"The test stopped early, after {len(records)} fights")
 

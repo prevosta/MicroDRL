@@ -62,13 +62,14 @@ The first column is sharpy-micro-T, which can join as any race (a first, shorter
 2. **`Game.start` takes a second player** (built and played on 2026-12-27). `opponent(name)` in `second.py` makes it: `BotPlayer`
    for a bot, `ModelPlayer` for a frozen model of ours. sharpy played on two maps after each other in one container, and
    `army/steady` played 24 mirror fights on two maps, in which both players had the same units with the same health.
-3. **The container.** `army_test.py` shows its container the project. With a bot it must not: only the files that are needed,
-   the maps, our model and the bot's zip, in a place that the bot's user cannot read, as `red_team.py` does. No network, no
-   new privileges. The records come out through the program's output, as no folder may be writable for the bot.
+3. **The container** (built, not yet played): `army_test.py --opponent bot-NAME` mounts only our Python files, in `/root`, where the
+   bot's user cannot look, and not the project folder. The results folder is there too, so the bot cannot write into it. No
+   network, no new privileges.
 4. **`Relay` stays between the bot and the game:** no cheats, no leaving, our ports, and no chat, because our maps turn chat
    messages into upgrades.
-5. **The record** gets `"opponent": "bot-sharpy-micro-T"` and `"opponent_fog": false`. A fight with a problem counts for
-   nobody and is shown.
+5. **The record** gets `"opponent": "bot-sharpy-micro-T"`, `"opponent_fog": false` and `opponent_file`, the start of the
+   file's hash. A fight with a problem counts for nobody, is shown apart, and the test goes on in a new game. It stops after 3
+   problems, or later when more than 5% of the fights had one.
 6. **Fights:** all of `army_test.py` with Terran, Protoss or Zerg enemies can be started. Before the first table, count for
    each kind of unit whether sharpy gives it orders and uses its spells, as only 6 kinds have been tried.
 7. **Cost:** 100 fights of this size take about 4 to 9 minutes in one container. 2 GB, and more with our model in it, so no
@@ -106,6 +107,7 @@ they lose when the enemy is no longer a script?
   fights (36) only show differences of about 25 points.
 - **Not equal:** sharpy sees all our units, our models only what their units could see.
 - **Cost:** about 15 minutes for each policy against sharpy, 3 against the script: about 75 minutes in all, one container.
+- **Shown apart:** fights in which the time was up and nobody was hurt. They do not tell how well a policy fights.
 - **Stop** if more than 5% of the first 50 fights have a problem.
 
 ## Part 2: our AI in the micro arena against the seven
