@@ -126,8 +126,37 @@ they lose when the enemy is no longer a script?
 
 ## Part 2: our AI in the micro arena against the seven
 
-**Built, but not played yet:** `ladder_bot.py` and `build_zip.py`. `army/steady` and `army/careful` are packed (1.3 MB each),
-and the packed bots load and decide in a container without a network, as aiarena's user. `ladder_test.py` can play them.
+**Played on 2026-12-27 against attack-moving; against sharpy still to come.** `build_zip.py` packs a model with `ladder_bot.py`, and
+`ladder_test.py` plays it in a container without a network. Nothing was uploaded.
+
+### Result against attack-moving: both models win twice as many rounds as attack-moving
+
+10 games for each race and model (seeds 0 to 9), 300 rounds each; attack-moving has 900 rounds from 2026-12-25. No round had a problem or
+ended by time. The arena has no fog: our bot saw the whole enemy army at the start of all 600 rounds.
+
+| Rounds won | attack-moving | `army/steady` | `army/careful` |
+|---|---|---|---|
+| Against Terran | 46% | 69% | 71% |
+| Against Protoss | 32% | 62% | 68% |
+| Against Zerg | 14% | 61% | 53% |
+| **All** | **31%** | **64%** | **64%** |
+| Defended rounds | 25% | 65% | 67% |
+| Attacked rounds | 37% | 63% | 61% |
+| Trade for each 100 of our army | -17 | +22 | +27 |
+
+| By our units | attack-moving | `army/steady` | `army/careful` |
+|---|---|---|---|
+| Only Marines and Marauders (20 of 30 rounds): the model commands all | 32% | 75% | 78% |
+| With Hellions beside them (4 rounds) | 32% | 45% | 42% |
+| Only Hellions, Reapers and SCVs (6 rounds): the bot only attack-moves | 27% | 40% | 32% |
+
+- **Where it comes from:** the gain is in the rounds with Marines and Marauders. Ten of the 13 rounds that attack-moving never won in 30
+  tries were won at least once. The other three have Hellions or Reapers in them: Protoss 7, Zerg 7 and Zerg 8.
+- **What would help most next:** commanding Hellions and Reapers, which are in 10 of the 30 rounds.
+- **Limits:** the ten rounds of a game are always the same armies, so these numbers are about these 30 fights and not about others.
+  Single rounds have only 10 tries. `careful` won all 40 tries of the four rounds with Marauders and Marines against Zealots and Stalkers
+  or against the same army, `steady` 18; this was picked out afterwards, so it is a hint. The six rounds without a model's
+  units should be as good as attack-moving; 40% against 27% is within what chance does now and then.
 
 ### How it is built
 
