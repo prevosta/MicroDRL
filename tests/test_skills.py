@@ -224,6 +224,17 @@ def test_without_a_known_enemy_a_unit_goes_to_the_place_of_the_mission():
     assert advance(*seen)[0] == -1
 
 
+def test_only_units_that_attack_or_raid_go_there_each_by_its_own_mission():
+    """The others get no action from the rule, so what the model says stands."""
+    v, ours = seeing(), [unit(1 + k, MARINE, 20 + k, 30) for k in range(5)]
+    missions = [Mission(kind, (60, 30), 3) for kind in ("attack", "defend", "raid", "retreat", "attack")]
+    seen = look(v, ours, mission=missions)
+    assert seen[1][:, ATTACK_PLACE].all()
+    assert advance(*seen).tolist() == [ATTACK_PLACE, -1, ATTACK_PLACE, -1, ATTACK_PLACE]
+    assert v.orders(RULES["step-back-advance"](*seen)) and not v.orders(RULES["step-back-advance"](*look(v, ours, mission=missions[1])))
+    assert (advance(*look(v, ours, [enemy(11, ZERGLING, 28, 30)], mission=missions)) == -1).all()
+
+
 def test_an_enemy_that_just_went_out_of_sight_is_still_known():
     v, ours, near = seeing(), [unit(1, MARINE, 20, 30)], enemy(11, ZERGLING, 28, 30)
     look(v, ours, [near])

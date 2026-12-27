@@ -7,6 +7,7 @@ import numpy as np
 
 import trade
 from trade import _enemies, _unit
+from missions import GO_TO_THE_ENEMY
 from terrain import DIRECTIONS
 from view import AIMS, ALLIES, ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, MOVE_PLACE, STEPS, TREAT, USE
 
@@ -258,7 +259,8 @@ def ghost(inputs, allowed, snipe=True, emp=True):
 
 
 def advance(inputs, allowed):
-    """Without any known enemy: attack-move to the place of the mission. The other rules say attack-move then, which is
-    impossible without an enemy, so their units stand still."""
+    """Without any known enemy: attack-move to the place of the mission, if the mission is to go to the enemy. The other rules
+    say attack-move then, which is impossible without an enemy, so their units stand still."""
     alone = _enemies(inputs, "present")[0].max(axis=1) <= 0
-    return np.where(alone & allowed[:, ATTACK_PLACE], ATTACK_PLACE, -1)
+    goes = inputs[:, [INPUTS.index(f"mission.{kind}") for kind in GO_TO_THE_ENEMY]].max(axis=1) > 0
+    return np.where(alone & goes & allowed[:, ATTACK_PLACE], ATTACK_PLACE, -1)
