@@ -1069,7 +1069,7 @@ Against the model it came from, same starts, most likely actions, hidden enemies
 
 A loss is judged by the measured difference, as in section 14.
 
-*Reported, no limit:* how often each unit uses it, by fight; the second fight that punishes it, once there is one; the equal fight with upgrades against an enemy that uses Stimpack too (`--opponent attack-move-stim`: `army/marksman` 10%, the rule with it 53%); the gap to the rule with Stimpack.
+*Reported, no limit:* how often each unit uses it, by fight; the two unseen fights that punish it, found by Inputs before any lesson (14 Marines with only Stimpack against 6 Ghosts and against 3 Immortals: the rule wins 63 and 76% without it, 9 and 24% with it, 288 each); the equal fight with upgrades against an enemy that uses Stimpack too (`--opponent attack-move-stim`: `army/marksman` 10%, the rule with it 53%); the gap to the rule with Stimpack.
 
 *Time:* 10 minutes of lessons, about 75 of tests in two containers. The tests of `army/steady` serve as its starting numbers where the starts are the same.
 
