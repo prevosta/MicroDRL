@@ -25,7 +25,7 @@ plays all fights of a race. Our army attack-moves without Stimpack.
 | angler | no, from reading its code | does nothing unless both sides have a Pylon, and uses fixed places of the arena map. Not run | |
 | Nani-Z | no, from reading its code | brings a library for Python 3.11 only, our image has 3.12. Commands only Zerglings and Roaches. Not run | |
 
-**In all fights below, the bots saw our whole army all the time, so they were stronger than on the ladder.**
+**In all fights below, the bots saw our whole army all the time, so they were stronger than in a ladder game on a real map.** (The micro arena has no fog, there they see it too.)
 
 Fights that our attack-moving army won. **These are too few to say how strong a bot is**; they only show that the bots fight:
 
@@ -51,8 +51,8 @@ The first column is sharpy-micro-T, which can join as any race (a first, shorter
 - **Nothing limits the fights.** Staging, places, upgrades for both armies and many fights in one game work as before.
 - **One sharpy serves all races.** sharpy-micro-T joined as Terran gave orders to all Protoss and Zerg units too.
 - **The bot has no fog.** It sees all our units from the first frame, because one revealed map counts for both players (measured by
-  Inputs, `docs/facts.md`, "What our staged fights show or allow that a ladder game does not"). So bots are stronger here than on the
-  ladder, and every result against one must say so, until the map can be hidden during the fight.
+  Inputs, `docs/facts.md`, "What our staged fights show or allow that a ladder game does not"). So bots are stronger here than in a
+  ladder game on a real map (not than in the micro arena, which has no fog), and every result against one must say so, until the map can be hidden during the fight.
 - **A bot that ends or stops answering is a problem, never our win.** Both were tried with small bots of our own: reported
   after 0.8 s and after 60 s.
 - **Not tried:** Ley Lines and other maps, spell casters, Medivacs, Siege Tanks and other units, more than 40 enemies, and a
@@ -105,7 +105,7 @@ they lose when the enemy is no longer a script?
 - **Who plays our army:** `army/steady+fog`, `army/careful+fog`, `kiting-stim+fog` and `attack-move`. Added on the same day, still before
   the first fight: both models also with `--advance`, as without it they stand still while they know of no enemy.
 - **The map:** hidden for both sides against sharpy (`--hidden-map`, always on for this set against a bot; the opponent is then
-  called `bot-sharpy-micro-T+hidden-map`). So sharpy sees only what its units see, as on the ladder. Against the script the map stays
+  called `bot-sharpy-micro-T+hidden-map`). So sharpy sees only what its units see, as in a ladder game on a real map. Against the script the map stays
   revealed, and our own `attack-move` is told where all enemies are in both.
 - **Against:** `bot-sharpy-micro-T`, and the same starts against `attack-move`.
 - **What counts:** the trade (value destroyed minus value lost) for each 100 of our army, and the share of fights won, both over
