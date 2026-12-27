@@ -1,0 +1,61 @@
+"""The ladder bot's own part: rounds, time and which units the model commands."""
+import ast
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+import battle
+from build_zip import FILES, ROOT
+from ladder_bot import ROUND, Rounds, with_attack_moves
+from view import ATTACK_MOVE, ATTACK_PLACE, N_ACTIONS
+
+MARINE, HELLION = 48, 53
+
+
+def unit(tag, x, y=36.0):
+    return SimpleNamespace(tag=tag, pos=SimpleNamespace(x=x, y=y), radius=0.4)
+
+
+@pytest.fixture
+def rounds():
+    """The walkable ground of the micro arena v6."""
+    walkable = np.zeros((72, 88), dtype=bool)
+    walkable[23:49, 19:69] = True
+    return Rounds(walkable)
+
+
+def test_a_round_starts_with_new_units_and_attacks_the_other_side(rounds):
+    assert rounds.update(100, [unit(1, 28), unit(2, 28)], [], killed=False)
+    assert rounds.mission.place == pytest.approx((60, 36))
+    assert not rounds.update(104, [unit(2, 30)], [], killed=True)  # one died
+    rounds.update(108, [unit(2, 30)], [unit(9, 50)], killed=False)
+    assert rounds.mission.place == (50, 36)
+    rounds.update(112, [unit(2, 30)], [], killed=False)
+    assert rounds.mission.place == (50, 36)  # where we last saw them
+    assert rounds.update(500, [unit(5, 60)], [], killed=False)
+    assert rounds.mission.place == pytest.approx((28, 36))
+
+
+def test_every_kill_starts_the_time_again(rounds):
+    rounds.update(100, [unit(1, 28)], [], killed=False)
+    assert rounds.time_left(100) == ROUND / battle.TIME_LIMIT
+    assert rounds.time_left(100 + ROUND // 2) == ROUND / 2 / battle.TIME_LIMIT
+    rounds.update(1000, [unit(1, 28)], [], killed=True)
+    assert rounds.time_left(1000) == ROUND / battle.TIME_LIMIT and rounds.time_left(5000) == 0
+
+
+def test_units_that_the_model_does_not_know_attack_move():
+    allowed = np.ones((3, N_ACTIONS), dtype=bool)
+    allowed[2, ATTACK_MOVE] = False  # no enemy known
+    assert with_attack_moves(np.array([0, 0, 0]), [MARINE, HELLION, HELLION], allowed).tolist() == [0, ATTACK_MOVE, ATTACK_PLACE]
+
+
+def test_the_zip_has_every_file_that_its_files_import():
+    ours = {path.stem for path in ROOT.glob("*.py")}
+    for file in FILES:
+        tree = ast.parse(Path(ROOT / file).read_text(encoding="utf-8"))
+        names = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+        names |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+        assert {f"{name}.py" for name in names & ours} <= FILES.keys(), file

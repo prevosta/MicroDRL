@@ -120,7 +120,7 @@ So v6 is nearly the same arena, shifted by 7 to 9. Code that has the v3 walls as
 
 ### Opponents we can run ourselves
 
-Of the 129 bots of the two closed micro competitions, 16 publish their zip (list with elo and win rate: `runs/ladder/opponents/downloadable.json`). The seven worth playing are downloaded to `runs/ladder/opponents/`, not yet run here:
+Of the 129 bots of the two closed micro competitions, 16 publish their zip (list with elo and win rate: `runs/ladder/opponents/downloadable.json`). The seven worth playing are downloaded to `runs/ladder/opponents/`:
 
 | Bot | Race | Elo | Wins | Kind |
 |---|---|---|---|---|
@@ -133,6 +133,8 @@ Of the 129 bots of the two closed micro competitions, 16 publish their zip (list
 | a_move_bot | Terran | 1463 | 17% | Python, attacks blindly: the floor |
 
 The sharpy zips bring their own libraries, built for Python 3.11 to 3.13; our image has 3.12.
+
+In our own fights on real maps (`red_team.py`, 2026-12-27), the three sharpy bots and a_move_bot command the whole enemy army. sharpy-micro-T does so for all three races. kiss never gives an order. angler and Nani-Z were not run: by their code they need the arena's Pylons, and Python 3.11. A second player raises a fight of 30 units from 0.46 s to about 1.1 s, with sharpy to about 3.5 s, and the memory from 1.0 to 2.2 GB. Details: `.scratch/army-fights/red-team.md`.
 
 ## Armies on real maps (measured on 2026-12-25)
 

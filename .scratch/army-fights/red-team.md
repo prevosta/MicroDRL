@@ -1,0 +1,125 @@
+# The red team: downloaded bots against our AI
+
+Status: in progress
+
+The seven micro arena bots in `runs/ladder/opponents/` (see `docs/facts.md`), as opponents in our fights on real maps
+(part 1, which decides) and in the micro arena (part 2, only a benchmark).
+
+## Part 1: as the enemy in our own fights
+
+**Answer: yes for the three sharpy bots and a_move_bot.** They get a game of their own that is joined to ours, and command
+the whole enemy army from the first frame. Not built yet as an `--opponent`; the plan is below.
+
+### What each bot does
+
+Measured on 2026-12-27 with `red_team.py`, on Pylon at an open place, a choke, a ramp and a base, from both sides. One game
+plays all fights of a race. Our army attack-moves without Stimpack.
+
+| Bot | Works | Why, or what it does | Seconds a fight |
+|---|---|---|---|
+| sharpy-micro-T | **yes** | gives orders to all enemies in all 48 fights. Uses Stimpack. Decides every 2 frames | 2.6 to 5.2 |
+| sharpy-micro-P | **yes** | the same program as sharpy-micro-T, set to Protoss | 2.5 and 5.5 |
+| sharpy-micro-Z | **yes** | the same program, set to Zerg | 2.9 and 4.2 |
+| a_move_bot | **yes** | attack-moves once with every unit: adds nothing to our own `attack-move` | 0.7 to 1.3 |
+| kiss | no | joins and sees our units (it writes "I see Marine" in the chat), but never sent an order in 48 fights. Its units only shoot back. It is a compiled program, so the reason is not known | |
+| angler | no, from reading its code | does nothing unless both sides have a Pylon, and uses fixed places of the arena map. Not run | |
+| Nani-Z | no, from reading its code | brings a library for Python 3.11 only, our image has 3.12. Commands only Zerglings and Roaches. Not run | |
+
+Fights that our attack-moving army won. **These are too few to say how strong a bot is**; they only show that the bots fight:
+
+| Enemies | sharpy, joined as that race | sharpy-micro-T, joined as Terran | a_move_bot |
+|---|---|---|---|
+| 10 Marines, 5 Marauders, against the same | 6 of 8 | 3 of 4 | 5 of 8 |
+| the same, both with Stimpack, Combat Shield and Concussive Shells | 1 of 8 | 3 of 4 | 3 of 8 |
+| 5 Zealots, 3 Stalkers, against 16 Marines | 0 of 8 | 0 of 4 | 4 of 8 |
+| 8 Zealots with Charge, against 16 Marines | 1 of 8 | 0 of 4 | 1 of 8 |
+| 7 Roaches, 16 Zerglings, against 12 Marines, 4 Marauders | 4 of 8 | 1 of 4 | 5 of 8 |
+| 40 fast Zerglings, against 16 Marines | 0 of 8 | 0 of 4 | 0 of 8 |
+
+The first column is sharpy-micro-T, which can join as any race (a first, shorter run of 4 Terran fights is left out: 1 won). sharpy-micro-P and -Z had 0, 1, 5 and 0 of 8 in their four fights.
+
+### What a second player costs and changes
+
+| | One player | Second player that only attack-moves | sharpy |
+|---|---|---|---|
+| Start and join | 7 s | 9.5 s | 9.5 to 12 s |
+| A fight of 10 Marines and 5 Marauders on each side | 0.46 s | 1.0 to 1.3 s | 3.4 to 3.9 s |
+| Peak memory of the container | 1.0 GB | 2.0 GB | up to 2.2 GB |
+
+- **Nothing limits the fights.** Staging, places, upgrades for both armies and many fights in one game work as before.
+- **One sharpy serves all races.** sharpy-micro-T joined as Terran gave orders to all Protoss and Zerg units too.
+- **The bot has no fog.** It sees all our units from the first frame, probably because we reveal the map for ourselves (not
+  tested without). Every record must say so.
+- **A bot that ends or stops answering is a problem, never our win.** Both were tried with small bots of our own: reported
+  after 0.8 s and after 60 s.
+- **Not tried:** Ley Lines and other maps, spell casters, Medivacs, Siege Tanks and other units, more than 40 enemies, and a
+  trained model of ours as the other side.
+
+### How it becomes an `--opponent`
+
+1. **Name:** `--opponent bot-sharpy-micro-T`, written as "FIGHT against bot-sharpy-micro-T", as agreed in `self-play.md`. Only
+   this one: P and Z are the same program, a_move_bot is our own `attack-move`, and the others do not work.
+2. **`Game.start` takes the opponent.** The second player must be there when the game is created. An opponent has two parts:
+   how it joins (nothing for a script), and what gives its orders (nothing for a bot). Inputs splits `Game._start` into
+   joining and reading data. The code that joins is `Game._start` in `probe()` of `red_team.py`, and moves to a module that
+   `red_team.py` and `army_test.py` both use.
+3. **The container.** `army_test.py` shows its container the project. With a bot it must not: only the files that are needed,
+   the maps, our model and the bot's zip, in a place that the bot's user cannot read, as `red_team.py` does. No network, no
+   new privileges. The records come out through the program's output, as no folder may be writable for the bot.
+4. **`Relay` stays between the bot and the game:** no cheats, no leaving, our ports, and no chat, because our maps turn chat
+   messages into upgrades.
+5. **The record** gets `"opponent": "bot-sharpy-micro-T"` and `"opponent_fog": false`. A fight with a problem counts for
+   nobody and is shown.
+6. **Fights:** all of `army_test.py` with Terran, Protoss or Zerg enemies can be started. Before the first table, count for
+   each kind of unit whether sharpy gives it orders and uses its spells, as only 6 kinds have been tried.
+7. **Cost:** 100 fights of this size take about 4 to 9 minutes in one container. 2 GB, and more with our model in it, so no
+   second container next to a training without asking.
+
+Only for tests: a training against it would be about 8 times slower than against a script, before any learning.
+
+## Part 2: our AI in the micro arena against the seven
+
+**Built, but not played yet:** `ladder_bot.py` and `build_zip.py`. `army/steady` and `army/stim` are packed (1.3 MB each),
+and the packed bots load and decide in a container without a network, as aiarena's user. `ladder_test.py` can play them.
+
+### How it is built
+
+1. **`ladder_bot.py`**, a python-sc2 bot that plays `ModelPolicy`'s part in a game that it did not start. `ModelPolicy`
+   cannot be used as it is: it gets everything from `battle.Game`, whose calls to the game wait for each other in a way
+   that is not possible inside a bot. The bot uses `View`, `PPO.load` and `View.orders` directly:
+
+   | `ModelPolicy` takes from `battle.Game` | In the arena |
+   |---|---|
+   | `unit_data`, `start_raw` | the game data and game info that python-sc2 has asked for. `start_raw` after the first observation |
+   | `client`, `observation` | the same, from python-sc2 |
+   | our units | our living units that are not buildings |
+   | which enemies are hidden | none: the game's own fog hides them |
+   | the mission: where the visible enemies are, or were last known | the same. At the start of a round, before anything is seen, the place where the enemy's units start |
+   | `frames` and `TIME_LIMIT` for the time left | the round's own clock, which starts again at each kill |
+
+2. **`build_zip.py`** again, for a model of `runs/army/`. In the zip: `run.py`, `ladder.py`, `ladder_bot.py`, `policy.py`,
+   `view.py`, `sight.py`, `terrain.py`, `missions.py`, `battlefield.py`, `battle.py`, `abilities.py`, `upgrades.py`,
+   `lessons.py`, `attack_move.py`, `seats.py` (the model's file refers to it), and the model. It loads the packed bot once in a container, as the user without a name, before it
+   writes the zip. Never `.env`.
+3. **A new round** is when units of ours appear that were not there before: then `View.reset()`.
+4. **Units the model was not trained with**, such as Hellions and Reapers, attack-move. `army/steady` and `army/stim`
+   learned with Marines and Marauders.
+
+### What will differ from training, so look at it first
+
+- **The clock.** The model learned with 2,688 frames for a whole fight. A round ends 960 frames after the last kill, and
+  then the defender wins. The model has no input for being the defender. First try: tell it the time that is left as a
+  share of 2,688 frames, so that the same number means the same time.
+- **The fog is real.** The models have been tested with `--fog`, which imitates it, so this should not surprise them.
+- **The ground:** one flat, open field. All its walls are read from the map.
+
+### Order of work, and what it costs
+
+1. The bot and the packer, with fast tests. Done.
+2. One game against attack-moving, to see that the model really commands every round: `ladder_test.py` already counts the
+   steps on which a bot failed, if the bot logs "Micro failed".
+3. 10 games for each race against attack-moving, next to the numbers in `docs/facts.md`: 30 games of about 12 seconds.
+4. 10 games against each of the seven that starts: about 30 seconds a game, so 5 minutes for each bot. Two games in one
+   container, about 2 GB more.
+
+Nothing is uploaded and no aiarena match is requested.
