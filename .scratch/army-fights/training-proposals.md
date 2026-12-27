@@ -1117,3 +1117,17 @@ Written on 2026-12-27, before the measurement. 10 Marines with Stimpack against 
 
 - *First:* is the rule still better than `army/steady`, with a range above 0? If not, there is nothing to explain any more.
 - *A part is a cause* if it gains at least 5 points with a range above 0. With four parts tried, one that only just does is called likely.
+
+**What came out: `army/steady` is level with the rule there.** 288 same starts each, `army/steady` as it is wins 56.6%.
+
+| Who decides | Won | Difference, 95% range |
+|---|---|---|
+| The rule, everything | 58.3% | +1.7 (-6.6 to 10.1) |
+| The rule, the target of a loaded unit | 61.1% | +4.5 (-2.1 to 11.5) |
+| The rule, while a unit reloads with an enemy in range | 62.8% | +6.2 (-1.0 to 13.5) |
+| The rule, with nobody in range | 55.9% | -0.7 (-9.4 to 8.0) |
+| The rule, with an enemy in range | 60.8% | +4.2 (-2.8 to 11.1) |
+
+So there is no gap left to explain, and no part is shown to be a cause. With an enemy in range `army/steady` shoots the weakest in over 99% of its decisions, as the rule does, and never steps back. It was not taught in this fight. `army/marksman`'s 29% come from other starts and six maps, so how much of the difference the lessons of `army/steady` made is not measured exactly.
+
+To win more there than the rule, a player would need something that the rule does not do. A guess, not tested: spreading out, as Hellions hurt several units in a line.
