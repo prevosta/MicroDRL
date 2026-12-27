@@ -1184,7 +1184,7 @@ The kiting rule with and without Stimpack, same starts, 14 Marines or 10 Marines
 
 About 45 minutes in two containers. An enemy counts only if the scripts and the simulator handle it, which is checked first.
 
-### Step 1: the lessons, from `army/stim`
+### Step 1: the lessons, from `army/steady`
 
 | Fights | Who teaches |
 |---|---|
