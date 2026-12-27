@@ -40,7 +40,7 @@ class Game:
 
     def moments(self):
         """For each window: a list of (frame, our rows, enemy rows), as they came."""
-        key = self.rows[:, W] * 1e7 + self.rows[:, F]
+        key = self.rows[:, W].astype(np.int64) * 10**7 + self.rows[:, F].astype(np.int64)  # float32 would merge moments
         cuts = np.flatnonzero(np.diff(key)) + 1
         windows = collections.defaultdict(list)
         for part in np.split(self.rows, cuts):
