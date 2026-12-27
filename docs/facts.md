@@ -390,3 +390,12 @@ By [no_enemy_known.py](../.scratch/army-fights/research/no_enemy_known.py), with
 - **`marksman`, `steady`, `stim` and `careful` always take single steps,** and give "attack the place" 0% (rounded). Two of the eight directions make up most of the steps, wherever the place is. Allowing the attack-move there would change nothing: they would not choose it.
 - **Lessons leave these moments out,** as `record` drops examples whose action is not allowed.
 - **With enemies that were seen 40 frames ago** they do attack-move towards where these were, unless they stand within about 4 of the mission's place.
+
+## A game with a second player is fair (2026-12-27)
+
+By [mirror_fight.py](../.scratch/army-fights/research/mirror_fight.py), table by `mirror_table.py`, fights in `runs/army/units/mirror-advance.jsonl`. The same rule on both sides, each with its own StarCraft II and only what its units see: the kiting rule, but going to the mission's place when no enemy is known. 576 fights on Pylon and Ley Lines, three equal armies, 12 places on each map without a base, each start from both ends.
+
+- **Our seat won 49.3%** (95% range 46.1 to 52.5%). So an advantage of a seat, if there is one, is at most about 4 points. The number of fights was fixed after the first 8 fights, before any total.
+- No map, end, army or kind of place is clearly off 50%. The lowest is 10 against 10 Marines with 46.4% (40.7 to 52.0%).
+- All fights ended by kills, so both sides do meet. A fight took about 0.9 s (mean of the first 144), the container 2.3 GB.
+- Not checked: other maps, armies with abilities, and models in place of the rule.

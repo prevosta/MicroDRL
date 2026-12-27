@@ -1,6 +1,6 @@
 """Is a game with a second player fair, and how does a model do against an enemy that kites? Runs in the container.
 
-    python -B mirror_fight.py FIRST SECOND MAP REPEATS [PLACES]     each player is "advance", a rule of lessons.py or a model's file
+    python -B mirror_fight.py FIRST SECOND MAP REPEATS [PLACES [FIRST_REPEAT]]     each player is "advance", a rule of lessons.py or a model's file
 
 FIRST commands our army from our StarCraft II, SECOND the enemy's from its own. Both know only what their units see. Each
 start is played twice, with the ends of the place swapped, so a fair game between equals gives each half of the wins.
@@ -33,12 +33,12 @@ def advance(inputs, allowed):
 RULES["advance"] = advance
 
 
-def main(first, second, map_name, repeats, places="4"):
+def main(first, second, map_name, repeats, places="4", begin="0"):
     game = battle.Game()
     game.start(Path(f"/maps/{map_name}.SC2Map"), "Terran", second=ModelPlayer(second if second in RULES else Path(second)))
     policy = ModelPolicy(game, first, fog=True)
     chosen = [(n, p) for n, p in enumerate(game.places(int(places))) if p.kind != "base"]  # no buildings, so both ends are equal
-    for repeat in range(int(repeats)):
+    for repeat in range(int(begin), int(begin) + int(repeats)):
         for number, place in chosen:
             for kind in KINDS:
                 for side in (1, 2):

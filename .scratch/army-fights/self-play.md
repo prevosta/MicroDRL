@@ -1,6 +1,8 @@
 # Fighting against ourselves
 
-Status: step 1 is being built: `Game.start(second=...)` in `battle.py` takes a second player (not yet run with one), Viewer writes the players in `second.py`. The user approved both steps, in this order, on 2026-12-27.
+Status on 2026-12-27: a frozen model can command the enemies as a second player (`ModelPlayer` in `second.py`), and both seats win equally
+(576 fights, `docs/facts.md`). Before a model is tested against it, our models have to learn to go to an enemy that they do not see: see `docs/facts.md`,
+"What our policies do when they know of no enemy". The user approved both steps, in this order, on 2026-12-27.
 
 Our training enemies are scripts, and most attack-move. A policy can learn their habits and still lose to an enemy that kites, focuses fire,
 retreats or sieges.
