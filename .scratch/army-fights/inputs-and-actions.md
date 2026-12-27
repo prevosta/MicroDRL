@@ -4,7 +4,7 @@ Status: ready-for-agent (approved by the user on 2026-12-25). Built in `view.py`
 `missions.py`
 
 One policy controls every unit of ours, one unit at a time ([the plan](spec.md), decision 3). At each decision, each unit
-gets its own 379 inputs and picks 1 of 61 actions. The design is for battles on real maps. The micro arena uses the
+gets its own 428 inputs and picks 1 of 61 actions. The design is for battles on real maps. The micro arena uses the
 same inputs: flat ground and no buildings are just the simplest case.
 
 Units, buildings and abilities are described by what they do, never by name. So a new unit type, building or ability
@@ -42,7 +42,7 @@ our units an ability that has no row, so none can be forgotten.
 | **Our grenade** (later EMP, or the tank's change of form) | Its slot: ready, range, radius, damage, aimed at a spot. Per enemy, how many others stand close to it | "Slot 1 at enemy 3" throws it at that enemy's position. The most crowded enemy is the best target |
 | **Stepping out of a storm or bile** | A danger slot: direction, distance to its edge (negative when inside), damage, time until it hits | One of the 8 moves. The same slot serves storms, biles and grenades. A Baneling is an enemy slot with area damage and short range |
 
-## Inputs: 379 per unit
+## Inputs: 428 per unit
 
 | Block | Each | Inputs |
 |---|---|---|
@@ -55,6 +55,14 @@ our units an ability that has no row, so none can be forgotten.
 | **Ally slots**, nearest first | 4 x 12 | Present, cost, is a worker, shares this unit's mission, x, y, health as a share and in points, range, weapon cooldown, energy, how much higher or lower it stands |
 | **Building slots**, nearest first | 2 x 7 | Enemy buildings that cannot shoot: present, cost, x, y, distance to its edge, health in points, damage of our hit on it |
 | **Danger slots**, nearest first | 3 x 8 | Present, x, y, distance to its edge, radius, damage, time until it hits, time until it is gone |
+
+| **Added later: the unit** | 6 | How near is too near for its weapon, how far around its target it hurts others, if that includes friends, is hidden (cloaked or burrowed), is changing its form, how full its hold is |
+| **Added later: enemy slots** | 8 x 4 | Shields in points, energy, how far around its target it hurts others, how far it detects hidden units |
+| **Added later: ally slots** | 4 x 2 | Health lost in the last second, is inside a Medivac (always 0 until that is built) |
+| **Added later: ability slots** | 3 x 1 | Damage that only shields take |
+
+**The rows "added later" stay at the end,** after all 379 inputs from before 2026-12-27, and new ones go after them. So the place of an input never changes. A
+model from before gets only the inputs that it knows, and plays exactly as before. When it goes on learning, it gets the new ones with weight 0.
 
 Cost is minerals plus gas. It tells which target is worth more, in every fight.  
 Workers take at most 4 of the 8 enemy slots, so that a mineral line does not push out its defenders.  
@@ -314,3 +322,11 @@ Assumed, not tested:
 As passed on by the Orchestrator. It replaces decision 2 above: **the policy itself learns** SCV repair, Medivac healing, picking up and dropping
 units ("drop kiting": a hurt unit is picked up and dropped back) and the Medivac's boost. How is in
 [terran-units.md](terran-units.md), "Repair, healing and Medivacs".
+
+**Enemies show shields and health apart** (the user, passed on by the Orchestrator). "Health in points" stays the sum of both, as the rules, the mark on the weakest
+enemy and all models use it. The shields have an input of their own, and health alone is the difference. The other inputs "added later" came in the same
+step, so that the number of inputs changes once: Siege Tanks, hidden units, Ghosts and Medivacs need them ([terran-units.md](terran-units.md)).
+
+- *The totals of the armies* are not split. A unit decides about the enemies in its slots.
+- *"Damage of our hit" is not quite right against shields.* It takes off the armour, which the game does only for health, and knows no shield upgrades. For a Marine
+  shooting at the shields of a Zealot it says 5 instead of 6. This is left as it is, as correcting it would change how old models play.

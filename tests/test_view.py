@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from s2clientprotocol import data_pb2, raw_pb2
+from sc2.ids.ability_id import AbilityId
 
 import abilities
 import view
@@ -14,6 +15,7 @@ from battlefield import Ground
 from view import ATTACK_BUILDING, ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, BLOCKS, INPUTS, KEEP, MOVE_PLACE, STEPS, USE
 
 MARINE, REAPER, ZERGLING, BANELING, DEPOT, SCV, DRONE, TEMPLAR = 48, 49, 105, 9, 19, 45, 104, 75
+SIEGED = 32  # a Siege Tank that stands
 STIM, GRENADE = (abilities.of(t)[0] for t in (MARINE, REAPER))
 Weapon = data_pb2.Weapon
 
@@ -30,6 +32,7 @@ KINDS = [
     kind(REAPER, 100, Weapon(type=Weapon.Ground, damage=4, attacks=2, range=5, speed=0.79)),
     kind(ZERGLING, 25, Weapon(type=Weapon.Ground, damage=5, attacks=1, range=0.1, speed=0.5)),
     kind(BANELING, 50), kind(SCV, 50), kind(DRONE, 50), kind(TEMPLAR, 200),
+    kind(SIEGED, 275, Weapon(type=Weapon.Ground, damage=40, attacks=1, range=13, speed=3), speed=0),
     kind(DEPOT, 100, armor=1, attributes=(data_pb2.Structure,), speed=0),
 ]
 GROUND = np.zeros((60, 80), dtype=bool)
@@ -63,7 +66,7 @@ def look(v, ours, others=(), frame=0, mission=Mission("attack", (60, 30), 3), of
     raw = raw_pb2.ObservationRaw(units=[*ours, *others], effects=effects, event={"dead_units": dead})
     missions = mission if isinstance(mission, list) else [mission] * len(ours)
     inputs, allowed = v.build(raw, frame, ours, missions, 1.0, offered or {})
-    assert inputs.shape == (len(ours), 379) and allowed.shape == (len(ours), 61)
+    assert inputs.shape == (len(ours), 428) and allowed.shape == (len(ours), 61)
     assert np.isfinite(inputs).all() and np.abs(inputs).max() <= 3 and allowed[:, KEEP].all()
     return inputs, allowed
 
@@ -73,7 +76,10 @@ def value(inputs, name, row=0) -> float:
 
 
 def test_names_are_unique_and_every_action_has_one_kind():
-    assert len(set(INPUTS)) == 379 and list(BLOCKS.values())[-1].stop == 379
+    assert len(set(INPUTS)) == 428 and list(BLOCKS.values())[-1].stop == 428
+    # Models from before know the first ones by their place
+    old = ["unit", "terrain", "mission", "armies", "abilities", "enemies", "allies", "buildings", "dangers"]
+    assert [BLOCKS[b].start for b in old] == [0, 16, 35, 46, 64, 109, 293, 341, 355] and BLOCKS["dangers"].stop == 379
     assert sorted(a for actions in view.ACTION_KINDS.values() for a in actions) == list(range(61))
 
 
@@ -208,6 +214,50 @@ def test_buildings_have_their_own_slots():
     assert value(inputs, "enemies1.x") == 2 and value(inputs, "armies.theirs_units") == 0.05
     assert allowed[0, ATTACK_BUILDING : ATTACK_BUILDING + 2].tolist() == [True, False]
     assert v.orders([ATTACK_BUILDING])[0].target_unit_tag == 30
+
+
+def test_a_unit_that_cannot_walk_only_attacks_what_it_reaches():
+    others = [enemy(11, ZERGLING, 22, 30), enemy(12, ZERGLING, 30, 30), enemy(13, ZERGLING, 36, 30),
+              enemy(14, DEPOT, 20, 40), enemy(15, DEPOT, 20, 55)]
+    _, allowed = look(seeing(), [unit(1, SIEGED, 20, 30), unit(2, MARINE, 20, 28)], others)
+    assert not allowed[0, STEPS:ATTACK_ENEMY].any() and not allowed[0, MOVE_PLACE] and allowed[0, ATTACK_MOVE]
+    assert allowed[0, ATTACK_ENEMY : ATTACK_ENEMY + 3].tolist() == [False, True, False]  # too near, in range, too far
+    assert allowed[0, ATTACK_BUILDING : ATTACK_BUILDING + 2].tolist() == [True, False]
+    assert allowed[1, STEPS : ATTACK_ENEMY + 3].all() and allowed[1, ATTACK_BUILDING : ATTACK_BUILDING + 2].all()
+
+
+def test_what_was_added_later(monkeypatch):
+    monkeypatch.setitem(abilities.SPLASH, SIEGED, (1.5, True))
+    v = seeing()
+    ours = [unit(1, SIEGED, 20, 30), unit(2, MARINE, 22, 30, health=45)]
+    others = [enemy(11, TEMPLAR, 30, 30, health=40, shield=40, energy=75), enemy(12, SIEGED, 40, 30),
+              enemy(13, ZERGLING, 45, 30, detect_range=11)]
+    look(v, ours, others)
+    ours[1] = unit(2, MARINE, 22, 30, health=30, is_burrowed=True)
+    inputs, _ = look(v, ours, others, frame=4)
+    assert value(inputs, "enemies1.health") == 0.8 and value(inputs, "enemies1.shields") == 0.4  # health is both
+    assert value(inputs, "enemies1.energy") == 0.75 and value(inputs, "enemies3.detects") == 1.1
+    assert value(inputs, "enemies2.splash") == 0.5 and value(inputs, "enemies4.shields") == 0
+    assert (value(inputs, "unit.nearest"), value(inputs, "unit.splash"), value(inputs, "unit.hurts_friends")) == (0.2, 0.5, 1)
+    assert value(inputs, "unit.nearest", 1) == 0 and value(inputs, "unit.cloaked", 1) == 1 and value(inputs, "unit.cloaked") == 0
+    assert value(inputs, "allies1.lost") == 0.5 and value(inputs, "allies2.lost") == 0
+
+
+def test_a_unit_changes_form_as_long_as_it_has_the_order():
+    siege = [{"ability_id": AbilityId.SIEGEMODE_SIEGEMODE.value}]
+    walk = [{"ability_id": AbilityId.MOVE_MOVE.value}]
+    ours = [unit(1, SIEGED, 20, 30, orders=siege), unit(2, SIEGED, 24, 30, orders=walk), unit(3, SIEGED, 28, 30)]
+    inputs, _ = look(seeing(), ours)
+    assert [float(inputs[i, INPUTS.index("unit.changing")]) for i in range(3)] == [1, 0, 0]
+
+
+def test_more_units_with_an_ability_than_before_and_no_enemy_in_sight():
+    v = seeing()
+    throw = {tag: {GRENADE.order} for tag in (1, 2, 3)}
+    look(v, [unit(1, REAPER, 20, 30)], [enemy(11, ZERGLING, 23, 30)], offered=throw)
+    v.reset()
+    _, allowed = look(v, [unit(tag, REAPER, 20 + tag, 30) for tag in (1, 2, 3)], offered=throw)
+    assert not allowed[:, USE + 1 : USE + 1 + view.ENEMIES].any()
 
 
 def test_orders_are_not_repeated():
