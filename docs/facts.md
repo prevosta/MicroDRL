@@ -318,7 +318,19 @@ By [units_probe.py](../.scratch/army-fights/research/units_probe.py), all parts,
 - **A Thor can need a long way round** where the other units tried go straight: 12 from its target, it first walked away from it for more than 100 frames.
 - **Splash**, from the middle of the target to the edge of the others: a sieged Tank hurts both sides within about 1.25 (a light target loses 20 near the middle and 10 further out). An Ultralisk hurts only its enemies within 2, an Archon within 1, a Colossus within 1.4 across its shot. Hellions and burrowed Lurkers hit along a line and Hellbats in a cone, which our input, a radius, cannot say. Thors and unsieged Tanks hurt no one else on the ground. The radii are the game's known values; the Marines we placed around the target only bracket them.
 
-**Changing form**, in frames until the unit has its new type, and until it walked when told to right away:
+**Changing form**, in frames until the unit is ready and takes other orders (part `durations`, two tries each, as we stage fights: nothing researched):
+
+| Change | Ready after | With the tech tree unlocked |
+|---|---|---|
+| Tank sieges, unsieges | 67, 59 | 70, 59 |
+| Mine burrows, comes up | 53, 20 | 28, 11 |
+| Hellion to Hellbat, and back | 66, 66 | 31, 31 |
+| Thor, either way | 42 | 15 |
+| Viking takes off, lands | 38 to 44, 39 to 42 | 29, 25 |
+
+The debug command that unlocks the tech tree also researches everything, so nothing that is measured with it holds for our fights. Orders given to a Hellion or Hellbat during the change wait until it is over (14 tries). **Hellions and Hellbats need an Armory of ours on the map, both ways.** `Game.stage` puts one at the base spot farthest from the fight when our army has them. It is gone with the next fight.
+
+Older, **with the tech tree unlocked,** so mostly too short: frames until the unit has its new type, and until it walked when told to right away:
 
 | Change | New type after | Walked after |
 |---|---|---|

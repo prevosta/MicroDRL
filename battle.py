@@ -41,6 +41,8 @@ FRAMES_PER_SECOND = 16  # the game's unit data counts in these seconds
 PLENTY = 1000  # minerals, before a fight with SCVs of ours
 # Without a weapon, so the game refuses to let them attack-move. No Observers: orders to an enemy that is cloaked are refused
 DETECTORS = {"Overseer"}
+# They need an Armory to change form, both ways. The game offers it to nobody else
+ARMORY = {"Hellion", "HellionTank"}
 
 # Units that cannot kill anything. An army of only these has lost
 SUPPORT = {"Medivac", "Observer", "Overlord", "Overseer", "WarpPrism"}
@@ -249,29 +251,56 @@ class Game:
 
     def __init__(self):
         self.loop = asyncio.new_event_loop()
-        self.process = None
+        self.process = self.second = None
 
     def run(self, work):
+        if self.second:
+            work = self.second.watch(work)
         try:
             return self.loop.run_until_complete(asyncio.wait_for(work, PATIENCE))
         except asyncio.TimeoutError as error:
             raise GameFrozen(f"No answer for {PATIENCE} seconds") from error
 
-    def start(self, map_file: Path, enemy_race: str = "Terran", ai: str | None = None, seed: int = 0):
-        """ai: the difficulty of a computer player that commands the enemies. None if we command them."""
-        self.run(self._start(map_file, enemy_race, ai, seed))
+    def start(
+        self, map_file: Path, enemy_race: str = "Terran", ai: str | None = None, seed: int = 0, second=None,
+    ):
+        """ai: the difficulty of a computer player that commands the enemies. None if we command them.
+        second: a player with a StarCraft II of its own that commands them instead, always as good as the first. It has
+
+        start(): start its StarCraft II
+        ports(): a Portconfig, the same for both
+        join(race): join the game that we have just created
+        leave(): leave the game, as another one comes
+        watch(work): the result of `work`, or an error as soon as this player has stopped
+        begin(game): a new fight is staged. `game.theirs` are its units
+        act(): send its orders. It decides from the frame of its last step, as we do
+        step(frames): step and observe. The game goes on only when both players step
+        close()
+
+        all async except `ports`. A program that steps by itself does nothing in `act` and `step`."""
+        if ai and second:
+            raise ValueError("Either a computer player or a second player commands the enemies")
+        self.run(self._start(map_file, enemy_race, ai, seed, second))
 
     def places(self, each: int) -> list[Place]:
         """Places on the empty map, and after them those with a base."""
         return self.ground.places(each) + self.ground.bases(self.resources, each)
 
     def close(self):
+        if self.second:
+            self.loop.run_until_complete(self.second.close())
+            self.second = None
         if self.process:
             self.loop.run_until_complete(self.process.__aexit__(None, None, None))
             self.process = None
         self.loop.close()
 
-    async def _start(self, map_file: Path, enemy_race: str, ai: str | None, seed: int):
+    async def _start(self, map_file: Path, enemy_race: str, ai: str | None, seed: int, second):
+        await self._join(map_file, enemy_race, ai, seed, second)
+        await self._read()
+
+    async def _join(self, map_file: Path, enemy_race: str, ai: str | None, seed: int, second):
+        """Create a game on this map without its bases, and join it."""
         name = f"{map_file.stem}_{'ai' if ai else 'empty'}"
         self.map = Paths.MAPS / f"{name}.SC2Map"
         # Games next to each other install the same map, so swap it in whole
@@ -283,21 +312,36 @@ class Game:
             self.controller = await self.process.__aenter__()
             self.client = Client(self.controller._ws)
         elif self.client.in_game:
+            if self.second:
+                await self.second.leave()
             await self.client.leave()
-        enemy = Computer(Race[enemy_race], Difficulty[ai or "VeryEasy"])
+        if second is not self.second:
+            if self.second:
+                await self.second.close()
+            self.second = second
+            if second:
+                await second.start()
+        enemy = Bot(Race[enemy_race], BotAI()) if second else Computer(Race[enemy_race], Difficulty[ai or "VeryEasy"])
         players = [Bot(Race.Terran, BotAI()), enemy]
         result = await self.controller.create_game(maps.get(name), players, realtime=False, random_seed=seed)
         if result.create_game.HasField("error"):
             raise RuntimeError(f"create_game failed: {result.create_game}")
-        await self.client.join_game(race=Race.Terran)
+        if second:  # each waits for the other
+            await asyncio.gather(
+                self.client.join_game(race=Race.Terran, portconfig=second.ports()), second.join(enemy_race))
+        else:
+            await self.client.join_game(race=Race.Terran)
         await self.client.debug_show_map()
         self.ai, self.upgrades = ai, NO_UPGRADES
-        if not ai:
+        if not ai and not second:
             await self.client.debug_control_enemy()
+
+    async def _read(self):
+        """What stays the same for the whole game."""
         data = await self.client._execute(data=sc2api_pb2.RequestData(unit_type_id=True))
         self.unit_data = data.data.units
         self.types = UnitTypes(self.unit_data)
-        await self.client.step(2)
+        await self._advance(2)
         await self._observe()  # the pathing grid is only complete after an observation
         names = ((self.types.name[u.unit_type], u.pos) for u in self.units)
         self.resources = [
@@ -306,6 +350,14 @@ class Game:
         ]
         self.start_raw = (await self.client.get_game_info())._proto.start_raw
         self.ground = Ground.of_game(self.start_raw)
+        self.halls = None
+
+    async def _advance(self, frames: int):
+        """Let the game go on. With a second player it waits until both have asked."""
+        if self.second:
+            await asyncio.gather(self.client.step(frames), self.second.step(frames))
+        else:
+            await self.client.step(frames)
 
     async def _observe(self):
         response = await self.client.observation()
@@ -332,7 +384,7 @@ class Game:
         while old := [u for u in self.units if u.alliance in (SELF, ENEMY)]:
             await self.client.debug_kill_unit([u.tag for u in old])
             # Zerg buildings leave Broodlings behind, a moment later
-            await self.client.step(30 if any(u.unit_type in self.types.structures for u in old) else 4)
+            await self._advance(30 if any(u.unit_type in self.types.structures for u in old) else 4)
             await self._observe()
         if upgrades != self.upgrades:
             await self._upgrade(upgrades)
@@ -346,11 +398,13 @@ class Game:
             for player, army, end, rng in zip((1, 2), (ours, theirs), ends, rngs)
             for name, spot in spots(army, end, rng)
         ])
+        if ARMORY & set(ours):
+            await self.client.debug_create_unit([(UnitTypeId.ARMORY, 1, self._far_from(place), 1)])
         if "SCV" in ours and self.observation.player_common.minerals < PLENTY:  # repairs cost
             await self.client._execute(debug=sc2api_pb2.RequestDebug(
                 debug=[debug_pb2.DebugCommand(game_state=debug_pb2.all_resources)]))
         for _ in range(10):
-            await self.client.step(2)
+            await self._advance(2)
             await self._observe()
             self.ours, self.theirs = (
                 {u.tag: u for u in self.units if u.alliance == a and u.unit_type not in self.types.structures}
@@ -361,6 +415,14 @@ class Game:
         else:
             raise RuntimeError(f"The armies did not appear: {self.armies()}")
         self.start_frame, self.inside = self.frame, set()
+        if self.second:
+            await self.second.begin(self)
+
+    def _far_from(self, place: Place) -> Point2:
+        """Where a building of ours does not get into the fight: the spot for a town hall that is farthest from it."""
+        if self.halls is None:
+            self.halls = self.ground.halls(self.resources)
+        return Point2(max(self.halls, key=lambda hall: min(math.dist(hall, end) for end in place.ends)))
 
     async def _upgrade(self, upgrades: Upgrades):
         """Take back the upgrades of the last fight and give those of the next.
@@ -370,7 +432,7 @@ class Game:
             for player in (2, 1):
                 for text in messages(player, wanted[player - 1], level):
                     await self.client.chat_send(text, False)
-            await self.client.step(4)
+            await self._advance(4)
             await self._observe()
             expected, known = numbers(wanted[0]) if level else set(), set(self.observation.raw_data.player.upgrade_ids)
             if known != expected:
@@ -383,7 +445,7 @@ class Game:
             (UnitTypeId(self.types.number[BASES[race][role]]), 1, Point2(spot), player)
             for role, spot in place.buildings
         ])
-        await self.client.step(4)
+        await self._advance(4)
         await self._observe()
         wanted = {(BASES[race][role], *spot) for role, spot in place.buildings}
         built = {(self.types.name[u.unit_type], u.pos.x, u.pos.y) for u in self.units if u.alliance in (SELF, ENEMY)}
@@ -406,7 +468,13 @@ class Game:
         if orders:
             actions = [sc2api_pb2.Action(action_raw=raw_pb2.ActionRaw(unit_command=o)) for o in orders]
             await self.client._execute(action=sc2api_pb2.RequestAction(actions=actions))
-        await self.client.step(GAME_STEP)
+        if self.second:
+            await self.second.act()
+        await self._advance(GAME_STEP)
+        await self._look()
+
+    async def _look(self):
+        """What the fight is like now."""
         await self._observe()
         now = {u.tag: u for u in self.units}
         # Only a death event counts as dead: a unit can also just be out of sight
