@@ -6,7 +6,7 @@ import torch
 
 import army_env
 import train
-from lessons import RULES, aim, fights_of, give_lessons, returns_of, teach_values
+from lessons import RULES, aim, fights_of, give_lessons, returns_of, teach_actions, teach_values
 from policy import PossibleActions
 from seats import SeatRows, make_policy
 from view import ATTACK_ENEMY, BLOCKS, INPUTS, N_ACTIONS, N_INPUTS
@@ -133,6 +133,18 @@ def test_without_an_opinion_of_the_rule_a_unit_stays_as_it_was(monkeypatch):
     seen = np.concatenate([rows.reset() for _ in range(100)])
     seen = seen[seen.any(axis=1)]
     assert (model.predict(seen, deterministic=True)[0] == np.where(seen[:, 0] == 3, 0, seen[:, 0])).mean() > 0.95
+
+
+def test_the_rule_can_count_more_than_staying_as_it_was():
+    """The same situation, shown once by the rule and three times as before: the weight decides who is followed."""
+    seen = np.zeros((4000, N_INPUTS + N_ACTIONS), np.float32)
+    seen[:, N_INPUTS : N_INPUTS + 4] = 1
+    taught = np.arange(4000) % 4 == 0
+    shown = np.where(taught, 1, 2)
+    for weight, follows in ((1, 0), (10, 1)):
+        policy = make_policy(SeatRows(Shown(), 2), PossibleActions, n_steps=8, batch_size=8, seed=0).policy
+        report = teach_actions(policy, seen, shown, taught=taught, weight=weight)
+        assert report["same_where_the_rule_teaches"] == follows
 
 
 def test_the_own_part_is_the_same_everywhere():

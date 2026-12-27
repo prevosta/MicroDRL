@@ -52,7 +52,7 @@ def learn(options):
 
     from army_env import ArmyEnv
     from parallel_games import ParallelGames
-    from policy import PossibleActions
+    from policy import PossibleActions, add_marks
     from seats import SeatRows, make_policy
 
     def stop(*_):
@@ -77,13 +77,18 @@ def learn(options):
         games.seed(options.seed + done)
         rows = SeatRows(games, seats)
         (out / "end.json").unlink(missing_ok=True)
+        marks = {"mark_weakest": options.mark_weakest}
+        network = {"net_arch": NETWORK, "features_extractor_kwargs": marks}
         start = out / "model.zip" if options.resume else Path("/from.zip") if options.start else None
         if start:
             model = PPO.load(start, env=rows, device="cpu")
             model.rollout_buffer.rows = rows
+            if options.mark_weakest and not model.policy.features_extractor.mark_weakest:
+                old = model.policy
+                model = make_policy(rows, PossibleActions, policy_kwargs=network, seed=options.seed, **SETTINGS)
+                add_marks(model.policy, old)
             model.set_random_seed(options.seed + done)
         else:
-            network = {"net_arch": NETWORK}
             model = make_policy(rows, PossibleActions, policy_kwargs=network, seed=options.seed, **SETTINGS)
         model.ent_coef = options.entropy
         if not options.resume:
@@ -92,7 +97,7 @@ def learn(options):
             from lessons import give_lessons
 
             report = give_lessons(model, options.copy, options.lesson_fights, options.lessons, options.seed,
-                                  tuple(options.copy_fights or ()))
+                                  tuple(options.copy_fights or ()), options.copy_weight, options.copy_epochs)
             (out / "lessons.json").write_text(json.dumps(report, indent=2))
         if model.decisions < options.decisions:
             progress = _progress(out, options, seats)
@@ -221,6 +226,11 @@ def main():
     parser.add_argument("--copy-fights", nargs="+", choices=FIGHTS, metavar="FIGHT",
                         help="the rule teaches the model of --from only in these fights. In the others it learns to "
                         "stay as it is")
+    parser.add_argument("--mark-weakest", action="store_true", help="the network also gets a mark on the weakest enemy "
+                        "in range. A model of --from without it gets it, and first plays as before")
+    parser.add_argument("--copy-weight", type=float, default=1, help="how much a decision of the rule counts in the "
+                        "lessons, next to one that only keeps the model as it was")
+    parser.add_argument("--copy-epochs", type=int, default=10, help="how often each lesson is gone through")
     parser.add_argument("--lessons", type=int, default=1, help="the rule plays the first, the pupil itself the others")
     parser.add_argument("--lesson-fights", type=int, default=300)
     parser.add_argument("--quick", action="store_true", help="skip the tests after the training")
@@ -268,7 +278,10 @@ def main():
             "commit": git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain")),
             "seed": options.seed, "decisions_planned": options.decisions, "fights": options.fights,
             "maps": options.maps, "fog": options.fog, "own_part": options.own_part,
-            "copy": options.copy, "copy_fights": options.copy_fights, "opponent": "attack-move",
+            "copy": options.copy, "copy_fights": options.copy_fights,
+            "mark_weakest": options.mark_weakest, "copy_weight": options.copy_weight,
+            "copy_epochs": options.copy_epochs,
+            "opponent": "attack-move",
             "variant": options.variant or options.name,
             "from": options.start.as_posix() if options.start else None,
             "settings": SETTINGS | {
@@ -288,11 +301,13 @@ def main():
     command += [options.name, "--inside"]
     for option in (
         "decisions", "games", "threads", "seed", "snapshots", "rate", "entropy", "own_part", "lessons", "lesson_fights",
+        "copy_weight", "copy_epochs",
     ):
         command += [f"--{option.replace('_', '-')}", str(getattr(options, option))]
     command += ["--fall-from", str(options.fall_from)] if options.fall_from is not None else []
     command += ["--fights", *options.fights] + ["--resume"] * options.resume + ["--fog"] * options.fog
     command += ["--copy", options.copy] if options.copy else []
+    command += ["--mark-weakest"] if options.mark_weakest else []
     command += ["--copy-fights", *options.copy_fights] if options.copy_fights else []
     command += ["--from", "/from.zip"] if options.start else []
     tests, policy = options.runs / "tests/army-fights", f"army/{options.name}" + "+fog" * options.fog
