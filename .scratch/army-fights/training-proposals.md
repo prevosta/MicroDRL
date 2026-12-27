@@ -1416,23 +1416,31 @@ Each needs Inputs' work first and a rule by hand that shows a gain of at least 1
 - *A unit inside a Medivac* decides nothing, and must count neither as lost nor as saved until it is out. Whether the fights and the reward do that is checked before any lesson.
 - Picking up is the hardest: it only pays after several decisions in a row. If the rule gains and the lessons do not pass it on, that is where PPO would come back.
 
-### Step D: mixed compositions, first measure, then lessons, about 2 hours in two steps
+### Step D: mixed compositions, first measure, then lessons, about 2 hours for each pair of mixes
 
-| Army | Why |
-|---|---|
-| Marines, Marauders, Siege Tanks | the most common one |
-| Hellions, Cyclones | fast, both shoot and step back |
-| Hellbats, Thors | slow, short and long range together |
-| Marines, Marauders, Ghosts | with Stimpack |
-| Marines, landed Vikings | after an air fight |
-| Marines, Marauders, Medivacs | healing, later pick up and drop. The first mix to be tried |
-| Medivacs with Siege Tanks or Thors | pick up and drop of expensive units, if they can be carried |
-| SCVs with Siege Tanks or Thors | the policy chooses whom to repair |
-| SCVs with Marines against Zerglings | defending workers |
+*Changed on 2026-12-27, before any lot was drawn or fight played,* after the armies of 535 tournament games of 2017 to 2019 (`research/pro-fights.md`). The order follows how often a mix is played. The kinds of units are fairly safe there, the numbers are not, so sizes are found as in step A.
 
-*Added for goal 2, the micro arena,* as a cheap addition after the ones above, which decide the order (goal 1): Hellions + SCVs, Hellions + Reapers, and Marines + 2 Marauders + Hellions, each against the same army, and the last one also against Zealots + Stalkers; and Marauders against Queens + Zerglings. They are played on real maps and with other sizes than the arena's 15 setups (`docs/facts.md`), so that the arena stays a fair test. Marines + Marauders against Banelings + Zerglings stays out of all lessons. The lots for what is kept out are drawn among the nine of the table only.
+| | Ours | May be taught, enemy | Kept out, enemy | Why here |
+|---|---|---|---|---|
+| 1 | Marines, Siege Tanks, Medivacs | Marines + Siege Tanks, Roaches + Ravagers | Zerglings + Banelings | in 52, 69 and 93% of the games against Zerg, Protoss and Terran |
+| 2 | Marines, Marauders, Medivacs | Stalkers + Zealots + a Colossus, Zerglings + Queens | Stalkers + Zealots + an Immortal | 76% against Protoss |
+| 3 | Marines, Marauders, Widow Mines | Stalkers alone | Stalkers + Zealots | 47% against Protoss. Needs their burrow |
+| 4 | Marines, Marauders, Siege Tanks | Stalkers + a Colossus | Zerglings + Banelings | 47% against Protoss, 22% against Zerg |
+| 5 | Marines, Marauders, Ghosts | Stalkers + Zealots + Immortals | Stalkers + High Templars | 35% against Protoss, late |
+| 6 | Hellions, Cyclones | Roaches + Ravagers | Zerglings + Queens | 26% against Zerg. Needs Lock On |
+| 7 | SCVs with Siege Tanks and Marines | Marines | Zerglings + Banelings | the policy chooses whom to repair. No numbers from replays |
+| 8 | Marines, landed Vikings | Marines | Stalkers | after an air fight. Whether landed ones are common is not known |
+| 9 | Hellbats, Thors | Zealots | Zerglings + Hydralisks | 7% against Zerg, 0% otherwise: last, or not at all |
 
-Each against two enemy armies of different races, sized as in step A. Two of the nine are kept out of all lessons, drawn by lot before the first is sized. As each unit decides for itself, a mix may work without lessons; that is measured first. What is new in a mix is who stands in front, and no rule of ours knows that. If the model loses there, a rule for it comes first.
+- *The lots,* seed 20261229: for each mix, one enemy army stays out of all lessons, as in the table. And one whole mix of places 4 to 8 does: **Marines, Marauders, Siege Tanks**. The first three are too important to leave out.
+- *Upgrades:* as players have them from minute 8: Stimpack and Combat Shield for Marines and Marauders, Concussive Shells against Protoss, level 1 weapons and armor on both sides, speed of Zerglings and Banelings, Charge.
+- *Enemies are mixed too.* Queens stand with the Zerglings in most early fights against Zerg, and the goal 1 test has none.
+- *Without Medivacs in the code* the first two are measured without them, and again with them.
+- Liberators fly and are for later. So are Tanks and Thors carried by Medivacs, which replays cannot show.
+
+*Added for goal 2, the micro arena,* as a cheap addition after the ones above, which decide the order (goal 1): Hellions + SCVs, Hellions + Reapers, and Marines + 2 Marauders + Hellions, each against the same army, and the last one also against Zealots + Stalkers; and Marauders against Queens + Zerglings. They are played on real maps and with other sizes than the arena's 15 setups (`docs/facts.md`), so that the arena stays a fair test. Marines + Marauders against Banelings + Zerglings stays out of all lessons.
+
+All fights are sized as in step A. As each unit decides for itself, a mix may work without lessons; that is measured first. What is new in a mix is who stands in front, and no rule of ours knows that. If the model loses there, a rule for it comes first.
 
 ### Order and time
 

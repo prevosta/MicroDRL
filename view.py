@@ -397,6 +397,7 @@ class View:
         out = np.zeros((n, ENEMIES, 23))
         self.enemy_slots = np.full((n, ENEMIES), -1)
         self.enemy_edges = np.full((n, ENEMIES), np.inf)
+        self.enemy_visible = np.zeros((n, ENEMIES), dtype=bool)
         positions, self.positions = self.positions, dict(zip(them.tags, them.at))
         if not len(them):
             return out.reshape(n, -1)
@@ -435,7 +436,6 @@ class View:
         ], axis=2)
         hidden = np.array([u.cloak == raw_pb2.Cloaked for u in them.units]) | (unseen > 0)
         allowed[:, ATTACK_ENEMY : ATTACK_ENEMY + k] = (ours[i, slots, 0] > 0) & ~hidden[slots]
-        self.enemy_visible = np.zeros((n, ENEMIES), dtype=bool)
         self.enemy_visible[:, :k] = ~hidden[slots]
         return out.reshape(n, -1)
 
