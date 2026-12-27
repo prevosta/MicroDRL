@@ -1768,6 +1768,8 @@ Written on 2026-12-27, before any fight of it. No training. Found by the Viewer'
   | `careful` | 12% | +6 | 82% | 18% |
   | `steady` with the switch | 74% | +34 | 0% | 99% |
   | `careful` with the switch | 79% | +36 | 0% | 99% |
+  | `stim` | 14% | +6 | 82% | 18% |
+  | `stim` with the switch | 72% | +31 | 0% | 99% |
   | `steady`, sees the whole map | 81% | +35 | 0% | 99% |
   | `careful`, sees the whole map | 76% | +33 | 0% | 99% |
 
