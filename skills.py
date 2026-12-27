@@ -27,7 +27,8 @@ COME_FOR = 4.0  # cells that a Medivac flies to lift one out
 SAFE = 8.0  # with no enemy nearer than this it lets everyone out
 BOOST, CARGO = USE + AIMS, USE + 2 * AIMS  # the first actions of a Medivac's second and third ability
 AT_RISK = 0.5  # share of its health below which a healer leaves an enemy that can hit it
-FOLLOW = 9.0  # with nobody nearer than this, a unit whose lock holds comes closer. The lock breaks at 15
+FOLLOW = 9.0  # with nobody nearer than this, a unit whose lock holds comes closer. Alone it loses sight of the
+# target, and with it the lock, at about 10.6 in a real game. In our fights, where the map is revealed, only at 15
 
 
 def _allies(inputs, *names):
@@ -112,7 +113,7 @@ def lock_on(inputs, allowed):
     """Lock on to the enemy in reach that is worth most, by what it costs and still would destroy. While the lock holds
     stay out of the enemies' reach, but come closer when they get far away."""
     there, gap, reach = _enemies(inputs, "present", "distance", "reach")
-    # All of its damage, 400, does not fit in the input, which ends at 90. It is enough for almost anyone
+    # All of its damage, 500, does not fit in the input, which ends at 90. It is enough for almost anyone
     locks = (_ability(inputs, "energy") <= 0) & (_ability(inputs, "at_unit") > 0) & (_ability(inputs, "duration") > 0) & (_ability(inputs, "damage") > 0)
     can = allowed[:, USE + 1 : USE + 1 + ENEMIES] & locks[:, None]
     best = np.where(can, trade.worth(inputs), -np.inf).argmax(axis=1)
