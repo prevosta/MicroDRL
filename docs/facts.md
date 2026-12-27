@@ -380,3 +380,13 @@ Twice a match ended as a defeat for both sides, in fights that began at frames 5
 We command both armies from one player. An enemy that is cloaked and that none of our units detects shows up without health, detection range and new positions, and the game refuses orders to it (result 2, "NotSupported"). With a Raven of ours next to it, the same Observer moved. So staged enemies cannot have Observers, Dark Templar or cloaked Ghosts that move, until a second player commands them.
 
 For fights with Mines, the fair detector is an **Overseer** (detects within 11, not cloaked, can be shot), next to any enemy army. The scripts keep it above its army, as the game also refuses to let units without a weapon attack-move.
+
+## What our policies do when they know of no enemy (2026-12-27)
+
+By [no_enemy_known.py](../.scratch/army-fights/research/no_enemy_known.py), without the game: 10 Marines on an open flat field, 0 to 40 from the mission's place, with no enemy ever seen, or none for 120 frames (units remember enemies for 80).
+
+- **The inputs tell where to go:** that it is an attack, the direction and length of the way, the offset, and the radius of the place. "Attack the place" is allowed at every distance, also in its middle.
+- **All four fighting rules (`kiting`, `kiting-stim`, `step-back`, `melee`) choose an impossible action:** an attack-move, which needs a known enemy. `View.orders` then gives no order.
+- **`marksman`, `steady`, `stim` and `careful` always take single steps,** and give "attack the place" 0% (rounded). Two of the eight directions make up most of the steps, wherever the place is. Allowing the attack-move there would change nothing: they would not choose it.
+- **Lessons leave these moments out,** as `record` drops examples whose action is not allowed.
+- **With enemies that were seen 40 frames ago** they do attack-move towards where these were, unless they stand within about 4 of the mission's place.
