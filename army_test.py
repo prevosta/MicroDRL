@@ -399,7 +399,9 @@ def main():
     parser.add_argument("--out", type=Path, default=ROOT / OUT, help="folder for the results")
     parser.add_argument("--map-folder", type=Path, default=ROOT / "maps")
     parser.add_argument("--image", default="microdrl", help="Docker image to play in")
-    parser.add_argument("--set", choices=SETS, help="play exactly this set of fights and places, on all maps")
+    parser.add_argument("--container", default="microdrl-army-test", help="its name, to play two tests at the same time")
+    parser.add_argument("--set", choices=SETS, help="play exactly this set of fights and places, on all maps. "
+                        f"Only {SHARPY_SET} may be played in parts, with --maps")
     parser.add_argument("--decisions", type=int, help="how long the model was trained, for a snapshot of a training")
     parser.add_argument("--fog", action="store_true", help="hide from a model the enemies that its units could not see "
                         "in a real game. Its results get a name of their own")
@@ -422,7 +424,8 @@ def main():
         options.places, options.repeat, options.seed = 1, 1, PROGRESS_SEED
     if options.set:
         options.fights, options.kinds = SETS[options.set]
-        options.maps, options.repeat, options.seed = MAPS, 1, 0
+        options.repeat, options.seed = 1, 0
+        options.maps = options.maps if options.set == SHARPY_SET else MAPS  # long, so it may be played map by map
         options.places = SHARPY_PLACES if options.set == SHARPY_SET else PLACES
     opponent = opponent_file(options.opponent, options.opponents)
     if opponent and not opponent.is_file():
@@ -453,7 +456,7 @@ def main():
     name = f"{datetime.now():%Y%m%d-%H%M%S}-{options.policy.replace('/', '-')}-{options.opponent}{HIDDEN * options.hidden_map}"
     commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
     options.out.mkdir(parents=True, exist_ok=True)
-    command = ["docker", "run", "--rm", "--init", "--name", "microdrl-army-test", "--network", "none"]
+    command = ["docker", "run", "--rm", "--init", "--name", options.container, "--network", "none"]
     # A second player has a StarCraft II of its own
     command += ["--memory", "3500m" if opponent else "3g", "--security-opt", "no-new-privileges"]
     folders = [(options.map_folder, "/maps:ro"), (options.out, RESULTS)]

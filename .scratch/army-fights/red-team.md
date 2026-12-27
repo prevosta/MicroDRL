@@ -158,6 +158,11 @@ ended by time. The arena has no fog: our bot saw the whole enemy army at the sta
   or against the same army, `steady` 18; this was picked out afterwards, so it is a hint. The six rounds without a model's
   units should be as good as attack-moving; 40% against 27% is within what chance does now and then.
 
+### Next: the same rounds with a model that commands Reapers
+
+Only if `army/solo-1` passes its own limits: the same 300 rounds, with its Reapers (and Hellions, if a later lesson teaches them) commanded
+by the model. The numbers above stay the comparison. Look at the 10 rounds with Hellions, Reapers or SCVs apart, decided here in advance.
+
 ### How it is built
 
 1. **`ladder_bot.py`**, a python-sc2 bot that plays `ModelPolicy`'s part in a game that it did not start. `ModelPolicy`
