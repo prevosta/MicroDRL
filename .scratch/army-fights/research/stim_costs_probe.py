@@ -25,6 +25,8 @@ FIGHTS = [
     # after the first look: sizes in between, and Adepts that shoot faster
     (M(16), {"Adept": 9}, S, ()), (M(16), {"Adept": 10}, S, ()), (M(10), {"Hellion": 7}, S, ()),
     (M(16), {"Adept": 7}, S, ("Adept attack speed",)), (M(10), {"Baneling": 5, "Zergling": 12}, S, ("Zergling speed", "Baneling speed")),
+    # 19 and 20, from restraint_probe.py
+    (M(14), {"Ghost": 6}, S, ()), (M(14), {"Immortal": 3}, S, ()),
 ]
 
 if __name__ == "__main__":
