@@ -1,5 +1,5 @@
 """Why does a model lose equal fights against ranged enemies? Measures how it fights, and replaces one part of its play at a time.
-Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE [seeds per place] MAP,MAP [--fog] [--no-scripts] [--only-aim] [--as-is] [--zealots] MODEL.zip [OTHER.zip]
+Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE [seeds per place] MAP,MAP [--fog] [--no-scripts] [--only-aim] [--as-is] [--zealots] [--ceiling] MODEL.zip [OTHER.zip]
 
 Parts: approach: attack-move until the first enemy of the fight is in range of one of ours. shoot: whenever loaded with an enemy in
 range and the model would move or wait, attack the weakest in range. aim: when it attacks loaded, attack the weakest in range.
@@ -13,7 +13,8 @@ it attacks the weakest in range, so it stands. borrow: it does what the other mo
 moving between shots is a cause if "still" loses at least 10 points or "borrow" gains or loses at least 10 points in 288 fights, and
 the 95% range of the difference on the same starts leaves out 0.
 
---only-aim: only as it is and aim. --as-is: nothing replaced. --zealots: also 12 Marines + 4 Marauders vs 7 Zealots + 3 Stalkers, not counted in "both"."""
+--only-aim: only as it is and aim. --as-is: nothing replaced. --zealots: also 12 Marines + 4 Marauders vs 7 Zealots + 3 Stalkers, not counted in "both".
+--ceiling: as it is, aim, and aim with shoot, also with 20 Marines and against Adepts (step 0 of section 12 of the training proposals)."""
 import sys; sys.path[:0] = ["/app"]
 import json
 from collections import Counter
@@ -26,11 +27,13 @@ from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, MOVE_PLACE, N_INPUTS
 
 KINDS = ("10 Marine vs 10 Marine", "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder")
 if "--zealots" in sys.argv: KINDS += tuple(n for n, f in army_test.FIGHTS.items() if f.theirs == {"Zealot": 7, "Stalker": 3})
+if "--ceiling" in sys.argv: KINDS += ("20 Marine vs 20 Marine", *(n for n, f in army_test.FIGHTS.items() if f.theirs == {"Adept": 7, "Stalker": 3}))
 at = {n: i for i, n in enumerate(INPUTS)}
 fog = "--fog" in sys.argv; WAYS = ("as it is", *(() if "--no-scripts" in sys.argv else ("attack-move", "focus-fire")), "approach", "shoot", "aim"); seeds, maps, path, *other = [a for a in sys.argv[1:] if not a.startswith("--")]; seeds = int(seeds)
 if other: WAYS = ("as it is", "still", "borrow")
 if "--only-aim" in sys.argv: WAYS = ("as it is", "aim")
 if "--as-is" in sys.argv: WAYS = ("as it is",)
+if "--ceiling" in sys.argv: WAYS = ("as it is", "aim", "aim and shoot")
 g = battle.Game(); wins = {}
 
 
@@ -61,6 +64,7 @@ def play(kind, map_name, way):
             if way == "approach" and not met[0]: actions[rows[:, N_INPUTS + ATTACK_MOVE] > 0] = ATTACK_MOVE
             if way == "shoot": actions = np.where(loaded & idle, weakest, actions)
             if way == "aim": actions = np.where(loaded & ~idle, weakest, actions)
+            if way == "aim and shoot": actions = np.where(loaded, weakest, actions)
             return actions, None
         policy.model.predict = look
     for seed in range(seeds):
@@ -89,12 +93,17 @@ def play(kind, map_name, way):
                           **{k: v / max(c["reloading"], 1) for k, v in sorted(c.items()) if k.startswith("between")}} if c else {})}), flush=True)
 
 
+def compare(kinds, way, base):
+    d = np.concatenate([np.array(wins[k, way], float) - np.array(wins[k, base], float) for k in kinds]); off = 1.96 * d.std() / np.sqrt(len(d))
+    print(f"=== {' and '.join(kinds)}: {way} against {base}: {d.mean():+.1%} ({d.mean() - off:+.1%} to {d.mean() + off:+.1%}) of {len(d)}", flush=True)
+
+
 for kind in KINDS:
     for way in WAYS:
         for map_name in maps.split(","): play(kind, map_name, way)
         d = np.array(wins[kind, way], float) - np.array(wins[kind, "as it is"], float); off = 1.96 * d.std() / np.sqrt(len(d))
         print(f"=== {kind}, {way}: won {np.mean(wins[kind, way]):.0%} of {len(d)}, against the model as it is {d.mean():+.0%} ({d.mean() - off:+.0%} to {d.mean() + off:+.0%})", flush=True)
-for way in WAYS[1:]:
-    d = np.concatenate([np.array(wins[k, way], float) - np.array(wins[k, "as it is"], float) for k in KINDS[:2]]); off = 1.96 * d.std() / np.sqrt(len(d))
-    print(f"=== both equal fights, {way}: {d.mean():+.1%} ({d.mean() - off:+.1%} to {d.mean() + off:+.1%}) of {len(d)}", flush=True)
+    if "aim and shoot" in WAYS: compare([kind], "aim and shoot", "aim")
+    if kind == KINDS[1]:
+        for way in WAYS[1:]: compare(KINDS[:2], way, "as it is")
 g.close()
