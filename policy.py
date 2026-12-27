@@ -91,7 +91,7 @@ class ModelPolicy:
 
     def reset(self):
         self.view.reset()
-        self.sight = Sight(list(self.game.theirs.values())) if self.fog else None
+        self.sight = Sight(list(self.game.theirs.values()), self.game.hidden_map) if self.fog else None
 
     def __call__(self, ours: list, theirs: list) -> list:
         return self.game.run(self.decide(ours, theirs))

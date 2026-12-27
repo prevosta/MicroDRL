@@ -417,6 +417,7 @@ By [mirror_fight.py](../.scratch/army-fights/research/mirror_fight.py), table by
 - No map, end, army or kind of place is clearly off 50%. The lowest is 10 against 10 Marines with 46.4% (40.7 to 52.0%).
 - All fights ended by kills, so both sides do meet. A fight took about 0.9 s (mean of the first 144), the container 2.3 GB.
 - Not checked: other maps, armies with abilities, and models in place of the rule.
+- **Such fights do not repeat exactly,** unlike those with one player. The same 72 fights played twice with the same code had no result in common (units left and length), and our seat won 37 and 42 of them. Why is not known. So the same starts do not make two players comparable fight by fight: it takes as many fights as with different starts, and "identical to before" cannot be a check.
 
 ## What our staged fights show or allow that a ladder game does not (2026-12-27)
 
@@ -433,5 +434,7 @@ The first four rows are measured by [real_fog.py](../.scratch/army-fights/resear
 | **We are told once where the enemy army starts,** also with `--fog` | Nobody tells us | The commander needs a place to send the army. A policy may trust that place too much |
 | **Two fixed armies on an empty map,** fight over after 2,688 frames | Reinforcements, retreats, buildings, a fight that is not worth taking | Policies learn to fight to the end, not when to leave |
 | **Help for our side only:** resources for fights with SCVs, an Armory for Hellions and Hellbats | Both have to be earned | Only the rules on what is available. Repair looks cheaper than it is |
+
+**Fights with a hidden map** can be staged since 2026-12-27: `Game.start(..., second=..., hidden_map=True)`, off by default. In 24 fights in one game on Pylon, in places of each kind, neither player saw an enemy at the start, and all ended by kills ([hidden_map.py](../.scratch/army-fights/research/hidden_map.py)). It takes a second player that tells its own units, as our game reports neither enemies nor deaths out of sight. It is needed before a lesson for Tanks or Cyclones.
 
 Not a difference: an enemy's cooldowns, orders and upgrades are hidden in both. Not checked: how often a ladder fight has nobody in front of the Tanks, so how much the first row matters there.
