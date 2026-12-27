@@ -25,6 +25,8 @@ plays all fights of a race. Our army attack-moves without Stimpack.
 | angler | no, from reading its code | does nothing unless both sides have a Pylon, and uses fixed places of the arena map. Not run | |
 | Nani-Z | no, from reading its code | brings a library for Python 3.11 only, our image has 3.12. Commands only Zerglings and Roaches. Not run | |
 
+**In all fights below, the bots saw our whole army all the time, so they were stronger than on the ladder.**
+
 Fights that our attack-moving army won. **These are too few to say how strong a bot is**; they only show that the bots fight:
 
 | Enemies | sharpy, joined as that race | sharpy-micro-T, joined as Terran | a_move_bot |
@@ -48,8 +50,9 @@ The first column is sharpy-micro-T, which can join as any race (a first, shorter
 
 - **Nothing limits the fights.** Staging, places, upgrades for both armies and many fights in one game work as before.
 - **One sharpy serves all races.** sharpy-micro-T joined as Terran gave orders to all Protoss and Zerg units too.
-- **The bot has no fog.** It sees all our units from the first frame, probably because we reveal the map for ourselves (not
-  tested without). Every record must say so.
+- **The bot has no fog.** It sees all our units from the first frame, because one revealed map counts for both players (measured by
+  Inputs, `docs/facts.md`, "What our staged fights show or allow that a ladder game does not"). So bots are stronger here than on the
+  ladder, and every result against one must say so, until the map can be hidden during the fight.
 - **A bot that ends or stops answering is a problem, never our win.** Both were tried with small bots of our own: reported
   after 0.8 s and after 60 s.
 - **Not tried:** Ley Lines and other maps, spell casters, Medivacs, Siege Tanks and other units, more than 40 enemies, and a
@@ -99,14 +102,16 @@ they lose when the enemy is no longer a script?
   - 16 Marine [Combat Shield & Stimpack] vs 40 Zergling [Zergling speed]
 - **Where:** all six maps, one open place, one choke and one ramp on each, from both sides, seed 0. That is 36 of each fight, 216
   for each policy, always from the same starts.
-- **Who plays our army:** `army/steady+fog`, `army/careful+fog`, `kiting-stim+fog` and `attack-move`.
+- **Who plays our army:** `army/steady+fog`, `army/careful+fog`, `kiting-stim+fog` and `attack-move`. Added on the same day, still before
+  the first fight: both models also with `--advance`, as without it they stand still while they know of no enemy.
+- **The map:** hidden for both sides during the fight, if that can be built. This is settled before the first counted fight. If
+  it stays revealed, sharpy sees all our units and our models only what their units could see, and every result says so.
 - **Against:** `bot-sharpy-micro-T`, and the same starts against `attack-move`.
 - **What counts:** the trade (value destroyed minus value lost) for each 100 of our army, and the share of fights won, both over
   all 216. Next to them each kind of fight. By chance alone a
   share moves by up to about 7 points, so a difference under about 10 points between two policies decides nothing. Single
   fights (36) only show differences of about 25 points.
-- **Not equal:** sharpy sees all our units, our models only what their units could see.
-- **Cost:** about 15 minutes for each policy against sharpy, 3 against the script: about 75 minutes in all, one container.
+- **Cost:** about 15 minutes for each policy against sharpy, 3 against the script: about 110 minutes for the six policies, one container.
 - **Shown apart:** fights in which the time was up and nobody was hurt. They do not tell how well a policy fights.
 - **Stop** if more than 5% of the first 50 fights have a problem.
 
