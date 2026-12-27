@@ -78,8 +78,8 @@ Only for tests: a training against it would be about 8 times slower than against
 
 ### First finding with a second player: `army/steady` waits for the enemy
 
-With fog, `army/steady` does not go to an enemy that it cannot see (2026-12-27). Against itself, 16 of 24 fights ended without a
-single loss when the time was up: all 12 on Pylon, 4 of 12 on Ley Lines. In a traced fight, both armies moved to a place and stayed
+With fog, `army/steady` does not go to an enemy that it cannot see (2026-12-27). Against itself, 18 of 24 fights ended without a
+single loss when the time was up: all 12 on Pylon, 6 of 12 on Ley Lines. In a traced fight, both armies moved to a place and stayed
 there about 20 apart, with no enemy in sight. The model on our usual side did the same as the second player, so it is not
 caused by how the second player joins. Every script comes to us, so no test before could show it. Against an enemy that waits too, such fights end by time and count as not won.
 Not known: whether `careful` does the same, and what in the training causes it. A mirror fight says little until then.
