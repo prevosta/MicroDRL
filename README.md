@@ -53,6 +53,8 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   The last five snapshots also play the fights of the first trainings that the run did not train on. `docker stop -t 60 microdrl-training` ends it early and saves it, `--resume` goes on with it, `--from MODEL.zip`
   starts from another model, and `--fog` hides the enemies that the units could not see in a real game. Six
   games need about 7 GB of memory.
+  The enemies attack-move; a fight named `"FIGHT against attack-move-stim"`, or with another script of `army_test.py`, is
+  trained, taught and tested against that script, also next to the same fight without it.
   Two more options change how it learns. `--copy kiting` first teaches a new policy to play like the kiting rule in
   `lessons.py`, which shoots and steps back; with `--decisions 0` it stops there. With `--from` and
   `--copy-fights`, the rule teaches a model only in those fights, and in the others it learns to stay as it is. `--copy aim` does the

@@ -1,4 +1,5 @@
-"""Fights to learn from: our units are commanded by a policy, the enemy attack-moves.
+"""Fights to learn from: our units are commanded by a policy, the enemy by a script, which attack-moves unless the name
+of the fight says another one.
 
 ArmyEnv is one game. Each unit of ours has a seat, and gets its own observation and reward: seats.py makes a row of its
 own for each. An observation is what view.py tells about a unit, followed by a 1 for every action it can do now.
@@ -9,6 +10,7 @@ import gymnasium as gym
 import numpy as np
 
 import battle
+from army_test import fight_and_opponent
 from missions import attack_the_enemy
 from sight import Sight
 from view import ACTION_KINDS, N_ACTIONS, N_INPUTS, View
@@ -97,7 +99,7 @@ class ArmyEnv(gym.Env):
         self, fights: dict, maps: list[Path], seats: int, game=None, number: int = 0, fog: bool = False,
         own_part: float = OWN_PART,
     ):
-        """fights: from army_test.py, by name. One is picked at random for each battle, and so are
+        """fights: from army_test.py, by name, which may say who commands the enemies: see fight_and_opponent. One is picked at random for each battle, and so are
         places. The maps come in turn. number: of this game among those side by side, which start on different maps.
         fog: units do not know about enemies that none of them could see in a real game. The reward still counts
         them."""
@@ -114,7 +116,7 @@ class ArmyEnv(gym.Env):
             self.game.start(self.map, seed=int(rng.integers(2**31)))
             self.places = self.game.ground.places(PLACES, seed=int(rng.integers(2**31)))
             self.view = View(self.game.unit_data, self.game.start_raw)
-            self.enemy = battle.AttackMove(self.game.types)
+            self.enemies = {name: battle.SCRIPTS[fight_and_opponent(name)[1]](self.game.types) for name in self.fights}
         self.played += 1
         self.kind = str(rng.choice(list(self.fights)))
         self.fight, self.place = self.fights[self.kind], self.places[rng.integers(len(self.places))]
@@ -124,6 +126,7 @@ class ArmyEnv(gym.Env):
             upgrades=self.fight.upgrades,
         )
         self.view.reset()
+        self.enemy = self.enemies[self.kind]
         self.enemy.reset()
         self.sight = Sight(list(self.game.theirs.values())) if self.fog else None
         self.tags = sorted(self.game.ours)

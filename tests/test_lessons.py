@@ -218,7 +218,9 @@ def test_the_own_part_is_the_same_everywhere():
 def test_values_are_learned_without_touching_the_actions(monkeypatch):
     monkeypatch.setattr("lessons.BATCH", 64)
     model = make_policy(SeatRows(Shown(), 2), PossibleActions, n_steps=8, batch_size=8, seed=0)
-    seen = np.ones((4000, N_INPUTS + N_ACTIONS), np.float32)
+    # Hundreds of inputs that are always 1 would push all guesses together, and rounding decide how well it ends
+    seen = np.zeros((4000, N_INPUTS + N_ACTIONS), np.float32)
+    seen[:, N_INPUTS:] = 1
     seen[:, 0] = np.random.default_rng(0).normal(size=4000)
     before = model.policy.get_distribution(torch.as_tensor(seen[:9])).distribution.logits.clone()
     report = teach_values(model.policy, seen, np.zeros(4000, int), 2 * seen[:, 0] + 1)

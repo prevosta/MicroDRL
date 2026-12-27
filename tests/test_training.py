@@ -197,9 +197,37 @@ def test_maps_places_and_sides_vary(monkeypatch):
     assert all(env.game.maps.count(m) == 5 for env in games for m in maps)
 
 
+def test_the_name_of_a_fight_says_who_commands_its_enemies(monkeypatch):
+    script = lambda name: lambda types: SimpleNamespace(reset=lambda: None, __call__=None, name=name)
+    monkeypatch.setattr(battle, "SCRIPTS", {name: script(name) for name in battle.SCRIPTS})
+    names = ["a", "a against focus-fire", "a against attack-move-stim"]
+    env = army_env.ArmyEnv({name: FIGHT["a"] for name in names}, [Path("m")], seats=3, game=FakeGame())
+    met = set()
+    for _ in range(40):
+        env.reset(seed=None)
+        met.add((env.kind, env.enemy.name))
+    assert met == {("a", "attack-move"), ("a against focus-fire", "focus-fire"),
+                   ("a against attack-move-stim", "attack-move-stim")}
+    assert env._info()["fight"] == env.kind
+    for name in names:
+        assert army_test.name_in_training(*army_test.fight_and_opponent(name)) == name
+
+
+def test_each_fight_is_tested_against_the_script_of_its_name(tmp_path, monkeypatch):
+    commands = []
+    monkeypatch.setattr(train.subprocess, "run", lambda command, **_: commands.append(command))
+    options = SimpleNamespace(maps=["m"], runs=tmp_path, map_folder=tmp_path, image="i", fog=True)
+    train._test(tmp_path, tmp_path / "model.zip", options, ["a", "b against focus-fire", "c"], "--draw")
+    first, second = commands
+    assert first[first.index("--fights") + 1:first.index("--maps")] == ["a", "c"] and "--opponent" not in first
+    assert second[second.index("--fights") + 1:second.index("--maps")] == ["b"]
+    assert second[-3:] == ["--draw", "--opponent", "focus-fire"]
+
+
 def test_the_result_is_the_average_of_the_last_snapshots(tmp_path):
-    def fight(decisions, won, policy="army/a", problem=None):
-        return json.dumps({"policy": policy, "fight": "x", "decisions": decisions, "won": won, "problem": problem})
+    def fight(decisions, won, policy="army/a", problem=None, opponent="attack-move"):
+        return json.dumps({"policy": policy, "fight": "x", "decisions": decisions, "won": won, "problem": problem,
+                           "opponent": opponent})
 
     lines = [fight(n, n > 3) for n in range(1, 8) for _ in range(2)]
     lines += [fight(7, False), fight(7, False), fight(9, True, "army/b")]
@@ -208,6 +236,11 @@ def test_the_result_is_the_average_of_the_last_snapshots(tmp_path):
     result = train.average_of_last(train.records(tmp_path, "army/a"), ["x"])
     assert result == {"x": {"trained": True, "won": 0.7, "lowest": 0.0, "highest": 1.0,
                             "snapshots": {3: 0.0, 4: 1.0, 5: 1.0, 6: 1.0, 7: 0.5}}}
+    # The same fight against another script counts apart
+    (tmp_path / "two.jsonl").write_text(fight(7, False, opponent="focus-fire"))
+    both = train.average_of_last(train.records(tmp_path, "army/a"), ["x"])
+    assert both["x"] == result["x"]
+    assert (both["x against focus-fire"]["won"], both["x against focus-fire"]["trained"]) == (0, False)
 
 
 def test_the_last_snapshots_play_what_they_did_not_train_on(tmp_path):
@@ -313,6 +346,11 @@ def test_sets():
 @pytest.mark.parametrize("arguments, message", [
     (["old", "--fights", "10 Marine vs 20 Zergling"], "exists"), (["new"], "--fights is needed"),
     (["new", "--fights", "14 Marine + 3 Marauder vs 14 Marine + 3 Marauder"], "never trained on"),
+    (["new", "--fights", "14 Marine + 3 Marauder vs 14 Marine + 3 Marauder against focus-fire"], "never trained on"),
+    (["new", "--fights", "10 Marine vs 21 Zergling"], "no fight"),
+    (["new", "--fights", "10 Marine vs 20 Zergling against nobody"], "comes one of"),
+    (["new", "--fights", "10 Marine vs 20 Zergling against attack-move"], "comes one of"),
+    (["new", "--fights", "10 Marine vs 20 Zergling against attack-move-stim"], "no Stimpack"),
 ])
 def test_runs_that_must_not_start(tmp_path, monkeypatch, capsys, arguments, message):
     (tmp_path / "army/old").mkdir(parents=True)
