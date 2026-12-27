@@ -184,3 +184,5 @@ After forms and Lock On: **repair and healing together,** as they share all the 
 | 5a. Repair and healing | `abilities.py`, `view.py`, `battle.py` (auto-cast, resources) |
 | 5b. Boost | `abilities.py`, `view.py` (its speed, as for Stimpack) |
 | 5c. Pickup and drop | `abilities.py`, `view.py`, `battle.py`, `policy.py`, `army_env.py`; and the dashboard and videos, if they follow units |
+
+After the Siege Tank's forms: a frozen policy as an opponent in tests. After the first mixed armies: older versions as opponents in training. Both are in [self-play.md](self-play.md).
