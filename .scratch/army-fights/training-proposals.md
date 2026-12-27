@@ -1381,7 +1381,10 @@ If a kept-out fight can not be sized, the next in the row takes its place. A uni
 - *Starts from* the last model that met its limits. A model that misses one is not built upon.
 - *Stop:* below 85% as taught on held-back fights for either unit, no tests. Below 3 GB free, the lessons stop. One attempt for each pair; a second is a new plan.
 
-*From which model:* by the rule in "What we start from" it is `army/steady`, as `army/careful` missed a limit. Starting from `army/careful` all the same is asked of the user, as it would be against that rule and after the results. Both are possible: the lessons, the units and their limits are the same. From `army/careful`, the limit on the fights that need Stimpack counts, and the two Cyclone fights are reported beside the ones that punish it. From `army/steady`, that limit is dropped, see below. Which units fall short was measured with `army/steady`; if we start from `army/careful`, it first plays the units to be taught, about 15 minutes, as its starting numbers.
+**From which model: `army/careful`, decided by the user on 2026-12-27** (passed on by Orchestrator), after its results were known and against the rule in "What we start from", which said `army/steady`, as `army/careful` missed a limit. The reason: it is level with or better than `army/steady` except against Cyclones, and it can use Stimpack.
+
+- Step A goes on with `army/steady` as started, so the gaps it finds are those of `army/steady`. Before the lessons for a pair of units, `army/careful` plays that pair's fights on the same starts, about 15 minutes. A unit in which it does not fall short by the sentence in step A gets no lessons. The limits are against `army/careful`.
+- All limits on Stimpack stay in. The two Cyclone fights are measured each time too, 288 each: a later model may lose at most 5 points there on `army/careful` (56.2%), and the number shows whether seeing Lock On helps.
 
 *Limits, against the model it came from,* same starts:
 
@@ -1395,8 +1398,6 @@ If a kept-out fight can not be sized, the next in the row takes its place. A uni
 | Every unit learned before, its two kept-out fights | 288 each unit | loses at most 5 points together |
 
 Small losses could add up over many steps. So each model is also compared with *the one that step B started from*: the full test may lose at most 3 points in all. If it loses more, the order stops and we think again.
-
-*If the base is `army/steady`,* which hardly uses Stimpack, the fights that need it (12% won) have nothing to lose, so that limit is dropped, and they are not in the lessons. The fights that punish it stay, as `army/steady` wins them, and a new unit's lessons must not teach it to use Stimpack there. Stimpack then stays a separate model, and joining the two is a step of its own.
 
 ### Step C: abilities, one at a time, about 90 minutes each
 
