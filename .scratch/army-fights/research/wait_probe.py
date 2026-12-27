@@ -22,6 +22,7 @@ from view import ACTION_KINDS, ATTACK_ENEMY, BLOCKS, INPUTS, STEPS, View
 
 NAMES = "20 Marine vs 20 Marine", "16 Marine vs 8 Zealot"
 MINUTE = battle.TIME_LIMIT // 2
+# A model with the name of a rule, as stim, is written ./stim
 SHOWN = [k for k, name in enumerate(INPUTS) if name.startswith("mission.")]
 AT = {name: INPUTS.index(f"mission.{name}") for name in ("path_x", "path_y", "x", "y")}
 
