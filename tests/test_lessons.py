@@ -170,6 +170,16 @@ def test_two_rules_teach_their_own_parts_and_fights(monkeypatch):
     assert (model.predict(seen, deterministic=True)[0] == right).mean() > 0.95
 
 
+def test_a_fight_can_be_held_with_more_weight(monkeypatch):
+    monkeypatch.setattr("lessons.BATCH", 64)
+    monkeypatch.setitem(RULES, "made up", lambda inputs, allowed: inputs[:, 0].astype(int))
+    model = make_policy(SeatRows(TwoKinds(), 2), PossibleActions, n_steps=8, batch_size=8, gamma=0.5, seed=0)
+    give_lessons(model, "made up", fights=400, lessons=1)
+    report = give_lessons(model, ["stay"], fights=400, lessons=1, keep=0.4, weight=[3], only=[("old",)])[0]
+    # All 1,000 decisions of the old fight, where one of the two units is dead, and 0.4 of the 2,000 of the other
+    assert 1700 < report["examples"] < 1900 and report["same_by_rule"][0] > 0.95
+
+
 def test_each_part_of_the_play_has_one_rule():
     """Loaded or not, somebody in range or not: aim, between and approach say together what kiting does."""
     rng = np.random.default_rng(0)

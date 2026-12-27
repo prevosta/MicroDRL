@@ -78,6 +78,7 @@ def _only(say, inputs, allowed):
 
 
 RULES = {"kiting": kite, "aim": aim, "between": between, "approach": approach, "kiting-stim": kite_with_stim}
+STAY = "stay"  # in the place of a rule: the model as it was teaches, so that a fight can be held with more weight
 
 
 def returns_of(rewards: np.ndarray, dones: np.ndarray, gamma: float) -> tuple[np.ndarray, np.ndarray]:
@@ -115,8 +116,10 @@ def record(
     while len(won) < fights:
         living = np.flatnonzero(rows.living)
         seen = now[living]
-        shown = [np.asarray(rule(seen[:, :N_INPUTS], seen[:, N_INPUTS:] > 0.5)) for rule in rules]
-        shown.append(other(seen) if other else shown[0])
+        as_it_was = other(seen) if other else None
+        inputs, allowed = seen[:, :N_INPUTS], seen[:, N_INPUTS:] > 0.5
+        shown = [np.asarray(rule(inputs, allowed)) if rule else as_it_was for rule in rules]
+        shown.append(as_it_was if other else shown[0])
         actions = np.zeros(rows.num_envs, dtype=int)
         actions[living] = shown[0] if player is None else player(seen)
         now, rewards, dones, infos = rows.step(actions)
@@ -224,7 +227,7 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
         return model.predict(seen, deterministic=False)[0]
 
     def play(player):
-        rules = [RULES[r] for r in rule]
+        rules = [None if r == STAY else RULES[r] for r in rule]
         return record(model.get_env(), rules, fights, model.gamma, player, as_before if some else None, only)
 
     examples, report = [], []
