@@ -418,6 +418,8 @@ By [remembered_enemy.py](../.scratch/army-fights/research/remembered_enemy.py) (
 - **After the 5 seconds,** without the switch `--advance`, they wander off: about 16 away after 15 seconds. With it they go to the place within 2 seconds and stay. So a unit that has stepped back does go back to where the enemy was.
 - **`step-back`** walks to the empty place at once and stays there, with or without the switch.
 - **If the view forgot an enemy as soon as we see its place empty** (tried in the simulation only), both models with the switch would go straight to the place. It must not forget burrowed or cloaked enemies, which are still there. And it changes the inputs of old fights, so it would have to be measured.
+- **Decided on 2026-12-27** (Orchestrator, with Curriculum): the inputs stay as they are if Curriculum's check of `--advance` against enemies that come to us shows no harm. If it does, or if units often stand before an empty place in the usual fights, forgetting is built as a switch, off by default, and `steady` and `careful` are measured before and after on the same starts, before the lesson.
+- *To respect when it is built:* an enemy that has just stepped out of sight is still near, and its last place is at the edge of what we see. So a place should only count as empty when it is well inside our sight.
 - **At the place nothing tells them where to look next,** as the mission stays there. That is the commander's part.
 
 ## A game with a second player is fair (2026-12-27)
