@@ -38,8 +38,11 @@ STRUCTURE = 8  # data_pb2.Attribute
 ATTACK_MOVE = AbilityId.ATTACK_ATTACK, None  # toward the nearest enemy, but shoot at what it meets first
 FRAMES_PER_SECOND = 16  # the game's unit data counts in these seconds
 
-# Units that cannot kill anything. An army of only these has lost
 PLENTY = 1000  # minerals, before a fight with SCVs of ours
+# Without a weapon, so the game refuses to let them attack-move. No Observers: orders to an enemy that is cloaked are refused
+DETECTORS = {"Overseer"}
+
+# Units that cannot kill anything. An army of only these has lost
 SUPPORT = {"Medivac", "Observer", "Overlord", "Overseer", "WarpPrism"}
 
 # What the buildings of a base are, by race
@@ -115,7 +118,7 @@ def _order(unit, ability: AbilityId, target):
 
 
 class AttackMove:
-    """All units attack-move. This is the reference for every policy."""
+    """All units attack-move, and detectors stay above them. This is the reference for every policy."""
 
     def __init__(self, types: UnitTypes):
         self.types = types
@@ -133,7 +136,14 @@ class AttackMove:
         gaps = _gaps(ours, theirs)
         choices = self._choose(ours, theirs, gaps)
         orders = []
+        detectors = {i for i, unit in enumerate(ours) if self.types.name[unit.unit_type] in DETECTORS}
+        army = [unit.pos for i, unit in enumerate(ours) if i not in detectors]
         for i, unit in enumerate(ours):
+            if i in detectors:
+                if army and renew:
+                    middle = Point2((sum(p.x for p in army) / len(army), sum(p.y for p in army) / len(army)))
+                    orders.append(_order(unit, AbilityId.MOVE_MOVE, middle))
+                continue
             choice = choices.get(i, ATTACK_MOVE)
             if choice != self.last.get(unit.tag) or renew and choice == ATTACK_MOVE:
                 target = theirs[gaps[i].argmin()].pos if choice == ATTACK_MOVE else choice[1]

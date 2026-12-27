@@ -14,14 +14,15 @@ import upgrades
 from battle import AttackMove, AttackMoveStim, FocusFire, Game, Weapon, spots
 from battlefield import CHOKE, KINDS, RAMP, ROOM, WAY, Ground
 
-MARINE, ZERGLING, MEDIVAC = 48, 105, 54
+MARINE, ZERGLING, MEDIVAC, OVERSEER = 48, 105, 54, 129
 TYPES = battle.UnitTypes.__new__(battle.UnitTypes)
-TYPES.name = {MARINE: "Marine", ZERGLING: "Zergling", MEDIVAC: "Medivac"}
+TYPES.name = {MARINE: "Marine", ZERGLING: "Zergling", MEDIVAC: "Medivac", OVERSEER: "Overseer"}
 TYPES.value = {"Marine": 50, "Zergling": 25, "Medivac": 200}
 TYPES.weapons = {
     MARINE: [Weapon(5, 6, 13.8, ground=True, air=True)],
     ZERGLING: [Weapon(0.1, 5, 11, ground=True, air=False)],
     MEDIVAC: [],
+    OVERSEER: [],
 }
 
 
@@ -276,3 +277,12 @@ def test_every_model_can_play_the_progress_fights():
 def test_a_worker_counts_more_than_its_price_in_the_trade():
     price = {"SCV": 50, "Marine": 50, "Thor": 500}
     assert army_test.trade_value(price, {"SCV": 2, "Marine": 3, "Thor": 1}) == 2 * army_test.WORKER + 650
+
+
+def test_a_detector_follows_its_army():
+    army = [unit(1, 10, 10), unit(2, 14, 10), unit(3, 0, 0, kind=OVERSEER, flying=True)]
+    orders = AttackMove(TYPES)(army, [unit(11, 40, 10, kind=ZERGLING)])
+    assert [o.unit_tags[0] for o in orders] == [1, 2, 3]
+    assert orders[2].ability_id == AbilityId.MOVE_MOVE.value and orders[2].target_world_space_pos.x == 12
+    alone = AttackMove(TYPES)(army[2:], [unit(11, 40, 10, kind=ZERGLING)])
+    assert alone == []
