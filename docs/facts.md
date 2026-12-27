@@ -411,6 +411,19 @@ By [no_enemy_known.py](../.scratch/army-fights/research/no_enemy_known.py), with
 - **Lessons leave these moments out,** as `record` drops examples whose action is not allowed.
 - **With enemies that were seen 40 frames ago** they do attack-move towards where these were, unless they stand within about 4 of the mission's place.
 
+### Enemies that are only remembered, at a place that we see to be empty
+
+By [remembered_enemy.py](../.scratch/army-fights/research/remembered_enemy.py) (it needs Curriculum's `skills.py`), a simple simulation without the game: 10 Marines on an open flat field see 10 Marines, which are gone a moment later. 12 starts each from 4, 8 and 14 away; output in `runs/army/units/remembered_enemy.txt`.
+
+- **The view keeps a remembered enemy for its 5 seconds, even when our units stand there and see nobody.** Its place stays where it was last seen, only "unseen" rises.
+- **`steady` and `careful` keep about 6 to 7 away from the empty place** in that time. They switch between an attack-move towards it and steps, as if somebody stood there.
+- **After the 5 seconds,** without the switch `--advance`, they wander off: about 16 away after 15 seconds. With it they go to the place within 2 seconds and stay. So a unit that has stepped back does go back to where the enemy was.
+- **`step-back`** walks to the empty place at once and stays there, with or without the switch.
+- **If the view forgot an enemy as soon as we see its place empty** (tried in the simulation only), both models with the switch would go straight to the place. It must not forget burrowed or cloaked enemies, which are still there. And it changes the inputs of old fights, so it would have to be measured.
+- **Decided on 2026-12-27** (Orchestrator, with Curriculum): the inputs stay as they are if Curriculum's check of `--advance` against enemies that come to us shows no harm. If it does, or if units often stand before an empty place in the usual fights, forgetting is built as a switch, off by default, and `steady` and `careful` are measured before and after on the same starts, before the lesson.
+- *To respect when it is built:* an enemy that has just stepped out of sight is still near, and its last place is at the edge of what we see. So a place should only count as empty when it is well inside our sight.
+- **At the place nothing tells them where to look next,** as the mission stays there. That is the commander's part.
+
 ## A game with a second player is fair (2026-12-27)
 
 By [mirror_fight.py](../.scratch/army-fights/research/mirror_fight.py), table by `mirror_table.py`, fights in `runs/army/units/mirror-advance.jsonl`. The same rule on both sides, each with its own StarCraft II and only what its units see: the kiting rule, but going to the mission's place when no enemy is known. 576 fights on Pylon and Ley Lines, three equal armies, 12 places on each map without a base, each start from both ends.
@@ -419,6 +432,7 @@ By [mirror_fight.py](../.scratch/army-fights/research/mirror_fight.py), table by
 - No map, end, army or kind of place is clearly off 50%. The lowest is 10 against 10 Marines with 46.4% (40.7 to 52.0%).
 - All fights ended by kills, so both sides do meet. A fight took about 0.9 s (mean of the first 144), the container 2.3 GB.
 - Not checked: other maps, armies with abilities, and models in place of the rule.
+- **Such fights do not repeat exactly,** unlike those with one player. The same 72 fights played twice with the same code had no result in common (units left and length), and our seat won 37 and 42 of them. Why is not known. So the same starts do not make two players comparable fight by fight: it takes as many fights as with different starts, and "identical to before" cannot be a check.
 
 ## What our staged fights show or allow that a ladder game does not (2026-12-27)
 

@@ -109,10 +109,17 @@ they lose when the enemy is no longer a script?
   revealed, and our own `attack-move` is told where all enemies are in both.
 - **Against:** `bot-sharpy-micro-T`, and the same starts against `attack-move`.
 - **What counts:** the trade (value destroyed minus value lost) for each 100 of our army, and the share of fights won, both over
-  all 216. Next to them each kind of fight. By chance alone a
-  share moves by up to about 7 points, so a difference under about 10 points between two policies decides nothing. Single
-  fights (36) only show differences of about 25 points.
-- **Cost:** about 15 minutes for each policy against sharpy, 3 against the script: about 110 minutes for the six policies, one container.
+  all 216. Next to them each kind of fight. Counted as
+  independent samples, two policies at 216 fights each differ by up to 9.4 points of fights won by chance alone (95%). A true
+  difference of 13.5 points is found four times out of five. So this answers whether a model is much better than attack-moving
+  or than the rule, not whether `careful` is a little better than `steady`: 432 fights each would find 9.5 points, 864 each 6.7.
+  Single kinds of fights (36) only show differences of about 23 points. With six policies, one of the 15 comparisons can look
+  real by chance, so a difference just over the limit is only a hint.
+- **Cost:** a model needed about 7.6 seconds a fight against sharpy (6 fights, with other containers running), attack-moving about 4.
+  So about 30 minutes for each model or rule and 16 for attack-moving: about 2 hours 45 minutes for the six policies against sharpy, one
+  container, in parts of one policy each. Against the script about 3 minutes for each.
+- **Not fight by fight:** with a second player, the same fight does not repeat (Inputs: 72 fights played twice, none the same, 37 and
+  42 won). So two policies are compared as if their starts were different, by the shares over all 216.
 - **Shown apart:** fights in which the time was up and nobody was hurt. They do not tell how well a policy fights.
 - **Stop** if more than 5% of the first 50 fights have a problem.
 
