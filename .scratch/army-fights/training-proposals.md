@@ -1028,6 +1028,37 @@ So Stimpack is by far the largest gain that we know of, and one short habit give
 
 *Changed in step 1, agreed before any lesson:* the rule also teaches the approach in the two equal fights, not only with 20 Marines. Their limit gets stricter with it: instead of losing at most 3 points, they must gain at least 5 on `army/marksman`, half of the 10.4 measured here, with a range above 0. All else stays.
 
+### How `army/steady` ended: better than the rule, one limit missed
+
+Lessons at commit 88bba4f, about 6 minutes, no PPO. As taught on held-back fights: aim 98.8%, approach 99.7%, standing against Adepts 95.8%. The first two minutes ran beside another container; free memory stayed at 3.2 GB or more.
+
+Same starts, most likely actions, hidden enemies, against `army/marksman`:
+
+| | Fights each | `army/steady` | `army/marksman` | Difference, 95% range | Limit |
+|---|---|---|---|---|---|
+| 7 Adepts + 3 Stalkers | 576 | 77.3% | 52.8% | +24.5 (20.1 to 29.0) | at least 10: met |
+| 20 Marines on both sides | 576 | 79.5% | 66.7% | +12.8 (8.5 to 17.2) | at least 5: met |
+| The two unseen fights together | 1,152 | 75.4% | 58.1% | +17.4 (13.7 to 21.1) | above 0: met |
+| The two equal fights together | 2,304 | 78.9% | 76.0% | +2.9 (1.0 to 4.9) | at least 5: **missed** |
+| Full test, the three fights with Zealots | 432 | 98.8% | 95.8% | +3.0 (0.9 to 5.3) | loses at most 5: met |
+| Full test, the four fights won 96 to 100% | 576 | 98.8% | 99.7% | -0.9 (-1.9 to 0.0) | loses at most 3: met |
+
+The unseen ones: 14 Marines + 4 Marauders against 7 Adepts + 4 Stalkers 75.5% (54.9%), 24 Marines on both sides 75.3% (61.3%).
+
+*Why the missed one gained less than step 0 promised* (+10.4) is not known. With 10 Marines the rule's approach gave `army/marksman` 92.7% of 288; `army/steady`, which was taught it, wins 83.3% of 1,152.
+
+**The full goal 1 test, set v1, 1,728 fights each:**
+
+| | `army/steady` | Kiting rule | Difference, 95% range |
+|---|---|---|---|
+| **All** | **90.0%** | **82.3%** | **+7.8 (5.6 to 9.9)** |
+| The four maps of its lessons | 90.3% | 80.9% | +9.4 (6.7 to 11.9) |
+| The two maps it never saw | 89.6% | 85.1% | +4.5 (1.0 to 8.2) |
+
+- By the sentence written before, it is better than the rule in goal 1. It is the first model that is, also on maps that it never saw. `army/marksman` won 84.3%.
+- *Clearly better in single fights:* the three with Zealots (+14 to +25) and 10 Marines + 5 Marauders on both sides (+22). In none is it clearly worse. 20 Marines and Adepts are level with the rule now (-1.4 and +2.1).
+- The enemy only attack-moves in all of this. It says nothing about an opponent who does more.
+
 ## 15. The plan after `army/steady`: `army/stim`. Lessons only
 
 Written on 2026-12-26, while `army/steady` was being tested and before any result of it. Nothing of this has been run.

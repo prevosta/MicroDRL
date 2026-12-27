@@ -233,6 +233,21 @@ def test_scripts_are_shown_before_the_first_snapshot():
     assert [(r["run"], r["policy"], r["played"], r["win_rate"]) for r in rows] == [("army/first", "attack-move", 1, 1)]
 
 
+def test_a_training_can_have_a_fight_against_two_scripts():
+    """Its own name of the fight says which, as in the curves. The tests' records do not."""
+    run = {"run": "army/first", "trained_on": "A, A against focus-fire", "opponent": "kiss",
+           "maps": ["Tier1MicroAIArena_v6"], "start": None, "fog": False}
+    other = {"opponent": "focus-fire", "won": False}
+    scripts = [army_fight(fight="A"), army_fight(fight="A", **other)]
+    snapshot = {"fight": "A", "policy": "army/first", "decisions": 100}
+    lines = [("A", "kiss", None, 1), ("A against focus-fire", "focus-fire", None, 0)]
+    points = [("A", "kiss", 100, 1), ("A against focus-fire", "focus-fire", 100, 0)]
+    for more, expected in (([], lines), ([army_fight(**snapshot), army_fight(**snapshot, **other)], points + lines)):
+        rows = snapshots(scripts + more, [run])
+        assert {(r["fight"], r["opponent"], r["decisions"], r["win_rate"]) for r in rows} == set(expected)
+        assert len(rows) == len(expected)
+
+
 def test_a_training_is_shown_next_to_the_model_it_started_from():
     run = {"run": "army/third", "trained_on": "A", "opponent": "kiss", "maps": ["Tier1MicroAIArena_v6"],
            "start": "army/copy", "fog": False}
