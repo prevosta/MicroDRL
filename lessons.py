@@ -5,10 +5,11 @@ import numpy as np
 import torch
 
 from terrain import DIRECTIONS
-from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_INPUTS, STEPS
+from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_INPUTS, STEPS, USE
 
 RATE, BATCH, EPOCHS = 1e-3, 1024, 10
 VALUE_EPOCHS = 2  # a fight has one end, so there is less to learn from, and more would only learn it by heart
+STIM_REACH = 1.0  # how far beyond its range an enemy may be when a unit uses Stimpack
 HELD_BACK = 0.1  # share of the decisions that only measure how well it learned
 
 
@@ -39,7 +40,19 @@ def aim(inputs, allowed):
     return actions
 
 
-RULES = {"kiting": kite, "aim": aim}
+def kite_with_stim(inputs, allowed):
+    """Kite, but first use Stimpack when an enemy is in range or almost, if the unit has more than twice what it costs."""
+    column = {name: inputs[:, INPUTS.index(name)] for name in (
+        "unit.range", "unit.health", "abilities1.speeds_up", "abilities1.health", "enemies1.present", "enemies1.distance",
+    )}
+    close = (column["enemies1.present"] > 0) & (
+        column["enemies1.distance"] * 10 <= column["unit.range"] * 10 + STIM_REACH)
+    healthy = column["unit.health"] * 100 > 2 * column["abilities1.health"] * 30
+    use = allowed[:, USE] & (column["abilities1.speeds_up"] > 0) & close & healthy  # not allowed while it is active
+    return np.where(use, USE, kite(inputs, allowed))
+
+
+RULES = {"kiting": kite, "aim": aim, "kiting-stim": kite_with_stim}
 
 
 def returns_of(rewards: np.ndarray, dones: np.ndarray, gamma: float) -> tuple[np.ndarray, np.ndarray]:

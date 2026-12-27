@@ -249,6 +249,24 @@ def test_stimpack():
     assert not allowed[0, USE:].any() and value(inputs, "abilities1.active") == 1
 
 
+def test_what_shows_on_a_unit_changes_its_pace():
+    names = "unit.speed", "unit.period", "enemies1.speed", "enemies1.period"
+    seen = {}
+    for name, buffs in (("none", []), ("stim", [STIM.buff]), ("slow", [33]), ("other", [5])):
+        inputs, _ = look(seeing(), [unit(1, MARINE, 20, 30, buff_ids=buffs)], [enemy(11, MARINE, 24, 30, buff_ids=buffs)])
+        seen[name] = [float(inputs[0, INPUTS.index(n)]) for n in names]
+    assert seen["none"] == seen["other"] == pytest.approx([0.6, 0.488, 0.6, 0.488])
+    assert seen["stim"] == pytest.approx([0.9, 0.488 / 1.5, 0.9, 0.488 / 1.5])
+    assert seen["slow"] == pytest.approx([0.3, 0.488, 0.3, 0.488])
+
+
+def test_attack_levels():
+    marine, roach = (view.Kind(kind(n, 50, Weapon(type=Weapon.Any, damage=10, attacks=1, range=5, speed=1)))
+                     for n in (MARINE, 110))
+    assert [view.hit(k, marine, level, 0, False)[0] for k in (marine, roach) for level in (0, 1, 2)] == [
+        10, 11, 12, 10, 12, 14]
+
+
 def test_a_grenade_is_thrown_at_spots_in_range():
     v = seeing()
     ours, lings = [unit(1, REAPER, 20, 30)], [enemy(11, ZERGLING, 24.9, 30), enemy(12, ZERGLING, 25.1, 30)]

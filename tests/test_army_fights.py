@@ -9,6 +9,7 @@ from sc2.ids.ability_id import AbilityId
 import army_test
 import battle
 import battlefield
+import upgrades
 from battle import AttackMove, FocusFire, Game, Weapon, spots
 from battlefield import CHOKE, KINDS, RAMP, ROOM, WAY, Ground
 
@@ -228,3 +229,25 @@ def test_table():
     lost = {"won": False, "end": "time", "ours_value_left": 0, "theirs_value_left": 25}
     line = army_test.table([record | left, record | lost]).splitlines()[1].split()
     assert line == ["a", "2", "50%", "(9%", "to", "91%)", "25%", "25%", "1"]
+
+
+def test_fights_with_upgrades_are_apart():
+    plain, upgraded = army_test.PLAIN, army_test.UPGRADED
+    assert not plain.keys() & upgraded.keys()
+    assert not any(any(f.upgrades) for f in plain.values()) and all(f.upgrades[0] for f in upgraded.values())
+    assert len(army_test.SETS["v1"][0]) == 12  # the fixed sets do not grow
+    assert len(army_test.SETS["base-v1"][0]) == 12 and len(army_test.SETS["first-training"][0]) == 3
+    assert "10 Marine [Stimpack] vs 20 Zergling" in upgraded
+    assert not any("," in name for name in upgraded)  # the dashboard splits lists of fights there
+    for fight in upgraded.values():
+        assert all(name in upgrades.UPGRADES for side in fight.upgrades for name in side)
+
+
+def test_telling_the_map_about_upgrades():
+    assert upgrades.messages(2, ("Charge", "shields 2"), 1) == ["2 Charge 1 2 ProtossShieldsLevel1 1 2 ProtossShieldsLevel2 1"]
+    assert upgrades.messages(1, (), 1) == []
+    texts = upgrades.messages(1, upgrades.UPGRADES, 0)
+    assert max(map(len, texts)) <= upgrades.LONGEST
+    words = " ".join(texts).split()
+    assert len(words) == 3 * len({game for games in upgrades.UPGRADES.values() for game in games})
+    assert len(upgrades.numbers(upgrades.UPGRADES)) == len(words) // 3

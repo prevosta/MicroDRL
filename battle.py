@@ -22,6 +22,7 @@ from sc2.position import Point2
 from sc2.sc2process import SC2Process
 
 from battlefield import Ground, Place, without_bases
+from upgrades import messages, numbers
 
 logger.disable("sc2")
 
@@ -45,6 +46,8 @@ BASES = {
 }
 
 Army = dict[str, int]  # how many of each unit type, by the game's names
+Upgrades = tuple[tuple[str, ...], tuple[str, ...]]  # ours and theirs, by the names in upgrades.py
+NO_UPGRADES = (), ()
 
 
 class GameFrozen(Exception):
@@ -252,7 +255,7 @@ class Game:
             raise RuntimeError(f"create_game failed: {result.create_game}")
         await self.client.join_game(race=Race.Terran)
         await self.client.debug_show_map()
-        self.ai = ai
+        self.ai, self.upgrades = ai, NO_UPGRADES
         if not ai:
             await self.client.debug_control_enemy()
         data = await self.client._execute(data=sc2api_pb2.RequestData(unit_type_id=True))
@@ -277,18 +280,26 @@ class Game:
         self.units, self.dead = raw.units, set(raw.event.dead_units)
         self.frame = self.observation.game_loop
 
-    def stage(self, ours: Army, theirs: Army, place: Place, side: int, seed: int, enemy_race: str = "Terran"):
+    def stage(
+        self, ours: Army, theirs: Army, place: Place, side: int, seed: int, enemy_race: str = "Terran",
+        upgrades: Upgrades = NO_UPGRADES,
+    ):
         """Clear the map and set up a fight. side: 1 or 2, the end of the place where our army starts. If the place has
-        a base, it belongs to the army at its first end. enemy_race: decides what an enemy base looks like."""
-        self.run(self._stage(ours, theirs, place, side, seed, enemy_race))
+        a base, it belongs to the army at its first end. enemy_race: decides what an enemy base looks like.
+        upgrades: only for this fight."""
+        self.run(self._stage(ours, theirs, place, side, seed, enemy_race, upgrades))
 
-    async def _stage(self, ours: Army, theirs: Army, place: Place, side: int, seed: int, enemy_race: str):
+    async def _stage(
+        self, ours: Army, theirs: Army, place: Place, side: int, seed: int, enemy_race: str, upgrades: Upgrades,
+    ):
         await self._observe()
         while old := [u for u in self.units if u.alliance in (SELF, ENEMY)]:
             await self.client.debug_kill_unit([u.tag for u in old])
             # Zerg buildings leave Broodlings behind, a moment later
             await self.client.step(30 if any(u.unit_type in self.types.structures for u in old) else 4)
             await self._observe()
+        if upgrades != self.upgrades:
+            await self._upgrade(upgrades)
         if place.buildings:
             await self._build(place, *((1, "Terran") if side == 1 else (2, enemy_race)))
         ends = place.ends if side == 1 else place.ends[::-1]
@@ -311,6 +322,21 @@ class Game:
         else:
             raise RuntimeError(f"The armies did not appear: {self.armies()}")
         self.start_frame = self.frame
+
+    async def _upgrade(self, upgrades: Upgrades):
+        """Take back the upgrades of the last fight and give those of the next.
+
+        The game never tells about the enemy's. Ours are set last, so when we see them, the enemy got his too."""
+        for wanted, level in ((self.upgrades, 0), (upgrades, 1)):
+            for player in (2, 1):
+                for text in messages(player, wanted[player - 1], level):
+                    await self.client.chat_send(text, False)
+            await self.client.step(4)
+            await self._observe()
+            expected, known = numbers(wanted[0]) if level else set(), set(self.observation.raw_data.player.upgrade_ids)
+            if known != expected:
+                raise RuntimeError(f"We should have the upgrades {sorted(expected)}, but have {sorted(known)}")
+        self.upgrades = upgrades
 
     async def _build(self, place: Place, player: int, race: str):
         """Set up the base of a place."""
