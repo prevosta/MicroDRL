@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent
 # What two policies share when they play the same fight. The armies too, as a fight can change and keep its name
 SAME = ("map", "place", "fight", "ours", "theirs", "side", "seed", "opponent")
 
@@ -40,7 +41,14 @@ def same_fight(record: dict, others: list[dict]) -> dict:
     raise SystemExit("The other results lack this fight: " + ", ".join(f"{key} {record[key]}" for key in SAME))
 
 
+def kept_maps(path: Path) -> Path:
+    """Where one copy of each changed map is kept, for the replays in the same runs/ as this one."""
+    path = path.resolve()
+    runs = next((folder for folder in (path, *path.parents) if folder.name == "runs"), ROOT / "runs")
+    return runs / "replays/maps"
+
+
 def replay_of(record: dict, results: Path) -> Path:
     if not record["replay"]:
-        raise SystemExit(f"{results.name} has no replays. Run army_test.py with --replays.")
+        raise SystemExit(f"{results.name} has no replays. Run army_test.py without --no-replays.")
     return results.with_name(record["replay"])

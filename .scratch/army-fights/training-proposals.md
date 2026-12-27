@@ -1234,7 +1234,43 @@ Not usable by the 40 to 85%: Stalkers, Marauders, Roaches, Ravagers and the Thor
 - Round 2, sizes only: 2 Immortals + 2 Stalkers and 4 Ghosts + 2 Marauders did not punish it, though Immortals or Ghosts alone do. 4 Ravagers with the upgrade looked bad for Stimpack in a fight that was too easy (88 to 54%, 24 starts); not measured.
 - *Fights that punish Stimpack are rare:* of 24 tried here, only those with Cyclones. In most, using it is right or makes little difference. So what `army/stim` lacks matters in fewer fights than Ghosts and Immortals alone suggest. How often they occur in real games is not known.
 
-**A changed plan, to be decided, not run:** teach `no-stim` with Hellions, Ghosts and Immortals, and keep out both fights with Cyclones and the one with Hydralisks. All other lessons and limits as in step 1; the first limit is then on the two Cyclone fights, the second on Hydralisks and the Zealots with Stalkers. It is a weaker test, as only one kind of enemy that punishes it is new to the model: a good result would show that it knows more than the names that it was taught, a bad one that this way does not work. About 90 minutes.
+**A changed plan, approved by the user on 2026-12-27** (passed on by Orchestrator), for one run: teach `no-stim` with Hellions, Ghosts and Immortals, and keep out both fights with Cyclones and the one with Hydralisks. All other lessons and limits as in step 1; the first limit is then on the two Cyclone fights, the second on Hydralisks and the Zealots with Stalkers. It is a weaker test, as only one kind of enemy that punishes it is new to the model: a good result would show that it knows more than the names that it was taught, a bad one that this way does not work. About 90 minutes.
+
+*Settled before the lessons:* each limit is judged on starts 50000 and up, as in section 15. Limit 1: 14 Marines against 4 Cyclones and 18 against 5, 288 each, against `army/steady`. Limit 2: 14 Marines against 7 Hydralisks and 12 Marines + 4 Marauders against 8 Zealots with Charge + 3 Stalkers, 288 each, against `army/stim`. The lessons have 13 kinds of fights: the eleven of `army/stim`, Ghosts and Immortals. `army/stim` plays the Cyclones too, for comparison, without a limit.
+
+### How `army/careful` ended: six limits met, the one it was made for missed
+
+Lessons at commit 34ba23d, 7 minutes, nothing beside them. As taught on held-back fights: `stim` 98.5%, `no-stim` 92.2%. Same starts, most likely actions, hidden enemies:
+
+| | Against | Fights each | `army/careful` | The other | Difference, 95% range | Limit |
+|---|---|---|---|---|---|---|
+| **Cyclones, never taught** | `army/steady` | 576 | 56.2% | 75.3% | **-19.1 (-24.0 to -14.1)** | loses at most 10: **missed** |
+| Hydralisks, and Zealots with Charge + Stalkers, never taught | `army/stim` | 576 | 73.1% | 77.1% | -4.0 (-8.2 to 0.0) | loses at most 10: met |
+| The three fights that need Stimpack | `army/stim` | 864 | 63.7% | 60.3% | +3.4 (-0.3 to 7.1) | loses at most 5: met |
+| Ghosts and Immortals, now taught | `army/steady` | 576 | 74.0% | 74.7% | -0.7 (-4.2 to 2.8) | loses at most 5: met |
+| Hellions | `army/steady` | 576 | 62.2% | 59.5% | +2.6 (-2.3 to 7.3) | loses at most 5: met |
+| Equal fights without upgrades | `army/steady` | 1,152 | 80.3% | 76.9% | +3.4 (0.8 to 6.0) | loses at most 3: met |
+| Full test, set v1 | `army/steady` | 1,728 | 90.0% | 90.0% | 0.0 (-1.5 to 1.6) | loses at most 2: met |
+
+Uses of Stimpack for each unit, and the share of fights won:
+
+| Enemy | `army/careful` | `army/stim` | `army/steady` |
+|---|---|---|---|
+| 4 Cyclones | 0.31, 56.9% | 1.00, 52.1% | 0.01, 76.4% |
+| 5 Cyclones | 0.35, 55.6% | 1.00, 65.3% | 0.01, 74.3% |
+| 7 Hydralisks | 0.99, 68.4% | 1.00, 77.4% | 0.02, 40.3% |
+| 6 Ghosts | 0.04, 65.3% | 1.00, 34.7% | 68.1% |
+| 3 Immortals | 0.05, 82.6% | 1.28, 39.6% | 81.2% |
+| 7 Hellions | 0.03, 62.2% | 0.05, 61.5% | 59.5% |
+| The four that pay (three needed, and Zealots with Stalkers) | 1.2 to 1.6 | 1.2 to 1.6 | |
+
+- *It learned what it was taught,* and lost nothing for it: Ghosts and Immortals went from 37% to 74%.
+- *What it was not taught it knows by a third:* against Cyclones a unit uses Stimpack a third as often as `army/stim` does. But it does not win more for it (-2.4, -7.3 to 2.4). So using it less often was not enough; why is not known.
+- *Lock On may be part of it,* as written in section 18 before this result: the game casts it by itself, and no input shows it. It does not excuse the miss, and is not shown. It could be tested with Lock On switched off.
+- *Not known:* whether more kinds of enemies would help. We have found no other that punishes Stimpack.
+- Reported without a limit: against an enemy that uses Stimpack too 69.8%, `army/stim` 63.9% (+5.9, -1.4 to 13.5). Trade in the full test +48.9 for each 100 of ours, `army/steady` +49.2. 16 Marines against 5 Zealots + 3 Stalkers: -4.9 (-9.7 to -0.7), one of twelve fights, where `army/stim` lost too (-6.9).
+
+**What it means for the models.** By the sentence written before, `army/careful` does not replace the two, and the Terran units start from `army/steady`. In fact it is as good as the better of the two in every other row, so with Stimpack it is the best we have, except against Cyclones. Whether step B should start from it all the same is a decision after the results, against this rule, and not mine to make.
 
 ### Which model counts as best where, until one is best in both
 
@@ -1276,3 +1312,223 @@ A loss is judged by the measured difference; the range is reported. *Reported, n
 *If the first limit is missed and the taught fights are good,* it again learned enemies by heart. Then more examples are not the way, and the next idea is to let the model learn from who won, with and without Stimpack.
 
 *Time:* 45 minutes for step 0, 10 for the lessons, 80 for the tests, so about 2 hours 15 minutes together, over the 2 hours that may start without asking. Step 0 is a measurement of its own and can be done separately.
+
+## 18. The Terran ground units: each alone, then mixed
+
+Written on 2026-12-27, while the tests of `army/careful` were running and before any result of them. Asked for by the user: each Terran ground unit by itself against diverse enemies, then mixed compositions; SCVs and landed Vikings too. Nothing of it has been run. What each unit needs in the code is in `terran-units.md` (Inputs).
+
+### What we start from
+
+- **One policy for all units, throughout.** It sees what a unit can do (health, range, speed, period, damage of each hit), not its name (ADR 0004). So part of what it learned with Marines may carry over. That is measured first, and lessons are given only where it falls short.
+- **"The best model"** is `army/careful` if it meets all its limits, otherwise `army/steady`. It is settled before step A starts.
+- **Marines** are covered by sections 11 to 17.
+
+### The units and their teachers
+
+| Unit | Fights today with | Teacher now | What no rule of ours does |
+|---|---|---|---|
+| Marauder | weapon, Stimpack | `kiting`, `stim` | aim by its bonus against armored |
+| Reaper | weapon | step back (new) | grenade |
+| Hellion | weapon | step back (new) | line up its flame |
+| Hellbat | weapon, almost melee | aim, and attack-move | hit several at once |
+| Ghost | weapon | step back (new) | Snipe, EMP, cloak |
+| Cyclone | weapon | step back (new) | Lock On |
+| Siege Tank | weapon, not sieged | step back (new) | siege and leave it |
+| Thor | weapon | aim | its other mode |
+| Viking, landed | weapon | step back (new) | take off and land |
+| SCV | melee weapon | melee (new) | repair |
+| Widow Mine | nothing | none | burrow and hit: needs its ability first |
+
+*The new rules, in `lessons.py`, beside the old ones so that old results stay comparable:*
+
+- `step-back`: `kiting` with two changes. It steps back from any enemy that reaches less far than the unit, not only from melee ones. And it does so once the shot is out, for a share of the unit's period, not for the last 11 frames: that number fits a Marine, a Hellion stands still for most of its reload with it. The share is chosen on Ley Lines for all units together, not for each.
+- `melee`: for SCVs, and tried for Hellbats. Attack the weakest enemy that is close, otherwise attack-move, never step back. Kiting does not fit a unit that has to touch its enemy. Whether it is better than attack-move is measured; if not, SCVs have no teacher and stay as they are.
+
+### Step A: measure, no training. About 95 minutes, three containers
+
+1. *Enemies.* Three of each race, melee and ranged: Marines, Marauders, Hellbats; Zealots, Stalkers, Adepts; Zerglings, Roaches, Hydralisks. SCVs get enemies that fit: Marines, SCVs, Zealots, Probes, Zerglings, Drones. No upgrades on either side.
+2. *Sizes* on Ley Lines, 24 starts for each size and rule. The side with more units changes its number, as one more or less matters least there. Taken: the size where the better rule wins nearest to 62%, if it is within 40 to 85%. The rest are left out. About 35 minutes.
+3. *Measure* on Persephone, Pylon and Torches, 90 same starts each (30 on a map): the best model, `kiting`, the new rule, and attack-move for SCVs and Hellbats. Hidden enemies, most likely actions. About 60 minutes.
+4. *A unit falls short* if the model wins at least 10 points less than its best rule over all its fights together, 95% range below 0. The best rule is the one that wins most over all fights of that unit *in the sizing on Ley Lines*, so there is one teacher for each. It is not chosen on the fights that show the gap: that would make it look too large. A unit that does not fall short gets no lessons.
+   *Since section 19:* it also falls short if it trades at least 10 worse for each 100 of our value, range below 0. The best rule is the one with the best trade in the sizing. Sizes are still chosen by wins, and the fights and lots do not change.
+5. *A rule is good enough as a teacher* if it beats the model by that. Where it does not and all lose, no lesson helps, and the unit waits for its ability or for PPO.
+
+6. *Time.* 78 fights (without Cyclones) × 90 starts × 3 players are about 21,000 fights: 60 minutes at the rate of the rule in three containers, more with the model. If sizing took more than 40 minutes, or the first ten minutes show that all of it would pass two hours, it is split in two parts by unit: Marauder, Reaper, Hellion, Ghost, Siege Tank first, the others later. Never by result.
+7. *Before it:* Inputs checks the damage, range and period of these weapons with real hits. Fights that end by time are counted, as walls and passages are not measured for the size of Thors and Tanks.
+8. *Cyclones are left out of step A.* The game casts their Lock On by itself, and the inputs then show a loaded weapon that does not shoot. They come back with their ability in step C. As enemies in section 17 they used it too, probably. So "Cyclones punish Stimpack" may be about Lock On and not about the hits of a weapon, which the model does see. That does not change the limits there, but what a miss would mean.
+
+**The lots,** drawn before any fight with seed 20261228, two enemies of different races for each unit. They stay out of all lessons and of choosing the share above:
+
+| Unit | Kept out | May be taught |
+|---|---|---|
+| Marauder | Zealot, Roach | Stalker, Marauder, Hydralisk, Zergling, Adept, Hellbat, Marine |
+| Reaper | Marine, Stalker | Hellbat, Hydralisk, Roach, Zealot, Marauder, Adept, Zergling |
+| Hellion | Adept, Marine | Marauder, Stalker, Hydralisk, Roach, Hellbat, Zealot, Zergling |
+| Hellbat | Hydralisk, Marauder | Zealot, Marine, Stalker, Zergling, Hellbat, Roach, Adept |
+| Ghost | Hellbat, Zealot | Hydralisk, Marine, Stalker, Adept, Marauder, Roach, Zergling |
+| Cyclone | Marauder, Adept | Roach, Zergling, Hydralisk, Marine, Zealot, Hellbat, Stalker |
+| Siege Tank | Zealot, Hellbat | Stalker, Marine, Roach, Hydralisk, Marauder, Zergling, Adept |
+| Thor | Hydralisk, Stalker | Zergling, Hellbat, Roach, Adept, Zealot, Marauder, Marine |
+| Viking | Marine, Zealot | Marauder, Zergling, Hellbat, Hydralisk, Roach, Adept, Stalker |
+| SCV | Zealot, Zergling | Probe, SCV, Drone, Marine |
+
+If a kept-out fight can not be sized, the next in the row takes its place. A unit is taught only if its lessons still have at least one enemy of each race, one melee and one ranged.
+
+### Step B: lessons, two units at a time, about 90 minutes each
+
+- *Order:* the units that fall short most first. Two that share a teacher go together, so that a miss can be told apart by unit and not by rule.
+- *Fights:* at most 14 kinds, for the memory: up to four of each new unit, and six that stay as they are: 10 Marines, 10 Marines + 5 Marauders, Adepts + Stalkers, Zealots with Charge, Hellions and Ghosts. Of each unit learned before, one fight replaces one of these in turn. 4 lessons of 180 fights, 25% of the decisions that stay.
+- *Starts from* the last model that met its limits. A model that misses one is not built upon.
+- *Stop:* below 85% as taught on held-back fights for either unit, no tests. Below 3 GB free, the lessons stop. One attempt for each pair; a second is a new plan.
+
+*Limits, against the model it came from,* same starts:
+
+| | Fights | Limit |
+|---|---|---|
+| Each new unit, the fights taught, together | 576 | gains at least half of what its rule was ahead in step A, range above 0 |
+| Each new unit, the two kept out, together | 576 | range of the gain above 0 |
+| The full test, set v1 | 1,728 | loses at most 2 points |
+| The Stimpack fights that need it, together | 864 | loses at most 5 points |
+| The fights that punish Stimpack, together | 864 | loses at most 5 points |
+| Every unit learned before, its two kept-out fights | 288 each unit | loses at most 5 points together |
+
+Small losses could add up over many steps. So each model is also compared with *the one that step B started from*: the full test may lose at most 3 points in all. If it loses more, the order stops and we think again.
+
+*If the base is `army/steady`,* which hardly uses Stimpack, the fights that need it (12% won) have nothing to lose, so that limit is dropped, and they are not in the lessons. The fights that punish it stay, as `army/steady` wins them, and a new unit's lessons must not teach it to use Stimpack there. Stimpack then stays a separate model, and joining the two is a step of its own.
+
+### Step C: abilities, one at a time, about 90 minutes each
+
+Each needs Inputs' work first and a rule by hand that shows a gain of at least 10 points without training, as with Stimpack. Without such a rule there is no lesson. *By what I expect to gain, a guess:* the Reaper's grenade first, as its inputs exist already; then the Siege Tank's siege mode and Lock On, the Widow Mine's burrow, Snipe and EMP, repair, and the Thor's mode last, which only matters against air. As with Stimpack, a fight where using it is wrong is looked for *before* the lessons, as its lack was the mistake in section 15.
+
+**Repair, healing and Medivacs are learned too,** by the user's decision of 2026-12-27, which replaces decision 2 of 2025-12-25 (automatic). For these the rule by hand must win at least 10 points more than *the automatic version* (auto-cast repair or healing), not more than nothing. If it does not, the automatic version stays, and we say so. One at a time, in this order:
+
+| Skill | The rule to try | A fight where it may be wrong, looked for before the lessons |
+|---|---|---|
+| Healing (Medivac) | the most hurt ally in reach that is shot at and can still be saved, otherwise the most hurt; stay behind the front | many enemies on one unit: it dies anyway, and the energy is gone |
+| Repair (SCV) | the most hurt machine in reach whose life is worth more than the SCV's, from the side away from the enemy | enemies with splash, or Zerglings: SCVs die, or should fight themselves |
+| Boost (Medivac) | to reach a hurt unit that is out of reach, or to leave when shot at | used at the start, it is missing when it counts |
+| Pick up and drop | lift a unit that is nearly dead and shot at, carry it out of the enemies' reach, drop it when its weapon is ready | enemies that shoot at air, as Stalkers or Marines: the Medivac dies with its load; and units that lose more shots than they save |
+
+- Each is measured in the mix that needs it, as Medivacs have no weapon and are never alone: Marines + Marauders + Medivacs for the first, third and fourth, SCVs + Siege Tanks for repair.
+- *A unit inside a Medivac* decides nothing, and must count neither as lost nor as saved until it is out. Whether the fights and the reward do that is checked before any lesson.
+- Picking up is the hardest: it only pays after several decisions in a row. If the rule gains and the lessons do not pass it on, that is where PPO would come back.
+
+### Step D: mixed compositions, first measure, then lessons, about 2 hours in two steps
+
+| Army | Why |
+|---|---|
+| Marines, Marauders, Siege Tanks | the most common one |
+| Hellions, Cyclones | fast, both shoot and step back |
+| Hellbats, Thors | slow, short and long range together |
+| Marines, Marauders, Ghosts | with Stimpack |
+| Marines, landed Vikings | after an air fight |
+| Marines, Marauders, Medivacs | healing, later pick up and drop. The first mix to be tried |
+| Medivacs with Siege Tanks or Thors | pick up and drop of expensive units, if they can be carried |
+| SCVs with Siege Tanks or Thors | the policy chooses whom to repair |
+| SCVs with Marines against Zerglings | defending workers |
+
+*Added for goal 2, the micro arena,* as a cheap addition after the ones above, which decide the order (goal 1): Hellions + SCVs, Hellions + Reapers, and Marines + 2 Marauders + Hellions, each against the same army, and the last one also against Zealots + Stalkers; and Marauders against Queens + Zerglings. They are played on real maps and with other sizes than the arena's 15 setups (`docs/facts.md`), so that the arena stays a fair test. Marines + Marauders against Banelings + Zerglings stays out of all lessons. The lots for what is kept out are drawn among the nine of the table only.
+
+Each against two enemy armies of different races, sized as in step A. Two of the nine are kept out of all lessons, drawn by lot before the first is sized. As each unit decides for itself, a mix may work without lessons; that is measured first. What is new in a mix is who stands in front, and no rule of ours knows that. If the model loses there, a rule for it comes first.
+
+### Order and time
+
+| Step | About | Needs |
+|---|---|---|
+| A: new rules, tests of the code, measurement | 95 min | `army/careful` reported |
+| B: lessons for two units, as often as needed, at most four times | 90 min each | A |
+| D: measure the mixes of units that work today | 60 min | B |
+| C: one ability at a time | 90 min each | Inputs, and a rule that gains |
+| C and D: healing, repair, boost, pick up and drop, each with its mix | 60 min for the rule, 90 for the lessons, each | Inputs, and a rule that beats the automatic version |
+| D again, with sieged Tanks | 60 min each | C |
+
+Each step that takes less than two hours may start by itself, one at a time, told to Orchestrator before. The first decision is after step A: if the model already plays most units as well as our rules do, step B is short, and abilities and mixes come sooner.
+
+## 19. Fight for the best trade
+
+Written on 2026-12-27, before step A and before any result of `army/careful`. Asked for by the user: lose as little value as possible while destroying as much as possible; enemy workers count more than their price, as they also mine. `army/careful` is still judged by its limits as written. **Points 2, 3 and 6 are agreed, nothing of them is built yet.** No PPO training starts without the user's yes.
+
+### 1. The measure
+
+*Trade* = value destroyed minus value lost, in minerals and gas, the mean over all starts. To compare fights of different sizes, *for each 100 of our own army*. Reported beside it: destroyed, lost, wins, and fights that time ended. A hurt unit that lives counts in full.
+
+Old tests recounted, set v1, 1,728 same starts, enemy attack-moves (`research/same_starts_trade.py`; the sums agree with those of Orchestrator):
+
+| | Destroyed | Lost | Destroyed for each 1 lost | Trade for each 100 of ours | Won |
+|---|---|---|---|---|---|
+| `army/steady` | 965 | 511 | 1.89 | +49.2 | 90.0% |
+| `army/stim` | 963 | 518 | 1.86 | +48.1 | 89.1% |
+| `army/marksman` | 945 | 534 | 1.77 | +44.9 | 84.3% |
+| Kiting rule | 941 | 618 | 1.52 | +35.1 | 82.3% |
+
+`army/steady` against the rule: +14.1 (12.0 to 16.1), against `army/marksman`: +4.3 (3.0 to 5.6). `army/stim` against `army/steady`: -1.1 (-2.3 to 0.2).
+
+- *It sees more than wins.* In fights that both nearly always win it still tells them apart: 7 Roaches + 16 Zerglings +13.6 (11.0 to 16.3), 34 Zerglings +13.1 (9.1 to 17.2). There wins show nothing.
+- *The ratio is only reported, not used to decide:* it is best for who kills one unit and leaves.
+
+### 2. Which decides
+
+- *A new model or rule is better* if its trade is higher, 95% range above 0.
+- *And* its wins in the full test do not fall by more than 2 points, *and* it does not leave more than 1 point more of the fights to the clock. The second is new: an army that hides scores 0, which is better than losing a fight. In a fight that we mostly lose, hiding would look good by trade alone.
+- *Losses allowed,* in trade: 2 for each 100 of ours in the full test, 5 in a single group of fights. That is about as strict as the limits by wins until now.
+
+### 3. Workers
+
+- *A worker counts 100 instead of 50, on both sides:* its price, and about one minute of mining, roughly 50 to 60 minerals. That number is general knowledge of the game, not measured here.
+- *One number, `WORKER = 100`, used only by the trade.* `army_value` stays the price, so that "value left" in old and new records means the same. New records get `destroyed` and `lost` beside it.
+- **Decided by the user on 2026-12-27: 100.** It replaces what they set in the Reaper work, a Reaper at 3 workers, by which a worker was worth 33. One worker now pays for a whole Reaper. That it holds for both sides is our proposal, which they did not object to.
+- *Repair and defending with SCVs* get more careful by it: an SCV that dies costs 100 too.
+
+**How we would notice that 100 is wrong,** written on 2026-12-27 before any result, as the user wants it calibrated if it feels unbalanced, SCVs above all. The target rule of point 5 plays with 50, 75, 100 and 150, same starts, everything else equal.
+
+- *Fights:* workers beside fighters, on either side. Enemy: 8 Probes + 4 Zealots, 8 Drones + 12 Zerglings, 8 SCVs + 6 Marines, against Marines. Ours: SCVs + Marines against Zerglings and against Zealots. Sized with 50, by the better of the rules, as in step A. 144 starts on Ley Lines, then 288 on the other maps.
+- *Judged by* wins and the trade in plain prices, never by the trade with the number under test, as each number would look best by its own measure.
+- *Plain prices always lean toward 50,* since a fight does not show the mining that a dead worker no longer does. So the question is not which number wins, but what a higher one costs in the fight.
+
+| Sign | What we would see, against 50 | Then |
+|---|---|---|
+| Too high for enemy workers | wins fall by more than 2 points or the plain trade by more than 3 for each 100 of ours, range below 0, and the first targets are workers while fighters shoot | the highest number below that does not |
+| Too high for our SCVs | the same in the fights with our SCVs, or SCVs pulled back while the fight is lost | the same, for ours alone |
+| Too low for enemy workers | with no fighter able to hit us near, workers in reach are left alone in more than 10% of the decisions | a higher one, if it costs no more than above |
+| A lost SCV hides a good fight | a won fight with a plain trade above 0 has one below 0 with the number in more than 10% of them | the score for ours is looked at, not the rule |
+
+- *If ours and theirs need different numbers, that is allowed.* A reason exists: ours are in the fight on purpose and most often come back to work or repair, theirs mostly mine and are the aim of a raid. One number for both is only the simplest start.
+- *Plain fights,* without workers, do not depend on it.
+- What comes out goes to Orchestrator, who tells the user, before the number is changed. About 40 minutes, with the measurement of point 5.
+
+### 4. Step A
+
+Reports trade beside wins, see section 18. The script records what was left of both armies.
+
+### 5. A rule that aims at trade, before any lesson
+
+Two parts, each measured alone with `step-back` around it, no training, 288 same starts in eight fights, on Ley Lines first and then three other maps:
+
+- *Which target,* by one score in minerals and gas, as the user asked on 2026-12-27 that a target's damage counts too, against the time to kill it:
+
+      score = (its value + what it would still destroy of ours) / time to kill it
+
+  - What it would still destroy = its damage for each second against the unit that decides × our value for each point of health × how long it would go on. That time is the only number to choose: 2, 5 or 10 seconds, on Ley Lines, then fixed.
+  - Time to kill = its health and shields over the damage for each second of the unit and of the allies that shoot at it already, plus the time to walk until it is in range. Counted in whole shots, as half a shot kills nobody.
+  - Banelings and storms count with their area damage and the number of ours near them.
+  - The unit keeps its target unless another scores at least 20% better. It leaves out an enemy that the allies' next shots kill anyway.
+  - Four versions on the same starts: *weakest* (as today), *value* alone, *damage* alone, both. So we see what each part gains. Two sets of fights: mixed enemies, where they can differ (Zealots + Stalkers, Roaches + Zerglings, Marines + Marauders, Banelings + Zerglings, workers beside fighters), and one with a single kind, where the score should choose nearly as weakest does. Fights that are kept out of lessons are not used to choose the number.
+  - The inputs have all of it: cost, health, damage of our hit and of theirs, both periods, reach, distance, allies that attack it, area damage. Two simplifications: allies at a target are counted as if they hit like the unit itself, and an enemy's damage is that against the unit itself, not against each of ours. Both are exact for armies of one kind. The splash of weapons (Hellbats, Tanks) comes with Inputs' new inputs and is left out until its values are checked.
+- *Pulling back a hurt unit* where it pays: if the next hit or two would kill it, an enemy that can hit it is near, it is as fast as he is or he reaches less far, and at least two others of ours can still shoot. It comes back when nobody aims at it. Not always and not never: in open fights with equal ranges every unit pulled back is damage lost.
+
+A part becomes a teacher if it gains at least 5 for each 100 of ours, range above 0, and meets the conditions of point 2. If neither does, the lessons keep the teachers they have. Three times to choose from, four versions and the pulling back are about 60 to 80 minutes, after step A.
+
+### 6. The reward for PPO, for later
+
+PPO stays paused. Today's reward counts shares of health, an enemy's in full and ours by half, and winning on top. The proposal:
+
+- *During the fight:* value of the health lost by the enemy minus that lost by us, both in full, divided by the mean value of the two armies. A unit's value is spread over its health, half of it is given for the damage and half when it dies, so that finishing a unit pays more than scratching two. Healed or repaired health gives back what it cost.
+- *At the end:* won +0.5, lost or ended by time -0.5, instead of 1 and -1. The part for value killed goes, as it is counted already.
+- *Against learning not to fight:* that was the reason for the half weight. Here hiding costs -0.5 by the clock, while an even trade with an even chance to win gives 0. So fighting pays in all fights but the hopeless ones. Before any training this is checked with scripts: hiding, attack-moving, the rule and our models must come out in the right order in fights that we win, that are even, and that we lose.
+- *Raids* need an end of their own, as there is nothing to win. That is for when raids are built.
+
+It needs a new value network, as the old one learned to foresee the old reward.
+
+### Order
+
+Step A as planned, then the trade rule (point 5), then step B with the better teachers. The code for points 2 and 3 is an hour of work without the game, to be shared with Inputs.
