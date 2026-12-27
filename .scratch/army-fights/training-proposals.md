@@ -705,6 +705,8 @@ Unseen fights, 144 of each of the first three and 96 of each of the others. The 
 | 8 Zealots | | 100% | 97% |
 | 5 Zealots + 3 Stalkers | | 93% | 96% |
 
+The snapshots of `army/seventh` on two fights from before, which it did not train on, 96 of each: 25 Zerglings 55, 52, 43, 45, 33%; 4 Zealots + 1 Stalker 99, 100, 96, 97, 98%. So it also forgot part of the harder Zergling fight. With drawn actions the final model wins 48 and 63% of the equal fights, 83% against Zealots and Stalkers, 95% against Zerglings.
+
 So the training gained nothing and lost skill, most in larger equal fights. `army/aimed` stays the best model.
 
 **The reward is not what prefers `army/seventh`.** In its own training fights, wins and reward fell together from the first to the last 800,000 decisions: 10 Marines 64 to 55% and 0.70 to 0.55, Zealots and Stalkers 94 to 82% and 1.95 to 1.61. This is the reward of whole fights, not discounted.
@@ -743,7 +745,7 @@ Two possible causes: the lessons are too few or too weak on these shots, or the 
 `army/aimed` with one part of its play replaced at a time (Inputs' probe), 288 fights each, hidden enemies: as it is; every loaded shot at the weakest; the same, and a loaded unit with an enemy in range always shoots. In the two equal fights, 20 Marines on both sides, and 7 Adepts + 3 Stalkers.
 
 - It tells whether aim closes the gap to the rule with 20 Marines (51 against 71%).
-- It tests the likely cause with Adepts (47 against 76%): held fire. Against Zealots and Stalkers `army/sixth` moves or waits in 36% of its loaded decisions, where the rule shoots. Not measured with Adepts yet.
+- It tests a guess about the Adepts (47 against 76%): held fire. *Measured since, and not the cause that was guessed: see the results in step 1.* Against Zealots and Stalkers `army/sixth` moves or waits in 36% of its loaded decisions, where the rule shoots. Not measured with Adepts yet.
 - The Adept fight then steers our choices and no longer counts as unseen. Its replacement: 14 Marines + 4 Marauders against 8 Adepts + 4 Stalkers, if the rule wins 55 to 85% of it; otherwise the numbers are changed before any model plays it.
 - *Goes on* only if better aim gains at least 5 points over the two equal fights together, with a 95% range above 0.
 
@@ -770,6 +772,60 @@ A is taken if it reaches 85% of loaded shots at the weakest in both equal fights
 - *Time:* these tests are about an hour, instead of the 25 minutes in the first draft. Step 1 takes about 80 minutes, all together.
 - If it misses one, `army/aimed` stays the best model. 20 Marines are never taught, but no longer count as unseen either once they are a limit.
 - If only B reaches 85%, the change to the inputs, to the loading of models and to the bot is shown before anything is played with it.
+
+*Step 0, the equal fights (Inputs):* perfect aim gains `army/aimed` 8.7 points over both together (4.4 to 13.0): 10 Marines 68 to 78%, with Marauders 62 to 69%. So step 1 starts, and `army/marksman` must gain at least 4.4 points there. Always shooting when loaded adds nothing in these two.
+
+*Step 0, the other two fights (Inputs),* 288 each, `army/aimed` as it is, with perfect aim, and also always shooting when loaded: 20 Marines 47, 65, 62%; Adepts + Stalkers 54, 62, 69%. With 20 Marines aim gains 18 points (12 to 24), so the limit there applies: `army/marksman` must gain at least 9. With Adepts aim gains 8 points (1 to 15). Held fire was the guess for that fight, and is not shown: `army/aimed` moves or waits in only 2.3% of its loaded decisions there, and always shooting adds 6.9 points to better aim (-0.1 to 14.0).
+
+*The comparison* (`research/aim_lessons.py`): `army/aimed` played 540 fights once, all ways learned from them, 1,322 shots of whole fights held back. Any target as weak as the weakest counts as right. Only 1.9% of the decisions in the lessons are such shots, which is why the first lessons taught so little.
+
+| | At the weakest: 10 Marines / with Marauders | Other decisions as before |
+|---|---|---|
+| `army/aimed`, before | 67 / 52% | 100% |
+| The lessons as `army/aimed` had them | 73 / 57% | 95% |
+| A: the rule's shots count 10 times | 82 / 70% | 93% |
+| A: the same, 3 times as long | 83 / 70% | 93% |
+| B: marked | 88 / 72% | 94% |
+| **B: marked, the rule's shots count 10 times** | **99 / 93%** | 93% |
+
+Only the last reaches 85% in both. The network works the mark out from the inputs that it has (`policy.weakest_in_range`): the observations stay as they are, old models load as before, and a model that gets the mark first plays exactly as it did. The mark in the comparison left out unseen enemies; the one in `policy.py` leaves out all that the unit may not attack, as the rule does. Learning that way is measured again in the lessons themselves, on fights held back.
+
+    python train.py marksman --from runs/army/aimed/model.zip --copy aim --copy-fights (the two equal fights) --mark-weakest --copy-weight 10 \
+        --lessons 3 --lesson-fights 180 --decisions 0 --snapshots 0 --fog --own-part 0 --rate 1e-4 --entropy 0.001 --fights (the four of `army/aimed`)
+
+*In a bot:* one that plays `army/marksman` must ship this `policy.py`; an older one can not load the model. A built bot has to be tried before `army/marksman` goes into any.
+
+*Reported, no limit, added before any result of `army/marksman`:* 12 Marines + 4 Marauders against 7 Adepts + 3 Stalkers, 288 starts, played by `army/marksman` and `army/aimed`.
+
+*The kiting rule plays too,* added before any result of `army/marksman`: the equal fights on the same starts as `army/marksman` and `army/aimed`, 1,152 of each kind. The 68% of the rule come from other fights. `army/marksman` is called better than the rule only if the 95% range of the difference is above 0. This is reported, and is no limit.
+
+If its last lesson stays below 85% where the rule teaches, it is not tested. That number asks for the same slot as the rule's, so ties count against it.
+
+### How `army/marksman` ended: all limits met
+
+Lessons at commit 3365f7d, 5 minutes. The rule's target was picked in 90.8, 93.4 and 95.1% of the held-back shots after each lesson. No PPO.
+
+Most likely actions, hidden enemies, the same starts for all:
+
+| | Fights each | `army/marksman` | `army/aimed` | Gain, 95% range | Limit |
+|---|---|---|---|---|---|
+| The two equal Terran fights together | 2,304 | 76.0% | 67.7% | +8.3 (6.0 to 10.7) | at least 4.4, range above 0: **met** |
+| 20 Marines on both sides, never taught | 576 | 66.7% | 51.6% | +15.1 (10.2 to 20.1) | at least 9, range above 0: **met** |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | 288 | 95% | | | at least 88%: **met** |
+| 20 Zerglings | 288 | 97% | | | at least 90%: **met** |
+| 7 Adepts + 3 Stalkers, reported | 288 | 51.4% | 51.0% | +0.3 (-6.6 to 7.3) | none |
+
+Against the kiting rule, 1,152 starts of each:
+
+| | `army/marksman` | Kiting rule | Difference, 95% range |
+|---|---|---|---|
+| 10 Marines | 80.6% | 78.5% | +2.1 (-3.8 to 7.6) |
+| 10 Marines + 5 Marauders | 71.4% | 58.8% | +12.7 (6.7 to 18.4) |
+| Together | 76.0% | 68.6% | +7.4 (2.4 to 12.1) |
+
+- `army/marksman` is the best model so far, and the first that is shown to be better than the rule in equal fights. That comes from the fight with Marauders; with Marines alone the two are level.
+- The aim reached a larger fight that was never taught, but the Adept fight did not gain, where perfect aim gave `army/aimed` 8 points (1 to 15). Whether the aim did not carry over to it is not measured.
+- The ranges count fights at the same place and side as one group (`research/same_starts.py`). For two models they came out at 2 to 3 points each way, for a model against the rule at about 5.
 
 ### Getting above the rule, not only level with it
 

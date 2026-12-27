@@ -9,21 +9,43 @@ import battle
 from lessons import RULES
 from missions import attack_the_enemy
 from sight import Sight
-from view import N_ACTIONS, N_INPUTS, View
+from view import ATTACK_ENEMY, BLOCKS, ENEMIES, INPUTS, N_ACTIONS, N_INPUTS, View
 
 BLOCKED = -1e8  # the score of an action that is impossible now
 
 
 class InputsOnly(BaseFeaturesExtractor):
-    """Takes the flags of the possible actions off the end of each observation, and remembers them."""
+    """Takes the flags of the possible actions off the end of each observation, and remembers them.
 
-    def __init__(self, observation_space, actions: int = N_ACTIONS):
-        super().__init__(observation_space, observation_space.shape[0] - actions)
-        self.possible = None
+    mark_weakest: the network also gets a flag per enemy slot, if that enemy is the weakest that the unit can shoot from
+    where it stands. It is worked out here, so a model with it still sees the same observations as one without."""
+
+    def __init__(self, observation_space, actions: int = N_ACTIONS, mark_weakest: bool = False):
+        self.inputs = observation_space.shape[0] - actions
+        super().__init__(observation_space, self.inputs + ENEMIES * mark_weakest)
+        self.possible, self.mark_weakest = None, mark_weakest
 
     def forward(self, observations: torch.Tensor) -> torch.Tensor:
-        self.possible = observations[:, self.features_dim :] > 0.5
-        return observations[:, : self.features_dim]
+        inputs, self.possible = observations[:, : self.inputs], observations[:, self.inputs :] > 0.5
+        return torch.cat([inputs, weakest_in_range(inputs, self.possible)], dim=1) if self.mark_weakest else inputs
+
+
+def weakest_in_range(inputs: torch.Tensor, possible: torch.Tensor) -> torch.Tensor:
+    """1 for each enemy slot with the least health of those that the unit may attack and has in range."""
+    enemies = inputs[:, BLOCKS["enemies"]].reshape(len(inputs), ENEMIES, -1)
+    gap, health = enemies[:, :, 5], enemies[:, :, 6]
+    can = possible[:, ATTACK_ENEMY : ATTACK_ENEMY + ENEMIES] & (gap <= inputs[:, [INPUTS.index("unit.range")]])
+    health = health.masked_fill(~can, torch.inf)
+    return (can & (health == health.min(dim=1, keepdim=True).values)).to(inputs.dtype)
+
+
+def add_marks(policy: ActorCriticPolicy, old: ActorCriticPolicy):
+    """Makes a policy with marks play exactly like an old one without: the marks count nothing until it learns."""
+    weights = old.state_dict()
+    for name, own in policy.state_dict().items():
+        if own.shape != weights[name].shape:
+            weights[name] = torch.cat([weights[name], own.new_zeros(len(own), ENEMIES)], dim=1)
+    policy.load_state_dict(weights)
 
 
 class PossibleActions(ActorCriticPolicy):
