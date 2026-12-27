@@ -1710,9 +1710,9 @@ Written on 2026-12-27, before any of them played a fight. No training. In this o
 
 Written on 2026-12-27, before any of them played a fight. No training. Last in step C, after pickup.
 
-- **`mine`:** burrow when an enemy is within 9, which leaves it time to be ready when he is within 5. Shoot at the enemy where most value dies in the circle, less what our own there lose. Come up when nobody is within 11. The game also shoots by itself, which the rule can not stop: friends beside the target are hurt then.
+- **`mine`:** burrow when an enemy is within 13. Burrowing takes 53 frames, in which most units walk about 8, so it is ready when he is within 5. In practice that is when the first enemy is seen. Shoot at the enemy where most value dies in the circle, less what our own there lose. Come up when nobody is within 15. The game also shoots by itself, which the rule can not stop: friends beside the target are hurt then.
 - **`ghost`:** EMP where it takes at least 150 shields in all, otherwise Snipe the living enemy of which its 130 damage destroys the most value, at least 75. Snipe only if the Ghost lost no health in the last second and no enemy has it in reach, as being hurt ends it.
-- *First guesses:* 9, 11, 150 and 75. A new Ghost has 75 energy, enough for one of the two.
+- *First guesses:* 13, 15, 150 and 75. (The first version said 9 and 11, from a time of 28 frames that Inputs corrected on the same day, before any fight.) A new Ghost has 75 energy, enough for one of the two.
 - *Fights with Mines:* Marines + Marauders + Mines, as in step D. **At least half of them have an Overseer with the enemy,** so that they do not flatter us: without a detector, nobody shoots at a burrowed Mine. Both kinds are reported apart, and the ones with an Overseer decide. No Observers or Dark Templar as enemies, as the game refuses our orders to them.
 - *Fights with Ghosts:* Ghosts + Marines against High Templars + Zealots, Stalkers + Zealots (EMP), Hydralisks + Zerglings and Ultralisks (Snipe).
 - *Where they may be wrong:* Mines beside our own Marines against Zerglings; Snipe against many cheap enemies, where a Ghost shoots nobody for two seconds.

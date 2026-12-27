@@ -5,7 +5,7 @@ from sc2.ids.ability_id import AbilityId
 from lessons import RULES
 from skills import BOOST, CARGO, boost, carry, ghost, heal, lock_on, mine, repair, siege
 from test_view import BURROWED, CYCLONE, GHOST, MINE, TEMPLAR, MARINE, MEDIVAC, SCV, SIEGED, TANK, ZERGLING, abilities, enemy, look, seeing, unit
-from view import ATTACK_ENEMY, ATTACK_MOVE, ENEMIES, KEEP, STEPS, USE
+from view import ATTACK_ENEMY, ATTACK_MOVE, ENEMIES, INPUTS, KEEP, STEPS, USE
 
 SIEGE, UNSIEGE, LOCK = AbilityId.SIEGEMODE_SIEGEMODE.value, AbilityId.UNSIEGE_UNSIEGE.value, abilities.of(CYCLONE)[0]
 
@@ -173,9 +173,9 @@ def acts(rule, kind, *enemies, allies=(), **more):
 
 
 def test_a_mine_burrows_before_they_arrive_and_goes_on_when_they_are_gone():
-    assert acts(mine, MINE, enemy(11, ZERGLING, 28, 30)) == USE and acts(mine, MINE, enemy(11, ZERGLING, 35, 30)) == EAST
+    assert acts(mine, MINE, enemy(11, ZERGLING, 32, 30)) == USE and acts(mine, MINE, enemy(11, ZERGLING, 37, 30)) == EAST
     assert acts(mine, MINE) == 3  # to the place of the mission
-    assert acts(mine, BURROWED, enemy(11, ZERGLING, 28, 30)) == KEEP and acts(mine, BURROWED, enemy(11, ZERGLING, 35, 30)) == USE
+    assert acts(mine, BURROWED, enemy(11, ZERGLING, 32, 30)) == KEEP and acts(mine, BURROWED, enemy(11, ZERGLING, 38, 30)) == USE
     assert acts(mine, BURROWED) == USE
 
 
@@ -200,3 +200,12 @@ def test_no_rule_speaks_for_the_units_of_another():
     allies = [unit(2, MARINE, 22, 30)]
     for rule, own in kinds.items():
         assert {kind for kind in kinds.values() if acts(rule, kind, foe, allies=allies) >= 0} <= {own}
+
+
+def test_a_change_of_form_that_only_reaches_further_is_no_siege():
+    """As a Hellbat's, which gets the range of a Hellion."""
+    ours = [unit(1, TANK, 20, 30), unit(2, MARINE, 23, 30)]
+    inputs, allowed = look(seeing(), ours, [enemy(11, ZERGLING, 31, 30)], offered={1: {SIEGE}})
+    assert siege(inputs, allowed)[0] == USE
+    inputs[0, INPUTS.index("abilities1.radius")] = 0
+    assert siege(inputs, allowed)[0] == -1

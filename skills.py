@@ -17,7 +17,8 @@ FRINGE = 0.5  # share of the damage that reaches those next to the target
 CLEAR = 2.0  # how far beyond an enemy's reach a unit stays while its lock holds
 BEHIND = 3.0  # cells that a unit without a patient stays behind the middle of its group, seen from the enemy
 CLOSE_BY = 4.0  # a patient within this needs no walk
-MINE_REACH, MINE_READY, MINE_HIT, MINE_BESIDE = 5.0, 4.0, 125.0, 40.0  # how much nearer an enemy comes until it is ready
+MINE_REACH, MINE_HIT, MINE_BESIDE = 5.0, 125.0, 40.0
+MINE_READY = 8.0  # cells that an enemy walks in the 53 frames until a Mine is burrowed
 SNIPE_HIT, SNIPE_WORTH = 130.0, 75.0  # the value it has to destroy
 EMP_TAKES, EMP_WORTH = 100.0, 150.0  # shields, of one and of all together
 FAR, LOST = 0.6, 0.3  # what a patient counts who needs a walk, or who dies before it helps
@@ -47,7 +48,8 @@ def siege(inputs, allowed, front=True):
     changes, stands = _changes(inputs) & (_unit(inputs, "range")[:, 0] > 0), _unit(inputs, "speed")[:, 0] <= 0
     targets = (there > 0) & (our_hit > 0)
 
-    longer = _ability(inputs, "range", 10) > _unit(inputs, "range")[:, 0] + 0.5
+    # Hellbats, too, reach further in their other form, but only a sieged Tank has a circle
+    longer = (_ability(inputs, "range", 10) > _unit(inputs, "range")[:, 0] + 0.5) & (_ability(inputs, "radius") > 0)
     near = np.where(targets, gap, np.inf)
     first = near.argmin(axis=1)
     nearest = near.min(axis=1)
