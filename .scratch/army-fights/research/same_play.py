@@ -19,7 +19,7 @@ for map_name in maps.split(","):
         for name in fights:
             f = army_test.FIGHTS[name]
             for side in (1, 2):
-                seen = hashlib.sha256(); g.stage(f.ours, f.theirs, place, side, n, f.enemy_race); policy.reset(); enemy.reset()
+                seen = hashlib.sha256(); g.stage(f.ours, f.theirs, place, side, n, f.enemy_race, f.upgrades); policy.reset(); enemy.reset()
                 while not g.over:
                     ours, theirs = list(g.ours.values()), list(g.theirs.values()); orders = policy(ours, theirs) + enemy(theirs, ours)
                     for o in orders: seen.update(o.SerializeToString())
