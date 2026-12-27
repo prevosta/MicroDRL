@@ -969,7 +969,7 @@ New code: a rule for each fight, and rules with an opinion on only one part. To 
 
     python train.py steady --from runs/army/marksman/model.zip --lessons 3 --lesson-fights 180 --keep-share 0.4 --decisions 0 --snapshots 0 --fog --own-part 0 --rate 1e-4 --entropy 0.001 \
         --teach aim 10 "10 Marine vs 10 Marine" "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder" "20 Marine vs 20 Marine" "12 Marine + 4 Marauder vs 7 Adept + 3 Stalker" \
-        --teach approach 1 "20 Marine vs 20 Marine" --teach between 1 "12 Marine + 4 Marauder vs 7 Adept + 3 Stalker" --fights (these four, 7 Zealots + 3 Stalkers, 20 Zerglings)
+        --teach approach 1 "20 Marine vs 20 Marine" "10 Marine vs 10 Marine" "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder" --teach between 1 "12 Marine + 4 Marauder vs 7 Adept + 3 Stalker" --fights (these four, 7 Zealots + 3 Stalkers, 20 Zerglings)
 
 *If one fight is harmed in step 0,* `--teach stay 3` with that fight is added: all its decisions that no rule teaches are kept as they were, and count 3 times.
 
@@ -1026,4 +1026,4 @@ None is harmed, so step 1 may start, and no fight needs to be held with more wei
 
 So Stimpack is by far the largest gain that we know of, and one short habit gives it. That is for the plan after `army/steady`.
 
-*Proposed change to step 1, before any lesson:* the rule also teaches the approach in the two equal fights, not only with 20 Marines. Their limit gets stricter with it: instead of losing at most 3 points, they must gain at least 5 on `army/marksman`, half of the 10.4 measured here, with a range above 0. All else stays.
+*Changed in step 1, agreed before any lesson:* the rule also teaches the approach in the two equal fights, not only with 20 Marines. Their limit gets stricter with it: instead of losing at most 3 points, they must gain at least 5 on `army/marksman`, half of the 10.4 measured here, with a range above 0. All else stays.
