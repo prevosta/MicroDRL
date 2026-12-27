@@ -1238,6 +1238,40 @@ Not usable by the 40 to 85%: Stalkers, Marauders, Roaches, Ravagers and the Thor
 
 *Settled before the lessons:* each limit is judged on starts 50000 and up, as in section 15. Limit 1: 14 Marines against 4 Cyclones and 18 against 5, 288 each, against `army/steady`. Limit 2: 14 Marines against 7 Hydralisks and 12 Marines + 4 Marauders against 8 Zealots with Charge + 3 Stalkers, 288 each, against `army/stim`. The lessons have 13 kinds of fights: the eleven of `army/stim`, Ghosts and Immortals. `army/stim` plays the Cyclones too, for comparison, without a limit.
 
+### How `army/careful` ended: six limits met, the one it was made for missed
+
+Lessons at commit 34ba23d, 7 minutes, nothing beside them. As taught on held-back fights: `stim` 98.5%, `no-stim` 92.2%. Same starts, most likely actions, hidden enemies:
+
+| | Against | Fights each | `army/careful` | The other | Difference, 95% range | Limit |
+|---|---|---|---|---|---|---|
+| **Cyclones, never taught** | `army/steady` | 576 | 56.2% | 75.3% | **-19.1 (-24.0 to -14.1)** | loses at most 10: **missed** |
+| Hydralisks, and Zealots with Charge + Stalkers, never taught | `army/stim` | 576 | 73.1% | 77.1% | -4.0 (-8.2 to 0.0) | loses at most 10: met |
+| The three fights that need Stimpack | `army/stim` | 864 | 63.7% | 60.3% | +3.4 (-0.3 to 7.1) | loses at most 5: met |
+| Ghosts and Immortals, now taught | `army/steady` | 576 | 74.0% | 74.7% | -0.7 (-4.2 to 2.8) | loses at most 5: met |
+| Hellions | `army/steady` | 576 | 62.2% | 59.5% | +2.6 (-2.3 to 7.3) | loses at most 5: met |
+| Equal fights without upgrades | `army/steady` | 1,152 | 80.3% | 76.9% | +3.4 (0.8 to 6.0) | loses at most 3: met |
+| Full test, set v1 | `army/steady` | 1,728 | 90.0% | 90.0% | 0.0 (-1.5 to 1.6) | loses at most 2: met |
+
+Uses of Stimpack for each unit, and the share of fights won:
+
+| Enemy | `army/careful` | `army/stim` | `army/steady` |
+|---|---|---|---|
+| 4 Cyclones | 0.31, 56.9% | 1.00, 52.1% | 0.01, 76.4% |
+| 5 Cyclones | 0.35, 55.6% | 1.00, 65.3% | 0.01, 74.3% |
+| 7 Hydralisks | 0.99, 68.4% | 1.00, 77.4% | 0.02, 40.3% |
+| 6 Ghosts | 0.04, 65.3% | 1.00, 34.7% | 68.1% |
+| 3 Immortals | 0.05, 82.6% | 1.28, 39.6% | 81.2% |
+| 7 Hellions | 0.03, 62.2% | 0.05, 61.5% | 59.5% |
+| The four that pay (three needed, and Zealots with Stalkers) | 1.2 to 1.6 | 1.2 to 1.6 | |
+
+- *It learned what it was taught,* and lost nothing for it: Ghosts and Immortals went from 37% to 74%.
+- *What it was not taught it knows by a third:* against Cyclones a unit uses Stimpack a third as often as `army/stim` does. But it does not win more for it (-2.4, -7.3 to 2.4). So using it less often was not enough; why is not known.
+- *Lock On may be part of it,* as written in section 18 before this result: the game casts it by itself, and no input shows it. It does not excuse the miss, and is not shown. It could be tested with Lock On switched off.
+- *Not known:* whether more kinds of enemies would help. We have found no other that punishes Stimpack.
+- Reported without a limit: against an enemy that uses Stimpack too 69.8%, `army/stim` 63.9% (+5.9, -1.4 to 13.5). Trade in the full test +48.9 for each 100 of ours, `army/steady` +49.2. 16 Marines against 5 Zealots + 3 Stalkers: -4.9 (-9.7 to -0.7), one of twelve fights, where `army/stim` lost too (-6.9).
+
+**What it means for the models.** By the sentence written before, `army/careful` does not replace the two, and the Terran units start from `army/steady`. In fact it is as good as the better of the two in every other row, so with Stimpack it is the best we have, except against Cyclones. Whether step B should start from it all the same is a decision after the results, against this rule, and not mine to make.
+
 ### Which model counts as best where, until one is best in both
 
 | Units | Enemy | Best model | Why |

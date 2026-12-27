@@ -265,3 +265,14 @@ def test_an_attack_that_uses_stimpack():
     first, *others = script(ours, theirs)
     assert (list(first.unit_tags), first.ability_id) == ([1], stim.order)
     assert others == plain(ours, theirs)
+
+
+def test_every_model_can_play_the_progress_fights():
+    assert len(army_test.PROGRESS) == len(set(army_test.PROGRESS)) == 12
+    assert set(army_test.PROGRESS) <= set(army_test.FIGHTS)
+    assert army_test.PROGRESS_MAP in army_test.HELD_OUT_MAPS
+
+
+def test_a_worker_counts_more_than_its_price_in_the_trade():
+    price = {"SCV": 50, "Marine": 50, "Thor": 500}
+    assert army_test.trade_value(price, {"SCV": 2, "Marine": 3, "Thor": 1}) == 2 * army_test.WORKER + 650

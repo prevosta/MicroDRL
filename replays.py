@@ -12,6 +12,7 @@ from sc2.data import Attribute
 from sc2.ids.unit_typeid import UnitTypeId
 
 from camera import Ground
+from results import kept_maps
 
 ROOT = Path(__file__).resolve().parent
 MAP_FOLDERS = (ROOT / "maps", ROOT / "runs/ladder/maps")
@@ -152,7 +153,9 @@ def map_of(replay: Path) -> bytes:
     """The map a replay was played on: it only opens on that one, byte for byte."""
     details = json.loads(mpyq.MPQArchive(str(replay)).read_file("replay.gamemetadata.json"))
     name = Path(details["MapName"]).stem
-    for folder in (replay.parent, *MAP_FOLDERS):  # a changed map is kept next to its replays
+    version = replay.with_suffix(".map.txt")  # of the map, where one copy is kept for many replays
+    kept = [kept_maps(replay) / version.read_text().strip()] if version.is_file() else []
+    for folder in (*kept, replay.parent, *MAP_FOLDERS):  # older replays have their map next to them
         path = folder / f"{name}.SC2Map"
         if path.is_file():
             return path.read_bytes()

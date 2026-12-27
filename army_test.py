@@ -2,12 +2,13 @@
 
     python army_test.py                                      attack-moving against attack-moving, the reference
     python army_test.py --policy focus-fire --maps PylonAIE_v4
-    python army_test.py --opponent focus-fire --replays
+    python army_test.py --policy runs/army/steady/model.zip --fog --progress
 
 Each fight adds a line to a file in runs/tests/army-fights, as soon as it ends. We are Terran. Mirrored fights are even.
 The others are not: compare a policy with what attack-moving reaches in the same fights.
 """
 import argparse
+import functools
 import json
 import subprocess
 import sys
@@ -16,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ladder_test import git, likely
+from results import kept_maps
 
 ROOT = Path(__file__).resolve().parent
 OUT = "runs/tests/army-fights"
@@ -109,6 +111,28 @@ RESTRAINT = _named(
 FIGHTS = PLAIN | FRESH | HARD | UPGRADED | RESTRAINT
 AGAINST = " against "
 
+# What every model plays from the same starts, once from each side, so that videos can show how our play changes. One
+# from each skill that we teach or test. On a map and from starts that no training has. Never change it: add another
+_SHOW_STIM, _SHOW_BIO = "16 Marine [Combat Shield & Stimpack]", "12 Marine + 4 Marauder"
+PROGRESS = (
+    "10 Marine vs 10 Marine", "20 Marine vs 20 Marine", "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder",
+    "16 Marine vs 34 Zergling", "16 Marine vs 8 Zealot", f"{_SHOW_BIO} vs 7 Roach + 16 Zergling",
+    f"{_SHOW_BIO} vs 7 Baneling + 18 Zergling", f"{_SHOW_BIO} vs 7 Adept + 3 Stalker",
+    f"{_SHOW_STIM} vs 8 Zealot [Charge]",
+    f"{_SHOW_BIO} [Combat Shield & Concussive Shells & Stimpack] vs 10 Roach + 22 Zergling [Zergling speed]",
+    "14 Marine [Stimpack] vs 3 Immortal", "14 Marine [Stimpack] vs 4 Cyclone",
+)
+PROGRESS_MAP, PROGRESS_SEED, PROGRESS_SET = "MagannathaAIE_v2", 770000, "progress-v1"
+
+# What a worker counts in the trade, value destroyed minus value lost: its price of 50 and about a minute of its mining. By
+# the user's decision; .scratch/army-fights/training-proposals.md, section 19, says how we would notice that it is wrong
+WORKER, WORKERS = 100, {"SCV", "Probe", "Drone"}
+
+
+def trade_value(price: dict[str, int], army: dict[str, int]) -> int:
+    """What an army counts in the trade. price: of each unit, in minerals and gas."""
+    return sum((WORKER if name in WORKERS else price[name]) * count for name, count in army.items())
+
 
 def fight_and_opponent(name: str) -> tuple[str, str]:
     """What the name of a fight in a training means: which fight, and the script that commands its enemies.
@@ -163,7 +187,7 @@ def play(options):
     standard = options.places == PLACES and options.seed == 0  # the places and starts that belong to a set
     try:
         for map_name in options.maps:
-            replay = f"{options.name}-{map_name}.SC2Replay" if options.replays else None
+            replay = f"{options.name}-{map_name}.SC2Replay" if options.replays else None  # about 10 KB for each fight
             game.start(Path(f"/maps/{map_name}.SC2Map"), seed=options.seed)
             enemy = battle.SCRIPTS[options.opponent](game.types)
             if options.model or options.policy.startswith(RULES):
@@ -172,7 +196,7 @@ def play(options):
                 policy = ModelPolicy(game, options.model or options.policy.split("+")[0], options.fog, options.draw)
             else:
                 policy = battle.SCRIPTS[options.policy](game.types)
-            value = game.types.army_value
+            value, trade = game.types.army_value, functools.partial(trade_value, game.types.value)
             for number, place in enumerate(game.places(options.places)):
                 if place.kind not in options.kinds:
                     continue
@@ -196,14 +220,20 @@ def play(options):
                                 "ours_value": value(fight.ours), "theirs_value": value(fight.theirs),
                                 "ours_value_left": value(result["ours_left"]),
                                 "theirs_value_left": value(result["theirs_left"]), "seed": seed,
+                                "destroyed": trade(fight.theirs) - trade(result["theirs_left"]),
+                                "lost": trade(fight.ours) - trade(result["ours_left"]),
                                 "held_out": fight.held_out or map_name in HELD_OUT_MAPS, "problem": None,
-                                "fight": kind, "set": set_of(kind, place.kind) if standard and repeat == 0 else None,
+                                "fight": kind, "set": PROGRESS_SET if options.progress else (
+                                    set_of(kind, place.kind) if standard and repeat == 0 else None),
                                 "replay": replay, "start_frame": start,
                                 "end_frame": game.frame,
                                 **result, **snapshot, **fog, **upgrades,
                             }), flush=True)
             if replay:
-                game.save_replay(Path("/out") / replay)
+                try:
+                    game.save_replay(Path("/out") / replay, Path("/replay-maps"))
+                except Exception as error:  # the results are safe already, and worth more than the replay
+                    print(f"No replay of {map_name}: {error}", file=sys.stderr, flush=True)
     finally:
         game.close()
 
@@ -254,7 +284,11 @@ def main():
                         "buildings around it: ours on side 1, the enemy's on side 2")
     parser.add_argument("--repeat", type=int, default=1, help="how often to play each fight at each place and side")
     parser.add_argument("--seed", type=int, default=0, help="of where the units start")
-    parser.add_argument("--replays", action="store_true", help="save a replay for each map, with a copy of the map")
+    parser.add_argument("--replays", action=argparse.BooleanOptionalAction, default=True,
+                        help="save a replay for each map, next to the results. One copy of each map is kept in "
+                        "runs/replays/maps")
+    parser.add_argument("--progress", action="store_true", help="play the few fights that every model plays from the "
+                        "same starts, to see one next to another")
     parser.add_argument("--out", type=Path, default=ROOT / OUT, help="folder for the results")
     parser.add_argument("--map-folder", type=Path, default=ROOT / "maps")
     parser.add_argument("--image", default="microdrl", help="Docker image to play in")
@@ -271,6 +305,9 @@ def main():
         play(options)
         return
 
+    if options.progress:
+        options.fights, options.kinds, options.maps = list(PROGRESS), KINDS[:1], [PROGRESS_MAP]
+        options.places, options.repeat, options.seed = 1, 1, PROGRESS_SEED
     if options.set:
         options.fights, options.kinds = SETS[options.set]
         options.maps, options.places, options.repeat, options.seed = MAPS, PLACES, 1, 0
@@ -291,15 +328,20 @@ def main():
     commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
     options.out.mkdir(parents=True, exist_ok=True)
     command = ["docker", "run", "--rm", "--init", "--name", "microdrl-army-test", "--network", "none", "--memory", "3g"]
-    for folder, target in ((ROOT, "/app:ro"), (options.map_folder, "/maps:ro"), (options.out, "/out")):
+    folders = [(ROOT, "/app:ro"), (options.map_folder, "/maps:ro"), (options.out, "/out")]
+    if options.replays:
+        kept = kept_maps(options.out)
+        kept.mkdir(parents=True, exist_ok=True)
+        folders.append((kept, "/replay-maps"))
+    for folder, target in folders:
         command += ["-v", f"{folder.resolve()}:{target}"]
     command += ["-v", f"{model}:/model.zip:ro"] if model else []
     command += [options.image, "python", "-B", "army_test.py", "--name", name, "--commit", commit]
     for option in ("policy", "opponent", "places", "repeat", "seed"):
         command += [f"--{option}", str(getattr(options, option))]
     command += ["--maps", *options.maps, "--kinds", *options.kinds, "--fights", *options.fights]
-    command += ["--replays"] * options.replays + ["--model", "/model.zip"] * bool(model)
-    command += ["--fog"] * options.fog + ["--draw"] * options.draw
+    command += ["--replays" if options.replays else "--no-replays"] + ["--model", "/model.zip"] * bool(model)
+    command += ["--fog"] * options.fog + ["--draw"] * options.draw + ["--progress"] * options.progress
     command += ["--decisions", str(options.decisions)] if options.decisions is not None else []
 
     records = []
