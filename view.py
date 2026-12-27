@@ -1,4 +1,4 @@
-"""What each of our units sees and can do: 379 inputs and 61 actions, the same in training, in tests and in the bot.
+"""What each of our units sees and can do: 437 inputs and 61 actions, the same in training, in tests and in the bot.
 
 The meaning of every input and action is in .scratch/army-fights/inputs-and-actions.md. Everything here works on raw units,
 and for all of our units at once.
@@ -25,12 +25,16 @@ MEMORY = 5 * SECOND  # how long an enemy that is out of sight stays known
 RENEW = 16  # game frames after which an attack-move is ordered again
 STEP = 3.0  # how far one move goes
 NEAR_WALL = 0.75  # moves toward a wall that is nearer than this are blocked
+RIDERS = 2  # of its ally slots a Medivac needs for those inside, the most hurt first
+TREAT = 8.0  # how far away hurt allies come first in the slots of a unit that can heal them
+LOCKS = [a for a in abilities.ABILITIES if a.on_target]
 CROWD = 2.0  # enemies this near to each other stand close
 WORKERS = {t.value for t in (UnitTypeId.SCV, UnitTypeId.PROBE, UnitTypeId.DRONE, UnitTypeId.MULE)}
 BUNKER = UnitTypeId.BUNKER.value
 THROWN = {a.thrown for a in abilities.ABILITIES if a.thrown}
 # What shows on a unit and changes how fast it moves and shoots. The game's data keeps telling the normal values
-FASTER = {BuffId.STIMPACK.value: (1.5, 1.5), BuffId.STIMPACKMARAUDER.value: (1.5, 1.5), BuffId.SLOW.value: (0.5, 1.0)}
+FASTER = {BuffId.STIMPACK.value: (1.5, 1.5), BuffId.STIMPACKMARAUDER.value: (1.5, 1.5), BuffId.SLOW.value: (0.5, 1.0),
+          BuffId.MEDIVACSPEEDBOOST.value: (1.7, 1.0)}
 PER_LEVEL = {UnitTypeId.ROACH.value: 2}  # damage that an attack upgrade adds to each hit, where it is not 1
 ATTACK, MOVE = AbilityId.ATTACK_ATTACK.value, AbilityId.MOVE_MOVE.value
 ATTACKS = {ATTACK, AbilityId.ATTACK.value}
@@ -61,14 +65,22 @@ LAYOUT = {
     ),
     "buildings": BUILDINGS * ("present", "cost", "x", "y", "distance", "health", "our_hit"),
     "dangers": DANGERS * ("present", "x", "y", "distance", "radius", "damage", "hits_in", "gone_in"),
+    # More about the same units and slots. Models from before have only the first inputs, so new ones go to the very end
+    "more unit": ("nearest", "splash", "hurts_friends", "cloaked", "changing", "cargo"),
+    "more enemies": ENEMIES * ("shields", "energy", "splash", "detects"),
+    "more allies": ALLIES * ("lost", "inside"),
+    "more abilities": SLOTS * ("shields",),
+    "yet more unit": ("locked",),
+    "yet more enemies": ENEMIES * ("lock_range",),
 }
 SLOTS_OF = {"abilities": SLOTS, "enemies": ENEMIES, "allies": ALLIES, "buildings": BUILDINGS, "dangers": DANGERS}
 BLOCKS, INPUTS = {}, []  # where each block of inputs is, and the names of all inputs
 for _block, _names in LAYOUT.items():
     BLOCKS[_block] = slice(len(INPUTS), len(INPUTS) + len(_names))
-    _each = len(_names) // SLOTS_OF.get(_block, 1)
+    _about = _block.removeprefix("yet ").removeprefix("more ")
+    _each = len(_names) // SLOTS_OF.get(_about, 1)
     INPUTS += [
-        f"{_block}{i // _each + 1}.{name}" if _block in SLOTS_OF else f"{_block}.{name}"
+        f"{_about}{i // _each + 1}.{name}" if _about in SLOTS_OF else f"{_about}.{name}"
         for i, name in enumerate(_names)
     ]
 N_INPUTS = len(INPUTS)
@@ -100,8 +112,10 @@ class Kind:
         self.weapons = list(data.weapons)
         if data.unit_id == BUNKER:  # the game does not tell that it shoots, so we think it is full of Marines
             self.weapons = [data_pb2.Weapon(type=data_pb2.Weapon.Any, damage=6, attacks=4, range=6, speed=0.61)]
+        self.room = data.cargo_size if self.speed else 0  # that it takes in a Medivac. 0 if it cannot get in
         self.area = abilities.area_damage(data.unit_id)
         self.abilities = abilities.of(data.unit_id)[:SLOTS]
+        self.lock_range = max((a.range for a in self.abilities if a.on_target), default=0)
         best = max(self.weapons, key=lambda w: w.damage * w.attacks / w.speed, default=None)
         self.range = best.range if best else 0.0
         self.period = best.speed * SECOND if best else 0.0
@@ -165,6 +179,11 @@ def _gaps(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return b[None] - a[:, None]
 
 
+def changes_form(unit) -> bool:
+    """If one of our units is between two forms."""
+    return any(o.ability_id in abilities.CHANGES for o in unit.orders)
+
+
 class View:
     """One for each game. Call `reset` before each fight, then `observe` and `orders` in turn."""
 
@@ -175,6 +194,7 @@ class View:
         self.info = start_raw
         self.terrain = Terrain(Ground.of_game(start_raw))
         self.obstacles = None  # when these change, the ground may
+        self.told = set()  # units whose abilities the game no longer uses by itself. Not to be forgotten: a second time turns it on
         self.reset()
 
     def reset(self):
@@ -211,6 +231,7 @@ class View:
             if self.obstacles is not None:
                 await self._read_ground(client)
             self.obstacles = obstacles
+        await self._stop_auto_cast(client, ours)
         offered = {}
         known = {None, *raw.player.upgrade_ids}
         askers = [u.tag for u in ours if any(a.upgrade in known for a in self.kinds[u.unit_type].abilities)]
@@ -221,6 +242,18 @@ class View:
             answer = (await client._execute(query=query)).query
             offered = {a.unit_tag: {x.ability_id for x in a.abilities} for a in answer.abilities}
         return self.build(raw, observation.game_loop, ours, missions, time_left, offered, hidden)
+
+    async def _stop_auto_cast(self, client, ours: list):
+        """What our units do shall be the policy's choice, so that it can learn what the choice was worth."""
+        new = [u for u in ours if u.tag not in self.told]
+        self.told |= {u.tag for u in new}
+        actions = [
+            sc2api_pb2.Action(action_raw=raw_pb2.ActionRaw(
+                toggle_autocast=raw_pb2.ActionRawToggleAutocast(ability_id=a.order, unit_tags=[u.tag])))
+            for u in new for a in self.kinds[u.unit_type].abilities if a.by_itself
+        ]
+        if actions:
+            await client._execute(action=sc2api_pb2.RequestAction(actions=actions))
 
     async def _read_ground(self, client):
         info = (await client._execute(game_info=sc2api_pb2.RequestGameInfo())).game_info.start_raw
@@ -252,10 +285,16 @@ class View:
         inputs[:, BLOCKS["buildings"]] = self._building_slots(allowed)
         inputs[:, BLOCKS["dangers"]] = self._danger_slots(self._dangers(raw, frame))
         inputs[:, BLOCKS["abilities"]] = self._ability_slots(allowed, offered, frame)
+        for block, values in self._more().items():
+            inputs[:, BLOCKS[block]] = values
 
-        armed = np.array([bool(k.weapons) for k in self.us.kinds])
+        # What cannot walk shoots by itself, and the game refuses to let it attack a place
+        armed = np.array([bool(k.weapons) for k in self.us.kinds]) & (self.us.speed > 0)
         allowed[:, ATTACK_MOVE] = armed & (len(self.them) > 0)
         allowed[:, ATTACK_PLACE] = armed
+        for i, u in enumerate(ours):
+            if changes_form(u):  # orders would wait until it is over, or turn it around
+                allowed[i, KEEP + 1 :] = False
         self.frame = frame
         return np.clip(inputs, -3, 3, out=inputs), allowed
 
@@ -365,8 +404,9 @@ class View:
         self.ways = np.where(straight <= radius, 0, np.maximum(length - radius, 0))
 
         self.steps = np.minimum(STEP, np.maximum(walls - 0.25, 0))
-        allowed[:, STEPS:ATTACK_ENEMY] = walls >= NEAR_WALL
-        allowed[:, MOVE_PLACE] = straight >= 1
+        walks = us.speed > 0  # not in every form
+        allowed[:, STEPS:ATTACK_ENEMY] = (walls >= NEAR_WALL) & walks[:, None]
+        allowed[:, MOVE_PLACE] = (straight >= 1) & walks
         kinds = [[m.kind == kind for kind in KINDS] for m in self.missions]
         return (
             np.column_stack([walls / LOOK, slopes / 5, width / LOOK, choke / LOOK, choke_at / AHEAD]),
@@ -397,6 +437,7 @@ class View:
         out = np.zeros((n, ENEMIES, 23))
         self.enemy_slots = np.full((n, ENEMIES), -1)
         self.enemy_edges = np.full((n, ENEMIES), np.inf)
+        self.enemy_visible = np.zeros((n, ENEMIES), dtype=bool)
         positions, self.positions = self.positions, dict(zip(them.tags, them.at))
         if not len(them):
             return out.reshape(n, -1)
@@ -434,10 +475,16 @@ class View:
             self._area_slots(slots, frame),
         ], axis=2)
         hidden = np.array([u.cloak == raw_pb2.Cloaked for u in them.units]) | (unseen > 0)
-        allowed[:, ATTACK_ENEMY : ATTACK_ENEMY + k] = (ours[i, slots, 0] > 0) & ~hidden[slots]
-        self.enemy_visible = np.zeros((n, ENEMIES), dtype=bool)
+        allowed[:, ATTACK_ENEMY : ATTACK_ENEMY + k] = (
+            (ours[i, slots, 0] > 0) & ~hidden[slots] & self._reached(edge[i, slots], ours[i, slots, 1]))
         self.enemy_visible[:, :k] = ~hidden[slots]
         return out.reshape(n, -1)
+
+    def _reached(self, edges: np.ndarray, reach: np.ndarray) -> np.ndarray:
+        """If each unit can get its weapon on the units in its slots: a unit that cannot walk only on those in range, and
+        some not on those that are too near. [unit, slot]"""
+        nearest = np.array([abilities.NEAREST.get(k.type, -math.inf) for k in self.us.kinds])
+        return ((self.us.speed > 0)[:, None] | (edges <= reach)) & (edges >= nearest[:, None])
 
     def _hits(self, attackers: Side, targets: Side) -> np.ndarray:
         """`hit` for all pairs: [attacker, target, (damage, range, period)]."""
@@ -473,18 +520,57 @@ class View:
         out[..., 0] += bonus[slots] * light[:, None]
         return out
 
+    def _needs(self, ability: abilities.Ability, i: int) -> np.ndarray:
+        """Which of our units it can heal, if unit i does it."""
+        us = self.us
+        needs = (us.life < us.full) & np.array([bool(ability.works_on & k.attributes) for k in us.kinds])
+        if ability.alone:
+            taken = {o.target_unit_tag for j, u in enumerate(us.units) if j != i
+                     for o in u.orders[:1] if o.ability_id == ability.order}
+            needs &= np.array([tag not in taken for tag in us.tags])
+        return needs
+
+    def _fits(self, unit) -> np.ndarray:
+        """Which of our units have room in this one."""
+        room = np.array([k.room for k in self.us.kinds])
+        return (room > 0) & (room <= unit.cargo_space_max - unit.cargo_space_taken)
+
     def _ally_slots(self) -> np.ndarray:
+        out = self._allies_near()
+        self.riders = {}  # how many of the first ally slots of a unit tell about those inside it
+        for i, u in enumerate(self.us.units):
+            if not u.passengers:
+                continue
+            inside = sorted(u.passengers, key=lambda p: (p.health + p.shield) / max(p.health_max + p.shield_max, 1))[:RIDERS]
+            k = self.riders[i] = len(inside)
+            for slots in (out[i], self.ally_slots[i], self.ally_edges[i]):
+                slots[k:] = slots[:-k].copy()
+            # Not one of our units outside, so no action can aim at them
+            self.ally_slots[i, :k], self.ally_edges[i, :k] = -1, np.inf
+            for slot, p in enumerate(inside):
+                kind, life, full = self.kinds[p.unit_type], p.health + p.shield, p.health_max + p.shield_max
+                out[i, slot] = (1, kind.cost / 500, kind.worker, 1, 0, 0, life / max(full, 1), life / 100, kind.range / 10, 0,
+                                p.energy / 100, 0)
+        return out.reshape(len(self.us), -1)
+
+    def _allies_near(self) -> np.ndarray:
         us, n = self.us, len(self.us)
         out = np.zeros((n, ALLIES, 12))
         self.ally_slots = np.full((n, ALLIES), -1)
         self.ally_edges = np.full((n, ALLIES), np.inf)
         k = min(n - 1, ALLIES)
         if not k:
-            return out.reshape(n, -1)
+            return out
         offset = _gaps(us.at, us.at)
         edge = np.hypot(offset[..., 0], offset[..., 1]) - us.radius[:, None] - us.radius
         np.fill_diagonal(edge, np.inf)
-        slots, i = edge.argsort(axis=1, kind="stable")[:, :k], np.arange(n)[:, None]
+        rank = edge.argsort(axis=1, kind="stable")
+        for j, kind in enumerate(us.kinds):
+            for a in kind.abilities:
+                if a.works_on and a.heals:  # first those it can heal, the most hurt before the others
+                    needs = self._needs(a, j) & (edge[j] <= TREAT)
+                    rank[j] = np.lexsort((edge[j], np.where(needs, us.life / us.full, 1), ~needs))
+        slots, i = rank[:, :k], np.arange(n)[:, None]
         self.ally_slots[:, :k], self.ally_edges[:, :k] = slots, edge[i, slots]
         level = self.terrain.level(us.at)
         out[:, :k] = np.stack([
@@ -492,7 +578,7 @@ class View:
             offset[i, slots, 0] / 10, offset[i, slots, 1] / 10, (us.life / us.full)[slots], us.life[slots] / 100,
             us.range[slots] / 10, us.cooldown[slots] / 20, us.energy[slots] / 100, (level[slots] - level[:, None]) / 5,
         ], axis=2)
-        return out.reshape(n, -1)
+        return out
 
     def _building_slots(self, allowed: np.ndarray) -> np.ndarray:
         us, walls, n = self.us, self.walls, len(self.us)
@@ -505,12 +591,12 @@ class View:
         edge = np.hypot(offset[..., 0], offset[..., 1]) - us.radius[:, None] - walls.radius
         slots, i = edge.argsort(axis=1, kind="stable")[:, :k], np.arange(n)[:, None]
         self.building_slots[:, :k] = slots
-        ours = self._hits(us, walls)[..., 0][i, slots]
+        ours, reach, _ = self._hits(us, walls)[i, slots].transpose(2, 0, 1)
         out[:, :k] = np.stack([
             np.ones((n, k)), walls.cost[slots] / 500, offset[i, slots, 0] / 10, offset[i, slots, 1] / 10,
             edge[i, slots] / 10, walls.life[slots] / 1000, ours / 30,
         ], axis=2)
-        allowed[:, ATTACK_BUILDING : ATTACK_BUILDING + k] = ours > 0
+        allowed[:, ATTACK_BUILDING : ATTACK_BUILDING + k] = (ours > 0) & self._reached(edge[i, slots], reach)
         return out.reshape(n, -1)
 
     def _danger_slots(self, dangers: list[Danger]) -> np.ndarray:
@@ -540,32 +626,83 @@ class View:
         for i, (u, kind) in enumerate(zip(us.units, us.kinds)):
             for slot, a in enumerate(kind.abilities):
                 key = u.tag, a.name
-                ready, active = a.order in offered.get(u.tag, ()), a.buff is not None and a.buff in u.buff_ids
+                ready = a.order in offered.get(u.tag, ()) or a.drops in offered.get(u.tag, ())
                 if ready:
                     ready_now.add(key)
                     self.used.pop(key, None)
                 elif key in self.ready_before:
                     self.used[key] = frame
                 since = frame - self.used[key] if key in self.used else a.cooldown
+                if a.drops:
+                    active = u.cargo_space_taken > 0
+                elif a.comes:  # it goes on until the target is well, another order comes, or energy or money run out
+                    active = bool(u.orders) and u.orders[0].ability_id == a.order
+                elif a.on_target:  # the game does not tell whose it is, but only this unit's own can follow its own use
+                    active = since < a.duration and any(a.buff in e.buff_ids for e in self.them.units)
+                else:
+                    active = a.buff is not None and a.buff in u.buff_ids
                 out[i, slot] = (
                     ready, active, max(1 - since / a.cooldown, 0) if a.cooldown else 0, a.health / 30, a.energy / 100,
                     a.range / 10, a.radius / 3, a.damage / 30, a.heals, a.speeds_up, a.changes_form,
                     a.duration / (10 * SECOND), "self" in a.aims, bool(a.aims & {"enemy", "ally"}), "spot" in a.aims,
                 )
-                if not ready or active:
+                if not ready or active and not a.comes:
                     continue
                 first = USE + slot * AIMS
                 spot = "spot" in a.aims
-                allowed[i, first] = "self" in a.aims or spot
+                allowed[i, first] = u.cargo_space_taken > 0 if a.drops else "self" in a.aims or spot
                 if spot or "enemy" in a.aims:
                     # A spot is a point: its distance is to the middle of the enemy
                     near = self._near(self.enemy_edges[i], self.enemy_slots[i], self.them, us.radius[i], spot, a.range)
+                    if a.works_on and len(self.them):
+                        near &= np.array([bool(a.works_on & k.attributes) for k in self.them.kinds])[self.enemy_slots[i]]
                     allowed[i, first + 1 : first + 1 + ENEMIES] = near & (spot | self.enemy_visible[i])
                 if spot or "ally" in a.aims:
-                    near = self._near(self.ally_edges[i], self.ally_slots[i], us, us.radius[i], spot, a.range)
+                    reach = math.inf if a.comes else a.range
+                    near = self._near(self.ally_edges[i], self.ally_slots[i], us, us.radius[i], spot, reach)
+                    if a.works_on:
+                        near &= self._needs(a, i)[self.ally_slots[i]]
+                    if a.drops:
+                        near &= self._fits(u)[self.ally_slots[i]]
                     allowed[i, first + 1 + ENEMIES : first + AIMS] = near
         self.ready_before = ready_now
         return out.reshape(len(us), -1)
+
+    def _more(self) -> dict[str, np.ndarray]:
+        """What was added later about our units and those in their slots."""
+        us, them, n = self.us, self.them, len(self.us)
+        own = [
+            (
+                abilities.NEAREST.get(u.unit_type, 0) / 10, *self._splash(u),
+                u.is_burrowed or u.cloak not in (raw_pb2.CloakedUnknown, raw_pb2.NotCloaked),
+                changes_form(u), u.cargo_space_taken / max(u.cargo_space_max, 1),
+            )
+            for u in us.units
+        ]
+        theirs = [(u.shield / 100, u.energy / 100, self._splash(u)[0], u.detect_range / 10) for u in them.units]
+        allies = [(sum(l for _, l in self.losses[tag]) / 30, 0) for tag in us.tags]  # those outside
+        about_allies = self._of_slots(self.ally_slots, allies, 2)
+        for i, k in self.riders.items():
+            about_allies[i, :k, 1] = 1
+        shields = [[a.shields / 100 for a in k.abilities] + [0] * (SLOTS - len(k.abilities)) for k in us.kinds]
+        return {
+            "more unit": np.array(own, float), "more enemies": self._of_slots(self.enemy_slots, theirs, 4).reshape(n, -1),
+            "more allies": about_allies.reshape(n, -1), "more abilities": np.array(shields, float),
+            "yet more unit": np.array([[any(a.buff in u.buff_ids for a in LOCKS)] for u in us.units], float),
+            "yet more enemies": self._of_slots(self.enemy_slots, [(k.lock_range / 10,) for k in them.kinds], 1).reshape(n, -1),
+        }
+
+    @staticmethod
+    def _splash(unit) -> tuple[float, bool]:
+        """How far around its target a unit's weapon hurts others, and if that includes its friends."""
+        radius, friends = abilities.SPLASH.get(unit.unit_type, (0.0, False))
+        return radius / 3, friends
+
+    @staticmethod
+    def _of_slots(slots: np.ndarray, about: list[tuple], each: int) -> np.ndarray:
+        """The values of the unit in each slot, 0 in empty ones: [unit, slot, value]."""
+        table = np.array([*about, (0.0,) * each], float)  # an empty slot is -1, so the last row
+        return table[slots]
 
     @staticmethod
     def _near(edges: np.ndarray, slots: np.ndarray, side: Side, radius: float, spot: bool, reach: float) -> np.ndarray:
@@ -627,6 +764,9 @@ class View:
         a, tag = own[slot], self.us.tags[i]
         if aim == 0:
             at, target = self.us.at[i], tag
+            if a.drops:
+                now = self.us.units[i].orders
+                return None if now and now[0].ability_id == a.drops else self._at_spot(tag, a.drops, at)
             if "self" in a.aims:
                 return raw_pb2.ActionRawUnitCommand(unit_tags=[tag], ability_id=a.order)
         else:
@@ -636,6 +776,9 @@ class View:
             if k < 0:
                 return None
             at, target = side.at[k], side.tags[k]
+            now = self.us.units[i].orders
+            if a.comes and now and now[0].ability_id == a.order and now[0].target_unit_tag == target:
+                return None
         if "spot" in a.aims:
             return self._at_spot(tag, a.order, at)
         return raw_pb2.ActionRawUnitCommand(unit_tags=[tag], ability_id=a.order, target_unit_tag=target)

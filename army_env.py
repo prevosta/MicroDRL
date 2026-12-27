@@ -72,11 +72,13 @@ class Reward:
         self.ours, self.theirs = ours, theirs
         return (1 - self.own_part) * army + self.own_part * own
 
-    def closer(self, ways: np.ndarray) -> np.ndarray:
-        """For being closer to the place of the mission than ever before. ways: of the living units, by seat."""
+    def closer(self, ways: np.ndarray, seats: list[int] | None = None) -> np.ndarray:
+        """For being closer to the place of the mission than ever before. ways: of the units in these seats, by default
+        of all that live. Units in a Medivac are not among them."""
         reward = np.zeros(len(self.seats))
-        living = [i for i, tag in enumerate(self.seats) if tag in self.ours]
-        for i, way in zip(living, ways):
+        if seats is None:
+            seats = [i for i, tag in enumerate(self.seats) if tag in self.ours]
+        for i, way in zip(seats, ways):
             tag = self.seats[i]
             reward[i] = CLOSER * max(self.nearest[tag] - way, 0) / self.first[tag]
             self.nearest[tag] = min(self.nearest[tag], way)
@@ -89,7 +91,8 @@ class Reward:
 
 
 class ArmyEnv(gym.Env):
-    """Observations are [seat, input], actions and rewards [seat]. Seats without a living unit see only zeros."""
+    """Observations are [seat, input], actions and rewards [seat]. Seats without a living unit, or with one in a Medivac,
+    see only zeros."""
 
     # Of one seat, as seats.py makes rows of them
     observation_space = gym.spaces.Box(-np.inf, np.inf, (N_INPUTS + N_ACTIONS,), np.float32)
@@ -136,7 +139,8 @@ class ArmyEnv(gym.Env):
         return observation, {}
 
     def _observe(self) -> np.ndarray:
-        living = [self.game.ours[tag] for tag in self.tags if tag in self.game.ours]
+        outside = self.game.outside
+        living = [outside[tag] for tag in self.tags if tag in outside]
         if self.fog:
             hidden, mission = self.sight.look(self.game.units, self.view.kinds, self.view.terrain)
         else:
@@ -147,7 +151,7 @@ class ArmyEnv(gym.Env):
                 self.game.client, self.game.observation, living, [mission] * len(living), time_left, hidden
             )
         )
-        self.living = [i for i, tag in enumerate(self.tags) if tag in self.game.ours]
+        self.living = [i for i, tag in enumerate(self.tags) if tag in outside]
         observation = np.zeros((self.seats, N_INPUTS + N_ACTIONS), dtype=np.float32)
         observation[self.living] = np.concatenate([inputs, allowed], axis=1)
         return observation
@@ -155,14 +159,14 @@ class ArmyEnv(gym.Env):
     def step(self, actions):
         actions = np.asarray(actions)[self.living]
         np.add.at(self.picked, actions, 1)
-        enemies = self.enemy(list(self.game.theirs.values()), list(self.game.ours.values()))
+        enemies = self.enemy(list(self.game.theirs.values()), list(self.game.outside.values()))
         self.game.step(self.view.orders(actions) + enemies)
         rewards = np.zeros(self.seats, dtype=np.float32)
         used = slice(len(self.tags))
         rewards[used] = self.reward.step(self.game.ours, self.game.theirs)
         if not self.game.over:
             observation = self._observe()
-            rewards[used] += self.reward.closer(self.view.way())
+            rewards[used] += self.reward.closer(self.view.way(), self.living)
             return observation, rewards, False, False, {}
         info = self._info()
         rewards[used] += self.reward.end(info["won"], 1 - info["theirs_value_left"] / info["theirs_value"])

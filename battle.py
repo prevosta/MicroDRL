@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 from loguru import logger
-from s2clientprotocol import raw_pb2, sc2api_pb2
+from s2clientprotocol import debug_pb2, raw_pb2, sc2api_pb2
 from sc2 import maps
 from sc2.bot_ai import BotAI
 from sc2.client import Client
@@ -37,6 +37,10 @@ SELF, ENEMY = 1, 4  # raw_pb2.Alliance
 STRUCTURE = 8  # data_pb2.Attribute
 ATTACK_MOVE = AbilityId.ATTACK_ATTACK, None  # toward the nearest enemy, but shoot at what it meets first
 FRAMES_PER_SECOND = 16  # the game's unit data counts in these seconds
+
+PLENTY = 1000  # minerals, before a fight with SCVs of ours
+# Without a weapon, so the game refuses to let them attack-move. No Observers: orders to an enemy that is cloaked are refused
+DETECTORS = {"Overseer"}
 
 # Units that cannot kill anything. An army of only these has lost
 SUPPORT = {"Medivac", "Observer", "Overlord", "Overseer", "WarpPrism"}
@@ -114,7 +118,7 @@ def _order(unit, ability: AbilityId, target):
 
 
 class AttackMove:
-    """All units attack-move. This is the reference for every policy."""
+    """All units attack-move, and detectors stay above them. This is the reference for every policy."""
 
     def __init__(self, types: UnitTypes):
         self.types = types
@@ -132,7 +136,14 @@ class AttackMove:
         gaps = _gaps(ours, theirs)
         choices = self._choose(ours, theirs, gaps)
         orders = []
+        detectors = {i for i, unit in enumerate(ours) if self.types.name[unit.unit_type] in DETECTORS}
+        army = [unit.pos for i, unit in enumerate(ours) if i not in detectors]
         for i, unit in enumerate(ours):
+            if i in detectors:
+                if army and renew:
+                    middle = Point2((sum(p.x for p in army) / len(army), sum(p.y for p in army) / len(army)))
+                    orders.append(_order(unit, AbilityId.MOVE_MOVE, middle))
+                continue
             choice = choices.get(i, ATTACK_MOVE)
             if choice != self.last.get(unit.tag) or renew and choice == ATTACK_MOVE:
                 target = theirs[gaps[i].argmin()].pos if choice == ATTACK_MOVE else choice[1]
@@ -234,6 +245,8 @@ def spots(army: Army, middle: tuple[float, float], rng: np.random.Generator) -> 
 class Game:
     """One StarCraft II program. Plays fights one after the other on one map until `start` is called again."""
 
+    inside = frozenset()  # tags of our units in a Medivac
+
     def __init__(self):
         self.loop = asyncio.new_event_loop()
         self.process = None
@@ -333,6 +346,9 @@ class Game:
             for player, army, end, rng in zip((1, 2), (ours, theirs), ends, rngs)
             for name, spot in spots(army, end, rng)
         ])
+        if "SCV" in ours and self.observation.player_common.minerals < PLENTY:  # repairs cost
+            await self.client._execute(debug=sc2api_pb2.RequestDebug(
+                debug=[debug_pb2.DebugCommand(game_state=debug_pb2.all_resources)]))
         for _ in range(10):
             await self.client.step(2)
             await self._observe()
@@ -344,7 +360,7 @@ class Game:
                 break
         else:
             raise RuntimeError(f"The armies did not appear: {self.armies()}")
-        self.start_frame = self.frame
+        self.start_frame, self.inside = self.frame, set()
 
     async def _upgrade(self, upgrades: Upgrades):
         """Take back the upgrades of the last fight and give those of the next.
@@ -398,6 +414,26 @@ class Game:
             {tag: now.get(tag, u) for tag, u in side.items() if tag not in self.dead}
             for side in (self.ours, self.theirs)
         )
+        self._look_inside()
+
+    def _look_inside(self):
+        """Units of ours in a Medivac are not in the game's list. They live, with the health they have there."""
+        self.inside = set()
+        for carrier in list(self.ours.values()):
+            for p in carrier.passengers:
+                if p.tag in self.ours:
+                    self.inside.add(p.tag)
+                    unit = raw_pb2.Unit()
+                    unit.CopyFrom(self.ours[p.tag])
+                    unit.health, unit.shield, unit.energy = p.health, p.shield, p.energy
+                    unit.pos.CopyFrom(carrier.pos)
+                    del unit.orders[:]
+                    self.ours[p.tag] = unit
+
+    @property
+    def outside(self) -> dict:
+        """Our living units that can see, act and be shot at, by tag."""
+        return {tag: u for tag, u in self.ours.items() if tag not in self.inside}
 
     def fight(self, policy, enemy=None) -> dict:
         """Play the staged fight to its end. policy, enemy: scripts. No enemy if the computer commands it."""
@@ -405,7 +441,7 @@ class Game:
             if script:
                 script.reset()
         while not self.over:
-            ours, theirs = list(self.ours.values()), list(self.theirs.values())
+            ours, theirs = list(self.outside.values()), list(self.theirs.values())
             self.step(policy(ours, theirs) + (enemy(theirs, ours) if enemy else []))
         return self.result()
 

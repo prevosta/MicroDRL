@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from s2clientprotocol import data_pb2, raw_pb2
+from sc2.ids.ability_id import AbilityId
 
 import abilities
 import view
@@ -14,22 +15,30 @@ from battlefield import Ground
 from view import ATTACK_BUILDING, ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, BLOCKS, INPUTS, KEEP, MOVE_PLACE, STEPS, USE
 
 MARINE, REAPER, ZERGLING, BANELING, DEPOT, SCV, DRONE, TEMPLAR = 48, 49, 105, 9, 19, 45, 104, 75
+SIEGED, TANK, CYCLONE, MEDIVAC, MINE, BURROWED, GHOST = 32, 33, 692, 54, 498, 500, 50  # SIEGED: a Siege Tank that stands
 STIM, GRENADE = (abilities.of(t)[0] for t in (MARINE, REAPER))
 Weapon = data_pb2.Weapon
 
 
-def kind(number, cost, *weapons, speed=3.0, armor=0, attributes=(data_pb2.Light,)):
+def kind(number, cost, *weapons, speed=3.0, armor=0, attributes=(data_pb2.Light,), room=1):
     return data_pb2.UnitTypeData(
         unit_id=number, mineral_cost=cost, movement_speed=speed, armor=armor, weapons=weapons, attributes=attributes,
-        sight_range=9,
+        sight_range=9, cargo_size=room,
     )
 
 
 KINDS = [
-    kind(MARINE, 50, Weapon(type=Weapon.Any, damage=6, attacks=1, range=5, speed=0.61)),
+    kind(MARINE, 50, Weapon(type=Weapon.Any, damage=6, attacks=1, range=5, speed=0.61),
+         attributes=(data_pb2.Light, data_pb2.Biological)),
     kind(REAPER, 100, Weapon(type=Weapon.Ground, damage=4, attacks=2, range=5, speed=0.79)),
     kind(ZERGLING, 25, Weapon(type=Weapon.Ground, damage=5, attacks=1, range=0.1, speed=0.5)),
-    kind(BANELING, 50), kind(SCV, 50), kind(DRONE, 50), kind(TEMPLAR, 200),
+    kind(BANELING, 50), kind(SCV, 50), kind(DRONE, 50), kind(TEMPLAR, 200, attributes=(data_pb2.Light, data_pb2.Biological)), kind(MEDIVAC, 200),
+    kind(SIEGED, 275, Weapon(type=Weapon.Ground, damage=40, attacks=1, range=13, speed=3), speed=0),
+    kind(TANK, 275, Weapon(type=Weapon.Ground, damage=15, attacks=1, range=7, speed=1.04),
+         attributes=(data_pb2.Armored, data_pb2.Mechanical), room=4),
+    kind(CYCLONE, 250, Weapon(type=Weapon.Any, damage=18, attacks=1, range=5, speed=1)),
+    kind(GHOST, 275, Weapon(type=Weapon.Any, damage=10, attacks=1, range=6, speed=1.07)),
+    kind(MINE, 100), kind(BURROWED, 100, speed=0),
     kind(DEPOT, 100, armor=1, attributes=(data_pb2.Structure,), speed=0),
 ]
 GROUND = np.zeros((60, 80), dtype=bool)
@@ -63,7 +72,7 @@ def look(v, ours, others=(), frame=0, mission=Mission("attack", (60, 30), 3), of
     raw = raw_pb2.ObservationRaw(units=[*ours, *others], effects=effects, event={"dead_units": dead})
     missions = mission if isinstance(mission, list) else [mission] * len(ours)
     inputs, allowed = v.build(raw, frame, ours, missions, 1.0, offered or {})
-    assert inputs.shape == (len(ours), 379) and allowed.shape == (len(ours), 61)
+    assert inputs.shape == (len(ours), 437) and allowed.shape == (len(ours), 61)
     assert np.isfinite(inputs).all() and np.abs(inputs).max() <= 3 and allowed[:, KEEP].all()
     return inputs, allowed
 
@@ -73,7 +82,10 @@ def value(inputs, name, row=0) -> float:
 
 
 def test_names_are_unique_and_every_action_has_one_kind():
-    assert len(set(INPUTS)) == 379 and list(BLOCKS.values())[-1].stop == 379
+    assert len(set(INPUTS)) == 437 and list(BLOCKS.values())[-1].stop == 437
+    # Models from before know the first ones by their place
+    old = ["unit", "terrain", "mission", "armies", "abilities", "enemies", "allies", "buildings", "dangers"]
+    assert [BLOCKS[b].start for b in old] == [0, 16, 35, 46, 64, 109, 293, 341, 355] and BLOCKS["dangers"].stop == 379
     assert sorted(a for actions in view.ACTION_KINDS.values() for a in actions) == list(range(61))
 
 
@@ -208,6 +220,201 @@ def test_buildings_have_their_own_slots():
     assert value(inputs, "enemies1.x") == 2 and value(inputs, "armies.theirs_units") == 0.05
     assert allowed[0, ATTACK_BUILDING : ATTACK_BUILDING + 2].tolist() == [True, False]
     assert v.orders([ATTACK_BUILDING])[0].target_unit_tag == 30
+
+
+def test_a_unit_that_cannot_walk_only_attacks_what_it_reaches():
+    others = [enemy(11, ZERGLING, 22, 30), enemy(12, ZERGLING, 30, 30), enemy(13, ZERGLING, 36, 30),
+              enemy(14, DEPOT, 20, 40), enemy(15, DEPOT, 20, 55)]
+    _, allowed = look(seeing(), [unit(1, SIEGED, 20, 30), unit(2, MARINE, 20, 28)], others)
+    assert not allowed[0, STEPS:ATTACK_ENEMY].any() and not allowed[0, MOVE_PLACE] and not allowed[0, ATTACK_MOVE]
+    assert allowed[0, ATTACK_ENEMY : ATTACK_ENEMY + 3].tolist() == [False, True, False]  # too near, in range, too far
+    assert allowed[0, ATTACK_BUILDING : ATTACK_BUILDING + 2].tolist() == [True, False]
+    assert allowed[1, STEPS : ATTACK_ENEMY + 3].all() and allowed[1, ATTACK_BUILDING : ATTACK_BUILDING + 2].all()
+
+
+def test_what_was_added_later(monkeypatch):
+    monkeypatch.setitem(abilities.SPLASH, SIEGED, (1.5, True))
+    v = seeing()
+    ours = [unit(1, SIEGED, 20, 30), unit(2, MARINE, 22, 30, health=45)]
+    others = [enemy(11, TEMPLAR, 30, 30, health=40, shield=40, energy=75), enemy(12, SIEGED, 40, 30),
+              enemy(13, ZERGLING, 45, 30, detect_range=11)]
+    look(v, ours, others)
+    ours[1] = unit(2, MARINE, 22, 30, health=30, is_burrowed=True)
+    inputs, _ = look(v, ours, others, frame=4)
+    assert value(inputs, "enemies1.health") == 0.8 and value(inputs, "enemies1.shields") == 0.4  # health is both
+    assert value(inputs, "enemies1.energy") == 0.75 and value(inputs, "enemies3.detects") == 1.1
+    assert value(inputs, "enemies2.splash") == 0.5 and value(inputs, "enemies4.shields") == 0
+    assert (value(inputs, "unit.nearest"), value(inputs, "unit.splash"), value(inputs, "unit.hurts_friends")) == (0.2, 0.5, 1)
+    assert value(inputs, "unit.nearest", 1) == 0 and value(inputs, "unit.cloaked", 1) == 1 and value(inputs, "unit.cloaked") == 0
+    assert value(inputs, "allies1.lost") == 0.5 and value(inputs, "allies2.lost") == 0
+
+
+def test_a_unit_changes_form_as_long_as_it_has_the_order():
+    siege = [{"ability_id": AbilityId.SIEGEMODE_SIEGEMODE.value}]
+    walk = [{"ability_id": AbilityId.MOVE_MOVE.value}]
+    ours = [unit(1, SIEGED, 20, 30, orders=siege), unit(2, SIEGED, 24, 30, orders=walk), unit(3, SIEGED, 28, 30)]
+    inputs, _ = look(seeing(), ours)
+    assert [float(inputs[i, INPUTS.index("unit.changing")]) for i in range(3)] == [1, 0, 0]
+
+
+def test_a_tank_sieges_and_then_waits():
+    v, foe = seeing(), enemy(11, ZERGLING, 30, 30)
+    inputs, allowed = look(v, [unit(1, TANK, 20, 30)], [foe], offered={1: {AbilityId.SIEGEMODE_SIEGEMODE.value}})
+    assert allowed[0, USE] and not allowed[0, USE + 1 : USE + view.AIMS].any() and allowed[0, STEPS]
+    assert value(inputs, "abilities1.changes_form") == 1 and value(inputs, "abilities1.range") == 1.3
+    assert v.orders([USE])[0].ability_id == AbilityId.SIEGEMODE_SIEGEMODE.value
+    siege = [{"ability_id": AbilityId.SIEGEMODE_SIEGEMODE.value}]
+    for kind in (TANK, SIEGED):  # its type changes long before it is ready
+        _, allowed = look(v, [unit(1, kind, 20, 30, orders=siege)], [foe], offered={1: {AbilityId.UNSIEGE_UNSIEGE.value}})
+        assert allowed[0].nonzero()[0].tolist() == [KEEP]
+    _, allowed = look(v, [unit(1, SIEGED, 20, 30)], [foe], offered={1: {AbilityId.UNSIEGE_UNSIEGE.value}})
+    assert allowed[0, USE] and allowed[0, ATTACK_ENEMY]
+    assert v.orders([USE])[0].ability_id == AbilityId.UNSIEGE_UNSIEGE.value
+
+
+def test_an_enemy_tank_shows_no_area_damage_of_its_other_form():
+    inputs, _ = look(seeing(), [unit(1, MARINE, 20, 30)], [enemy(11, TANK, 26, 30)])
+    assert value(inputs, "enemies1.area_damage") == 0 and value(inputs, "enemies1.splash") == 0
+
+
+def test_an_enemy_cyclone_locks_on_to_us():
+    ours = [unit(1, MARINE, 20, 30, buff_ids=[abilities.of(CYCLONE)[0].buff]), unit(2, MARINE, 21, 30)]
+    inputs, _ = look(seeing(), ours, [enemy(11, ZERGLING, 25, 30), enemy(12, CYCLONE, 27, 30)])
+    assert value(inputs, "unit.locked") == 1 and value(inputs, "unit.locked", 1) == 0
+    assert value(inputs, "enemies1.lock_range") == 0 and value(inputs, "enemies2.lock_range") == 0.7
+
+
+def look_at_healer(healer, allies, **more):
+    v, row = seeing(), abilities.of(healer)[0]
+    ours = [unit(1, healer, 20, 30, **more), *allies]
+    inputs, allowed = look(v, ours, offered={1: {row.order}})
+    first = USE + 1 + view.ENEMIES
+    chosen = [v.orders([first + k] + [KEEP] * len(allies)) for k in range(view.ALLIES)]
+    return inputs, allowed[0, first : first + view.ALLIES].tolist(), [o[0].target_unit_tag if o else None for o in chosen]
+
+
+def test_a_medivac_heals_the_most_hurt_living_units():
+    crowd = [unit(10 + k, MARINE, 21 + k / 2, 30) for k in range(5)]  # near and well
+    hurt = [unit(20, MARINE, 26, 30, health=30), unit(21, MARINE, 27, 30, health=10), unit(22, TANK, 21, 31, health=10)]
+    inputs, allowed, chosen = look_at_healer(MEDIVAC, crowd + hurt)
+    assert allowed == [True, True, False, False] and chosen[:2] == [21, 20]
+    assert value(inputs, "allies1.health", 1) == 0.45  # the slots of the others still hold the nearest
+
+
+def test_only_one_medivac_heals_a_unit():
+    heal = abilities.of(MEDIVAC)[0]
+    busy = [{"ability_id": heal.order, "target_unit_tag": 20}]
+    ours = [unit(1, MEDIVAC, 20, 30, orders=busy), unit(2, MEDIVAC, 21, 30), unit(20, MARINE, 22, 30, health=10),
+            unit(21, MARINE, 23, 30, health=20)]
+    v, first = seeing(), USE + 1 + view.ENEMIES
+    _, allowed = look(v, ours, offered={1: {heal.order}, 2: {heal.order}})
+    assert allowed[0, first : first + 2].all()
+    assert allowed[1, first] and v.orders([KEEP, first, KEEP, KEEP])[0].target_unit_tag == 21
+
+
+def test_a_medivac_picks_up_and_drops():
+    v, cargo = seeing(), abilities.of(MEDIVAC)[2]
+    first, ally = USE + 2 * view.AIMS, USE + 2 * view.AIMS + 1 + view.ENEMIES
+    others = [unit(20, MARINE, 21, 30), unit(21, TANK, 24, 30), unit(22, SIEGED, 27, 30)]
+    empty = unit(1, MEDIVAC, 20, 30, cargo_space_max=8)
+    _, allowed = look(v, [empty, *others], offered={1: {cargo.order}})
+    assert not allowed[0, first] and allowed[0, ally : ally + 4].tolist() == [True, True, False, False]
+    order = v.orders([ally + 1, KEEP, KEEP, KEEP])[0]
+    assert (order.ability_id, order.target_unit_tag) == (cargo.order, 21)
+    fuller = unit(1, MEDIVAC, 20, 30, cargo_space_max=8, cargo_space_taken=6)
+    inputs, allowed = look(v, [fuller, *others], offered={1: {cargo.order, cargo.drops}})
+    assert allowed[0, first] and allowed[0, ally : ally + 4].tolist() == [True, False, False, False]
+    assert value(inputs, "abilities3.active") == 1 and value(inputs, "unit.cargo") == 0.75
+    order = v.orders([first, KEEP, KEEP, KEEP])[0]
+    assert order.ability_id == cargo.drops and order.target_world_space_pos.x == 20
+
+
+def test_a_medivac_sees_who_is_inside():
+    def rider(tag, health):
+        return raw_pb2.PassengerUnit(tag=tag, unit_type=MARINE, health=health, health_max=45)
+
+    v, cargo = seeing(), abilities.of(MEDIVAC)[2]
+    full = unit(1, MEDIVAC, 20, 30, cargo_space_max=8, cargo_space_taken=3,
+                passengers=[rider(31, 45), rider(32, 9), rider(33, 18)])
+    inputs, allowed = look(v, [full, unit(20, MARINE, 23, 30, health=36)], offered={1: {cargo.order, cargo.drops}})
+    names = [f"allies{k}.{name}" for k in (1, 2, 3, 4) for name in ("health_share", "inside")]
+    assert [float(inputs[0, INPUTS.index(n)]) for n in names] == pytest.approx([0.2, 1, 0.4, 1, 0.8, 0, 0, 0])
+    ally = USE + 2 * view.AIMS + 1 + view.ENEMIES
+    assert allowed[0, ally : ally + 4].tolist() == [False, False, True, False] and v.orders([ally + 2, KEEP])[0].target_unit_tag == 20
+    alone, allowed = look(v, [full], offered={1: {cargo.order, cargo.drops}})
+    assert value(alone, "allies1.health_share") == 0.2 and allowed[0, USE + 2 * view.AIMS]
+
+
+def test_a_medivac_boosts():
+    v, boost = seeing(), abilities.of(MEDIVAC)[1]
+    first = USE + view.AIMS
+    _, allowed = look(v, [unit(1, MEDIVAC, 20, 30)], offered={1: {boost.order}})
+    assert allowed[0, first] and not allowed[0, first + 1 : first + view.AIMS].any()
+    assert v.orders([first])[0].ability_id == boost.order
+    slow, _ = look(v, [unit(1, MEDIVAC, 20, 30)])
+    fast, allowed = look(v, [unit(1, MEDIVAC, 20, 30, buff_ids=[boost.buff])], frame=80)
+    assert fast[0, INPUTS.index("unit.speed")] == pytest.approx(1.7 * slow[0, INPUTS.index("unit.speed")])
+    assert value(fast, "abilities2.active") == 1 and value(fast, "abilities2.cooldown") == 0.75 and not allowed[0, first]
+
+
+def test_an_scv_repairs_machines_and_goes_there():
+    allies = [unit(20, MARINE, 21, 30, health=10), unit(21, TANK, 50, 30, health=30)]
+    inputs, allowed, chosen = look_at_healer(SCV, allies)
+    assert allowed == [False, True, False, False] and chosen[1] == 21
+    going_on = [{"ability_id": abilities.of(SCV)[0].order, "target_unit_tag": 21}]
+    inputs, allowed, chosen = look_at_healer(SCV, allies, orders=going_on)
+    assert value(inputs, "abilities1.active") == 1 and allowed[1] and chosen[1] is None  # it is already at it
+
+
+def test_a_mine_burrows_and_shoots():
+    v, foe = seeing(), enemy(11, ZERGLING, 24, 30)
+    burrow, (up, shoot) = abilities.of(MINE)[0], abilities.of(BURROWED)
+    _, allowed = look(v, [unit(1, MINE, 20, 30)], [foe], offered={1: {burrow.order}})
+    assert allowed[0, USE] and allowed[0, STEPS] and not allowed[0, ATTACK_MOVE] and not allowed[0, ATTACK_ENEMY]
+    far = enemy(12, ZERGLING, 30, 30)
+    inputs, allowed = look(v, [unit(1, BURROWED, 20, 30, is_burrowed=True)], [foe, far], offered={1: {up.order, shoot.order}})
+    first = USE + view.AIMS
+    assert allowed[0].nonzero()[0].tolist() == [KEEP, USE, first + 1]
+    assert value(inputs, "unit.cloaked") == 1 and value(inputs, "abilities2.shields") == 0.35
+    order = v.orders([first + 1])[0]
+    assert (order.ability_id, order.target_unit_tag) == (shoot.order, 11)
+
+
+def test_a_ghost_snipes_the_living_and_throws_emp():
+    v, (snipe, emp) = seeing(), abilities.of(GHOST)
+    foes = [enemy(11, TANK, 26, 30), enemy(12, TEMPLAR, 28, 30, shield=40), enemy(13, TEMPLAR, 40, 30)]
+    inputs, allowed = look(v, [unit(1, GHOST, 20, 30, energy=200)], foes, offered={1: {snipe.order, emp.order}})
+    assert allowed[0, USE : USE + 4].tolist() == [False, False, True, False]  # a machine, a living unit, one too far
+    assert v.orders([USE + 2])[0].target_unit_tag == 12
+    first = USE + view.AIMS
+    assert allowed[0, first : first + 4].tolist() == [True, True, True, False] and value(inputs, "abilities2.shields") == 1
+    order = v.orders([first + 2])[0]
+    assert (order.ability_id, order.target_world_space_pos.x) == (emp.order, 28)
+    inputs, _ = look(v, [unit(1, MARINE, 20, 30)], [enemy(11, GHOST, 26, 30, energy=200)])
+    assert value(inputs, "enemies1.area_damage") == 0  # as before the row was there
+
+
+def test_lock_on():
+    v, lock = seeing(), abilities.of(CYCLONE)[0]
+    ours, near, far = [unit(1, CYCLONE, 20, 30)], enemy(11, ZERGLING, 26, 30), enemy(12, ZERGLING, 32, 30)
+    _, allowed = look(v, ours, [near, far], offered={1: {lock.order}})
+    assert allowed[0, USE : USE + 3].tolist() == [False, True, False]
+    order = v.orders([USE + 1])[0]
+    assert (order.ability_id, order.target_unit_tag) == (lock.order, 11)
+    locked = enemy(11, ZERGLING, 26, 30, buff_ids=[lock.buff])
+    inputs, _ = look(v, ours, [locked, far], frame=8)
+    assert value(inputs, "abilities1.active") == 1 and value(inputs, "abilities1.cooldown") == 1
+    inputs, _ = look(v, ours, [near, far], frame=16)  # it broke off
+    assert value(inputs, "abilities1.active") == 0
+
+
+def test_more_units_with_an_ability_than_before_and_no_enemy_in_sight():
+    v = seeing()
+    throw = {tag: {GRENADE.order} for tag in (1, 2, 3)}
+    look(v, [unit(1, REAPER, 20, 30)], [enemy(11, ZERGLING, 23, 30)], offered=throw)
+    v.reset()
+    _, allowed = look(v, [unit(tag, REAPER, 20 + tag, 30) for tag in (1, 2, 3)], offered=throw)
+    assert not allowed[:, USE + 1 : USE + 1 + view.ENEMIES].any()
 
 
 def test_orders_are_not_repeated():

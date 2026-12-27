@@ -67,13 +67,18 @@ def test_winning_is_worth_more_than_anything_before():
 
 
 class FakeGame:
-    """Stands in for battle.Game: every decision kills one Zergling, unless `losing`: then one Marine."""
+    """Stands in for battle.Game: every decision kills one Zergling, unless `losing`: then one Marine.
+
+    rides: who is in a Medivac after each decision."""
+
+    rides, inside = (), frozenset()
 
     def __init__(self, losing=False):
         self.losing, self.maps, self.stages = losing, [], []
         places = [SimpleNamespace(kind="open"), SimpleNamespace(kind="ramp")]
         self.ground = SimpleNamespace(places=lambda each, seed: places)
         self.types = SimpleNamespace(
+            name={48: "Marine", 105: "Zergling"},
             army_value=lambda army: sum({"Marine": 50, "Zergling": 25}[name] * count for name, count in army.items())
         )
         self.unit_data = self.start_raw = self.client = self.observation = None
@@ -106,6 +111,11 @@ class FakeGame:
         del side[min(side)]
         self.ours, self.theirs = dict(self.ours), dict(self.theirs)
         self.frames += battle.GAME_STEP
+        self.inside, self.rides = (self.rides[0], self.rides[1:]) if self.rides else (frozenset(), ())
+
+    @property
+    def outside(self):
+        return {tag: u for tag, u in self.ours.items() if tag not in self.inside}
 
     @property
     def units(self):
@@ -161,6 +171,14 @@ def play(env):
         rewards.append(reward)
         if over:
             return observations, np.array(rewards), info
+
+
+def test_a_unit_in_a_medivac_has_an_empty_seat_until_it_is_dropped():
+    game = FakeGame()
+    game.rides = ({2}, {2})
+    observations, rewards, info = play(army_env.ArmyEnv(FIGHT, [Path("m")], seats=3, game=game))
+    assert [o.any(axis=1).tolist() for o in observations[:-1]] == [[True] * 3, *[[True, False, True]] * 2, [True] * 3]
+    assert info["won"] and info["ours_value_left"] == 150 and (rewards[-1] > 1).all()  # it shares in the win
 
 
 def test_a_fight_that_is_won():

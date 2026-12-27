@@ -8,10 +8,9 @@ armies. SCVs and landed Vikings are in, and the policy learns repair and all tha
 - **Eight of the twelve can be staged and trained with their weapons as the code is:** Marine, Marauder, Reaper, Hellion, Hellbat, Siege Tank
   (not sieged), Thor and landed Viking. So can the SCV and the Ghost, without repair and without their abilities. The **Cyclone** can too, but it
   casts Lock On by itself, so that is not "weapons only". Only the **Widow Mine** cannot: without burrowing it does nothing.
-- **Nothing here needs a new input or action.** They stay 379 and 61, so old models load. They also play the old fights identically, if two rules are
-  kept, which are under "What to build".
-- **The weapon values come from the game's own data.** I know of no wrong one among these units, but not all were checked with real hits. Probe 1
-  does that, in about 10 minutes, and should come before Curriculum's first measurement.
+- **Actions stay 61. Inputs grow from 379 to 437** (2026-12-27), before any training used the new ones. Old models load and get only what they knew. They
+  also play the old fights identically, if two rules are kept, which are under "What to build".
+- **The weapon values come from the game's own data, and real hits agree** (2026-12-27, [facts](../../docs/facts.md)), but for Cyclones, which use Lock On by themselves.
 
 ## The units
 
@@ -74,9 +73,7 @@ After each step, `army/steady` and `army/stim` play the old fights with old and 
 **What stays hard to see for a model:**
 
 - Damage inputs end at 90. Lock On, Snipe and the Mine's hit all look the same there. They still differ in range, energy, cooldown and duration.
-- Health and shields are one number, so a Ghost cannot tell whom EMP hurts most. That would be new inputs. An old model can get them with weight 0, as
-  was done for the mark on the weakest enemy.
-- **Cloak and detection are not covered.** Burrowed Mines and cloaked Ghosts are not told whether the enemy can see them. Our staged enemies have no detectors
+- **Cloak and detection:** a unit now knows that it is hidden, and how far each enemy detects. Our staged enemies have no detectors
   unless we add them, so such fights would flatter us. Take detectors into some of the Mine's fights.
 - A Tank sieged at range 13 shoots farther than it sees (memory: 11), so it needs allies in front. By itself it can only use part of it.
 - The Mine shoots about twice a minute (memory) and fights last two minutes. Judge it by value destroyed too, not only by wins.
@@ -104,6 +101,17 @@ the earlier probes, of which most ran for 1 to 3 minutes.
 
 So about 40 minutes for probes 1 to 5, and 20 for 7 to 9. What they measure goes to `docs/facts.md` and into tests in `tests/test_view_in_game.py`, as for the present rows.
 
+**All probes but 6 ran on 2026-12-27**; the numbers are in [facts](../../docs/facts.md). What they mean for building:
+
+- "Changing form" follows the unit's order, as the type changes long before the unit is ready.
+- The inputs show splash for the sieged Tank, Ultralisk, Archon and Colossus.
+- Fights with SCVs need minerals and gas, or nothing is repaired.
+- An SCV or Medivac told to move stops repairing or healing, so the policy has to leave it at its work.
+- Pickup does not make a weapon ready sooner. It saves a hurt unit, and the weapon loads on inside.
+- All passengers die with their Medivac, and the game reports it, so losses are counted right.
+- A Cyclone locks on by itself when it attack-moves, not when told to attack one target.
+- Still open: whether a Cyclone keeps its lock when it is told to attack another, and a Thor's splash in the air.
+
 ## Who changes what, agreed with Curriculum on 2026-12-27
 
 - **Inputs:** `abilities.py`, `view.py`, `upgrades.py`, `battle.py`, `sight.py`, the credit for damage in `army_env.py`, their tests, `docs/facts.md`.
@@ -113,12 +121,12 @@ So about 40 minutes for probes 1 to 5, and 20 for 7 to 9. What they measure goes
 ## Repair, healing and Medivacs
 
 The user decided on 2026-12-27, as passed on by the Orchestrator, that the policy itself learns repair, healing, pickup and drop, and the boost. Before,
-healing and repair were to stay automatic. Nothing of this is built. Inputs and actions still stay 379 and 61.
+healing and repair were to stay automatic. Repair, healing, the boost, pickup and drop were built on 2026-12-27. No model or rule has played with them yet.
 
 ### Repair and healing
 
 - **A row each, aimed at an ally.** That kind of aim is there already, one action for each of the four ally slots.
-- **Auto-cast is switched off** for each unit of ours that has such a row, once, when we first see it. Else the game heals too, and the policy cannot learn
+- **Auto-cast is switched off** for Medivacs, once, when we first see them. The game can only toggle it, and that of new SCVs is off already, so theirs is left alone. Else the game heals too, and the policy cannot learn
   what its own choice was worth. Scripts and the enemy keep auto-cast. The order to switch it is of another kind than those that `view.py` gives now, so whoever
   sends orders has to pass it on (`battle.py`, the bot).
 - **The four nearest are not enough.** In a group of ten, the one who is dying is often not among them. *Only for units that heal or repair,* the slots first hold the
@@ -134,12 +142,15 @@ healing and repair were to stay automatic. Nothing of this is built. Inputs and 
 ### Three slots for four abilities
 
 The Orchestrator's guess holds, and it is even simpler: **load and unload share a slot without excluding each other.** Each slot has an action "on itself" and four
-"on an ally". On itself means unload here, on an ally means pick it up. A Medivac with one unit inside can still pick up a second. So: slot 1 heal, 2 cargo,
-3 boost. The row needs a second order for "on itself". Dropping at another spot than below the Medivac is left out at first: it can fly there.
+"on an ally". On itself means unload here, on an ally means pick it up. A Medivac with one unit inside can still pick up a second. As built: slot 1 heal, 2 boost,
+3 cargo. The row needs a second order for "on itself". Dropping at another spot than below the Medivac is left out at first: it can fly there.
 
 ### Units inside
 
-**What would happen today** (from the code; nobody has tried it): the unit leaves the game's list. We only take units out when the game says that they died, so it
+**Built as the table below says.** The Medivac sees how full its hold is, and the two
+most hurt of those inside take its first ally slots. A drop lets everyone out below the Medivac.
+
+**Before that** (from the code): the unit leaves the game's list. We only take units out when the game says that they died, so it
 stays in our army as we last saw it. It counts as alive, for army value and for the end of the fight, and is neither lost nor saved in the reward. But the
 inputs show it, to itself and to others, **standing where it was picked up,** and it goes on getting orders there. That is wrong and has to be changed first.
 
@@ -176,3 +187,5 @@ After forms and Lock On: **repair and healing together,** as they share all the 
 | 5a. Repair and healing | `abilities.py`, `view.py`, `battle.py` (auto-cast, resources) |
 | 5b. Boost | `abilities.py`, `view.py` (its speed, as for Stimpack) |
 | 5c. Pickup and drop | `abilities.py`, `view.py`, `battle.py`, `policy.py`, `army_env.py`; and the dashboard and videos, if they follow units |
+
+After the Siege Tank's forms: a frozen policy as an opponent in tests. After the first mixed armies: older versions as opponents in training. Both are in [self-play.md](self-play.md).

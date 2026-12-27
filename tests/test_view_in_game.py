@@ -1,4 +1,5 @@
 """The table of abilities and the inputs, checked against the real game."""
+import math
 import time
 from pathlib import Path
 
@@ -14,7 +15,7 @@ import army_test
 import battle
 from lessons import kite
 from missions import Mission, attack_the_enemy
-from view import INPUTS, KEEP, USE, View
+from view import AIMS, ENEMIES, INPUTS, KEEP, USE, View
 
 pytestmark = pytest.mark.game
 TABLE = {a.name: a for a in abilities.ABILITIES}
@@ -51,8 +52,9 @@ class Scene:
             ).tag
             for kind, ours, x in units
         ]
-        for tag in self.units:
-            self.order(tag, AbilityId.HOLDPOSITION_HOLD.value)
+        for tag, (kind, _, _) in zip(self.units, units):
+            if kind not in (U.SIEGETANKSIEGED, U.WIDOWMINEBURROWED):  # it stands anyway, and the game refuses
+                self.order(tag, AbilityId.HOLDPOSITION_HOLD.value)
         self.debug(debug_pb2.DebugCommand(unit_value=debug_pb2.DebugSetUnitValue(
             unit_value=debug_pb2.DebugSetUnitValue.Energy, value=200, unit_tag=self.units[0])))
         self.step(4)
@@ -101,6 +103,178 @@ def test_baneling(game):
     assert lost[1:] == pytest.approx([ability.damage + ability.light, ability.damage, 0], abs=1)  # Infestors heal
 
 
+def test_a_tank_changes_form(game):
+    """It has its new type long before it can shoot; the input says so until it can."""
+    scene = Scene(game, (U.SIEGETANK, True, 0), (U.MARAUDER, False, 12))
+    view, seen = View(game.unit_data, game.start_raw), {}
+    scene.order(scene.units[0], AbilityId.SIEGEMODE_SIEGEMODE.value)
+    for frame in range(1, 81):
+        scene.step()
+        tank, foe = scene.unit(0), scene.unit(1)
+        inputs, _ = game.run(view.observe(game.client, game.observation, [tank], [attack_the_enemy([foe])]))
+        seen[frame] = tank.unit_type, inputs[0, INPUTS.index("unit.changing")]
+    print("Siege Tank: type and changing by frame", seen)
+    assert seen[5] == (U.SIEGETANK.value, 1) and seen[40] == (U.SIEGETANKSIEGED.value, 1) and seen[80][1] == 0
+    changed = max(frame for frame, (_, changing) in seen.items() if changing)
+    assert abs(changed - TABLE["Siege"].duration) <= 2
+
+
+@pytest.mark.parametrize("name, healer, hurt", [("Heal", U.MEDIVAC, U.MARAUDER), ("Repair", U.SCV, U.SIEGETANK)])
+def test_healing_is_our_choice(game, name, healer, hurt):
+    """Nothing is healed by itself, and it is when we say so, from any distance."""
+    scene = Scene(game, (healer, True, 0), (hurt, True, 8), (U.OVERLORD, False, 20))
+    game.run(game.client._execute(debug=sc2api_pb2.RequestDebug(debug=[
+        debug_pb2.DebugCommand(game_state=debug_pb2.all_resources),
+        debug_pb2.DebugCommand(unit_value=debug_pb2.DebugSetUnitValue(
+            unit_value=debug_pb2.DebugSetUnitValue.Life, value=40, unit_tag=scene.units[1]))])))
+    scene.step(2)
+    view, life = View(game.unit_data, game.start_raw), []
+    ally = USE + 1 + ENEMIES
+
+    def look():
+        us, them = [scene.unit(0), scene.unit(1)], [scene.unit(2)]
+        return game.run(view.observe(game.client, game.observation, us, [attack_the_enemy(them)] * 2))
+
+    look()
+    scene.order(scene.units[0], AbilityId.STOP_STOP.value)
+    scene.step(60)
+    life.append(scene.unit(1).health)
+    _, allowed = look()
+    assert allowed[0, ally]
+    scene.order(scene.units[0], view.orders([ally, KEEP])[0].ability_id, target=scene.units[1])
+    scene.step(100)
+    inputs, _ = look()
+    life.append(scene.unit(1).health)
+    print(name, "left alone and told to:", life, "active", inputs[0, INPUTS.index("abilities1.active")])
+    assert life[0] == pytest.approx(40, abs=1) and life[1] > 50 and inputs[0, INPUTS.index("abilities1.active")] == 1
+
+
+def test_pick_up_and_drop(game):
+    """Units inside live, but see and do nothing. They die with their Medivac."""
+    game.stage({"Medivac": 1, "Marine": 2}, {"Marine": 1}, game.places(1)[0], 1, 0)
+    view, foe = View(game.unit_data, game.start_raw), next(iter(game.theirs))
+    game.run(game.client.debug_kill_unit([foe]))
+    own = [USE + 2 * AIMS]
+    take = range(own[0] + 1 + ENEMIES, own[0] + AIMS)
+
+    def look():
+        us = sorted(game.outside.values(), key=lambda u: u.unit_type != U.MEDIVAC.value)
+        inputs, allowed = game.run(view.observe(game.client, game.observation, us, [Mission("attack", (90, 90), 1)] * len(us)))
+        return len(us), inputs, allowed
+
+    def until(done, actions):
+        for _ in range(60):
+            n, _, allowed = look()
+            if done():
+                return
+            action = next((a for a in actions if allowed[0, a]), KEEP)
+            game.step(view.orders([action] + [KEEP] * (n - 1)))
+        raise AssertionError((game.inside, len(game.ours)))
+
+    until(lambda: len(game.inside) == 2, take)
+    n, inputs, allowed = look()
+    print("Inside:", len(game.inside), "alive:", game.armies(), "cargo", inputs[0, INPUTS.index("unit.cargo")])
+    assert n == 1 and len(game.ours) == 3 and allowed[0, own[0]] and inputs[0, INPUTS.index("unit.cargo")] == 0.25
+    assert [inputs[0, INPUTS.index(f"allies{k}.{name}")] for k in (1, 2, 3) for name in ("inside", "health_share")] == [1, 1, 1, 1, 0, 0]
+    until(lambda: not game.inside, own)
+    assert len(game.outside) == 3 and game.armies()[0] == {"Medivac": 1, "Marine": 2}
+    until(lambda: len(game.inside) == 1, take)
+    game.run(game.client.debug_kill_unit([t for t, u in game.ours.items() if u.unit_type == U.MEDIVAC.value]))
+    game.step([])
+    assert game.armies()[0] == {"Marine": 1} and not game.inside
+
+
+def test_snipe_and_emp(game):
+    snipe, emp = TABLE["Snipe"], TABLE["EMP"]
+    for ability, target, action in ((snipe, U.ULTRALISK, USE + 1), (emp, U.ARCHON, USE + AIMS + 1)):
+        scene = Scene(game, (U.GHOST, True, 0), (target, False, 8))
+        view, foe = View(game.unit_data, game.start_raw), scene.unit(1)
+        _, allowed = game.run(view.observe(
+            game.client, game.observation, [scene.unit(0)], [attack_the_enemy([foe])]))
+        assert allowed[0, action]
+        order = view.orders([action])[0]
+        energy, before, drops = scene.unit(0).energy, (foe.health, foe.shield), []
+        if ability is snipe:
+            scene.order(scene.units[0], order.ability_id, target=order.target_unit_tag)
+        else:
+            scene.order(scene.units[0], order.ability_id, x=8)
+        for _ in range(45):
+            scene.step()
+            now = scene.unit(1).health, scene.unit(1).shield
+            drops.append((round(before[0] - now[0]), round(before[1] - now[1])))
+            before = now
+        spent = energy - scene.unit(0).energy
+        print(ability.name, "energy", round(spent, 1), "largest losses at once", max(drops), max(d[1] for d in drops))
+        assert abs(spent - ability.energy) < 3
+        assert max(drops)[0] == ability.damage if ability is snipe else max(d[1] for d in drops) == ability.shields
+
+
+def test_boost(game):
+    boost, scene = TABLE["Boost"], Scene(game, (U.MEDIVAC, True, 0))
+    query = query_pb2.RequestQuery(abilities=[query_pb2.RequestQueryAvailableAbilities(unit_tag=scene.units[0])])
+    scene.order(scene.units[0], AbilityId.MOVE_MOVE.value, x=60)
+    scene.step(24)
+    scene.order(scene.units[0], boost.order)
+    active, ready, paces, before = 0, None, [], scene.unit(0).pos.x
+    for frame in range(1, 340):
+        scene.step()
+        now = scene.unit(0)
+        active += boost.buff in now.buff_ids
+        if frame <= 100:
+            paces.append(now.pos.x - before)
+        before = now.pos.x
+        if frame > 1 and ready is None:
+            offered = game.run(game.client._execute(query=query)).query.abilities[0].abilities
+            ready = frame if boost.order in {a.ability_id for a in offered} else None
+    pace = max(paces) * 16
+    print("Boost: active", active, "ready again after", ready, "speed", pace)
+    assert abs(active - boost.duration) <= 2 and abs(ready - boost.cooldown) <= 2
+    assert pace == pytest.approx(2.5 * 1.7, abs=0.1)
+
+
+def test_an_enemy_cyclone_locks_on_to_us(game):
+    scene = Scene(game, (U.MARAUDER, True, 0), (U.CYCLONE, False, 6))
+    view, seen = View(game.unit_data, game.start_raw), []
+    scene.order(scene.units[1], AbilityId.ATTACK_ATTACK.value, x=0)
+    for _ in range(12):
+        scene.step(4)
+        if scene.unit(0) and scene.unit(1):
+            us, them = [scene.unit(0)], [scene.unit(1)]
+            inputs, _ = game.run(view.observe(game.client, game.observation, us, [attack_the_enemy(them)]))
+            seen.append(float(inputs[0, INPUTS.index("unit.locked")]))
+    print("Locked by an enemy Cyclone:", seen)
+    assert 1 in seen
+
+
+def test_lock_on(game):
+    """The lock shows on its target. The Cyclone walks up first: one that stands locks on by itself."""
+    lock, scene = TABLE["Lock On"], Scene(game, (U.CYCLONE, True, 0), (U.ULTRALISK, False, 14))
+    view = View(game.unit_data, game.start_raw)
+
+    def look():
+        us, them = [scene.unit(0)], [scene.unit(1)]
+        return game.run(view.observe(game.client, game.observation, us, [attack_the_enemy(them)]))
+
+    _, allowed = look()
+    assert allowed[0, USE] == 0 and not allowed[0, USE + 1]  # too far
+    scene.order(scene.units[0], AbilityId.MOVE_MOVE.value, x=14)
+    for _ in range(100):
+        scene.step()
+        _, allowed = look()
+        if allowed[0, USE + 1]:
+            break
+    assert allowed[0, USE + 1]
+    scene.order(scene.units[0], view.orders([USE + 1])[0].ability_id, target=scene.units[1])
+    active = []
+    for frame in range(1, 60):
+        scene.step()
+        if frame % 4 == 0:
+            inputs, allowed = look()
+            active.append((frame, bool(inputs[0, INPUTS.index("abilities1.active")]), bool(allowed[0, USE + 1])))
+    print("Lock On: frame, active, allowed", active)
+    assert any(a for _, a, _ in active) and not any(a and can for _, a, can in active)
+
+
 def play(game, ours, theirs, decisions, act, place=None, side=1):
     """A fight in which `act` picks the actions. The time to observe, to give orders, and to step, by decision."""
     game.stage(ours, theirs, place or game.places(1)[0], side, 0)
@@ -108,7 +282,7 @@ def play(game, ours, theirs, decisions, act, place=None, side=1):
     times, results = [], []
     rng = np.random.default_rng(0)
     while game.ours and game.theirs and len(times) < decisions:
-        us, them = list(game.ours.values()), list(game.theirs.values())
+        us, them = list(game.outside.values()), list(game.theirs.values())
         t0 = time.perf_counter()
         missions = [attack_the_enemy(them)] * len(us)
         inputs, allowed = game.run(view.observe(game.client, game.observation, us, missions))
@@ -133,6 +307,9 @@ def at_random(inputs, allowed, rng):
 @pytest.mark.parametrize("kinds", [
     ({"Marine": 10}, {"Zergling": 20}), ({"Marine": 10, "Marauder": 10}, {"Zealot": 8, "Stalker": 6}),
     ({"Marine": 30, "Marauder": 10}, {"Zergling": 40, "Roach": 8}),
+    ({"SiegeTank": 4, "Marine": 8}, {"Roach": 12}), ({"Cyclone": 5}, {"Roach": 10}),
+    ({"Marine": 10, "Medivac": 2}, {"Zergling": 14}), ({"SiegeTank": 3, "SCV": 6}, {"Roach": 8}),
+    ({"WidowMine": 5, "Marine": 6}, {"Roach": 8}), ({"Ghost": 5}, {"Zealot": 5, "Immortal": 1}),
 ])
 def test_allowed_actions_are_accepted(game, kinds):
     times, results = play(game, *kinds, 150, at_random)
@@ -141,6 +318,20 @@ def test_allowed_actions_are_accepted(game, kinds):
           "first ten observe", np.median(times[:10], axis=0)[0].round(2), "slowest", times[:, 0].max().round(1),
           "refused", refused, "of", len(results), {r for r in results if r != 1})
     assert refused <= 0.02 * len(results)
+
+
+def test_a_detector_goes_with_its_army(game):
+    """Else it would stay where it began, as the game refuses to let it attack-move."""
+    game.stage({"Marine": 1}, {"Zealot": 3, "Overseer": 1}, game.places(1)[0], 1, 0)
+    enemy, apart = battle.AttackMove(game.types), []
+    while not game.over and len(apart) < 40:
+        them = list(game.theirs.values())
+        game.step(enemy(them, list(game.ours.values())))
+        at = {game.types.name[u.unit_type]: (u.pos.x, u.pos.y) for u in game.theirs.values()}
+        if len(at) == 2:
+            apart.append(round(math.dist(*at.values()), 1))
+    print("Overseer from a Zealot:", apart)  # it is slower than they are
+    assert max(apart) < 8 and len(apart) > 10
 
 
 def test_the_inputs_and_actions_are_enough_to_kite(game):
@@ -161,14 +352,14 @@ def test_every_ability_of_our_units_has_a_row(game):
     data = game.run(game.client._execute(data=sc2api_pb2.RequestData(ability_id=True))).data.abilities
     names = {a.ability_id: a.friendly_name for a in data}
     missing = {}
-    for name in {name for fight in army_test.FIGHTS.values() for name in fight.ours}:
+    for name in {name for fight in army_test.FIGHTS.values() for name in fight.ours} | {"SiegeTank", "SiegeTankSieged", "Cyclone", "Medivac", "WidowMine", "WidowMineBurrowed", "Ghost"}:
         kind = U(game.types.number[name])
         scene = Scene(game, (kind, True, 0))
         query = query_pb2.RequestQuery(abilities=[query_pb2.RequestQueryAvailableAbilities(unit_tag=scene.units[0])])
         offered = {a.ability_id for a in game.run(game.client._execute(query=query)).query.abilities[0].abilities}
         rows = {a.order for a in abilities.of(kind.value)}
         assert rows <= offered, name
-        missing |= {(name, i): names[i] for i in offered - rows - abilities.PLAIN}
+        missing |= {(name, i): names[i] for i in offered - rows - abilities.PLAIN - abilities.LEFT_OUT}
     assert not missing
 
 

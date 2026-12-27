@@ -304,3 +304,65 @@ Loading a map takes 3 to 6 seconds, and the other games wait for it. Six games, 
 | Drawn at random, 100 fights each | 2,346 | 16 to 323 |
 | In turn, 50 fights each (chosen) | 2,168 | 143 to 218 |
 | In turn, 25 fights each | 1,813 | 165 to 185 |
+
+## Terran units: weapons, ranges and large units (measured on 2026-12-27)
+
+By [units_probe.py](../.scratch/army-fights/research/units_probe.py), all parts, in our 4.10 game. Outputs in `runs/army/units/`.
+
+- **Damage and time between shots in the inputs are right** for Marine, Marauder, Reaper, Hellion, Hellbat, Siege Tank and Viking (both forms), Thor (both forms), SCV and Ghost, against light and armoured targets, on the ground and in the air where they can shoot there. Damage was exact. The time between shots was between 0.2 frames shorter and 1.4 frames longer than the data's.
+- **Ranges are right.** Walking up to a standing target, the first shot came 0 to 0.26 inside the stated range, measured from edge to edge. A sieged Tank shot at targets 2.06 to 12.56 away and refused those at 1.56 and 13.56, so its limits of 2 and 13 fit, also from edge to edge.
+- **A Cyclone uses Lock On by itself**, even after its auto-cast was toggled: in 3 of 4 tries it did 20 damage every 12.9 frames. In the fourth its weapon did what the inputs say (17 every 16.8 frames against armoured).
+- **Large units pass our places.** A Marine, an unsieged Tank and a Thor, each alone, walked between the ends of all 24 places without a base on PylonAIE_v4. The Thor took 17 to 30% longer than the Marine.
+- **A Thor can need a long way round** where the other units tried go straight: 12 from its target, it first walked away from it for more than 100 frames.
+- **Splash**, from the middle of the target to the edge of the others: a sieged Tank hurts both sides within about 1.25 (a light target loses 20 near the middle and 10 further out). An Ultralisk hurts only its enemies within 2, an Archon within 1, a Colossus within 1.4 across its shot. Hellions and burrowed Lurkers hit along a line and Hellbats in a cone, which our input, a radius, cannot say. Thors and unsieged Tanks hurt no one else on the ground. The radii are the game's known values; the Marines we placed around the target only bracket them.
+
+**Changing form**, in frames until the unit has its new type, and until it walked when told to right away:
+
+| Change | New type after | Walked after |
+|---|---|---|
+| Tank sieges | 11 | cannot walk |
+| Tank unsieges | 3 | 64 |
+| Viking takes off | 3 | 32 |
+| Viking lands | 2 | not seen: orders were done after 24 |
+| Mine burrows | 3, and is burrowed after 28 | cannot walk |
+| Mine comes up | 2 | 13 |
+| Thor, either way | 15 | 20 |
+| Hellion to Hellbat | 1 | 34 |
+
+A sieging Tank fired its first shot 78 frames after the order, with a target in range. So the type changes long before the unit is ready: what tells is its order, which stays until the change is over (frame 68 for the sieging Tank).
+
+**Lock On** (Cyclone, one try each, an Ultralisk as target): attack-moving, the Cyclone locked on by itself at a gap of 7. Ordered to attack a target, it used its weapon and did not lock on. With the order, it locked on at 6.9. Walking away, the lock ended when the target was 15.1 away, after 63 frames and 80 damage. It was offered again 64 frames after the end.
+
+**Widow Mine**: attacks by itself, 23 frames after a target comes near, and hits 14 frames later. It can fire again 640 frames after it began to. It does 125 to its target and 40 to all others, our own too, whose edge is within about 1.75 of the target's middle (hurt at 1.17, spared at 1.94). Units do not attack a burrowed Mine that they cannot see.
+
+**Ghost**: Snipe costs 50 energy and does 130 after 33 frames. It ends without cost when the Ghost is hurt, but not when it is told to move: the move waits. It is refused on machines. EMP costs 75, takes 100 from shields and energy, 8 frames after the order at a distance of 8. It hits our own units too, those whose edge is within about 1.5.
+
+**SCVs**: attack-moving enemies shot at the Marine first in 6 of 6 tries for each of five types, when an SCV stood as near. Repair by itself needs auto-cast and resources, and works while the SCV has no order or attack-moves, not when it holds its position. With no minerals and gas nothing is repaired: fights with SCVs need resources.
+
+| Repaired by one SCV | Health in 16 frames |
+|---|---|
+| Thor | 6.6 |
+| Siege Tank | 3.9 |
+| Medivac | 3.6 |
+| Hellion | 3.0 |
+| SCV | 2.7 |
+
+An SCV walks to its target by itself. Marines are refused.
+
+**Medivac healing**: 9 health in 16 frames, for 1 energy per about 4 health. It flies to a target 7.7 away by itself. Refused on units that are not hurt, on machines, and on a unit that another Medivac already heals ("AlreadyTargeted"). Auto-cast can be switched off. An order to move ends repair and healing at once.
+
+**Boost**: 4.25 instead of 2.5, until 128 frames after the order, offered again 320 after it (both to within 4 frames).
+
+**Pickup and drop**: a Marauder within about 1 is inside 1 frame after the order. The Medivac flies to one further away by itself. A drop where it hovers puts one unit out 1 frame later, and four Marines out 16 frames apart. The weapon goes on loading while the unit is inside, so a pickup neither shortens nor resets it. A unit keeps its tag. If the Medivac is shot down, all passengers die with it, and the game reports each of their deaths.
+
+**A sieged Tank** shoots by itself. The game refuses to let it attack-move ("must target a unit") or hold its position, so it is only offered single targets in range and to unsiege.
+
+## A match ends by itself after about 524,000 frames (seen by Curriculum on 2026-12-27)
+
+Twice a match ended as a defeat for both sides, in fights that began at frames 523,944 and 524,074, so probably at 2^19 = 524,288. Fights had gone on normally until then. `army_test.py` and the lessons change maps long before; a script that plays about 700 fights or more on one map should start it again earlier, for example at 450,000. After such an end, starting on the same process can fail with "Cannot write to closing transport"; a new `Game` works.
+
+## Orders to enemies that are hidden are refused (measured on 2026-12-27)
+
+We command both armies from one player. An enemy that is cloaked and that none of our units detects shows up without health, detection range and new positions, and the game refuses orders to it (result 2, "NotSupported"). With a Raven of ours next to it, the same Observer moved. So staged enemies cannot have Observers, Dark Templar or cloaked Ghosts that move, until a second player commands them.
+
+For fights with Mines, the fair detector is an **Overseer** (detects within 11, not cloaked, can be shot), next to any enemy army. The scripts keep it above its army, as the game also refuses to let units without a weapon attack-move.
