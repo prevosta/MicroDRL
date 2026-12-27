@@ -263,6 +263,8 @@ class ModelPlayer(battle.Game):
             {tag: units[tag] for tag in side if tag in units and units[tag].alliance == alliance}
             for side, alliance in ((game.theirs, battle.SELF), (game.ours, battle.ENEMY))
         )
+        if self.hidden_map:
+            self.theirs = dict(game.ours)  # only to be told once where they start, as ours is
         if self.ours.keys() != game.theirs.keys() or self.theirs.keys() != game.ours.keys():
             raise RuntimeError("The second player does not see the same units as we do")
         self.start_frame, self.inside = self.frame, set()

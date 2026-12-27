@@ -434,4 +434,6 @@ The first four rows are measured by [real_fog.py](../.scratch/army-fights/resear
 | **Two fixed armies on an empty map,** fight over after 2,688 frames | Reinforcements, retreats, buildings, a fight that is not worth taking | Policies learn to fight to the end, not when to leave |
 | **Help for our side only:** resources for fights with SCVs, an Armory for Hellions and Hellbats | Both have to be earned | Only the rules on what is available. Repair looks cheaper than it is |
 
+**Fights with a hidden map** can be staged since 2026-12-27: `Game.start(..., second=..., hidden_map=True)`, off by default. In 24 fights in one game on Pylon, in places of each kind, neither player saw an enemy at the start, and all ended by kills ([hidden_map.py](../.scratch/army-fights/research/hidden_map.py)). It takes a second player that tells its own units, as our game reports neither enemies nor deaths out of sight. It is needed before a lesson for Tanks or Cyclones.
+
 Not a difference: an enemy's cooldowns, orders and upgrades are hidden in both. Not checked: how often a ladder fight has nobody in front of the Tanks, so how much the first row matters there.
