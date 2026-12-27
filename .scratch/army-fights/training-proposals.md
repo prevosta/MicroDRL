@@ -1790,6 +1790,17 @@ Written on 2026-12-27, before any fight of it. No training. Found by the Viewer'
 
   No model was ever good at it. The largest step for the worse is from `fourth` to `fifth`, which learned on from it with hidden enemies. That fits the cause: in every training the enemy came by itself, so with nobody in sight waiting was as good as going, or better. Two models that differ in one training do not prove it. `first` is the only one that chose to attack the place, in half of its decisions.
 - *Repeated, written before it was played:* part 2 with the same four players and the same limits, 432 starts each, other seeds (80000). The rule is not changed. Only these fights count, and there is no third try. If the limit is missed again, the switch and the rule are used only where the enemy may wait, and the user sees the cost.
+- **Result: the limit is missed, going there has a cost** (432 same starts each; the script broke after the first map as a replay got too large, and the other two were played with the same settings). Against `attack-move`, with going there less without:
+
+  | | Wins | Trade |
+  |---|---|---|
+  | `step-back` | -6.7 (-11.1 to -2.3) | -5.6 (-8.7 to -2.5) |
+  | `careful` | -6.0 (-10.0 to -2.1) | -6.3 (-9.0 to -3.7) |
+  | `careful`, 20 Marines against 20 | -12.0 (-19.5 to -4.6) | -13.1 (-17.8 to -8.5) |
+  | `careful`, 16 Marines against 8 Zealots | 0.0 | +0.5 (-1.4 to 2.5) |
+
+  The same on all three maps. So as written: no third try, and it is used only where the enemy may wait. In numbers for `careful`: against one who waits it gains 29.8 in trade, against one who comes it loses 6.3. It pays if more than about one enemy in six waits (6.3 of 36.1), as far as these two fights speak for others.
+  *Proposal:* go when the mission is to attack, stand and wait when it is to defend. The commander decides that, and the input for it exists. All our tests so far say "attack".
 - *Standing before an empty place* (written before it was counted). Inputs found, without the game: for the 5 seconds that an enemy out of sight is remembered, `steady` and `careful` keep 6 to 7 away from his old place, even when they see that nobody is there. Counted in 72 fights each against `attack-move` and against `wait`: the share of a unit's decisions in which it only remembers enemies and the place of the nearest is well inside its sight (7 from edge to edge; one who just stepped out of sight is at the edge of it). Often means more than 5% of the decisions. Then, or if the check for harm fails, Inputs builds "forget whom we see gone" as a switch, to be measured before the lesson. Such fights flatter: these enemies never slip away, as real ones do.
 - *What the loss is, if there is one* (written before it was looked at, after step A). Either whoever attacks gives up a defender's advantage, or our units arrive one after the other. Counted at the first shot that hurts, 20 Marines against 20, the starts of the check for harm: how deep our army is along the way to the enemy, and which share of it is near enough to shoot, against the same for the enemy. If with the switch we are at least a quarter deeper than without it, or a smaller share of ours than of theirs can shoot, going together is tried as a rule: nobody walks on who is more than 3 ahead of the middle of the group. Otherwise it is the price of attacking.
 - *It does not enter step B by itself.* That waits for the user's yes as it was written.
