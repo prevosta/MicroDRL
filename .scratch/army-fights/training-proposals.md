@@ -1213,6 +1213,29 @@ Not usable by the 40 to 85%: Stalkers, Marauders, Roaches, Ravagers and the Thor
 - *Round 2, only sizes at first, ten more fights* in which 3 hits become 2, most of them from far: more or fewer Cyclones, Cyclones with Marines, Ravagers with an attack upgrade, these with Roaches, 2 Immortals + 2 Stalkers, 4 Ghosts + 2 Marauders, 10 Adepts, 1 Immortal + 4 Adepts, 8 Roaches with the upgrade. At most three are measured, those that look worst for Stimpack.
 - *The lots stay as drawn,* by the kind of enemy: all fights with Cyclones count as one, and so do all with Roaches or Ravagers, at the place of the Roach. Fights with Ghosts or Immortals in them cannot be kept out, as both are taught. Two fights kept out are of two kinds.
 
+### Step 0 came out: one new kind punishes Stimpack, two were needed. Step 1 does not start
+
+288 same starts on Persephone, Pylon and Torches, only the rule plays, Marines with only Stimpack:
+
+| Marines | Enemy | Without | With | Difference, 95% range | By the limits |
+|---|---|---|---|---|---|
+| 14 | 4 Cyclones | 53.1% | 31.9% | -21.2 (-28.8 to -13.9) | **punishes** |
+| 18 | 5 Cyclones | 68.4% | 42.4% | -26.0 (-33.3 to -18.8) | **punishes** |
+| 15 | 4 Cyclones | 91.3% | 74.3% | -17.0 (-23.3 to -10.8) | too easy |
+| 13 | 3 Roaches + 3 Ravagers, one attack upgrade | 27.1% | 20.1% | -6.9 (-12.5 to -1.0) | neither, too hard |
+| 13 | 6 Roaches, one attack upgrade | 78.8% | 73.3% | -5.6 (-11.8 to 0.7) | neither |
+| 13 | 7 Adepts | 65.6% | 60.4% | -5.2 (-12.5 to 2.1) | neither |
+| 13 | 2 Archons | 72.9% | 87.5% | +14.6 (9.0 to 20.1) | neither, too easy |
+| 15 | 6 landed Vikings | 18.8% | 35.1% | +16.3 (10.4 to 22.2) | too hard |
+| 14 | 7 Hydralisks | 20.8% | 69.4% | +48.6 (42.0 to 55.2) | **pays** |
+
+- *By the lots,* 7 Hydralisks and the Cyclones stay out of all lessons.
+- *Two fights punish it, but both with Cyclones,* and two kept out have to be of two kinds, as written before the measurement. So the condition is missed.
+- Round 2, sizes only: 2 Immortals + 2 Stalkers and 4 Ghosts + 2 Marauders did not punish it, though Immortals or Ghosts alone do. 4 Ravagers with the upgrade looked bad for Stimpack in a fight that was too easy (88 to 54%, 24 starts); not measured.
+- *Fights that punish Stimpack are rare:* of 24 tried here, only those with Cyclones. In most, using it is right or makes little difference. So what `army/stim` lacks matters in fewer fights than Ghosts and Immortals alone suggest. How often they occur in real games is not known.
+
+**A changed plan, to be decided, not run:** teach `no-stim` with Hellions, Ghosts and Immortals, and keep out both fights with Cyclones and the one with Hydralisks. All other lessons and limits as in step 1; the first limit is then on the two Cyclone fights, the second on Hydralisks and the Zealots with Stalkers. It is a weaker test, as only one kind of enemy that punishes it is new to the model: a good result would show that it knows more than the names that it was taught, a bad one that this way does not work. About 90 minutes.
+
 ### Which model counts as best where, until one is best in both
 
 | Units | Enemy | Best model | Why |
