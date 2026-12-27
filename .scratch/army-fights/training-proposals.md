@@ -978,6 +978,10 @@ New code: a rule for each fight, and rules with an opinion on only one part. To 
 | The full test, the three fights with Zealots together | 432 | loses at most 5 points |
 | The full test, the other fights that it won 96 to 100% | 576 | loses at most 3 points together |
 
+*How a loss is judged, written before step 0 and step 1:* by the measured difference, not by its range; the range is reported beside it. In the equal fights two of our models differ by about 1.2 points from chance alone (one standard error, 2,304 fights each). So a model that lost nothing would miss "at most 3 points" about once in 150 times, and one that really lost 5 would pass about once in 20. A range that has to exclude the loss would fail a good model far more often. In the Zealot fights and those won 96 to 100% chance is about as small, as nearly all are won.
+
+*If step 0 shows harm* in one of the three fights where `army/marksman` is good, that one is taught to stay as it is with more weight. If it is two or more, step 1 does not start.
+
 Reported, no limit: the whole full test against the rule. *It is better than the rule in goal 1* if the range there is above 0; today it is +2.0 (-0.3 to 4.5).
 
 *Time:* 10 minutes of lessons, about 60 of tests in two containers. With step 0 about 95 minutes.
