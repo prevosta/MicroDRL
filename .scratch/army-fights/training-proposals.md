@@ -822,8 +822,14 @@ Against the kiting rule, 1,152 starts of each:
 | 10 Marines | 80.6% | 78.5% | +2.1 (-3.8 to 7.6) |
 | 10 Marines + 5 Marauders | 71.4% | 58.8% | +12.7 (6.7 to 18.4) |
 | Together | 76.0% | 68.6% | +7.4 (2.4 to 12.1) |
+| 20 Marines on both sides, never taught, 576 starts | 66.7% | 76.2% | **-9.5 (-17.9 to -1.0)** |
+
+So it beats the rule in the equal fights that it was taught, and not in the larger one.
 
 - `army/marksman` is the best model so far, and the first that is shown to be better than the rule in equal fights. That comes from the fight with Marauders; with Marines alone the two are level.
+- Drawn actions, 288 of each: 80, 72, 93, 98%, where the most likely ones win 81, 74, 95, 97% on the same starts. Earlier models lost up to 17 points that way.
+- Unseen: 14 Marines + 3 Marauders on both sides 71% of 288 (`army/aimed` 67%, the rule 59%, both on other starts), 7 Banelings + 18 Zerglings 100%.
+- With 20 Marines aim is not what is missing: `army/aimed` with perfect aim won 65% there, about as much as `army/marksman`.
 - The aim reached a larger fight that was never taught, but the Adept fight did not gain, where perfect aim gave `army/aimed` 8 points (1 to 15). Whether the aim did not carry over to it is not measured.
 - The ranges count fights at the same place and side as one group (`research/same_starts.py`). For two models they came out at 2 to 3 points each way, for a model against the rule at about 5.
 
