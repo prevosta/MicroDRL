@@ -47,7 +47,7 @@ KEYS = {
 # army-fights adds "fight", a name for the pair of armies, "set", the fixed set of fights it belongs to, and where to
 # find the replay. A test of a model that is still in training adds "decisions": how many it had learned from. One that
 # hid the enemies out of sight from the model adds "fog", and "+fog" to the name of the policy. A fight with upgrades adds
-# "ours_upgrades" and "theirs_upgrades", lists of names
+# "ours_upgrades" and "theirs_upgrades", lists of names. "destroyed" and "lost" are what losses() works out for records without them
 REFERENCE = "attack-move"  # the policy that every other one is compared with
 # The goal 1 test, version 1: these armies at 12 places without a base on each of six maps, from both sides. It never
 # changes, so that its win rate can show progress. Another set of fights is another version
@@ -69,6 +69,10 @@ VERSION_1_SETTINGS = len(VERSION_1) * 6 * 12 * 2
 FIRST_TRAINING = {("10 Marine", enemy) for enemy in ("20 Zergling", "25 Zergling", "4 Zealot + 1 Stalker")}
 SETS = {"v1": "version 1", "first-training": "first training", "base-v1": "at a base", "fresh-v1": "fresh fights",
         "hard-v1": "harder fights", None: "other"}
+PROGRESS = "progress-"  # how the sets begin that every model plays from the same starts, with replays, as progress-v1
+# What a worker counts when it dies, on both sides, instead of its price: it also mines. Only the trade uses it
+WORKER, WORKER_PRICE, WORKERS = 100, 50, ("SCV", "Probe", "Drone")
+FEWEST_GROUPS = 10  # of fights, for a range from how much the groups differ. From fewer it would be a guess
 WINDOW = 200  # training fights in each win rate of a curve
 POINTS = 100  # of a curve
 AGAINST = " against "  # in a training's name of a fight, before the script of the enemy if it is not the usual one
@@ -76,10 +80,10 @@ SILENT = 600  # seconds without a new fight, after which a training no longer co
 TICKET_STATES = {"resolved": "Done", "claimed": "In progress", "open": "Not started", "wontfix": "Dropped"}
 
 
-def read_records(folder: Path) -> tuple[list[dict], list[dict]]:
-    """The records that can be trusted, and one row for each that cannot."""
+def read_records(*folders: Path) -> tuple[list[dict], list[dict]]:
+    """The records that can be trusted, and one row for each that cannot. A replay gets its path from the project folder."""
     records, problems = [], []
-    for path in sorted(folder.glob("*/*.jsonl")):
+    for path in (path for folder in folders for path in sorted(folder.glob("*/*.jsonl"))):
         *lines, unfinished = path.read_text(encoding="utf-8").split("\n")  # a test may be writing the last line now
         for number, line in enumerate(lines, 1):
             try:
@@ -93,6 +97,9 @@ def read_records(folder: Path) -> tuple[list[dict], list[dict]]:
                 problems.append({"file": f"{path.parent.name}/{path.name}", "line": number, "problem": problem,
                                  "policy": record.get("policy"), "opponent": record.get("opponent")})
             else:
+                if record.get("replay"):
+                    replay = path.with_name(record["replay"]).resolve()
+                    record["replay"] = (replay.relative_to(ROOT) if replay.is_relative_to(ROOT) else replay).as_posix()
                 records.append(record)
     return _without_repeats(_same_held_out(records)), problems
 
@@ -128,9 +135,15 @@ def fight_set(record: dict) -> str:
     return name + ", new maps" if name == "first training" and record["held_out"] else name
 
 
+def in_progress_set(record: dict) -> bool:
+    return (record.get("set") or "").startswith(PROGRESS)
+
+
 def _named_set(record: dict) -> str:
     if record["test"] == "micro-arena":
         return "micro arena"
+    if in_progress_set(record):
+        return record["set"]
     number, kind = record["place"].split()
     if any(upgrades(record)):
         return "with upgrades" if record["set"] else "other with upgrades"
@@ -156,10 +169,14 @@ def setting(record: dict) -> tuple:
 
 
 def _without_repeats(records: list[dict]) -> list[dict]:
-    """The same policy, setting and seed give the same fight again, which is no new evidence. Keeps the latest."""
+    """The same policy, setting and seed give the same fight again, which is no new evidence. Keeps the latest.
+
+    The progress sets are counted apart, so there the same fight may be a second time.
+    """
     kept = {}
     for n, record in enumerate(sorted(records, key=lambda r: r["at"])):
-        same = record["policy"], record.get("decisions"), setting(record), record["side"], record["seed"]
+        progress_set = record["set"] if in_progress_set(record) else None
+        same = record["policy"], record.get("decisions"), setting(record), record["side"], record["seed"], progress_set
         kept[n if record["seed"] is None else same] = record
     return list(kept.values())
 
@@ -195,6 +212,37 @@ def value_left(records: list[dict]) -> float:
     ) / len(records)
 
 
+def losses(record: dict) -> tuple[float, float, float]:
+    """What the enemy lost, what we lost, and what our army was worth, with a worker at WORKER."""
+    def workers(units):
+        return (WORKER - WORKER_PRICE) * sum(units.get(worker, 0) for worker in WORKERS)
+    lost = {side: record[f"{side}_value"] - record[f"{side}_value_left"]
+            + workers(record[side]) - workers(record[f"{side}_left"]) for side in ("ours", "theirs")}
+    return (record.get("destroyed", lost["theirs"]), record.get("lost", lost["ours"]),
+            record["ours_value"] + workers(record["ours"]))
+
+
+def trade(record: dict) -> float:
+    """Value destroyed minus value lost, for each 100 of our own army."""
+    destroyed, lost, ours = losses(record)
+    return 100 * (destroyed - lost) / ours
+
+
+def average(records: list[dict], values: list[float]) -> tuple[float, float | None, float | None]:
+    """The mean of one value for each record, and its likely range, or None where too few places were played for one.
+
+    Fights at the same place from the same side go alike, so they are counted as one group and not as so many fights.
+    """
+    mean = sum(values) / len(values)
+    groups = defaultdict(float)
+    for record, value in zip(records, values, strict=True):
+        groups[record["map"], record["place"], record["round"], record["side"]] += value - mean
+    if len(groups) < FEWEST_GROUPS:
+        return mean, None, None
+    width = 1.96 * math.sqrt(sum(off ** 2 for off in groups.values()) * len(groups) / (len(groups) - 1)) / len(values)
+    return mean, mean - width, mean + width
+
+
 def results(records: list[dict]) -> list[dict]:
     """How often each policy won against each opponent, next to the reference on the settings that both played.
 
@@ -213,12 +261,15 @@ def results(records: list[dict]) -> list[dict]:
     for (test, fights, opponent, race, held_out, policy), played in sorted(groups.items()):
         rate, low, high = win_rate(played)
         settings = len({setting(r) for r in played})
+        traded, trade_low, trade_high = average(played, [trade(r) for r in played])
+        destroyed, lost, _ = (sum(values) / len(played) for values in zip(*map(losses, played)))
         whole = race == "All" and held_out == "all" and fights == "version 1"
         row = {
             "test": test, "fights": fights, "policy": policy, "opponent": opponent, "enemy_race": race,
             "held_out": held_out, "played": len(played), "settings": settings,
             "complete": ("yes" if settings == VERSION_1_SETTINGS else "no") if whole else None,
             "win_rate": rate, "low": low, "high": high, "value_left": value_left(played),
+            "trade": traded, "trade_low": trade_low, "trade_high": trade_high, "destroyed": destroyed, "lost": lost,
             "time_up": sum(r["end"] == "time" for r in played),
             "last": max(r["at"] for r in played), "commits": ", ".join(sorted({r["commit"] for r in played})),
             "shared_settings": 0, "shared_win_rate": None, "reference_win_rate": None, "difference": None,
@@ -252,8 +303,66 @@ def matchups(records: list[dict]) -> list[dict]:
                      "theirs": theirs, "ours_upgrades": ours_upgrades, "theirs_upgrades": theirs_upgrades,
                      "mirrored": "yes" if (ours, ours_upgrades) == (theirs, theirs_upgrades) else "no", "played": len(played),
                      "win_rate": rate, "low": low, "high": high, "value_left": value_left(played),
+                     "trade": average(played, [trade(r) for r in played])[0],
                      "time_up": sum(r["end"] == "time" for r in played)})
     return rows
+
+
+def progress(records: list[dict], runs: list[dict]) -> tuple[list[dict], list[dict]]:
+    """One row for each policy on version 1 and on each progress set, and one for each of its fights on a progress set,
+    with where to watch it.
+
+    Both next to the model before: the nearest one that the policy's training goes back to and that played the set in
+    the same way. Changes are only over the starts that both played.
+    """
+    starts = {run["run"]: run["start"] for run in runs}
+    played = defaultdict(dict)
+    for record in records:
+        if not in_progress_set(record) and fight_set(record) != "version 1":
+            continue
+        # Without a seed there is no telling which fights are the same
+        start = setting(record), record["seed"] if record["seed"] is not None else record["game"]
+        played[fight_set(record), record["opponent"], record["policy"]][start] = record
+
+    def before(fights, opponent, policy):
+        path, *how = policy.split("+")
+        seen = {path}
+        while (path := starts.get(path.removesuffix("/best"))) and path not in seen:
+            seen.add(path)
+            if (fights, opponent, name := "+".join([path, *how])) in played:
+                return name
+
+    rows, each = [], []
+    for (fights, opponent, policy), ours in sorted(played.items()):
+        previous = before(fights, opponent, policy)
+        theirs = played.get((fights, opponent, previous), {})
+        shared = [start for start in ours if start in theirs]
+        everything = list(ours.values())
+        most = VERSION_1_SETTINGS if fights == "version 1" else max(
+            len(other) for (*same, _), other in played.items() if same == [fights, opponent])
+        row = {"set": fights, "policy": policy, "opponent": opponent, "previous": previous, "played": len(ours),
+               "complete": "yes" if len({setting for setting, _ in ours}) == most else "no", "shared": len(shared),
+               "time_up": sum(r["end"] == "time" for r in everything), "last": max(r["at"] for r in everything)}
+        for name, value in (("win_rate", lambda r: float(r["won"])), ("trade", trade)):
+            mean, low, high = average(everything, [value(r) for r in everything])
+            change = average([ours[start] for start in shared], [value(ours[s]) - value(theirs[s]) for s in shared]
+                             ) if shared else (None, None, None)
+            row |= {name: mean, f"{name}_low": low, f"{name}_high": high}
+            row |= dict(zip((f"{name}_change", f"{name}_change_low", f"{name}_change_high"), change))
+        rows.append(row)
+        for start, r in ours.items() if fights != "version 1" else ():
+            old = theirs.get(start)
+            destroyed, lost, _ = losses(r)
+            each.append({
+                "set": fights, "policy": policy, "opponent": opponent, "fight": r.get("fight"),
+                "ours": army(r["ours"]), "theirs": army(r["theirs"]), "ours_upgrades": upgrades(r)[0],
+                "theirs_upgrades": upgrades(r)[1], "map": r["map"], "place": r["place"], "side": r["side"],
+                "seed": r["seed"], "won": r["won"], "end": r["end"], "destroyed": destroyed, "lost": lost,
+                "trade": trade(r), "previous": previous if old else None, "previous_won": old and old["won"],
+                "change": trade(r) - trade(old) if old else None, "replay": r.get("replay"),
+                "start_frame": r.get("start_frame"), "end_frame": r.get("end_frame"),
+                "previous_replay": old and old.get("replay"), "previous_start_frame": old and old.get("start_frame")})
+    return rows, each
 
 
 def read_runs(folder: Path, now: datetime) -> tuple[list[dict], list[dict], list[dict]]:
@@ -386,17 +495,23 @@ def read_tickets(folder: Path) -> list[dict]:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("out", nargs="?", type=Path, default=ROOT / "runs/dashboard", help="folder for the datasets")
-    parser.add_argument("--tests", type=Path, default=ROOT / "runs/tests", help="folder with the records")
+    parser.add_argument("--tests", type=Path, nargs="+", default=[ROOT / "runs/tests"], help="folders with the records")
     parser.add_argument("--trainings", type=Path, default=ROOT / "runs/army", help="folder with the trainings")
     options = parser.parse_args()
     options.out.mkdir(parents=True, exist_ok=True)
-    records, problems = read_records(options.tests)
-    finished = [r for r in records if "decisions" not in r]  # not those of models still in training
+    records, problems = read_records(*options.tests)
     runs, curves, picks = read_runs(options.trainings, datetime.now(timezone.utc))
+    # Not those of models still in training
+    by_model, by_fight = progress([r for r in records if "decisions" not in r], runs)
+    # The progress set repeats fights of the other sets, which would count twice
+    records = [r for r in records if not in_progress_set(r)]
+    finished = [r for r in records if "decisions" not in r]
     code = Path(__file__).read_text(encoding="utf-8")
     for name, rows, source in (
         ("results", results(finished), "runs/tests/"),
         ("matchups", matchups(finished), "runs/tests/"),
+        ("progress", by_model, "runs/tests/"),
+        ("progress_fights", by_fight, "runs/tests/"),
         ("problems", problems, "runs/tests/"),
         ("runs", runs, "runs/army/"),
         ("curves", curves, "runs/army/"),
