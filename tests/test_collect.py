@@ -287,3 +287,48 @@ def test_fights_with_upgrades_are_apart():
         ("", ""): "yes", ("Combat Shield, Stimpack", ""): "no",
         ("Combat Shield, Stimpack", "Combat Shield, Stimpack"): "yes",
     }
+
+
+def test_trade_is_for_each_100_of_ours_and_a_worker_counts_double():
+    plain = record(ours_value=400, ours_value_left=200, theirs_value=500, theirs_value_left=100)
+    assert collect.trade(plain) == 50
+    workers = record(ours={"SCV": 2, "Marine": 6}, ours_left={"SCV": 1, "Marine": 6}, ours_value_left=350,
+                     theirs={"Probe": 8}, theirs_left={"Probe": 4}, theirs_value_left=200)
+    assert collect.losses(workers) == (400, 100, 500)
+    assert collect.losses(workers | {"destroyed": 300, "lost": 50}) == (300, 50, 500)
+    lost_all = record(ours={"SCV": 8}, ours_left={}, ours_value_left=0, theirs_value_left=400)
+    assert collect.trade(lost_all) == -100
+
+
+def test_fights_at_the_same_place_are_one_group():
+    places = [army_fight(f"{n} open") for n in (1, 2) for _ in range(50)]
+    mean, low, high = collect.average(places, [0] * 50 + [1] * 50)
+    assert mean == 0.5 and low < 0 and high > 1
+    assert collect.average(places[:50], [1] * 50) == (1, None, None)
+
+
+RUNS = [{"run": "army/a", "start": None}, {"run": "army/b", "start": "army/a"}, {"run": "army/c", "start": "army/b"}]
+
+
+def test_progress_goes_back_to_the_nearest_model_that_played():
+    def fights(policy, *left):
+        return [army_fight(f"{n} open", policy=policy, set="progress-v1", seed=n, fight="A", replay="x.SC2Replay",
+                           start_frame=100 * n, ours_value_left=value, won=value > 0) for n, value in enumerate(left, 1)]
+    tests = fights("army/a+fog", 0, 200, 400) + fights("army/c+fog", 200, 200) + fights("army/c", 0) + fights("kiting+fog", 0)
+    rows, each = collect.progress(tests + [army_fight(policy="army/b+fog", set="v1")], RUNS)
+    rows = {r["policy"]: r for r in rows}
+    assert rows.keys() == {"army/a+fog", "army/c+fog", "army/c", "kiting+fog"}
+    assert {p: r["previous"] for p, r in rows.items() if r["previous"]} == {"army/c+fog": "army/a+fog"}
+    c = rows["army/c+fog"]
+    assert (c["trade"], c["trade_change"], c["win_rate_change"], c["shared"], c["complete"]) == (50, 25, 0.5, 2, "no")
+    assert rows["army/a+fog"]["complete"] == "yes" and rows["army/a+fog"]["trade_change"] is None
+    first = next(r for r in each if (r["policy"], r["place"]) == ("army/c+fog", "1 open"))
+    assert (first["change"], first["previous_won"], first["replay"], first["start_frame"]) == (50, False, "x.SC2Replay", 100)
+
+
+def test_the_progress_set_does_not_replace_the_same_fight_of_another_set(tmp_path):
+    lines = [army_fight(seed=1, set="v1"), army_fight(seed=1, set="progress-v1", at="2026-12-26T15:00:00Z", replay="a.SC2Replay")]
+    write(tmp_path, "\n".join(map(json.dumps, lines)) + "\n")
+    records, _ = read_records(tmp_path)
+    assert [r["set"] for r in records] == ["v1", "progress-v1"]
+    assert records[1]["replay"] == (tmp_path / "micro-arena/a.SC2Replay").resolve().as_posix()
