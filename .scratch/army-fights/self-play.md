@@ -11,14 +11,16 @@ retreats or sieges.
 
 **What it answers:** how our best model does against an enemy that kites, and so whether there is a weakness for training to fix.
 
-To settle first, with a probe:
+**Measured on 2026-12-27** ([enemy_side_probe.py](research/enemy_side_probe.py), output in `runs/army/units/enemyside.txt`): we can command the enemy's units,
+but the game does not tell us their orders, their weapon's cooldown or which abilities they are offered. Their health, energy and form it does tell. A model
+that commands them this way could not kite, and the test would flatter us.
 
-- One client commands both armies already (`debug_control_enemy` in `battle.py`), so orders are no problem.
-- `view.py` builds inputs only for units with our alliance. It needs to work from the other side: whose units are ours, the mission, buildings, dangers on
-  the ground and hidden units.
-- Whether the game tells us the enemy's orders, cooldowns and energy, and which abilities its units are offered. Without these the enemy's policy would
-  see less than it was trained with, and the test would flatter us.
-- What it costs in speed.
+So **a frozen model joins as a second player,** as the bots do, with a second StarCraft II that tells it all about its own units. For it they are "ours", so
+`view.py` should need no change. This waits for what Viewer finds out about games with two players: whether staging, upgrades and many fights in one game work,
+and what it costs. To check then: hidden enemies must stay hidden for it, and both sides must decide equally often.
+
+The other way, to work out cooldowns and orders ourselves from what the units do, would be cheaper but only nearly right. It is for later, if two games are too
+slow for step 2.
 
 Then a frozen model becomes one more name for `"FIGHT against NAME"`. Check: a mirror fight with the same model on both sides, each fight also with the
 sides swapped, must come out even within chance.
@@ -40,12 +42,12 @@ and a new kind of enemy at once we could not tell which of them made a model wor
 
 - **Name:** a script keeps its name. Others get a prefix: `model-steady` for `runs/army/steady/model.zip`, `bot-NAME` for a downloaded bot. No colon or
   slash, as names go into file names. In a training it stays `"FIGHT against model-steady"`.
-- **What it is:** what scripts are today, a call `(its units, its enemies) -> orders`. It is made once for a game, from the game instead of only its unit
+- **What it is, for scripts and models:** what scripts are today, a call `(its units, its enemies) -> orders`. It is made once for a game, from the game instead of only its unit
   types, and may have a `reset()` that is called before each fight, as models and bots remember things.
 - **One place makes them** from their name, used by tests and trainings alike.
 - **Downloaded bots join as a second player** (from Viewer, by reading the bots; none has played on our maps yet). They are finished programs that speak the
   ladder protocol, read the game themselves and step it at their own pace. So a bot is chosen before the game starts, the game has two participants, and
-  nothing commands the enemies for it. What makes an opponent from its name therefore returns two parts: how it joins (nothing for scripts and models) and
+  nothing commands the enemies for it. What makes an opponent from its name therefore returns two parts: how it joins (nothing for scripts) and
   its call (nothing for bots).
 - **Bots are untrusted:** they run beside the game in a container without network, as a user that cannot read our code, and everything they ask passes a relay
   that blocks cheats, chat and ending the game. That container gets only the files it needs, not the repository or `.env`.
@@ -59,4 +61,4 @@ and a new kind of enemy at once we could not tell which of them made a model wor
 
 ## Who
 
-Step 1 changes `view.py` and `battle.py` (Inputs) and the opponents in `army_test.py` (Curriculum); bots are Viewer's, in `red_team.py`. Step 2 is a training, so Curriculum plans it.
+Step 1 changes `battle.py` (Inputs) and the opponents in `army_test.py` (Curriculum); bots are Viewer's, in `red_team.py`. Step 2 is a training, so Curriculum plans it.
