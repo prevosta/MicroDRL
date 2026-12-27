@@ -833,6 +833,24 @@ So it beats the rule in the equal fights that it was taught, and not in the larg
 - The aim reached a larger fight that was never taught, but the Adept fight did not gain, where perfect aim gave `army/aimed` 8 points (1 to 15). Whether the aim did not carry over to it is not measured.
 - The ranges count fights at the same place and side as one group (`research/same_starts.py`). For two models they came out at 2 to 3 points each way, for a model against the rule at about 5.
 
+### The full goal 1 test: `army/marksman` is level with the rule
+
+Set v1, 1,728 fights each on the same starts, hidden enemies, commit 3365f7d. All six maps, two of them never trained on.
+
+| | `army/marksman` | Kiting rule | Difference, 95% range |
+|---|---|---|---|
+| **All** | **84.3%** | **82.3%** | +2.0 (-0.3 to 4.5): not shown to be better |
+| Its aim was taught there: the two equal Terran fights | 71.9% | 69.1% | +2.8 (-4.2 to 9.7) |
+| In its lessons, to stay as it was: 7 Zealots + 3 Stalkers | 94.4% | 72.9% | +21.5 (13.9 to 29.2) |
+| The nine fights that were in no lesson | 86.0% | 86.3% | -0.3 (-2.5 to 1.9) |
+| The four maps of its lessons | 84.6% | 80.9% | +3.7 (0.8 to 6.6) |
+| The two maps it never saw | 83.7% | 85.1% | -1.4 (-5.6 to 3.0) |
+
+- *Better than the rule:* fights with Zealots (+14 to +22), 10 Marines + 5 Marauders on both sides (+11).
+- *Worse:* 7 Adepts + 3 Stalkers (56 against 75%), 20 Marines on both sides (62 against 80%).
+- *Level:* the rest. Four of the other fights are won 96 to 100% by both, so they can not tell them apart any more.
+- The two taught fights gain less here than in the test for the limits (+7.4 on 2,304 fights). 288 fights are few, and a third of them are on the unseen maps.
+
 ### Getting above the rule, not only level with it
 
 Perfect aim gave `army/sixth` 70% and `army/seventh` 69%, the rule wins 68%. So step 1 alone is expected to be about level. Beyond it: replace one habit at a time in Inputs' probe, for example hurt units stepping back, or not wasting shots on an enemy that others already kill. 288 fights of each kind show a gain of about 6 points in minutes. What wins is taught, what does not is dropped. Each such habit gets its own plan.
