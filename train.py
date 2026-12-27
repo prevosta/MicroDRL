@@ -142,7 +142,8 @@ def _check_teaching(parser, options):
                         "siege", "lock-on", "step-back-siege", "step-back-lock",
                         "heal", "repair", "step-back-heal", "step-back-repair",
                         "boost", "carry", "step-back-boost", "step-back-carry", "step-back-medivac",
-                        "mine", "ghost", "step-back-mine", "step-back-ghost", "stay"):
+                        "mine", "ghost", "step-back-mine", "step-back-ghost",
+                        "advance", "step-back-advance", "stay"):
             parser.error(f"--teach: unknown rule {name}")
         if not count.replace(".", "", 1).isdigit() or not float(count):
             parser.error(f"--teach {name}: {count} is no weight")

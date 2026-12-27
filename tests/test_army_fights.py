@@ -286,3 +286,13 @@ def test_a_detector_follows_its_army():
     assert orders[2].ability_id == AbilityId.MOVE_MOVE.value and orders[2].target_world_space_pos.x == 12
     alone = AttackMove(TYPES)(army[2:], [unit(11, 40, 10, kind=ZERGLING)])
     assert alone == []
+
+
+def test_an_enemy_that_waits():
+    script = battle.Wait(TYPES)
+    assert script([unit(11, 40, 10)], [unit(1, 10, 10)]) == [] and script([unit(11, 40, 10)], [unit(1, 31, 10)])
+    script.reset()
+    assert script([unit(11, 40, 10)], [unit(1, 10, 10)]) == []
+    assert script([unit(11, 40, 10, health=5)], [unit(1, 10, 10)])  # somebody shot from far away
+    script.reset()
+    assert script([unit(11, 40, 10, health=5)], [unit(1, 10, 10)]) == []  # another fight

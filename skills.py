@@ -2,13 +2,13 @@
 repair, what else a Medivac can do, Widow Mines, Snipe and EMP.
 
 Like `lessons.stim`, each has an opinion only about its own ability, and says -1 on all else. See
-.scratch/army-fights/training-proposals.md, sections 20 to 23."""
+.scratch/army-fights/training-proposals.md, sections 20 to 24."""
 import numpy as np
 
 import trade
 from trade import _enemies, _unit
 from terrain import DIRECTIONS
-from view import AIMS, ALLIES, ATTACK_ENEMY, ATTACK_MOVE, ENEMIES, INPUTS, KEEP, MOVE_PLACE, STEPS, TREAT, USE
+from view import AIMS, ALLIES, ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, MOVE_PLACE, STEPS, TREAT, USE
 
 TOO_NEAR = 4.0  # cells. With an enemy nearer than this it is too late to siege
 GONE = 2.0  # how far beyond its range the enemies must be before a Tank stops sieging. Else it would go back and forth
@@ -254,3 +254,10 @@ def ghost(inputs, allowed, snipe=True, emp=True):
     aim = snipe & calm & (worth.max(axis=1) >= SNIPE_WORTH) & (actions < 0)
     actions = np.where(aim, USE + 1 + worth.argmax(axis=1), actions)
     return np.where(ghosts, np.where(_ability(inputs, "active") > 0, KEEP, actions), -1)
+
+
+def advance(inputs, allowed):
+    """Without any known enemy: attack-move to the place of the mission. The other rules say attack-move then, which is
+    impossible without an enemy, so their units stand still."""
+    alone = _enemies(inputs, "present")[0].max(axis=1) <= 0
+    return np.where(alone & allowed[:, ATTACK_PLACE], ATTACK_PLACE, -1)

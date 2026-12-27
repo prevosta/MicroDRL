@@ -3,9 +3,9 @@ import pytest
 from sc2.ids.ability_id import AbilityId
 
 from lessons import RULES
-from skills import BOOST, CARGO, boost, carry, ghost, heal, lock_on, mine, repair, siege
+from skills import advance, BOOST, CARGO, boost, carry, ghost, heal, lock_on, mine, repair, siege
 from test_view import BURROWED, CYCLONE, GHOST, MINE, TEMPLAR, MARINE, MEDIVAC, SCV, SIEGED, TANK, ZERGLING, abilities, enemy, look, seeing, unit
-from view import ATTACK_ENEMY, ATTACK_MOVE, ENEMIES, INPUTS, KEEP, STEPS, USE
+from view import ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, STEPS, USE
 
 SIEGE, UNSIEGE, LOCK = AbilityId.SIEGEMODE_SIEGEMODE.value, AbilityId.UNSIEGE_UNSIEGE.value, abilities.of(CYCLONE)[0]
 
@@ -209,3 +209,13 @@ def test_a_change_of_form_that_only_reaches_further_is_no_siege():
     assert siege(inputs, allowed)[0] == USE
     inputs[0, INPUTS.index("abilities1.radius")] = 0
     assert siege(inputs, allowed)[0] == -1
+
+
+def test_without_a_known_enemy_a_unit_goes_to_the_place_of_the_mission():
+    v, ours = seeing(), [unit(1, MARINE, 20, 30)]
+    seen = look(v, ours)
+    old = RULES["step-back"](*seen)
+    assert not seen[1][0, old[0]] and v.orders(old) == []  # it wants what is impossible, and stands still
+    assert advance(*seen)[0] == RULES["step-back-advance"](*seen)[0] == ATTACK_PLACE and v.orders([ATTACK_PLACE])
+    seen = look(v, ours, [enemy(11, ZERGLING, 28, 30)])
+    assert advance(*seen)[0] == -1

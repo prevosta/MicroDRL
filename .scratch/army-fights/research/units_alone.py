@@ -32,7 +32,7 @@ FIGHTS = [(unit, enemy) for unit in UNITS for enemy in (WORKERS if unit == "SCV"
 # message from the game may have: saving it closes the connection. One of 524,074 frames had 4.1 MB, one of 395,286 with the model failed
 LONGEST = 150_000
 MOST = 60  # units on one side
-SHARES = (0.5, 0.95)  # beside lessons.OUT
+SHARES = (0.5, 0.95)  # beside lessons.OUT, which was 0.8 then
 
 
 def rules_of(unit: str) -> tuple[str, ...]:

@@ -1359,6 +1359,15 @@ Written on 2026-12-27, while the tests of `army/careful` were running and before
 
 9. *Unit by unit* (added on 2026-12-27 after sizing Marauders and Hellions, before any measurement). Each unit is measured as soon as its sizes are known. All five are measured before any lesson, as the order of the pairs depends on all of them.
    `step-back` is measured with its share of 0.8, although the share is chosen for all units together only when all sizes are known. If another share is chosen, `step-back` alone plays the same starts again with it, and only those fights count for the rule. What was measured does not enter the choice of the share.
+   **Chosen on 2026-12-27: 0.95.** 28 fights (none of the kept-out ones), 24 same starts each. Range over fights and starts:
+
+   | Share | Wins | Trade | Wins against 0.8 | Trade against 0.8 |
+   |---|---|---|---|---|
+   | 0.5 | 19.9% | -34.2 | -42.3 (-51.6 to -31.8) | -42.6 (-55.7 to -29.9) |
+   | 0.8 | 62.2% | +8.4 | | |
+   | 0.95 | 79.5% | +27.8 | +17.3 (9.8 to 24.7) | +19.4 (12.7 to 26.7) |
+
+   Better for each of the five units, for Siege Tanks not beyond chance (+0.8 wins, -14.2 to 13.3). 0.95 is the largest that was tried, so the best may lie even higher; that is not looked for now. As written above, `step-back` alone plays the measured starts again with 0.95, from the same code (762a0ba) with nothing else changed, and only those fights count for the rule. *What this does to the results so far:* the gaps in points 11 to 14 were measured against a weaker teacher, so they and the choice of the lessons are provisional until then. The sizes stay, although the rule now wins more than the 62% that they aimed at.
 
 10. *The second part* (Hellbats, Thors, landed Vikings, SCVs), written on 2026-12-27 when all sizes of the first five units were known, before any fight of the second.
    - *What sizing cost:* 45 fights, 146 sizes tried, 3.2 for each. 38 fights are usable.
@@ -1729,3 +1738,15 @@ Written on 2026-12-27, before any of them played a fight. No training. Last in s
 - *Fights with Ghosts:* Ghosts + Marines against High Templars + Zealots, Stalkers + Zealots (EMP), Hydralisks + Zerglings and Ultralisks (Snipe).
 - *Where they may be wrong:* Mines beside our own Marines against Zerglings; Snipe against many cheap enemies, where a Ghost shoots nobody for two seconds.
 - *Limits as in section 20.*
+
+## 24. Nobody goes to an enemy that cannot be seen
+
+Written on 2026-12-27, before any fight of it. No training. Found by the Viewer's session: with hidden enemies, `army/steady` against itself ended by time on Pylon in 12 of 12 fights and on Ley Lines in 6 of 12, both armies about 20 apart.
+
+- *Why, from the code:* the view allows attack-move only when an enemy is known. All our rules say attack-move when they have nobody to shoot, so without a known enemy they say something impossible and the unit stands still. A test shows it for `step-back`. Lessons drop such decisions, so no lesson ever taught what to do then. *Not shown yet:* that this is also why the model stands still.
+- *Why no measurement showed it:* all scripts attack-move, so the enemy always came to us.
+- *New opponent `wait`:* it stands still until one of ours is within 10 or one of its own is hurt, then it attack-moves.
+- *New rule `advance`:* without any known enemy, attack-move to the place of the mission, which is where enemies were last seen or started. `step-back-advance` is `step-back` with it. `step-back` itself stays as it is, so that its measurements stay valid.
+- *Measure, hidden enemies, 90 same starts on three maps for each fight:* `army/careful`, `step-back` and `step-back-advance` against `wait`, then the two rules against `attack-move`. The fights are "20 Marine vs 20 Marine", "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder" and "16 Marine vs 8 Zealot".
+- *Limits.* The gap is real for the model if at least 10% of its fights against `wait` end by time. The rule is good enough if at most 2% of its fights end by time, and against `attack-move` it trades at most 5 worse than `step-back` (lower end of the range). If both hold, a lesson for it is proposed to the user. If only the first holds, the rule is changed once and measured again on other seeds.
+- *It does not enter step B by itself.* That waits for the user's yes as it was written.

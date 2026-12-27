@@ -11,7 +11,7 @@ from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_INPUTS, STEPS, USE
 
 RATE, BATCH, EPOCHS = 1e-3, 1024, 10
 VALUE_EPOCHS = 2  # a fight has one end, so there is less to learn from, and more would only learn it by heart
-OUT = 0.8  # share of its period that a unit steps back in. Before that its shot is not out yet
+OUT = 0.95  # share of its period that a unit steps back in. Before that its shot is not out yet. 0.8 until 2026-12-27
 THREAT = 2.0  # how far beyond its reach an enemy makes a unit step back
 STIM_REACH = 1.0  # how far beyond its range an enemy may be when a unit uses Stimpack
 HELD_BACK = 0.1  # share of the decisions that only measure how well it learned
@@ -145,6 +145,7 @@ RULES = {"kiting": kite, "aim": aim, "between": between, "approach": approach, "
          "step-back-carry": step_back_with(skills.carry, skills.heal),
          "mine": skills.mine, "ghost": skills.ghost, "step-back-mine": step_back_with(skills.mine),
          "step-back-ghost": step_back_with(skills.ghost),
+         "advance": skills.advance, "step-back-advance": step_back_with(skills.advance),
          "step-back-medivac": step_back_with(skills.boost, skills.carry, skills.heal)}
 STAY = "stay"  # in the place of a rule: the model as it was teaches, so that a fight can be held with more weight
 
