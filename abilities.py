@@ -65,6 +65,14 @@ ABILITIES = (
         "Unsiege", (U.SIEGETANKSIEGED.value,), A.UNSIEGE_UNSIEGE.value, aims=frozenset({"self"}), range=7, damage=15,
         duration=60, changes_form=True,
     ),
+    Ability(  # no radius: a Hellbat hits in a cone, a Hellion along a line. Both ways need an Armory
+        "To Hellbat", (U.HELLION.value,), A.MORPH_HELLBAT.value, aims=frozenset({"self"}), range=2, damage=18, duration=66,
+        changes_form=True,
+    ),
+    Ability(
+        "To Hellion", (U.HELLIONTANK.value,), A.MORPH_HELLION.value, aims=frozenset({"self"}), range=5, damage=8, duration=66,
+        changes_form=True,
+    ),
     Ability(  # auto-cast is off for SCVs that are created, so it must not be toggled
         "Repair", (U.SCV.value,), A.EFFECT_REPAIR_SCV.value, aims=frozenset({"ally"}), heals=True,
         works_on=frozenset({Mechanical}), comes=True,
@@ -83,10 +91,10 @@ ABILITIES = (
     ),
     Ability(
         "Burrow", (U.WIDOWMINE.value,), A.BURROWDOWN_WIDOWMINE.value, aims=frozenset({"self"}), range=5, radius=1.75, damage=125,
-        shields=35, duration=28, hurts_friends=True, changes_form=True,
+        shields=35, duration=53, hurts_friends=True, changes_form=True,
     ),
     Ability(
-        "Unburrow", (U.WIDOWMINEBURROWED.value,), A.BURROWUP_WIDOWMINE.value, aims=frozenset({"self"}), duration=12,
+        "Unburrow", (U.WIDOWMINEBURROWED.value,), A.BURROWUP_WIDOWMINE.value, aims=frozenset({"self"}), duration=20,
         changes_form=True,
     ),
     Ability(  # the game also uses it by itself. Others in the circle lose 40
@@ -101,9 +109,11 @@ ABILITIES = (
         "EMP", (U.GHOST.value,), A.EMP_EMP.value, aims=frozenset({"spot"}), range=10, radius=1.5, shields=100, energy=75,
         hurts_friends=True,
     ),
-    Ability(  # the cooldown starts when the lock ends, so this is the longest time between two
-        "Lock On", (U.CYCLONE.value,), A.LOCKON_LOCKON.value, aims=frozenset({"enemy"}), range=7, damage=400, cooldown=293,
-        duration=229, buff=BuffId.LOCKON.value, on_target=True,
+    # No order of ours ends the lock, and the weapon is silent meanwhile. It breaks when the target is more than 15 away, burrows
+    # or dies. The cooldown of 64 starts when it ends, so this is the longest time between two
+    Ability(
+        "Lock On", (U.CYCLONE.value,), A.LOCKON_LOCKON.value, aims=frozenset({"enemy"}), range=7, damage=500, cooldown=385,
+        duration=321, buff=BuffId.LOCKON.value, on_target=True,
     ),
     Ability("Explosion", (U.BANELING.value, U.BANELINGBURROWED.value), range=0.25, radius=2.2, damage=16, light=19),
     Ability(

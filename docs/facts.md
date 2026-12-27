@@ -120,7 +120,7 @@ So v6 is nearly the same arena, shifted by 7 to 9. Code that has the v3 walls as
 
 ### Opponents we can run ourselves
 
-Of the 129 bots of the two closed micro competitions, 16 publish their zip (list with elo and win rate: `runs/ladder/opponents/downloadable.json`). The seven worth playing are downloaded to `runs/ladder/opponents/`, not yet run here:
+Of the 129 bots of the two closed micro competitions, 16 publish their zip (list with elo and win rate: `runs/ladder/opponents/downloadable.json`). The seven worth playing are downloaded to `runs/ladder/opponents/`:
 
 | Bot | Race | Elo | Wins | Kind |
 |---|---|---|---|---|
@@ -133,6 +133,8 @@ Of the 129 bots of the two closed micro competitions, 16 publish their zip (list
 | a_move_bot | Terran | 1463 | 17% | Python, attacks blindly: the floor |
 
 The sharpy zips bring their own libraries, built for Python 3.11 to 3.13; our image has 3.12.
+
+In our own fights on real maps (`red_team.py`, 2026-12-27), the three sharpy bots and a_move_bot command the whole enemy army. sharpy-micro-T does so for all three races. kiss never gives an order. angler and Nani-Z were not run: by their code they need the arena's Pylons, and Python 3.11. A second player raises a fight of 30 units from 0.46 s to about 1.1 s, with sharpy to about 3.5 s, and the memory from 1.0 to 2.2 GB. Details: `.scratch/army-fights/red-team.md`.
 
 ## Armies on real maps (measured on 2026-12-25)
 
@@ -316,7 +318,19 @@ By [units_probe.py](../.scratch/army-fights/research/units_probe.py), all parts,
 - **A Thor can need a long way round** where the other units tried go straight: 12 from its target, it first walked away from it for more than 100 frames.
 - **Splash**, from the middle of the target to the edge of the others: a sieged Tank hurts both sides within about 1.25 (a light target loses 20 near the middle and 10 further out). An Ultralisk hurts only its enemies within 2, an Archon within 1, a Colossus within 1.4 across its shot. Hellions and burrowed Lurkers hit along a line and Hellbats in a cone, which our input, a radius, cannot say. Thors and unsieged Tanks hurt no one else on the ground. The radii are the game's known values; the Marines we placed around the target only bracket them.
 
-**Changing form**, in frames until the unit has its new type, and until it walked when told to right away:
+**Changing form**, in frames until the unit is ready and takes other orders (part `durations`, two tries each, as we stage fights: nothing researched):
+
+| Change | Ready after | With the tech tree unlocked |
+|---|---|---|
+| Tank sieges, unsieges | 67, 59 | 70, 59 |
+| Mine burrows, comes up | 53, 20 | 28, 11 |
+| Hellion to Hellbat, and back | 66, 66 | 31, 31 |
+| Thor, either way | 42 | 15 |
+| Viking takes off, lands | 38 to 44, 39 to 42 | 29, 25 |
+
+The debug command that unlocks the tech tree also researches everything, so nothing that is measured with it holds for our fights. Orders given to a Hellion or Hellbat during the change wait until it is over (14 tries). **Hellions and Hellbats need an Armory of ours on the map, both ways.** `Game.stage` puts one at the base spot farthest from the fight when our army has them. It is gone with the next fight.
+
+Older, **with the tech tree unlocked,** so mostly too short: frames until the unit has its new type, and until it walked when told to right away:
 
 | Change | New type after | Walked after |
 |---|---|---|
@@ -331,7 +345,24 @@ By [units_probe.py](../.scratch/army-fights/research/units_probe.py), all parts,
 
 A sieging Tank fired its first shot 78 frames after the order, with a target in range. So the type changes long before the unit is ready: what tells is its order, which stays until the change is over (frame 68 for the sieging Tank).
 
-**Lock On** (Cyclone, one try each, an Ultralisk as target): attack-moving, the Cyclone locked on by itself at a gap of 7. Ordered to attack a target, it used its weapon and did not lock on. With the order, it locked on at 6.9. Walking away, the lock ended when the target was 15.1 away, after 63 frames and 80 damage. It was offered again 64 frames after the end.
+**Lock On** (Cyclone; parts `keeps` and `locking` on 2026-12-27, two tries for each case with the same end; held by `test_what_ends_a_lock`):
+
+| During the lock | What happens |
+|---|---|
+| Any order of ours: stop, hold, move, attack-move, attack the target or another, once or every 4 frames | The lock goes on to its end |
+| Lock On again, at the same or another target | Refused, the lock goes on |
+| Nothing breaks it | It lasts 321 frames and does 500 damage to an Ultralisk, 20 about every 13 frames |
+| The Cyclone or its target walks away | Ends when they are a little more than 15 apart, edge to edge |
+| The target burrows (a Mine) | Ends when it is burrowed |
+| The target dies | Ends |
+
+- **It is ready again 64 frames after the lock ends,** however it ended.
+- **One target at a time:** the weapon is silent during the lock, also when ordered to attack somebody else.
+- **Range 7 to begin.** Ordered from farther away, the Cyclone walks up and locks at about 6.9. Ordering it again every 4 frames on the way costs nothing.
+- **It locks on by itself** when it is ready and an enemy is near: standing, holding its position, moving or attack-moving. It did not when ordered to attack a target.
+- **Two Cyclones can lock on to the same target,** and both do damage: 300 in 100 frames.
+- **Not checked:** losing sight of the target, as the whole map is revealed in our games; a target that cloaks without burrowing, or gets into a Medivac.
+- Until 2026-12-27 the table said 229 frames and 400 damage, so the input "active" ended too early. No model has been trained with it.
 
 **Widow Mine**: attacks by itself, 23 frames after a target comes near, and hits 14 frames later. It can fire again 640 frames after it began to. It does 125 to its target and 40 to all others, our own too, whose edge is within about 1.75 of the target's middle (hurt at 1.17, spared at 1.94). Units do not attack a burrowed Mine that they cannot see.
 
@@ -368,3 +399,22 @@ Twice a match ended as a defeat for both sides, in fights that began at frames 5
 We command both armies from one player. An enemy that is cloaked and that none of our units detects shows up without health, detection range and new positions, and the game refuses orders to it (result 2, "NotSupported"). With a Raven of ours next to it, the same Observer moved. So staged enemies cannot have Observers, Dark Templar or cloaked Ghosts that move, until a second player commands them.
 
 For fights with Mines, the fair detector is an **Overseer** (detects within 11, not cloaked, can be shot), next to any enemy army. The scripts keep it above its army, as the game also refuses to let units without a weapon attack-move.
+
+## What our policies do when they know of no enemy (2026-12-27)
+
+By [no_enemy_known.py](../.scratch/army-fights/research/no_enemy_known.py), without the game: 10 Marines on an open flat field, 0 to 40 from the mission's place, with no enemy ever seen, or none for 120 frames (units remember enemies for 80).
+
+- **The inputs tell where to go:** that it is an attack, the direction and length of the way, the offset, and the radius of the place. "Attack the place" is allowed at every distance, also in its middle.
+- **All four fighting rules (`kiting`, `kiting-stim`, `step-back`, `melee`) choose an impossible action:** an attack-move, which needs a known enemy. `View.orders` then gives no order.
+- **`marksman`, `steady`, `stim` and `careful` always take single steps,** and give "attack the place" 0% (rounded). Two of the eight directions make up most of the steps, wherever the place is. Allowing the attack-move there would change nothing: they would not choose it.
+- **Lessons leave these moments out,** as `record` drops examples whose action is not allowed.
+- **With enemies that were seen 40 frames ago** they do attack-move towards where these were, unless they stand within about 4 of the mission's place.
+
+## A game with a second player is fair (2026-12-27)
+
+By [mirror_fight.py](../.scratch/army-fights/research/mirror_fight.py), table by `mirror_table.py`, fights in `runs/army/units/mirror-advance.jsonl`. The same rule on both sides, each with its own StarCraft II and only what its units see: the kiting rule, but going to the mission's place when no enemy is known. 576 fights on Pylon and Ley Lines, three equal armies, 12 places on each map without a base, each start from both ends.
+
+- **Our seat won 49.3%** (95% range 46.1 to 52.5%). So an advantage of a seat, if there is one, is at most about 4 points. The number of fights was fixed after the first 8 fights, before any total.
+- No map, end, army or kind of place is clearly off 50%. The lowest is 10 against 10 Marines with 46.4% (40.7 to 52.0%).
+- All fights ended by kills, so both sides do meet. A fight took about 0.9 s (mean of the first 144), the container 2.3 GB.
+- Not checked: other maps, armies with abilities, and models in place of the rule.

@@ -1,4 +1,5 @@
 """The table of abilities and the inputs, checked against the real game."""
+import itertools
 import math
 import time
 from pathlib import Path
@@ -15,7 +16,7 @@ import army_test
 import battle
 from lessons import kite
 from missions import Mission, attack_the_enemy
-from view import AIMS, ENEMIES, INPUTS, KEEP, USE, View
+from view import AIMS, ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, STEPS, USE, View
 
 pytestmark = pytest.mark.game
 TABLE = {a.name: a for a in abilities.ABILITIES}
@@ -117,6 +118,56 @@ def test_a_tank_changes_form(game):
     assert seen[5] == (U.SIEGETANK.value, 1) and seen[40] == (U.SIEGETANKSIEGED.value, 1) and seen[80][1] == 0
     changed = max(frame for frame, (_, changing) in seen.items() if changing)
     assert abs(changed - TABLE["Siege"].duration) <= 2
+
+
+@pytest.mark.parametrize("name, kind", [
+    ("Siege", U.SIEGETANK), ("Unsiege", U.SIEGETANKSIEGED), ("Burrow", U.WIDOWMINE), ("Unburrow", U.WIDOWMINEBURROWED),
+])
+def test_how_long_a_change_of_form_takes(game, name, kind):
+    """Without upgrades, as in our fights. With those of the tech tree some take half as long."""
+    scene = Scene(game, (kind, True, 0))
+    if name == "Unburrow":
+        scene.step(60)  # it may still be on its way down
+    scene.order(scene.units[0], TABLE[name].order)
+    last = 0
+    for frame in range(1, 101):
+        scene.step()
+        if any(o.ability_id == TABLE[name].order for o in scene.unit(0).orders):
+            last = frame
+    print(name, "takes", last, "frames")
+    assert abs(last - TABLE[name].duration) <= 3
+
+
+def test_hellions_and_hellbats_change_form(game):
+    """In a fight as we stage it, there and back. The Armory that it takes stands far away."""
+    game.stage({"Hellion": 2}, {"Overseer": 1}, game.places(1)[0], 1, 0)
+    view, end, tags = View(game.unit_data, game.start_raw), game.places(1)[0].ends[1], set(game.ours)
+
+    def look():
+        ours = [u for u in game.units if u.tag in tags]
+        return ours, *game.run(view.observe(game.client, game.observation, ours, [Mission("attack", end, 2)] * 2))
+
+    armory, = [u for u in game.units if u.unit_type == U.ARMORY.value]
+    away = [math.dist((armory.pos.x, armory.pos.y), e) for e in game.places(1)[0].ends]
+    print("Armory away from the ends", np.round(away))
+    assert min(away) > 40
+
+    for ability in (TABLE["To Hellbat"], TABLE["To Hellion"]):
+        ours, _, allowed = look()
+        assert allowed[:, USE].all() and {u.unit_type for u in ours} == set(ability.users)
+        actions = [sc2api_pb2.Action(action_raw=raw_pb2.ActionRaw(unit_command=o)) for o in view.orders([USE, USE])]
+        game.run(game.client._execute(action=sc2api_pb2.RequestAction(actions=actions)))
+        changing = []
+        for _ in range(100):
+            game.run(game.client.step(1))
+            game.run(game._observe())
+            _, inputs, allowed = look()
+            now = inputs[:, INPUTS.index("unit.changing")] > 0
+            assert not allowed[now, KEEP + 1 :].any()
+            changing.append(now)
+        frames = np.sum(changing, axis=0)
+        print(ability.name, "changing for", frames, "frames")
+        assert (abs(frames - ability.duration) <= 2).all() and not changing[-1].any()
 
 
 @pytest.mark.parametrize("name, healer, hurt", [("Heal", U.MEDIVAC, U.MARAUDER), ("Repair", U.SCV, U.SIEGETANK)])
@@ -275,6 +326,42 @@ def test_lock_on(game):
     assert any(a for _, a, _ in active) and not any(a and can for _, a, can in active)
 
 
+@pytest.mark.parametrize("what", ["all kinds of orders", "walk away"])
+def test_what_ends_a_lock(game, what):
+    """Our orders, given every 4 frames, do not. Being too far away does, and else it runs out."""
+    lock, scene = TABLE["Lock On"], Scene(game, (U.CYCLONE, True, 0), (U.ULTRALISK, False, 16))
+    view, locked = View(game.unit_data, game.start_raw), []
+
+    def look():
+        us, them = [scene.unit(0)], [scene.unit(1)]
+        scene.debug(debug_pb2.DebugCommand(unit_value=debug_pb2.DebugSetUnitValue(
+            unit_value=debug_pb2.DebugSetUnitValue.Life, value=500, unit_tag=them[0].tag)))  # it lives longer than the lock
+        gap = math.dist((us[0].pos.x, us[0].pos.y), (them[0].pos.x, them[0].pos.y)) - us[0].radius - them[0].radius
+        return gap, *game.run(view.observe(game.client, game.observation, us, [attack_the_enemy(them)]))
+
+    scene.order(scene.units[0], AbilityId.MOVE_MOVE.value, x=16)
+    west, orders = STEPS + 4, itertools.cycle([KEEP, ATTACK_MOVE, STEPS + 2, ATTACK_ENEMY, STEPS + 6, ATTACK_PLACE])
+    for number in range(130):
+        gap, inputs, allowed = look()
+        active = bool(inputs[0, INPUTS.index("abilities1.active")])
+        assert active == (lock.buff in scene.unit(1).buff_ids)
+        locked.append((active, gap))
+        began = any(a for a, _ in locked)
+        if began and not active:
+            break
+        action = USE + 1 if not began else west if what == "walk away" else next(orders)
+        if allowed[0, action]:
+            actions = [sc2api_pb2.Action(action_raw=raw_pb2.ActionRaw(unit_command=o)) for o in view.orders([action])]
+            game.run(game.client._execute(action=sc2api_pb2.RequestAction(actions=actions)))
+        scene.step(4)
+    frames, last = 4 * sum(a for a, _ in locked), max(g for a, g in locked if a)
+    print(what, "locked for", frames, "frames, farthest while locked", round(last, 1), "ended at", round(gap, 1))
+    if what == "walk away":
+        assert frames < 150 and 14 < gap < 16
+    else:
+        assert abs(frames - lock.duration) <= 6
+
+
 def play(game, ours, theirs, decisions, act, place=None, side=1):
     """A fight in which `act` picks the actions. The time to observe, to give orders, and to step, by decision."""
     game.stage(ours, theirs, place or game.places(1)[0], side, 0)
@@ -310,6 +397,7 @@ def at_random(inputs, allowed, rng):
     ({"SiegeTank": 4, "Marine": 8}, {"Roach": 12}), ({"Cyclone": 5}, {"Roach": 10}),
     ({"Marine": 10, "Medivac": 2}, {"Zergling": 14}), ({"SiegeTank": 3, "SCV": 6}, {"Roach": 8}),
     ({"WidowMine": 5, "Marine": 6}, {"Roach": 8}), ({"Ghost": 5}, {"Zealot": 5, "Immortal": 1}),
+    ({"Hellion": 4, "HellionTank": 4}, {"Zergling": 20}),
 ])
 def test_allowed_actions_are_accepted(game, kinds):
     times, results = play(game, *kinds, 150, at_random)

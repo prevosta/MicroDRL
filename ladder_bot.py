@@ -1,0 +1,124 @@
+"""The bot for the micro arena on aiarena: a trained model commands our army, round after round.
+
+build_zip.py packs this file as run.py, next to model.zip. It gets no help from battle.py's Game, which only knows fights
+that it staged itself: the arena starts and ends the rounds, and the game's own fog hides enemies.
+"""
+import os
+from pathlib import Path
+
+# aiarena runs bots as a user without a name, and loading a model asks for it. This has to come before the other imports
+os.environ.setdefault("USER", "bot")
+os.environ.setdefault("TORCHINDUCTOR_CACHE_DIR", "/tmp/torch")
+
+import numpy as np
+import torch
+from loguru import logger
+from s2clientprotocol import sc2api_pb2
+from sc2.bot_ai import BotAI
+from sc2.data import Race
+from sc2.ids.unit_typeid import UnitTypeId
+from sc2.player import Bot
+from stable_baselines3 import PPO
+
+import attack_move
+import battle
+import policy  # noqa: F401, the model's file refers to it
+from missions import Mission, attack_the_enemy
+from view import ATTACK_MOVE, ATTACK_PLACE, ENEMY, SELF, THROWN, View
+
+ROUND = 960  # game frames that a round lasts after its start or its last kill. Then the defender wins
+TRAINED = {UnitTypeId.MARINE.value, UnitTypeId.MARAUDER.value}  # all others attack-move
+
+
+class Rounds:
+    """Notices new rounds, and knows the time left and the mission in each."""
+
+    def __init__(self, walkable: np.ndarray):
+        """walkable: [y, x]. The two armies start opposite each other in it."""
+        y, x = np.nonzero(walkable)
+        self.middle = np.array([x.min() + x.max() + 1, y.min() + y.max() + 1]) / 2
+        self.tags, self.since, self.mission = set(), 0, None
+
+    def update(self, frame: int, ours: list, theirs: list, killed: bool) -> bool:
+        """Returns whether a new round has started. ours: our living units, at least one. theirs: the visible enemies.
+        killed: whether a unit died since the last time."""
+        tags = {u.tag for u in ours}
+        new = not tags & self.tags
+        self.tags = tags
+        if new:
+            start = np.mean([(u.pos.x, u.pos.y) for u in ours], axis=0)
+            self.mission = Mission("attack", tuple(2 * self.middle - start), 3.0)
+        if new or killed:
+            self.since = frame
+        if theirs:
+            self.mission = attack_the_enemy(theirs)
+        return new
+
+    def time_left(self, frame: int) -> float:
+        """As the model knows it: 1 is as long as a whole fight in training."""
+        return max(ROUND - (frame - self.since), 0) / battle.TIME_LIMIT
+
+
+def with_attack_moves(actions: np.ndarray, kinds: list[int], allowed: np.ndarray) -> np.ndarray:
+    """The model's actions, but units of kinds that it was not trained with attack-move. allowed: [unit, action]."""
+    actions = np.array(actions)
+    for i, kind in enumerate(kinds):
+        if kind not in TRAINED:
+            actions[i] = ATTACK_MOVE if allowed[i, ATTACK_MOVE] else ATTACK_PLACE
+    return actions
+
+
+class LadderBot(BotAI):
+    def __init__(self, model: Path):
+        super().__init__()
+        torch.set_num_threads(1)
+        self.model = PPO.load(model, device="cpu")
+        # A model from before some inputs were added gets only those that it knows: they are the first ones
+        self.known = self.model.policy.features_extractor.inputs
+        self.view = self.rounds = None
+
+    async def on_start(self):
+        self.client.game_step = battle.GAME_STEP
+        data = await self.client._execute(data=sc2api_pb2.RequestData(unit_type_id=True))
+        self.view = View(data.data.units, self.game_info._proto.start_raw)
+        self.rounds = Rounds(self.view.terrain.walkable)
+
+    async def on_step(self, iteration: int):
+        raw = self.state.observation_raw
+        ours, theirs = (
+            [u for u in raw.units if u.alliance == side and u.unit_type not in THROWN
+             and not self.view.kinds[u.unit_type].building and u.display_type == 1]
+            for side in (SELF, ENEMY)
+        )
+        if not ours:
+            return
+        try:
+            orders = await self._decide(raw, ours, theirs)
+        except Exception:
+            logger.exception("Micro failed, attack-moving instead")  # ladder_test.py looks for this
+            if theirs:
+                await self.client._execute(action=attack_move.orders(ours, theirs))
+            return
+        if orders:
+            actions = [sc2api_pb2.Action(action_raw={"unit_command": order}) for order in orders]
+            await self.client._execute(action=sc2api_pb2.RequestAction(actions=actions))
+
+    async def _decide(self, raw, ours: list, theirs: list) -> list:
+        frame = self.state.game_loop
+        if self.rounds.update(frame, ours, theirs, killed=bool(raw.event.dead_units)):
+            self.view.reset()
+        inputs, allowed = await self.view.observe(
+            self.client, self.state.observation, ours, [self.rounds.mission] * len(ours), self.rounds.time_left(frame)
+        )
+        return self.view.orders(with_attack_moves(self.choose(inputs, allowed), [u.unit_type for u in ours], allowed))
+
+    def choose(self, inputs: np.ndarray, allowed: np.ndarray) -> np.ndarray:
+        """The model's action for each unit. inputs: [unit, input], allowed: [unit, action], both as View makes them."""
+        rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
+        return self.model.predict(rows, deterministic=True)[0]
+
+
+if __name__ == "__main__":
+    from ladder import run_ladder_game
+
+    print(run_ladder_game(Bot(Race.Terran, LadderBot(Path(__file__).with_name("model.zip")), "MicroDRL")))
