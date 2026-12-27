@@ -132,7 +132,7 @@ def _named_set(record: dict) -> str:
         return "micro arena"
     number, kind = record["place"].split()
     if any(upgrades(record)):
-        return "with upgrades"
+        return "with upgrades" if record["set"] else "other with upgrades"
     armies = army(record["ours"]), army(record["theirs"])
     if "set" in record:
         # Playing a fight again gives it no set. That keeps version 1 fixed, but here more fights only tell more

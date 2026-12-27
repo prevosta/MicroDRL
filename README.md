@@ -36,7 +36,7 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
 - `attack_move.py`: the bot that only attack-moves.
 - `python army_test.py`: the test of goal 1. Two armies fight at 16 places on each of six real maps, twice with the sides
   swapped, at 4 of them with one army inside its base: our Marines and Marauders against Terran, Zerg and Protoss armies. `--policy` and `--opponent` choose who
-  commands: `attack-move`, the reference, `focus-fire`, or the `.zip` of a trained model. `--set first-training` plays
+  commands: `attack-move`, the reference, `focus-fire`, `attack-move-stim`, which also uses Stimpack, or the `.zip` of a trained model. `--set first-training` plays
   only the fights of the first trainings, `--set base-v1` those at bases. Results go to `runs/tests/army-fights/`, one line per fight.
   `--set upgrades-v1` plays the fights in which armies have upgrades, which are in no other set.
   `--replays` saves replays, which open only next to the copy of the map that is saved with them.
