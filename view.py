@@ -383,6 +383,15 @@ class View:
             us.period / 20, us.range / 10, us.speed / 5, us.armor / 5, np.array(lost) / 30, us.flying, orders,
         ])
 
+    def with_missions(self, inputs: np.ndarray, missions: list[Mission]) -> np.ndarray:
+        """The inputs of the last observation, but with what they would say of these missions. Orders still follow the others."""
+        others, ways = self.missions, self.ways
+        self.missions, inputs = missions, inputs.copy()
+        nothing, left = np.zeros((len(inputs), N_ACTIONS), dtype=bool), inputs[0, INPUTS.index("mission.time_left")]
+        inputs[:, BLOCKS["mission"]] = self._ground(nothing, left)[1]
+        self.missions, self.ways = others, ways
+        return inputs
+
     def _ground(self, allowed: np.ndarray, time_left: float) -> tuple[np.ndarray, np.ndarray]:
         us, ground = self.us, self.terrain
         walls = np.where(us.flying[:, None], LOOK, ground.walls(us.at))

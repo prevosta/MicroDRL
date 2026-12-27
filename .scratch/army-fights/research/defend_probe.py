@@ -3,7 +3,7 @@ on /maps and runs/army on /models:
 
     python -B FILE [--seed=120000] [--only=attack-move] play OUT MAPS EACH PLAYER...     a player: a rule of lessons.py or NAME for /models/NAME/model.zip, then +defend, +hold (told to
                                                     defend, and stands or comes back while it knows of no enemy), +disguised (as +hold, but the
-                                                    model sees the mission that it would have if it attacked), +attack or
+                                                    model sees the mission that it would have if it attacked. Since the test of it both are this one: +hold as it was is in 556349f), +attack or
                                                     +advance (told to attack, and goes to the place while it knows of no enemy)
     python -B FILE table OUT...
 
@@ -25,7 +25,6 @@ LONGEST = 120_000  # game frames in one game, long before it ends by itself
 
 def play(out, maps, each, *players):
     import battle
-    import skills
     from army_test import FIGHTS, trade_value
     from lessons import RULES
     from missions import defend
@@ -61,26 +60,6 @@ def play(out, maps, each, *players):
     # Goes on where it was stopped
     key = lambda r: tuple(r[k] for k in ("map", "place", "fight", "side", "enemy", "player"))
     done = {key(json.loads(line)) for line in open(out)} if Path(out).exists() else set()
-    class Disguised(Watched):
-        """Held by the switch, while the model sees the usual mission: to attack the enemies that are visible, or else where they were last."""
-
-        async def decide(self, ours, theirs):
-            told, self.game.defended = self.game.defended, None
-            try:
-                hidden, mission = self.sight.look(self.game.units, self.view.kinds, self.view.terrain)
-                inputs, allowed = await self.view.observe(self.game.client, self.game.observation, ours, [mission] * len(ours), self.game.time_left, hidden)
-                rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
-                actions = self.model.predict(rows, deterministic=True)[0]
-                # The same units, seen as defenders, only for the switch
-                usual, self.view.missions = self.view.missions, [told] * len(ours)
-                as_defenders = inputs.copy()
-                as_defenders[:, BLOCKS["mission"]] = self.view._ground(allowed.copy(), self.game.time_left)[1]
-                self.view.missions = usual
-                said = skills.hold(as_defenders, allowed)
-                return self.view.orders(np.where(said >= 0, said, actions))
-            finally:
-                self.game.defended = told
-
     game = battle.Game()
     with open(out, "a", buffering=1) as lines:
         for map_name in maps.split(","):
@@ -89,7 +68,7 @@ def play(out, maps, each, *players):
                 policies = {}
                 for player in players:
                     name, _, told = player.partition("+")
-                    policies[player] = (Disguised if told == "disguised" else Watched)(game, name if name in RULES else f"/models/{name}/model.zip", fog=True, advance=told == "advance", hold=told == "hold")
+                    policies[player] = Watched(game, name if name in RULES else f"/models/{name}/model.zip", fog=True, advance=told == "advance", hold=told in ("hold", "disguised"))
                 return policies, {name: battle.SCRIPTS[name](game.types) for name in ENEMIES if ONLY in (None, name)}
 
             policies, scripts = begin()

@@ -39,6 +39,7 @@ class Rounds:
         y, x = np.nonzero(walkable)
         self.middle = np.array([x.min() + x.max() + 1, y.min() + y.max() + 1]) / 2
         self.tags, self.since, self.mission = set(), 0, None
+        self.defended = None  # the mission to defend, once a commander gives one. The model still sees the other: see policy.py
 
     def update(self, frame: int, ours: list, theirs: list, killed: bool) -> bool:
         """Returns whether a new round has started. ours: our living units, at least one. theirs: the visible enemies.
@@ -111,16 +112,18 @@ class LadderBot(BotAI):
         inputs, allowed = await self.view.observe(
             self.client, self.state.observation, ours, [self.rounds.mission] * len(ours), self.rounds.time_left(frame)
         )
-        return self.view.orders(with_attack_moves(self.choose(inputs, allowed), [u.unit_type for u in ours], allowed))
+        told = self.view.with_missions(inputs, [self.rounds.defended] * len(ours)) if self.rounds.defended else inputs
+        return self.view.orders(with_attack_moves(self.choose(inputs, allowed, told), [u.unit_type for u in ours], allowed))
 
-    def choose(self, inputs: np.ndarray, allowed: np.ndarray) -> np.ndarray:
+    def choose(self, inputs: np.ndarray, allowed: np.ndarray, told: np.ndarray | None = None) -> np.ndarray:
         """The model's action for each unit, but without a known enemy it goes to the place of its attack, or stands in the
         area that it defends, as models then stand still or wander. The micro arena has no fog, so this is for real maps.
-        inputs: [unit, input], allowed: [unit, action], both as View makes them."""
+        inputs: [unit, input], allowed: [unit, action], both as View makes them. told: the inputs with the mission that the units
+        have, if the model is shown another."""
         rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
         actions = self.model.predict(rows, deterministic=True)[0]
         for rule in (skills.advance, skills.hold):
-            said = rule(inputs, allowed)
+            said = rule(inputs if told is None else told, allowed)
             actions = np.where(said >= 0, said, actions)
         return actions
 

@@ -85,14 +85,16 @@ class ModelPolicy:
         draw: choose actions by their probability, as in training, instead of the most likely one.
         advance: units whose mission is to attack or raid attack-move to its place while no enemy is known, whatever the model
         says. An enemy out of sight that the view still remembers is known.
-        hold: units that defend then stand in the area of their mission, or come back to it, whatever the model says."""
+        hold: units that defend then stand in the area of their mission, or come back to it, whatever the model says. And the
+        model sees the mission to attack instead, as no model has learned to defend: .scratch/army-fights/defend.md"""
         torch.set_num_threads(1)  # More are not faster for so few units, and would slow a training next to it
         self.game = game
         self.model = Rule(RULES[path]) if path in RULES else PPO.load(path, device="cpu")
         # A model from before some inputs were added gets only those that it knows: they are the first ones
         self.known = N_INPUTS if path in RULES else self.model.policy.features_extractor.inputs
         self.view, self.fog = View(game.unit_data, game.start_raw), fog
-        self.draw, self.missing = draw, [skills.advance] * advance + [skills.hold] * hold  # rules for when no enemy is known
+        self.draw, self.hold = draw, hold
+        self.missing = [skills.advance] * advance + [skills.hold] * hold  # rules for when no enemy is known
 
     def reset(self):
         self.view.reset()
@@ -105,12 +107,16 @@ class ModelPolicy:
         hidden, mission = frozenset(), None
         if self.fog:
             hidden, mission = self.sight.look(self.game.units, self.view.kinds, self.view.terrain)
-        missions = [self.game.defended or mission or attack_the_enemy(theirs)] * len(ours)
+        usual = mission or attack_the_enemy(theirs)
+        told = self.game.defended or usual
+        shown = usual if self.hold else told
         inputs, allowed = await self.view.observe(
-            self.game.client, self.game.observation, ours, missions, self.game.time_left, hidden
+            self.game.client, self.game.observation, ours, [shown] * len(ours), self.game.time_left, hidden
         )
         rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
         actions = self.model.predict(rows, deterministic=not self.draw)[0]
+        if shown != told:
+            inputs = self.view.with_missions(inputs, [told] * len(ours))
         for rule in self.missing:
             said = rule(inputs, allowed)
             actions = np.where(said >= 0, said, actions)

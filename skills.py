@@ -273,5 +273,5 @@ def hold(inputs, allowed):
     defends = inputs[:, INPUTS.index("mission.defend")] > 0
     path = inputs[:, [INPUTS.index("mission.path_x"), INPUTS.index("mission.path_y")]]
     towards = np.where(allowed[:, STEPS : STEPS + 8], path @ DIRECTIONS.T, -np.inf)
-    back = np.where(towards.max(axis=1) > 0, STEPS + towards.argmax(axis=1), np.where(allowed[:, ATTACK_PLACE], ATTACK_PLACE, KEEP))
+    back = np.where(np.isfinite(towards.max(axis=1)), STEPS + towards.argmax(axis=1), KEEP)
     return np.where(alone & defends, np.where(inputs[:, INPUTS.index("mission.way")] > 0, back, KEEP), -1)
