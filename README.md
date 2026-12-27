@@ -39,7 +39,8 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   commands: `attack-move`, the reference, `focus-fire`, `attack-move-stim`, which also uses Stimpack, or the `.zip` of a trained model. `--set first-training` plays
   only the fights of the first trainings, `--set base-v1` those at bases. Results go to `runs/tests/army-fights/`, one line per fight.
   `--set upgrades-v1` plays the fights in which armies have upgrades, which are in no other set.
-  `--replays` saves replays, which open only next to the copy of the map that is saved with them.
+  Replays are saved too, about 10 KB for each fight, and one copy of each map in `runs/replays/maps`; `--no-replays`
+  saves none. `--progress` plays the 24 fights that every model plays from the same starts.
 - `battlefield.py`, `battle.py`: real maps without bases and the places on them; staging a fight, and the two scripts.
 - `upgrades.py`: the upgrades that each army can have in a fight. The start script that `battlefield.py` puts into our maps
   sets them when a chat message says so.
@@ -70,9 +71,9 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   own graphics. `--fight 3` picks one, `--reel` makes it vertical, `--list` only lists the fights. The top shows what
   each army is still worth. `--beside OTHER.SC2Replay "Attack-moving"` shows the same fight of another replay next to it,
   and `--post "TITLE"` shows you the video, asks, then uploads it. Give the paths from the project folder. The map must
-  be in `maps/`, `runs/ladder/maps/` or next to the replay, byte for byte the one it was played on. The code is in `clip.py`, `camera.py` and `replays.py`.
+  be in `maps/`, `runs/ladder/maps/`, `runs/replays/maps/` or next to the replay, byte for byte the one it was played on. The code is in `clip.py`, `camera.py` and `replays.py`.
 - `.\video FOCUS.jsonl --beside ATTACK.jsonl "attack-move"`: makes videos from the results of two army tests that ran
-  with `--replays`: the median result and the clearest loss of the first policy, next to the same fights of the second.
+  with replays: the median result and the clearest loss of the first policy, next to the same fights of the second.
   `results.py` holds this rule, so that nobody picks the best fight.
 - `youtube.py`: uploads a video to YouTube. It needs a "Desktop app" OAuth client saved as `.env.youtube.json`.
 - `python dashboard/collect.py`: gathers the numbers of the project's dashboard from the records that every test writes

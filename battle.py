@@ -1,8 +1,10 @@
 """Fights between two armies in headless StarCraft II, and the scripts that can command an army."""
 import asyncio
+import hashlib
 import math
 import os
 import shutil
+import uuid
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -423,7 +425,21 @@ class Game:
     def _can_fight(self, side: dict) -> bool:
         return any(self.types.name[u.unit_type] not in SUPPORT for u in side.values())
 
-    def save_replay(self, path: Path):
-        """Save every fight since `start`. It opens only next to a copy of the map that was played."""
+    def save_replay(self, path: Path, maps: Path | None = None):
+        """Save every fight since `start`. It opens only with the very map that was played, so that is kept too.
+
+        maps: where one copy of each map is kept for all replays. A small file next to the replay then says which. Without
+        it the map is copied next to the replay."""
         self.run(self.client.save_replay(str(path)))
-        shutil.copy(self.map, path.parent)
+        if maps is None:
+            shutil.copy(self.map, path.parent)
+            return
+        content = self.map.read_bytes()
+        version = hashlib.sha256(content).hexdigest()[:12]
+        kept = maps / version / self.map.name
+        if not kept.is_file():
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            temporary = kept.with_suffix(f".{uuid.uuid4().hex}")  # games in several containers may keep the same map
+            temporary.write_bytes(content)
+            temporary.replace(kept)
+        path.with_suffix(".map.txt").write_text(version)

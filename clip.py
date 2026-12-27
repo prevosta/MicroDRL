@@ -6,7 +6,7 @@ python clip.py PATH.SC2Replay --fight 3 --title "Our policy" --beside OTHER.SC2R
                                                        next to the same fight of another replay
 python clip.py PATH.SC2Replay --list                   only say which fights there are
 python clip.py PATH.jsonl --beside OTHER.jsonl "Attack-moving"
-                                                       of the test fights that army_test.py played with --replays: the
+                                                       of the test fights that army_test.py played: the
                                                        median result and the clearest loss, next to the same fights
                                                        of another policy
 

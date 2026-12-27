@@ -7,7 +7,7 @@ import pytest
 
 from camera import SLOPE, Ground, Layout, View, main_groups, plan_camera, plan_view, render_size
 from clip import draw_score, followed, from_left
-from replays import HURT_TIME, Fights
+from replays import HURT_TIME, Fights, map_of
 
 MARINE, TANK, DEPOT = 48, 33, 19
 VALUES = {MARINE: 50.0, TANK: 275.0}
@@ -167,3 +167,18 @@ def test_the_middle_of_the_view_is_the_target():
 def test_scores_are_on_the_side_of_their_army():
     fight, = follow(([unit(1, 1, x=60), unit(2, 2, x=20)], []), ([unit(1, 1, x=10), unit(2, 2, x=20)], []))
     assert from_left(fight) == [2, 1]
+
+
+def test_a_replay_finds_the_version_of_its_map(tmp_path, monkeypatch):
+    monkeypatch.setattr("replays.mpyq.MPQArchive", lambda path: SimpleNamespace(
+        read_file=lambda name: b'{"MapName": "Made_empty.SC2Map"}'))
+    folder = tmp_path / "runs/tests"
+    for version in ("one", "two"):
+        (tmp_path / "runs/replays/maps" / version).mkdir(parents=True)
+        (tmp_path / "runs/replays/maps" / version / "Made_empty.SC2Map").write_text(version)
+    folder.mkdir()
+    (folder / "new.map.txt").write_text("two")
+    assert map_of(folder / "new.SC2Replay") == b"two"
+    (folder / "Made_empty.SC2Map").write_text("beside")
+    assert map_of(folder / "new.SC2Replay") == b"two"
+    assert map_of(folder / "old.SC2Replay") == b"beside"
