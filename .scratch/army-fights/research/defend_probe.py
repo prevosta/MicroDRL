@@ -1,8 +1,9 @@
 """What do our models do when they are told to defend? Step 2 of ../defend.md. Nobody learns. In the microdrl image, with the repository on /app, the maps
 on /maps and runs/army on /models:
 
-    python -B FILE [--seed=120000] play OUT MAPS EACH PLAYER...     a player: a rule of lessons.py or NAME for /models/NAME/model.zip, then +defend, +hold (told to
-                                                    defend, and stands or comes back while it knows of no enemy), +attack or
+    python -B FILE [--seed=120000] [--only=attack-move] play OUT MAPS EACH PLAYER...     a player: a rule of lessons.py or NAME for /models/NAME/model.zip, then +defend, +hold (told to
+                                                    defend, and stands or comes back while it knows of no enemy), +disguised (as +hold, but the
+                                                    model sees the mission that it would have if it attacked), +attack or
                                                     +advance (told to attack, and goes to the place while it knows of no enemy)
     python -B FILE table OUT...
 
@@ -18,12 +19,13 @@ import numpy as np
 
 NAMES = "20 Marine vs 20 Marine", "16 Marine vs 8 Zealot"
 ENEMIES = {"attack-move": "comes", "wait": "stays away"}
-MINUTE, SEED = 1344, 110000
+MINUTE, SEED, ONLY = 1344, 110000, None
 LONGEST = 120_000  # game frames in one game, long before it ends by itself
 
 
 def play(out, maps, each, *players):
     import battle
+    import skills
     from army_test import FIGHTS, trade_value
     from lessons import RULES
     from missions import defend
@@ -59,6 +61,26 @@ def play(out, maps, each, *players):
     # Goes on where it was stopped
     key = lambda r: tuple(r[k] for k in ("map", "place", "fight", "side", "enemy", "player"))
     done = {key(json.loads(line)) for line in open(out)} if Path(out).exists() else set()
+    class Disguised(Watched):
+        """Held by the switch, while the model sees the usual mission: to attack the enemies that are visible, or else where they were last."""
+
+        async def decide(self, ours, theirs):
+            told, self.game.defended = self.game.defended, None
+            try:
+                hidden, mission = self.sight.look(self.game.units, self.view.kinds, self.view.terrain)
+                inputs, allowed = await self.view.observe(self.game.client, self.game.observation, ours, [mission] * len(ours), self.game.time_left, hidden)
+                rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
+                actions = self.model.predict(rows, deterministic=True)[0]
+                # The same units, seen as defenders, only for the switch
+                usual, self.view.missions = self.view.missions, [told] * len(ours)
+                as_defenders = inputs.copy()
+                as_defenders[:, BLOCKS["mission"]] = self.view._ground(allowed.copy(), self.game.time_left)[1]
+                self.view.missions = usual
+                said = skills.hold(as_defenders, allowed)
+                return self.view.orders(np.where(said >= 0, said, actions))
+            finally:
+                self.game.defended = told
+
     game = battle.Game()
     with open(out, "a", buffering=1) as lines:
         for map_name in maps.split(","):
@@ -67,8 +89,8 @@ def play(out, maps, each, *players):
                 policies = {}
                 for player in players:
                     name, _, told = player.partition("+")
-                    policies[player] = Watched(game, name if name in RULES else f"/models/{name}/model.zip", fog=True, advance=told == "advance", hold=told == "hold")
-                return policies, {name: battle.SCRIPTS[name](game.types) for name in ENEMIES}
+                    policies[player] = (Disguised if told == "disguised" else Watched)(game, name if name in RULES else f"/models/{name}/model.zip", fog=True, advance=told == "advance", hold=told == "hold")
+                return policies, {name: battle.SCRIPTS[name](game.types) for name in ENEMIES if ONLY in (None, name)}
 
             policies, scripts = begin()
             for number, place in enumerate(p for p in game.places(int(each)) if p.kind != "base"):
@@ -81,7 +103,7 @@ def play(out, maps, each, *players):
                                 if (map_name, place.name, kind, side, enemy, player) in done: continue
                                 policy.home = defend(place.ends[side - 1])
                                 game.stage(fight.ours, fight.theirs, place, side, SEED + number, fight.enemy_race, fight.upgrades,
-                                           defends=player.endswith(("+defend", "+hold")), limit=MINUTE)
+                                           defends=player.endswith(("+defend", "+hold", "+disguised")), limit=MINUTE)
                                 r = game.fight(policy, script)
                                 in_area = {t: u for t, u in game.theirs.items() if math.dist((u.pos.x, u.pos.y), policy.home.place) <= policy.home.radius}
                                 lines.write(json.dumps({
@@ -115,7 +137,7 @@ def table(*files):
                   f"{share(lambda r: r['met'])}  {np.mean([r['far'] for r in some]):5.1f}   {' '.join(f'{a / b:4.0%}' if b else '   -' for a, b in zip(out, unknown))}  "
                   + ", ".join(f"{k} {n / unknown.sum():.0%}" for k, n in chosen.most_common(4)))
         for name in dict.fromkeys(p.partition("+")[0] for p in by):
-            for one, other in (("+defend", "+attack"), ("+defend", "+advance"), ("+hold", "+defend"), ("+hold", "+advance")):
+            for one, other in (("+defend", "+attack"), ("+defend", "+advance"), ("+hold", "+defend"), ("+hold", "+advance"), ("+disguised", "+hold")):
                 if name + one in by and name + other in by:
                     a, b = by[name + one], by[name + other]; same = a.keys() & b.keys()
                     print(f"    {name}: {one[1:]} less {other[1:]}, {len(same)} same starts: trade {mean([a[s]['trade'] - b[s]['trade'] for s in same])}")
@@ -123,4 +145,5 @@ def table(*files):
 
 if __name__ == "__main__":
     if sys.argv[1].startswith("--seed="): SEED = int(sys.argv.pop(1).removeprefix("--seed="))
+    if sys.argv[1].startswith("--only="): ONLY = sys.argv.pop(1).removeprefix("--only=")
     {"play": play, "table": table}[sys.argv[1]](*sys.argv[2:])

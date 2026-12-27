@@ -111,7 +111,11 @@ So against a lure "keep" is a trap. The rule can give "move to place" there as a
 
    *Seen by the way, and not planned, so only a guess to test:* the word "defend" itself may make the models fight worse once the enemy is there. Against 8 Zealots who come,
    both trade about 5 less when told to defend than when told to attack (`careful` -5.6, -10.8 to -0.3; `steady` -4.9, -8.7 to -1.0; 36 starts each), and the switch does not mend it. Against 20 Marines
-   nothing is shown. No model has learned with that input. A cheap test: the switch holds the unit, but the model goes on seeing "attack".
+   nothing is shown. No model has learned with that input.
+
+   **The test of it, written down before it played** (agreed with Orchestrator): the switch holds the units as before, but the model sees the mission that it would have if it attacked, with
+   the enemy as the place (`+disguised` in [defend_probe.py](research/defend_probe.py)). `careful`, against who comes, 216 new starts (seed 130000), 108 each with 20 Marines against 20 and with 16 Marines against 8 Zealots,
+   which are also shown apart. **The packed bot does it only if the trade is better than with the switch alone, 95% range over both fights above 0.** Otherwise nothing changes.
 3. **Is the rule right?** Against `step-back` with "attack" in the same fights, 432 starts for each enemy. The rule speaks only while no enemy is known. *Good enough to teach:* against who comes, "defend" is better than "attack" with the rule that goes, range
    above 0, or the mission would make no difference (Curriculum measured 5.6 with `step-back`, 2.5 to 8.7). Compared with `step-back` that stands, its trade is at most 5 worse (lower end of the range).
    432 starts tell it to about 3 on each side, so an equally good rule passes nearly always, and with a limit of 3 it would fail half the time. If it misses, it is changed once and measured on new seeds.
