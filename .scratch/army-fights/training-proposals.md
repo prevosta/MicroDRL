@@ -1472,6 +1472,7 @@ If a kept-out fight can not be sized, the next in the row takes its place. A uni
 
 1. *Who is compared.* `army/careful`, as the lessons start from it, not `army/steady`. It plays all 38 usable fights on the starts of step A (90 each, seed 60000) before the first lesson, about half an hour.
 2. *The teacher of a fight* is the rule that trades better there in the sizing on Ley Lines, `kiting` or `step-back`.
+   *With the share of 0.95* (written on 2026-12-27 at 14:30, when one of its three maps was known): `step-back` counts with its fights at 0.95 on Ley Lines, from the comparison of the shares. The kept-out fights were not played there; for them it counts with 0.8, which can only make it look worse, and it teaches nothing there anyway.
 3. **Taught:** the teacher is ahead of the model by at least 10 points of wins or 10 trade for each 100 of ours, with that 95% range above 0, and the other of the two is not worse with its range below 0.
 4. **Held as it is:** every other fight that is not kept out. It is never taught, also if the rule looks a little better.
 5. **A kept-out enemy is never chosen,** neither to teach nor to hold. By the same sentence it is marked beforehand as "should gain" or "should hold".
@@ -1489,6 +1490,44 @@ If a kept-out fight can not be sized, the next in the row takes its place. A uni
 | Kept out, "should hold", and those held or not used | lose at most 5 points |
 
 The limits for the full test, Stimpack, Cyclones and earlier units stay.
+
+**Step A is final** (2026-12-27, 15:05): `army/careful` against `step-back` at 0.95, 38 fights, 3,420 same starts, three maps, hidden enemies. The table with 0.8 and `army/steady` above stays as it was measured.
+
+| Unit | `army/careful` | `step-back` 0.95 | `careful` less the rule: wins; trade | Falls short | Fights to be taught, leads added up |
+|---|---|---|---|---|---|
+| Reaper | 8%; -61 | 71%; +16 | -63 (-67 to -59); -77 (-81 to -73) | yes | 7, 598 |
+| Ghost | 11%; -53 | 82%; +26 | -71 (-77 to -65); -78 (-85 to -72) | yes | 5, 409 |
+| Siege Tank, unsieged | 18%; -36 | 75%; +19 | -57 (-63 to -51); -54 (-60 to -49) | yes | 5, 288 |
+| Hellion | 59%; +7 | 72%; +27 | -14 (-18 to -10); -21 (-25 to -17) | yes | 3, 246 |
+| Marauder | 34%; -7 | 84%; +38 | -50 (-55 to -45); -45 (-50 to -40) | yes | 4, 210 |
+
+Hellions are not behind everywhere: against Hydralisks, Marines, Marauders and Stalkers the model is far better than the rule. And `army/careful` is behind `army/steady` with units alone: 26% against 36% wins, trade -12.5 (-13.6 to -11.5), nearly all of it Reapers (8% against 42%). The lessons still start from it, as the user decided: `army/steady` hardly uses Stimpack, and the loss is in what is taught now. This was said after the numbers were known.
+
+### The first lessons of step B: Reapers and Ghosts, `army/solo-1`
+
+Written on 2026-12-27 at 15:10, before the start. The user's yes of 14:40, passed on by Orchestrator: "Yes, don't stop training try new or next step".
+
+- *Taught,* all by `step-back`, the four largest leads of each unit: 9 Reapers against 12 Hellbats, 9 against 12 Zealots, 21 against 12 Roaches, 18 against 10 Adepts (69.3; Hydralisks had 68.7); 6 Ghosts against 12 Hydralisks, 22 Marines, 12 Adepts, 6 Roaches.
+- *Held:* 10 Marines, Adepts + Stalkers, Zealots with Charge, Ghosts as enemies, and as neither unit has a fight where the model is ahead, 10 Marines + 5 Marauders and Hellions as enemies.
+- *How:* from `army/careful`, 4 lessons of 180 fights, weight 10, a quarter of the decisions that stay. As for `army/careful`. No PPO.
+- *No waiting enemy in it:* at the start of a fight the inputs are the same whether he waits or comes, so "go" there and "as it was" in the usual fights would be two answers to one question. The switch does it, tied to the mission.
+- *Stop:* below 85% as taught on held-back fights for either unit, and no tests are played. Below 3 GB free the lessons stop. One attempt.
+- *Limits, all against `army/careful`.* The first four on new starts: seed 90000, 90 for each fight, on Persephone, Pylon, Torches, Magannatha and Ultralove. By trade, and wins are reported beside it.
+
+| | Fights | Limit |
+|---|---|---|
+| The eight taught, for each unit | 360 each | gains at least half of what the rule is ahead there, range above 0 |
+| The four kept out, Reapers against Marines and Stalkers, Ghosts against Hellbats and Zealots | 360 | range of the gain above 0 |
+| The four of the two units that were not used | 360 | lose at most 5 points of wins |
+| Hellions against Marines, Marauders, Stalkers, Hydralisks, and Marauders against Marauders: where the model is level or ahead | 450 | lose at most 5 points of wins together |
+| Full test, set v1 | 1,728 | loses at most 2 points of wins, and 2 of trade |
+| 20 Marines against 20 | 288 | loses at most 5 points |
+| Those that need Stimpack; those that punish it (Hellions, Ghosts, Immortals) | 864 each | lose at most 5 points each |
+| Cyclones | 576 | lose at most 5 points |
+
+- *Reported without a limit:* all 38 fights of the five units, to see if Siege Tanks, Marauders and Hellions are helped, by the rule below.
+- *If a limit is missed,* the next pair starts from `army/careful` and not from this model, and what went wrong comes first.
+- *Time, a guess:* 10 minutes of lessons alone on the computer, then about 80 minutes of tests in up to three containers.
 
 **Does a lesson for two units help the others?** Written on 2026-12-27, before Reapers and Siege Tanks were measured and before any lesson. If the gap is one and the same (point 11 of step A), teaching two units may teach all.
 
@@ -1654,6 +1693,8 @@ A part becomes a teacher if it gains at least 5 for each 100 of ours, range abov
 - *The rules of now use none of them.* Shields: the time to kill counts health and shields together, which is right for all weapons of ours but EMP. The Ghost's rule will need them apart. Splash: the score takes an enemy's damage as if it hit one of us. If "damage" gains anything in the first measurement, a version that multiplies it by the allies standing near is tried next, against Tanks, Colossi, Archons and Ultralisks. Minimum range: for sieged Tanks, with their rule.
 - *In lessons* the new inputs start without effect but may be learned, as all others. No lesson is made to teach them. That they change nothing where they are not needed is what the limits check: the full test, the Stimpack fights and the units learned before. If a model from the new inputs misses one of these, the same lessons are given once more without them, to know the reason, before anything else is changed.
 
+*Added on 2026-12-27, before any of these fights, from the study of 26 professional games (`research/pro-play.md`):* Marauders with mixed enemies are shown apart, against Immortals + Stalkers and against Roaches + Zerglings. The players' Marauders shoot the most expensive enemy in range in 50% of the cases (32 to 57, by chance 37%), those of `army/steady` in 20% (by chance 39%). It says what to look at, not what wins.
+
 ### 6. The reward for PPO, for later
 
 PPO stays paused. Today's reward counts shares of health, an enemy's in full and ours by half, and winning on top. The proposal:
@@ -1790,5 +1831,19 @@ Written on 2026-12-27, before any fight of it. No training. Found by the Viewer'
 
   No model was ever good at it. The largest step for the worse is from `fourth` to `fifth`, which learned on from it with hidden enemies. That fits the cause: in every training the enemy came by itself, so with nobody in sight waiting was as good as going, or better. Two models that differ in one training do not prove it. `first` is the only one that chose to attack the place, in half of its decisions.
 - *Repeated, written before it was played:* part 2 with the same four players and the same limits, 432 starts each, other seeds (80000). The rule is not changed. Only these fights count, and there is no third try. If the limit is missed again, the switch and the rule are used only where the enemy may wait, and the user sees the cost.
-- *Standing before an empty place* (written before it was counted). Inputs found, without the game: for the 5 seconds that an enemy out of sight is remembered, `steady` and `careful` keep 6 to 7 away from his old place, even when they see that nobody is there. Counted in 72 fights each against `attack-move` and against `wait`: the share of a unit's decisions in which it only remembers enemies and the place of the nearest is well inside its sight (7 from edge to edge; one who just stepped out of sight is at the edge of it). Often means more than 5% of the decisions. Then, or if the check for harm fails, Inputs builds "forget whom we see gone" as a switch, to be measured before the lesson. Such fights flatter: these enemies never slip away, as real ones do.
+- **Result: the limit is missed, going there has a cost** (432 same starts each; the script broke after the first map as a replay got too large, and the other two were played with the same settings). Against `attack-move`, with going there less without:
+
+  | | Wins | Trade |
+  |---|---|---|
+  | `step-back` | -6.7 (-11.1 to -2.3) | -5.6 (-8.7 to -2.5) |
+  | `careful` | -6.0 (-10.0 to -2.1) | -6.3 (-9.0 to -3.7) |
+  | `careful`, 20 Marines against 20 | -12.0 (-19.5 to -4.6) | -13.1 (-17.8 to -8.5) |
+  | `careful`, 16 Marines against 8 Zealots | 0.0 | +0.5 (-1.4 to 2.5) |
+
+  The same on all three maps. So as written: no third try, and it is used only where the enemy may wait. In numbers for `careful`: against one who waits it gains 29.8 in trade, against one who comes it loses 6.3. It pays if more than about one enemy in six waits (6.3 of 36.1), as far as these two fights speak for others.
+  *Proposal:* go when the mission is to attack, stand and wait when it is to defend. The commander decides that, and the input for it exists. All our tests so far say "attack".
+- *Standing before an empty place* (written before it was counted). Inputs found, without the game: for the 5 seconds that an enemy out of sight is remembered, `steady` and `careful` keep 6 to 7 away from his old place, even when they see that nobody is there. Counted in 72 fights each against `attack-move` and against `wait`: the share of a unit's decisions in which it only remembers enemies and the place of the nearest is well inside its sight (7 from edge to edge; one who just stepped out of sight is at the edge of it). *Rule changed by Orchestrator after the check for harm and before this count:* Inputs builds "forget whom we see gone" only if in at least 10% of the fights against `attack-move` half or more of our living units do so for 2 seconds or longer in all (32 frames, as the view counts seconds). It said before: if it is more than 5% of the decisions, or if the check for harm fails. The reason: the harm is in 20 Marines against 20 and not against Zealots, which does not point to remembered enemies. Such fights flatter: these enemies never slip away, as real ones do.
+  **Result: not built.** Against `attack-move`, half or more of the units stood before an empty place for 2 seconds in 1 of 72 fights with `steady`, 1 of 72 with `careful` and none with the switch. The limit was 10%. As shares of all decisions: 0.7%, 0.4% and 0.
+- *What the loss is, if there is one* (written before it was looked at, after step A). Either whoever attacks gives up a defender's advantage, or our units arrive one after the other. Counted at the first shot that hurts, 20 Marines against 20, the starts of the check for harm: how deep our army is along the way to the enemy, and which share of it is near enough to shoot, against the same for the enemy. If with the switch we are at least a quarter deeper than without it, or a smaller share of ours than of theirs can shoot, going together is tried as a rule: nobody walks on who is more than 3 ahead of the middle of the group. Otherwise it is the price of attacking.
+  *A first look, by the way, from the 36 starts of the count above, not the planned ones:* `careful` stands 1.01 deep without the switch and 1.29 with it, 28% deeper, and 20% against 16% of its units can shoot. The enemy who comes is just as deep (1.29) and as many of his can shoot (16%). So with the switch both sides are alike, and without it we have the better line. Both explanations are part of it. The planned starts decide.
 - *It does not enter step B by itself.* That waits for the user's yes as it was written.
