@@ -58,8 +58,9 @@ the project, and it is only a score.
 - Raids come after the first fights work. Then change that one thing only, and choose their share by decisions, not by
   battles: in the Reaper work raids were 30% of battles but about 70% of decisions.
 - From the start, the inputs must show what a unit costs and whether it is a worker, so that raids need no new inputs.
-- To settle when raids are built: whether a killed worker counts only its price (50) or also the mining it no longer
-  does. In the Reaper work the user set a Reaper at 3 workers; by price alone it is 2.
+- **A worker counts 100, not its price of 50** (decided by the user on 2026-12-27): its price and about one minute of the
+  mining that it no longer does. On both sides. It replaces a Reaper at 3 workers, from the Reaper work. Only the net
+  value counts it so; army value left stays the price. See section 19 of `training-proposals.md`.
 
 ## Abilities (required by the user on 2026-12-25)
 

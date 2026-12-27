@@ -1412,7 +1412,7 @@ Each step that takes less than two hours may start by itself, one at a time, tol
 
 ## 19. Fight for the best trade
 
-Written on 2026-12-27, before step A and before any result of `army/careful`. Asked for by the user: lose as little value as possible while destroying as much as possible; enemy workers count more than their price, as they also mine. `army/careful` is still judged by its limits as written. **Points 2, 3 and 6 are a design to be agreed, nothing of them is built.**
+Written on 2026-12-27, before step A and before any result of `army/careful`. Asked for by the user: lose as little value as possible while destroying as much as possible; enemy workers count more than their price, as they also mine. `army/careful` is still judged by its limits as written. **Points 2, 3 and 6 are agreed, nothing of them is built yet.** No PPO training starts without the user's yes.
 
 ### 1. The measure
 
@@ -1442,7 +1442,7 @@ Old tests recounted, set v1, 1,728 same starts, enemy attack-moves (`research/sa
 
 - *A worker counts 100 instead of 50, on both sides:* its price, and about one minute of mining, roughly 50 to 60 minerals. That number is general knowledge of the game, not measured here.
 - *One number, `WORKER = 100`, used only by the trade.* `army_value` stays the price, so that "value left" in old and new records means the same. New records get `destroyed` and `lost` beside it.
-- **To be decided by the user, as two of their wishes point in different directions.** In the Reaper work they set a Reaper at 3 workers: by that a worker is worth 33, less than its price. With 100, one worker pays for a whole Reaper. The new wish is the later one and says "more than its price", so 100 is the proposal.
+- **Decided by the user on 2026-12-27: 100.** It replaces what they set in the Reaper work, a Reaper at 3 workers, by which a worker was worth 33. One worker now pays for a whole Reaper. That it holds for both sides is our proposal, which they did not object to.
 - *Repair and defending with SCVs* get more careful by it: an SCV that dies costs 100 too.
 
 ### 4. Step A
