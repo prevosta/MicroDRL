@@ -3,6 +3,10 @@
     python train.py first --fights "10 Marine vs 20 Zergling"
     python train.py first --resume --decisions 6000000              train the same run for longer
     python train.py second --from runs/army/first/model.zip --fights "10 Marine vs 4 Zealot + 1 Stalker"
+    python train.py third --fights "10 Marine vs 10 Marine" "10 Marine vs 10 Marine against focus-fire"
+
+The enemy attack-moves. A fight named with "against" and another script of army_test.py is a fight of its own, also in
+--teach and --copy-fights, and is tested against that script.
 
 A run is a folder in runs/army: run.json and end.json say how it began and ended, fights.jsonl has a line per fight,
 updates.jsonl one per update, log.txt what is printed. model.zip is the newest model. Snapshots play the goal 1 test on
@@ -22,7 +26,9 @@ from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 
-from army_test import FIGHTS, FIRST, HELD_OUT_MAPS, MAPS, ROOT
+from army_test import (
+    FIGHTS, FIRST, HELD_OUT_MAPS, MAPS, ROOT, SCRIPTS, fight_and_opponent, fight_in_training, name_in_training,
+)
 from ladder_test import git
 
 CONTAINER = "microdrl-training"
@@ -60,7 +66,7 @@ def learn(options):
 
     signal.signal(signal.SIGTERM, stop)
     out = Path("/run")
-    fights = {name: FIGHTS[name] for name in options.fights}
+    fights = {name: FIGHTS[fight_and_opponent(name)[0]] for name in options.fights}
     seats = max(sum(f.ours.values()) for f in fights.values())
     maps = [Path(f"/maps/{name}.SC2Map") for name in options.maps]
     # Forked processes share the memory of the libraries. PyTorch must not have started its threads before
@@ -224,7 +230,8 @@ def _progress(out: Path, options, seats: int):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("name", help="of the run, a folder in runs/army")
-    parser.add_argument("--fights", nargs="+", choices=FIGHTS, metavar="FIGHT", help="from army_test.py")
+    parser.add_argument("--fights", nargs="+", type=fight_in_training, metavar="FIGHT", help="from army_test.py, "
+                        "where one can also be 'FIGHT against SCRIPT'")
     parser.add_argument("--decisions", type=int, default=5_000_000, help="when to end. Each unit's choice is one")
     parser.add_argument("--games", type=int, default=6, help="played at the same time")
     parser.add_argument("--threads", type=int, default=8, help="for learning")
@@ -243,7 +250,7 @@ def main():
     parser.add_argument("--copy", choices=["kiting", "aim", "kiting-stim"],
                         help="first teach a policy to play like this rule. With "
                         "--decisions 0 it learns nothing else. aim: only which enemy to shoot, for a model of --from")
-    parser.add_argument("--copy-fights", nargs="+", choices=FIGHTS, metavar="FIGHT",
+    parser.add_argument("--copy-fights", nargs="+", type=fight_in_training, metavar="FIGHT",
                         help="the rule teaches the model of --from only in these fights. In the others it learns to "
                         "stay as it is")
     parser.add_argument("--teach", nargs="+", action="append", metavar=("RULE WEIGHT FIGHT", "FIGHT"),
@@ -297,11 +304,12 @@ def main():
         parser.error("--fall-from is a part of a whole new run, from 0 to below 1")
     if options.start and not options.start.is_file():
         parser.error(f"no file {options.start}")
-    held_out = [name for name in options.fights if FIGHTS[name].held_out]
+    held_out = [name for name in options.fights if FIGHTS[fight_and_opponent(name)[0]].held_out]
     if held_out:
         parser.error(f"never trained on: {held_out}")
     out.mkdir(parents=True, exist_ok=True)
     if not options.resume:
+        others = {name: script for name in options.fights if (script := fight_and_opponent(name)[1]) != SCRIPTS[0]}
         (out / "run.json").write_text(json.dumps({
             "run": f"army/{options.name}", "at": now(),
             "commit": git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain")),
@@ -311,7 +319,7 @@ def main():
             "keep_share": options.keep_share,
             "mark_weakest": options.mark_weakest, "copy_weight": options.copy_weight,
             "copy_epochs": options.copy_epochs,
-            "opponent": "attack-move",
+            "opponent": SCRIPTS[0], **({"opponents": others} if others else {}),  # in the other fights
             "variant": options.variant or options.name,
             "from": options.start.as_posix() if options.start else None,
             "settings": SETTINGS | {
@@ -365,10 +373,11 @@ def main():
 
 
 def records(folder: Path, policy: str) -> list[dict]:
-    """Every fight that the snapshots of a run played in the goal 1 test."""
+    """Every fight that the snapshots of a run played in the goal 1 test, named as in a training."""
     lines = (line for path in sorted(folder.glob("*.jsonl")) for line in path.read_text("utf8").splitlines())
     fights = (json.loads(line) for line in lines if f'"{policy}"' in line)
-    return [f for f in fights if f["policy"] == policy and f.get("decisions") is not None and not f["problem"]]
+    return [f | {"fight": name_in_training(f["fight"], f["opponent"])} for f in fights
+            if f["policy"] == policy and f.get("decisions") is not None and not f["problem"]]
 
 
 def untrained(out: Path, trained: list[str], played: list[dict]) -> list[tuple[Path, list[str]]]:
@@ -414,15 +423,22 @@ def _test_new(out: Path, tested: set, options) -> bool:
 
 
 def _test(out: Path, model: Path, options, fights: list[str], *more: str):
+    """Each fight against the script of its name."""
+    by_opponent = {}
+    for name in fights:
+        fight, opponent = fight_and_opponent(name)
+        by_opponent.setdefault(opponent, []).append(fight)
     with open(out / "tests.txt", "a", encoding="utf8") as log:
-        log.write(f"\n{model.name} {' '.join(more)}\n")
-        log.flush()
-        subprocess.run([
-            sys.executable, "-B", str(ROOT / "army_test.py"), "--policy", str(model),
-            "--fights", *fights, "--maps", *options.maps, "--kinds", "open", "choke", "ramp",
-            "--out", str(options.runs / "tests/army-fights"), "--map-folder", str(options.map_folder),
-            "--image", options.image, *["--fog"] * options.fog, *more,
-        ], stdout=log, stderr=log)
+        for opponent, names in by_opponent.items():
+            against = [] if opponent == SCRIPTS[0] else ["--opponent", opponent]
+            log.write(f"\n{model.name} {' '.join([*more, *against])}\n")
+            log.flush()
+            subprocess.run([
+                sys.executable, "-B", str(ROOT / "army_test.py"), "--policy", str(model),
+                "--fights", *names, "--maps", *options.maps, "--kinds", "open", "choke", "ramp",
+                "--out", str(options.runs / "tests/army-fights"), "--map-folder", str(options.map_folder),
+                "--image", options.image, *["--fog"] * options.fog, *more, *against,
+            ], stdout=log, stderr=log)
 
 
 if __name__ == "__main__":

@@ -103,6 +103,34 @@ RESTRAINT = _named(
     Fight({"Marine": 14}, {"Immortal": 3}, "Protoss", held_out=True, upgrades=(("Stimpack",), ())),
 )
 FIGHTS = PLAIN | FRESH | HARD | UPGRADED | RESTRAINT
+AGAINST = " against "
+
+
+def fight_and_opponent(name: str) -> tuple[str, str]:
+    """What the name of a fight in a training means: which fight, and the script that commands its enemies.
+
+    "10 Marine vs 20 Zergling" is against attack-move, "10 Marine vs 20 Zergling against focus-fire" the same fight
+    against another script. This way one training can have both, and tell them apart."""
+    fight, _, opponent = name.partition(AGAINST)
+    return fight, opponent or SCRIPTS[0]
+
+
+def name_in_training(fight: str, opponent: str) -> str:
+    """The other way around."""
+    return fight if opponent == SCRIPTS[0] else fight + AGAINST + opponent
+
+
+def fight_in_training(name: str) -> str:
+    """The name, if there is such a fight. For options of train.py."""
+    fight, opponent = fight_and_opponent(name)
+    if fight not in FIGHTS:
+        raise argparse.ArgumentTypeError(f"no fight {fight!r} in army_test.py")
+    if AGAINST in name and opponent not in SCRIPTS[1:]:
+        raise argparse.ArgumentTypeError(f"{name!r}: after{AGAINST}comes one of {', '.join(SCRIPTS[1:])}. Without it, "
+                                         f"the enemy is {SCRIPTS[0]}")
+    if opponent == "attack-move-stim" and "Stimpack" not in FIGHTS[fight].upgrades[1]:
+        raise argparse.ArgumentTypeError(f"{name!r}: the enemy has no Stimpack in this fight")
+    return name
 
 
 # What a policy has to play to be compared with others: fights and kinds of places, on all maps, both sides. When any of
