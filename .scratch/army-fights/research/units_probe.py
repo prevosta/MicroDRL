@@ -68,6 +68,8 @@ class Player:
                     self.out.write(json.dumps({
                         "number": number, "unit": unit, "enemy": enemy, "ours": ours, "theirs": theirs, "player": name, "map": self.map,
                         "place": place.name, "side": side, "seed": seed + n, "won": won[name][-1], "end": result["end"],
+                        "ours_value": COST[unit] * ours, "ours_value_left": COST[unit] * result["ours_left"].get(unit, 0),
+                        "theirs_value": COST[enemy] * theirs, "theirs_value_left": COST[enemy] * result["theirs_left"].get(enemy, 0),
                         "kept_out": enemy in UNITS[unit][1]}) + "\n")
         return {name: sum(w) / len(w) for name, w in won.items()}
 

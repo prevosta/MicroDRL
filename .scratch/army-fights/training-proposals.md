@@ -1316,6 +1316,7 @@ Written on 2026-12-27, while the tests of `army/careful` were running and before
 2. *Sizes* on Ley Lines, 24 starts for each size and rule. The side with more units changes its number, as one more or less matters least there. Taken: the size where the better rule wins nearest to 62%, if it is within 40 to 85%. The rest are left out. About 35 minutes.
 3. *Measure* on Persephone, Pylon and Torches, 90 same starts each (30 on a map): the best model, `kiting`, the new rule, and attack-move for SCVs and Hellbats. Hidden enemies, most likely actions. About 60 minutes.
 4. *A unit falls short* if the model wins at least 10 points less than its best rule over all its fights together, 95% range below 0. The best rule is the one that wins most over all fights of that unit *in the sizing on Ley Lines*, so there is one teacher for each. It is not chosen on the fights that show the gap: that would make it look too large. A unit that does not fall short gets no lessons.
+   *Since section 19:* it also falls short if it trades at least 10 worse for each 100 of our value, range below 0. The best rule is the one with the best trade in the sizing. Sizes are still chosen by wins, and the fights and lots do not change.
 5. *A rule is good enough as a teacher* if it beats the model by that. Where it does not and all lose, no lesson helps, and the unit waits for its ability or for PPO.
 
 6. *Time.* 78 fights (without Cyclones) × 90 starts × 3 players are about 21,000 fights: 60 minutes at the rate of the rule in three containers, more with the model. If sizing took more than 40 minutes, or the first ten minutes show that all of it would pass two hours, it is split in two parts by unit: Marauder, Reaper, Hellion, Ghost, Siege Tank first, the others later. Never by result.
@@ -1408,3 +1409,66 @@ Each against two enemy armies of different races, sized as in step A. Two of the
 | D again, with sieged Tanks | 60 min each | C |
 
 Each step that takes less than two hours may start by itself, one at a time, told to Orchestrator before. The first decision is after step A: if the model already plays most units as well as our rules do, step B is short, and abilities and mixes come sooner.
+
+## 19. Fight for the best trade
+
+Written on 2026-12-27, before step A and before any result of `army/careful`. Asked for by the user: lose as little value as possible while destroying as much as possible; enemy workers count more than their price, as they also mine. `army/careful` is still judged by its limits as written. **Points 2, 3 and 6 are a design to be agreed, nothing of them is built.**
+
+### 1. The measure
+
+*Trade* = value destroyed minus value lost, in minerals and gas, the mean over all starts. To compare fights of different sizes, *for each 100 of our own army*. Reported beside it: destroyed, lost, wins, and fights that time ended. A hurt unit that lives counts in full.
+
+Old tests recounted, set v1, 1,728 same starts, enemy attack-moves (`research/same_starts_trade.py`; the sums agree with those of Orchestrator):
+
+| | Destroyed | Lost | Destroyed for each 1 lost | Trade for each 100 of ours | Won |
+|---|---|---|---|---|---|
+| `army/steady` | 965 | 511 | 1.89 | +49.2 | 90.0% |
+| `army/stim` | 963 | 518 | 1.86 | +48.1 | 89.1% |
+| `army/marksman` | 945 | 534 | 1.77 | +44.9 | 84.3% |
+| Kiting rule | 941 | 618 | 1.52 | +35.1 | 82.3% |
+
+`army/steady` against the rule: +14.1 (12.0 to 16.1), against `army/marksman`: +4.3 (3.0 to 5.6). `army/stim` against `army/steady`: -1.1 (-2.3 to 0.2).
+
+- *It sees more than wins.* In fights that both nearly always win it still tells them apart: 7 Roaches + 16 Zerglings +13.6 (11.0 to 16.3), 34 Zerglings +13.1 (9.1 to 17.2). There wins show nothing.
+- *The ratio is only reported, not used to decide:* it is best for who kills one unit and leaves.
+
+### 2. Which decides
+
+- *A new model or rule is better* if its trade is higher, 95% range above 0.
+- *And* its wins in the full test do not fall by more than 2 points, *and* it does not leave more than 1 point more of the fights to the clock. The second is new: an army that hides scores 0, which is better than losing a fight. In a fight that we mostly lose, hiding would look good by trade alone.
+- *Losses allowed,* in trade: 2 for each 100 of ours in the full test, 5 in a single group of fights. That is about as strict as the limits by wins until now.
+
+### 3. Workers
+
+- *A worker counts 100 instead of 50, on both sides:* its price, and about one minute of mining, roughly 50 to 60 minerals. That number is general knowledge of the game, not measured here.
+- *One number, `WORKER = 100`, used only by the trade.* `army_value` stays the price, so that "value left" in old and new records means the same. New records get `destroyed` and `lost` beside it.
+- **To be decided by the user, as two of their wishes point in different directions.** In the Reaper work they set a Reaper at 3 workers: by that a worker is worth 33, less than its price. With 100, one worker pays for a whole Reaper. The new wish is the later one and says "more than its price", so 100 is the proposal.
+- *Repair and defending with SCVs* get more careful by it: an SCV that dies costs 100 too.
+
+### 4. Step A
+
+Reports trade beside wins, see section 18. The script records what was left of both armies.
+
+### 5. A rule that aims at trade, before any lesson
+
+Two parts, each measured alone with `step-back` around it, no training, 288 same starts in eight fights, on Ley Lines first and then three other maps:
+
+- *Which target:* the most value for each hit still needed, instead of the least health. The inputs have what it takes: cost, health, damage of our hit. Among enemies that cost the same it is the same as today, so it can only differ in mixed armies.
+- *Pulling back a hurt unit* where it pays: if the next hit or two would kill it, an enemy that can hit it is near, it is as fast as he is or he reaches less far, and at least two others of ours can still shoot. It comes back when nobody aims at it. Not always and not never: in open fights with equal ranges every unit pulled back is damage lost.
+
+A part becomes a teacher if it gains at least 5 for each 100 of ours, range above 0, and meets the conditions of point 2. If neither does, the lessons keep the teachers they have. About 60 minutes, after step A.
+
+### 6. The reward for PPO, for later
+
+PPO stays paused. Today's reward counts shares of health, an enemy's in full and ours by half, and winning on top. The proposal:
+
+- *During the fight:* value of the health lost by the enemy minus that lost by us, both in full, divided by the mean value of the two armies. A unit's value is spread over its health, half of it is given for the damage and half when it dies, so that finishing a unit pays more than scratching two. Healed or repaired health gives back what it cost.
+- *At the end:* won +0.5, lost or ended by time -0.5, instead of 1 and -1. The part for value killed goes, as it is counted already.
+- *Against learning not to fight:* that was the reason for the half weight. Here hiding costs -0.5 by the clock, while an even trade with an even chance to win gives 0. So fighting pays in all fights but the hopeless ones. Before any training this is checked with scripts: hiding, attack-moving, the rule and our models must come out in the right order in fights that we win, that are even, and that we lose.
+- *Raids* need an end of their own, as there is nothing to win. That is for when raids are built.
+
+It needs a new value network, as the old one learned to foresee the old reward.
+
+### Order
+
+Step A as planned, then the trade rule (point 5), then step B with the better teachers. The code for points 2 and 3 is an hour of work without the game, to be shared with Inputs.
