@@ -1,4 +1,5 @@
 """The table of abilities and the inputs, checked against the real game."""
+import itertools
 import math
 import time
 from pathlib import Path
@@ -15,7 +16,7 @@ import army_test
 import battle
 from lessons import kite
 from missions import Mission, attack_the_enemy
-from view import AIMS, ENEMIES, INPUTS, KEEP, USE, View
+from view import AIMS, ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, STEPS, USE, View
 
 pytestmark = pytest.mark.game
 TABLE = {a.name: a for a in abilities.ABILITIES}
@@ -323,6 +324,42 @@ def test_lock_on(game):
             active.append((frame, bool(inputs[0, INPUTS.index("abilities1.active")]), bool(allowed[0, USE + 1])))
     print("Lock On: frame, active, allowed", active)
     assert any(a for _, a, _ in active) and not any(a and can for _, a, can in active)
+
+
+@pytest.mark.parametrize("what", ["all kinds of orders", "walk away"])
+def test_what_ends_a_lock(game, what):
+    """Our orders, given every 4 frames, do not. Being too far away does, and else it runs out."""
+    lock, scene = TABLE["Lock On"], Scene(game, (U.CYCLONE, True, 0), (U.ULTRALISK, False, 16))
+    view, locked = View(game.unit_data, game.start_raw), []
+
+    def look():
+        us, them = [scene.unit(0)], [scene.unit(1)]
+        scene.debug(debug_pb2.DebugCommand(unit_value=debug_pb2.DebugSetUnitValue(
+            unit_value=debug_pb2.DebugSetUnitValue.Life, value=500, unit_tag=them[0].tag)))  # it lives longer than the lock
+        gap = math.dist((us[0].pos.x, us[0].pos.y), (them[0].pos.x, them[0].pos.y)) - us[0].radius - them[0].radius
+        return gap, *game.run(view.observe(game.client, game.observation, us, [attack_the_enemy(them)]))
+
+    scene.order(scene.units[0], AbilityId.MOVE_MOVE.value, x=16)
+    west, orders = STEPS + 4, itertools.cycle([KEEP, ATTACK_MOVE, STEPS + 2, ATTACK_ENEMY, STEPS + 6, ATTACK_PLACE])
+    for number in range(130):
+        gap, inputs, allowed = look()
+        active = bool(inputs[0, INPUTS.index("abilities1.active")])
+        assert active == (lock.buff in scene.unit(1).buff_ids)
+        locked.append((active, gap))
+        began = any(a for a, _ in locked)
+        if began and not active:
+            break
+        action = USE + 1 if not began else west if what == "walk away" else next(orders)
+        if allowed[0, action]:
+            actions = [sc2api_pb2.Action(action_raw=raw_pb2.ActionRaw(unit_command=o)) for o in view.orders([action])]
+            game.run(game.client._execute(action=sc2api_pb2.RequestAction(actions=actions)))
+        scene.step(4)
+    frames, last = 4 * sum(a for a, _ in locked), max(g for a, g in locked if a)
+    print(what, "locked for", frames, "frames, farthest while locked", round(last, 1), "ended at", round(gap, 1))
+    if what == "walk away":
+        assert frames < 150 and 14 < gap < 16
+    else:
+        assert abs(frames - lock.duration) <= 6
 
 
 def play(game, ours, theirs, decisions, act, place=None, side=1):

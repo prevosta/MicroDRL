@@ -345,7 +345,24 @@ Older, **with the tech tree unlocked,** so mostly too short: frames until the un
 
 A sieging Tank fired its first shot 78 frames after the order, with a target in range. So the type changes long before the unit is ready: what tells is its order, which stays until the change is over (frame 68 for the sieging Tank).
 
-**Lock On** (Cyclone, one try each, an Ultralisk as target): attack-moving, the Cyclone locked on by itself at a gap of 7. Ordered to attack a target, it used its weapon and did not lock on. With the order, it locked on at 6.9. Walking away, the lock ended when the target was 15.1 away, after 63 frames and 80 damage. It was offered again 64 frames after the end.
+**Lock On** (Cyclone; parts `keeps` and `locking` on 2026-12-27, two tries for each case with the same end; held by `test_what_ends_a_lock`):
+
+| During the lock | What happens |
+|---|---|
+| Any order of ours: stop, hold, move, attack-move, attack the target or another, once or every 4 frames | The lock goes on to its end |
+| Lock On again, at the same or another target | Refused, the lock goes on |
+| Nothing breaks it | It lasts 321 frames and does 500 damage to an Ultralisk, 20 about every 13 frames |
+| The Cyclone or its target walks away | Ends when they are a little more than 15 apart, edge to edge |
+| The target burrows (a Mine) | Ends when it is burrowed |
+| The target dies | Ends |
+
+- **It is ready again 64 frames after the lock ends,** however it ended.
+- **One target at a time:** the weapon is silent during the lock, also when ordered to attack somebody else.
+- **Range 7 to begin.** Ordered from farther away, the Cyclone walks up and locks at about 6.9. Ordering it again every 4 frames on the way costs nothing.
+- **It locks on by itself** when it is ready and an enemy is near: standing, holding its position, moving or attack-moving. It did not when ordered to attack a target.
+- **Two Cyclones can lock on to the same target,** and both do damage: 300 in 100 frames.
+- **Not checked:** losing sight of the target, as the whole map is revealed in our games; a target that cloaks without burrowing, or gets into a Medivac.
+- Until 2026-12-27 the table said 229 frames and 400 damage, so the input "active" ended too early. No model has been trained with it.
 
 **Widow Mine**: attacks by itself, 23 frames after a target comes near, and hits 14 frames later. It can fire again 640 frames after it began to. It does 125 to its target and 40 to all others, our own too, whose edge is within about 1.75 of the target's middle (hurt at 1.17, spared at 1.94). Units do not attack a burrowed Mine that they cannot see.
 

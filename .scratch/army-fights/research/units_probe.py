@@ -4,6 +4,7 @@ Run in the microdrl image with the repository on /app and the maps on /maps: pyt
 Units are filled up again after every frame, so that nobody dies and each hit is seen by itself. See terran-units.md, "Probes"."""
 import sys; sys.path[:0] = ["/app"]
 import math
+from collections import Counter
 from pathlib import Path
 from s2clientprotocol import debug_pb2, query_pb2, raw_pb2, sc2api_pb2
 from sc2.ids.ability_id import AbilityId as A
@@ -463,6 +464,70 @@ def durations(lab):
                         lab.step()
                         if any(o.ability_id == order.value for o in lab.unit(tag).orders): last = f
                     print(f"  {order.name} {answer}: order there until {last}", flush=True)
+
+
+def keeps(lab):
+    """What keeps a Cyclone's lock and what breaks it. Orders go out every 4 frames, as our policies decide."""
+    LOCK = A.LOCKON_LOCKON; buff = BuffId.LOCKON.value
+    def around(c, n): return lab.order(c, MOVE, x=0, y=3 if n // 5 % 2 else -3)
+    # name, target, how far to the right it stands, what to do at every 4th frame once it is locked: n is 0, 1, 2 ...
+    cases = [
+        ("nothing", U.ULTRALISK, 8, lambda c, t, o, n: None),
+        ("stop once", U.ULTRALISK, 8, lambda c, t, o, n: n == 5 and lab.order(c, STOP)),
+        ("stop every time", U.ULTRALISK, 8, lambda c, t, o, n: lab.order(c, STOP)),
+        ("hold once", U.ULTRALISK, 8, lambda c, t, o, n: n == 5 and lab.order(c, HOLD)),
+        ("move to and fro, ordered every time", U.ULTRALISK, 8, lambda c, t, o, n: around(c, n)),
+        ("attack the target every time", U.ULTRALISK, 8, lambda c, t, o, n: lab.order(c, ATTACK, target=t)),
+        ("attack-move every time", U.ULTRALISK, 8, lambda c, t, o, n: lab.order(c, ATTACK, x=8)),
+        ("attack another once", U.ULTRALISK, 8, lambda c, t, o, n: n == 5 and lab.order(c, ATTACK, target=o)),
+        ("attack another every time", U.ULTRALISK, 8, lambda c, t, o, n: lab.order(c, ATTACK, target=o)),
+        ("Lock On at the same every time", U.ULTRALISK, 8, lambda c, t, o, n: lab.order(c, LOCK, target=t)),
+        ("Lock On at another", U.ULTRALISK, 8, lambda c, t, o, n: n == 5 and lab.order(c, LOCK, target=o)),
+        ("walk away", U.ULTRALISK, 8, lambda c, t, o, n: n == 0 and lab.order(c, MOVE, x=-40)),
+        ("the target walks away", U.ULTRALISK, 8, lambda c, t, o, n: n == 0 and lab.order(t, MOVE, x=40)),
+        ("the target burrows", U.WIDOWMINE, 8, lambda c, t, o, n: n == 0 and lab.order(t, A.BURROWDOWN_WIDOWMINE)),
+        ("the target dies", U.ULTRALISK, 8, lambda c, t, o, n: n == 10 and lab.g.run(lab.g.client.debug_kill_unit([t]))),
+    ]
+    for name, kind, x, act in cases:
+        for _ in range(2):
+            # Out of range at first, as it would lock on by itself while the others appear. It locks from about x = 0
+            c, t, o = lab.scene((U.CYCLONE, 1, -8, 0), (kind, 2, x, 0), (U.IMMORTAL, 2, 5, 6)); answers = Counter(); lab.fill(c, t, o)
+            first = lab.order(c, LOCK, target=t); start = end = again = None; got = other = 0.0; end_gap = None; relocked = []
+            for f in range(520):
+                lab.step(); lost = lab.fill(c, t, o); us, target = lab.unit(c), lab.unit(t)
+                locked = target is not None and buff in target.buff_ids
+                if locked and start is None: start, n = f, 0
+                if start is None: continue
+                if end is None:
+                    got += sum(lost[1] or (0,)); other += sum(lost[2] or (0,)); end_gap = lab.gap(c, t) if target else end_gap
+                    if not locked and f > start: end = f
+                    elif (f - start) % 4 == 0:
+                        answer = act(c, t, o, n); n += 1
+                        if isinstance(answer, list): answers[answer[0]] += 1
+                else:
+                    if any(buff in u.buff_ids for u in lab.g.units if u.alliance == 4): relocked.append(f - end)
+                    if again is None and LOCK.value in lab.offered(c): again = f - end
+            lasted = None if end is None or start is None else end - start
+            print(f"  {name:38} order {first}, locked after {start}, lasted {lasted}, last gap {end_gap and round(end_gap, 1)}, damage to it {got:.0f}, to the other {other:.0f}, answers {dict(answers)}, "
+                  f"offered again after {again}, a lock again after {relocked[:1]}", flush=True)
+
+
+def locking(lab):
+    """Before the lock: does ordering it again and again disturb it, and how far may the target be? And two Cyclones on one target."""
+    LOCK = A.LOCKON_LOCKON; buff = BuffId.LOCKON.value
+    for x in (6, 8, 9, 10, 12, 16):
+        for every in (0, 4):
+            c, t = lab.scene((U.CYCLONE, 1, 0, 0), (U.ULTRALISK, 2, x, 0)); gap = lab.gap(c, t); first = lab.order(c, LOCK, target=t); done = None
+            for f in range(1, 200):
+                lab.step()
+                if buff in lab.unit(t).buff_ids: done = f; break
+                if every and f % every == 0: lab.order(c, LOCK, target=t)
+            print(f"  gap {gap:.1f}, ordered {'every 4 frames' if every else 'once'}: {first}, locked after {done} at gap {lab.gap(c, t):.1f}", flush=True)
+    a, b, t = lab.scene((U.CYCLONE, 1, -6, 0), (U.CYCLONE, 1, -8, 3), (U.ULTRALISK, 2, 8, 0)); print("  two at one:", lab.order(a, LOCK, target=t), end=" "); lab.step(50)
+    print("second offered", LOCK.value in lab.offered(b), lab.order(b, LOCK, target=t)); lab.step(50)
+    lab.fill(t); total = 0
+    for f in range(1, 101): lab.step(); total += sum(lab.fill(t)[0])
+    print("  buffs", list(lab.unit(t).buff_ids).count(buff), "damage in 100 frames", total, "offered now", LOCK.value in lab.offered(a), LOCK.value in lab.offered(b), lab.short(a)[1], lab.short(b)[1], flush=True)
 
 
 if __name__ == "__main__":
