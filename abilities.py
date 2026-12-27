@@ -109,9 +109,11 @@ ABILITIES = (
         "EMP", (U.GHOST.value,), A.EMP_EMP.value, aims=frozenset({"spot"}), range=10, radius=1.5, shields=100, energy=75,
         hurts_friends=True,
     ),
-    Ability(  # the cooldown starts when the lock ends, so this is the longest time between two
-        "Lock On", (U.CYCLONE.value,), A.LOCKON_LOCKON.value, aims=frozenset({"enemy"}), range=7, damage=400, cooldown=293,
-        duration=229, buff=BuffId.LOCKON.value, on_target=True,
+    # No order of ours ends the lock, and the weapon is silent meanwhile. It breaks when the target is more than 15 away, burrows
+    # or dies. The cooldown of 64 starts when it ends, so this is the longest time between two
+    Ability(
+        "Lock On", (U.CYCLONE.value,), A.LOCKON_LOCKON.value, aims=frozenset({"enemy"}), range=7, damage=500, cooldown=385,
+        duration=321, buff=BuffId.LOCKON.value, on_target=True,
     ),
     Ability("Explosion", (U.BANELING.value, U.BANELINGBURROWED.value), range=0.25, radius=2.2, damage=16, light=19),
     Ability(
