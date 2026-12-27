@@ -61,8 +61,7 @@ The first column is sharpy-micro-T, which can join as any race (a first, shorter
    this one: P and Z are the same program, a_move_bot is our own `attack-move`, and the others do not work.
 2. **`Game.start` takes the opponent.** The second player must be there when the game is created. An opponent has two parts:
    how it joins (nothing for a script), and what gives its orders (nothing for a bot). Inputs splits `Game._start` into
-   joining and reading data. The code that joins is `Game._start` in `probe()` of `red_team.py`, and moves to a module that
-   `red_team.py` and `army_test.py` both use.
+   joining and reading data. The bot's side is `BotPlayer` in `second.py`, for `red_team.py` and later `army_test.py`.
 3. **The container.** `army_test.py` shows its container the project. With a bot it must not: only the files that are needed,
    the maps, our model and the bot's zip, in a place that the bot's user cannot read, as `red_team.py` does. No network, no
    new privileges. The records come out through the program's output, as no folder may be writable for the bot.
@@ -93,7 +92,8 @@ they lose when the enemy is no longer a script?
   for each policy, always from the same starts.
 - **Who plays our army:** `army/steady+fog`, `army/careful+fog`, `kiting-stim+fog` and `attack-move`.
 - **Against:** `bot-sharpy-micro-T`, and the same starts against `attack-move`.
-- **What counts:** the share of fights won over all 216. Next to it each fight, and the army value left. By chance alone a
+- **What counts:** the trade (value destroyed minus value lost) for each 100 of our army, and the share of fights won, both over
+  all 216. Next to them each kind of fight. By chance alone a
   share moves by up to about 7 points, so a difference under about 10 points between two policies decides nothing. Single
   fights (36) only show differences of about 25 points.
 - **Not equal:** sharpy sees all our units, our models only what their units could see.
