@@ -71,6 +71,10 @@ ABILITIES = (
         "Heal", (U.MEDIVAC.value,), A.MEDIVACHEAL_HEAL.value, aims=frozenset({"ally"}), range=4, heals=True,
         works_on=frozenset({Biological}), comes=True, by_itself=True,
     ),
+    Ability(
+        "Boost", (U.MEDIVAC.value,), A.EFFECT_MEDIVACIGNITEAFTERBURNERS.value, aims=frozenset({"self"}), cooldown=320,
+        duration=128, buff=BuffId.MEDIVACSPEEDBOOST.value, speeds_up=True,
+    ),
     Ability(  # the cooldown starts when the lock ends, so this is the longest time between two
         "Lock On", (U.CYCLONE.value,), A.LOCKON_LOCKON.value, aims=frozenset({"enemy"}), range=7, damage=400, cooldown=293,
         duration=229, buff=BuffId.LOCKON.value, on_target=True,

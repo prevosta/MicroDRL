@@ -299,6 +299,18 @@ def test_a_medivac_heals_the_most_hurt_living_units():
     assert value(inputs, "allies1.health", 1) == 0.45  # the slots of the others still hold the nearest
 
 
+def test_a_medivac_boosts():
+    v, boost = seeing(), abilities.of(MEDIVAC)[1]
+    first = USE + view.AIMS
+    _, allowed = look(v, [unit(1, MEDIVAC, 20, 30)], offered={1: {boost.order}})
+    assert allowed[0, first] and not allowed[0, first + 1 : first + view.AIMS].any()
+    assert v.orders([first])[0].ability_id == boost.order
+    slow, _ = look(v, [unit(1, MEDIVAC, 20, 30)])
+    fast, allowed = look(v, [unit(1, MEDIVAC, 20, 30, buff_ids=[boost.buff])], frame=80)
+    assert fast[0, INPUTS.index("unit.speed")] == pytest.approx(1.7 * slow[0, INPUTS.index("unit.speed")])
+    assert value(fast, "abilities2.active") == 1 and value(fast, "abilities2.cooldown") == 0.75 and not allowed[0, first]
+
+
 def test_an_scv_repairs_machines_and_goes_there():
     allies = [unit(20, MARINE, 21, 30, health=10), unit(21, TANK, 50, 30, health=30)]
     inputs, allowed, chosen = look_at_healer(SCV, allies)

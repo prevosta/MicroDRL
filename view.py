@@ -32,7 +32,8 @@ WORKERS = {t.value for t in (UnitTypeId.SCV, UnitTypeId.PROBE, UnitTypeId.DRONE,
 BUNKER = UnitTypeId.BUNKER.value
 THROWN = {a.thrown for a in abilities.ABILITIES if a.thrown}
 # What shows on a unit and changes how fast it moves and shoots. The game's data keeps telling the normal values
-FASTER = {BuffId.STIMPACK.value: (1.5, 1.5), BuffId.STIMPACKMARAUDER.value: (1.5, 1.5), BuffId.SLOW.value: (0.5, 1.0)}
+FASTER = {BuffId.STIMPACK.value: (1.5, 1.5), BuffId.STIMPACKMARAUDER.value: (1.5, 1.5), BuffId.SLOW.value: (0.5, 1.0),
+          BuffId.MEDIVACSPEEDBOOST.value: (1.7, 1.0)}
 PER_LEVEL = {UnitTypeId.ROACH.value: 2}  # damage that an attack upgrade adds to each hit, where it is not 1
 ATTACK, MOVE = AbilityId.ATTACK_ATTACK.value, AbilityId.MOVE_MOVE.value
 ATTACKS = {ATTACK, AbilityId.ATTACK.value}

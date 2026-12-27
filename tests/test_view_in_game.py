@@ -148,6 +148,29 @@ def test_healing_is_our_choice(game, name, healer, hurt):
     assert life[0] == pytest.approx(40, abs=1) and life[1] > 50 and inputs[0, INPUTS.index("abilities1.active")] == 1
 
 
+def test_boost(game):
+    boost, scene = TABLE["Boost"], Scene(game, (U.MEDIVAC, True, 0))
+    query = query_pb2.RequestQuery(abilities=[query_pb2.RequestQueryAvailableAbilities(unit_tag=scene.units[0])])
+    scene.order(scene.units[0], AbilityId.MOVE_MOVE.value, x=60)
+    scene.step(24)
+    scene.order(scene.units[0], boost.order)
+    active, ready, paces, before = 0, None, [], scene.unit(0).pos.x
+    for frame in range(1, 340):
+        scene.step()
+        now = scene.unit(0)
+        active += boost.buff in now.buff_ids
+        if frame <= 100:
+            paces.append(now.pos.x - before)
+        before = now.pos.x
+        if frame > 1 and ready is None:
+            offered = game.run(game.client._execute(query=query)).query.abilities[0].abilities
+            ready = frame if boost.order in {a.ability_id for a in offered} else None
+    pace = max(paces) * 16
+    print("Boost: active", active, "ready again after", ready, "speed", pace)
+    assert abs(active - boost.duration) <= 2 and abs(ready - boost.cooldown) <= 2
+    assert pace == pytest.approx(2.5 * 1.7, abs=0.1)
+
+
 def test_an_enemy_cyclone_locks_on_to_us(game):
     scene = Scene(game, (U.MARAUDER, True, 0), (U.CYCLONE, False, 6))
     view, seen = View(game.unit_data, game.start_raw), []
