@@ -327,7 +327,7 @@ def test_the_set_against_sharpy_stays_as_it_was_written_down():
     assert army_test.set_of("16 Marine vs 5 Zealot + 3 Stalker", "open") == "v1"
 
 
-def play(monkeypatch, capsys, fails, opponent="bot-x"):
+def play(monkeypatch, capsys, fails, opponent="bot-x", hidden_map=False):
     """The records of 8 fights without a game. fails: the numbers of those in which the second player stops."""
     import second
 
@@ -361,7 +361,7 @@ def play(monkeypatch, capsys, fails, opponent="bot-x"):
     monkeypatch.setattr(second, "opponent", lambda name, folder: ("player", None))
     monkeypatch.setattr(army_test, "opponent_file", lambda name, folder=None: army_test.Path(__file__))
     options = SimpleNamespace(
-        opponent=opponent, decisions=None, fog=False, places=1, seed=0, replays=False, model=None, policy="attack-move", draw=False, advance=False,
+        opponent=opponent, decisions=None, fog=False, places=1, seed=0, replays=False, model=None, policy="attack-move", draw=False, advance=False, hidden_map=hidden_map,
         maps=["PylonAIE_v4"], kinds=["open"], fights=["10 Marine vs 10 Marine"], repeat=1, name="n", commit="c", set=None,
         progress=False)
     error = None
@@ -384,3 +384,22 @@ def test_a_bot_that_stops_has_not_lost(monkeypatch, capsys):
 def test_too_many_problems_end_the_test(monkeypatch, capsys):
     records, _, error = play(monkeypatch, capsys, fails={0, 1, 2, 3})
     assert len(records) == 3 and "3 of 3" in str(error)
+
+
+def test_fights_with_a_hidden_map_have_another_opponent_in_the_results(monkeypatch, capsys):
+    records, _, _ = play(monkeypatch, capsys, fails=set(), hidden_map=True)
+    assert {(r["opponent"], r["opponent_fog"], r["hidden_map"]) for r in records} == {("bot-x+hidden-map", True, True)}
+
+
+@pytest.mark.parametrize("arguments, says", [
+    (["--hidden-map"], "only against"),
+    (["--hidden-map", "--opponent", "bot-x", "--policy", "kiting"], "needs --fog"),
+    (["--set", "sharpy-v1", "--opponent", "bot-x", "--policy", "kiting"], "needs --fog"),
+])
+def test_a_hidden_map_needs_a_second_player_and_a_policy_that_is_not_told(monkeypatch, capsys, tmp_path, arguments, says):
+    (tmp_path / "x").mkdir()
+    (tmp_path / "x/x.zip").touch()
+    monkeypatch.setattr("sys.argv", ["army_test.py", "--opponents", str(tmp_path), *arguments])
+    with pytest.raises(SystemExit):
+        army_test.main()
+    assert says in capsys.readouterr().err

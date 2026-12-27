@@ -190,6 +190,8 @@ SETS[SHARPY_SET] = ([
     "12 Marine + 4 Marauder vs 7 Roach + 16 Zergling", "16 Marine [Combat Shield & Stimpack] vs 40 Zergling [Zergling speed]",
 ], KINDS[:3])
 
+HIDDEN = "+hidden-map"  # after the opponent's name in results, as such fights are others than those with the map revealed
+
 # Opponents that are no scripts join as a second player: see second.py. The prefix, and where their files are
 JOINED = {"model-": ("runs/army", "model.zip"), "bot-": ("runs/ladder/opponents", None)}  # None: NAME.zip
 # In the container. Only root can look into /root, so a bot cannot, and /app is not there when a bot plays
@@ -230,8 +232,9 @@ def play(options):
     extra = {} if options.decisions is None else {"decisions": options.decisions}  # only for snapshots
     extra |= {"fog": True} if options.fog else {}
     extra |= {"advance": True} if options.advance else {}
-    if file:  # a bot sees everything, as our games reveal the map. A model's folder can be overwritten, so say which it was
-        extra |= {"opponent_fog": options.opponent.startswith("model-"),
+    extra |= {"hidden_map": True} if options.hidden_map else {}
+    if file:  # with the map revealed, a bot sees everything. A model's folder can be overwritten, so say which it was
+        extra |= {"opponent_fog": options.hidden_map or options.opponent.startswith("model-"),
                   "opponent_file": hashlib.sha256(file.read_bytes()).hexdigest()[:12]}
     standard = options.places == PLACES and options.seed == 0  # the places and starts that belong to a set
     parts = Counter()  # games on each map
@@ -239,7 +242,8 @@ def play(options):
     def begin(map_name):
         """Start a game on this map, with everything that belongs to it."""
         nonlocal policy, enemy, replay
-        game.start(Path(f"/maps/{map_name}.SC2Map"), seed=options.seed, second=second)
+        game.start(Path(f"/maps/{map_name}.SC2Map"), seed=options.seed, second=second,
+                   hidden_map=options.hidden_map)
         enemy = script and script(game.types)
         if options.model or options.policy.startswith(RULES):
             from policy import ModelPolicy
@@ -278,7 +282,8 @@ def play(options):
                             value, trade = game.types.army_value, functools.partial(trade_value, game.types.value)
                             record = {
                                 "test": "army-fights", "commit": options.commit, "policy": options.policy,
-                                "opponent": options.opponent, "enemy_race": fight.enemy_race, "map": map_name,
+                                "opponent": options.opponent + HIDDEN * options.hidden_map,
+                                "enemy_race": fight.enemy_race, "map": map_name,
                                 "place": place.name, "round": None,
                                 "game": f"{options.name}/{map_name}/{place.name}/{kind}/{seed}", "side": side,
                                 "defends": None, "ours": fight.ours, "theirs": fight.theirs,
@@ -402,6 +407,9 @@ def main():
                         "training, instead of the most likely one. Its results get a name of their own")
     parser.add_argument("--advance", action="store_true", help="units of a model or rule attack-move to the place of the "
                         "mission while no enemy is known. Its results get a name of their own")
+    parser.add_argument("--hidden-map", action="store_true", help="both sides get only what their units see, as on the ladder. "
+                        "Only against model-NAME and bot-NAME, and always for the set sharpy-v1 against a bot. Our scripts are "
+                        "still told where all enemies are. The opponent gets a name of its own in the results")
     for hidden in ("--name", "--commit", "--model"):  # set for the container
         parser.add_argument(hidden, help=argparse.SUPPRESS)
     options = parser.parse_args()
@@ -421,6 +429,11 @@ def main():
         parser.error(f"no file {opponent}")
     if not opponent and options.opponent not in SCRIPTS:
         parser.error(f"unknown opponent {options.opponent}")
+    options.hidden_map |= options.set == SHARPY_SET and options.opponent.startswith("bot-")
+    if options.hidden_map and not opponent:
+        parser.error("--hidden-map is only against model-NAME and bot-NAME")
+    if options.hidden_map and options.policy not in SCRIPTS and not options.fog:
+        parser.error("With --hidden-map, a model or rule needs --fog: without it, it is told where all enemies are")
     model = Path(options.policy).resolve() if options.policy.endswith(".zip") else None
     if model:
         if not model.is_file():
@@ -437,7 +450,7 @@ def main():
     else:
         options.policy += "+fog" * options.fog
     options.policy += "+advance" * options.advance
-    name = f"{datetime.now():%Y%m%d-%H%M%S}-{options.policy.replace('/', '-')}-{options.opponent}"
+    name = f"{datetime.now():%Y%m%d-%H%M%S}-{options.policy.replace('/', '-')}-{options.opponent}{HIDDEN * options.hidden_map}"
     commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
     options.out.mkdir(parents=True, exist_ok=True)
     command = ["docker", "run", "--rm", "--init", "--name", "microdrl-army-test", "--network", "none"]
@@ -463,7 +476,7 @@ def main():
     command += ["--maps", *options.maps, "--kinds", *options.kinds, "--fights", *options.fights]
     command += ["--replays" if options.replays else "--no-replays"] + ["--model", MODEL] * bool(model)
     command += ["--fog"] * options.fog + ["--draw"] * options.draw + ["--progress"] * options.progress
-    command += ["--advance"] * options.advance
+    command += ["--advance"] * options.advance + ["--hidden-map"] * options.hidden_map
     command += ["--decisions", str(options.decisions)] if options.decisions is not None else []
     command += ["--set", options.set] if options.set == SHARPY_SET else []
 

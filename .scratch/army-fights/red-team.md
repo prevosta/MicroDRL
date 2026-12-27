@@ -104,8 +104,9 @@ they lose when the enemy is no longer a script?
   for each policy, always from the same starts.
 - **Who plays our army:** `army/steady+fog`, `army/careful+fog`, `kiting-stim+fog` and `attack-move`. Added on the same day, still before
   the first fight: both models also with `--advance`, as without it they stand still while they know of no enemy.
-- **The map:** hidden for both sides during the fight, if that can be built. This is settled before the first counted fight. If
-  it stays revealed, sharpy sees all our units and our models only what their units could see, and every result says so.
+- **The map:** hidden for both sides against sharpy (`--hidden-map`, always on for this set against a bot; the opponent is then
+  called `bot-sharpy-micro-T+hidden-map`). So sharpy sees only what its units see, as on the ladder. Against the script the map stays
+  revealed, and our own `attack-move` is told where all enemies are in both.
 - **Against:** `bot-sharpy-micro-T`, and the same starts against `attack-move`.
 - **What counts:** the trade (value destroyed minus value lost) for each 100 of our army, and the share of fights won, both over
   all 216. Next to them each kind of fight. By chance alone a
