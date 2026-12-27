@@ -71,6 +71,7 @@ SETS = {"v1": "version 1", "first-training": "first training", "base-v1": "at a 
         "hard-v1": "harder fights", None: "other"}
 WINDOW = 200  # training fights in each win rate of a curve
 POINTS = 100  # of a curve
+AGAINST = " against "  # in a training's name of a fight, before the script of the enemy if it is not the usual one
 SILENT = 600  # seconds without a new fight, after which a training no longer counts as running
 TICKET_STATES = {"resolved": "Done", "claimed": "In progress", "open": "Not started", "wontfix": "Dropped"}
 
@@ -324,8 +325,14 @@ def snapshots(records: list[dict], runs: list[dict]) -> list[dict]:
     exactly those fights (decisions: null).
 
     A policy is its run, followed by how it was tested: army/first+fog is a test of the run army/first.
-    Before a run's first test, these are shown on all fights it may be tested on.
+    Before a run's first test, these are shown on all fights it may be tested on. Fights are named as in the training,
+    which can have the same one against several scripts: "A" and "A against focus-fire".
     """
+    usual = {run["run"]: run["opponent"] for run in runs}
+
+    def in_training(run, fight, opponent):
+        return fight if opponent == usual.get(run, opponent) else fight + AGAINST + opponent
+
     finished = [r for r in records if "decisions" not in r]
     groups, others = defaultdict(list), defaultdict(list)
     for record in records:
@@ -339,13 +346,15 @@ def snapshots(records: list[dict], runs: list[dict]) -> list[dict]:
         run = policy.split("+")[0]
         tested[run, fight, opponent] |= {setting(r) for r in played}
         rate, low, high = win_rate(played)
-        rows.append({"run": run, "fight": fight, "opponent": opponent, "policy": policy, "decisions": decisions,
-                     "played": len(played), "win_rate": rate, "low": low, "high": high})
+        rows.append({"run": run, "fight": in_training(run, fight, opponent), "opponent": opponent, "policy": policy,
+                     "decisions": decisions, "played": len(played), "win_rate": rate, "low": low, "high": high})
     for run in runs:
-        for fight in run["trained_on"].split(", "):
-            if not tested[run["run"], fight, run["opponent"]]:
-                tested[run["run"], fight, run["opponent"]] = {
-                    setting(r) for r in finished if r.get("fight") == fight and r["opponent"] == run["opponent"]
+        for name in run["trained_on"].split(", "):
+            fight, _, opponent = name.partition(AGAINST)
+            opponent = opponent or run["opponent"]
+            if not tested[run["run"], fight, opponent]:
+                tested[run["run"], fight, opponent] = {
+                    setting(r) for r in finished if r.get("fight") == fight and r["opponent"] == opponent
                     and r["map"] in run["maps"] and not r["place"].endswith(" base")}
     for (run, fight, opponent), settings in tested.items():
         policies = defaultdict(list)
@@ -355,8 +364,9 @@ def snapshots(records: list[dict], runs: list[dict]) -> list[dict]:
         for policy, played in sorted(policies.items()):
             if {setting(r) for r in played} == settings:
                 rate, low, high = win_rate(played)
-                rows.append({"run": run, "fight": fight, "opponent": opponent, "policy": policy, "decisions": None,
-                             "played": len(played), "win_rate": rate, "low": low, "high": high})
+                rows.append({"run": run, "fight": in_training(run, fight, opponent), "opponent": opponent,
+                             "policy": policy, "decisions": None, "played": len(played),
+                             "win_rate": rate, "low": low, "high": high})
     return rows
 
 
