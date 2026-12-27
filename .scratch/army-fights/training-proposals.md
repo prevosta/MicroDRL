@@ -1773,5 +1773,19 @@ Written on 2026-12-27, before any fight of it. No training. Found by the Viewer'
 
   The test is right: the control always meets the enemy, and no waiting unit walked. `steady`, `careful` and `step-back` fail. Both models fight as well with the switch as when they see everything (`careful` +2.8 wins, -5.6 to 11.1), so this step is all that is missing. While they know nobody they only take single steps, on average neither towards the mission nor away from it.
   Against `attack-move`: `step-back-advance` trades 1.8 less than `step-back` (-10.3 to 6.7), `careful` with the switch 4.2 less than without (-11.3 to 2.4). **By the limit, harmless is not shown.** That was to be expected: with 72 starts the range is about 8 to each side, so even an equal rule would have missed it. My mistake in the plan.
+- **Part 3, since when** (Pylon, 48 fights each, hidden enemies, against `wait`; in the order of the runs):
+
+  | Model | Trained with hidden enemies | Nobody met | Wins |
+  |---|---|---|---|
+  | `first` | no | 33% | 6% |
+  | `third` | no | 48% | 23% |
+  | `fourth` | no | 21% | 54% |
+  | `fifth` | no | 67% | 21% |
+  | `sixth` | yes | 81% | 15% |
+  | `aimed` | yes | 81% | 10% |
+  | `seventh` | yes | 83% | 8% |
+  | `marksman` | yes | 85% | 8% |
+
+  No model was ever good at it, and it got worse until almost none goes there. Hiding the enemies in training did not teach it, as in every training the enemy came by itself: whoever stands still was attacked anyway. `first` is the only one that chose to attack the place, in half of its decisions. What made `fourth` better than `fifth` is not looked for.
 - *Repeated, written before it was played:* part 2 with the same four players and the same limits, 432 starts each, other seeds (80000). The rule is not changed. Only these fights count, and there is no third try. If the limit is missed again, the switch and the rule are used only where the enemy may wait, and the user sees the cost.
 - *It does not enter step B by itself.* That waits for the user's yes as it was written.
