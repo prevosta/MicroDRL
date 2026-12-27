@@ -1005,3 +1005,25 @@ Sized with the kiting rule only, 48 fights each on Ley Lines and Pylon (`researc
 
 - *PPO from `army/marksman` with a holding cost:* its condition is met, but the lessons have a measured gain to reach for, in minutes. PPO has none: `army/seventh` lost what the lessons before it had given. It is the choice once we have no rule left that is better at some part.
 - *Teaching to stand between shots everywhere:* loses 10.8 points with 20 Marines.
+
+### Step 0 came out: no harm, and more to gain than planned
+
+288 same starts each, `army/marksman` as it is and with one thing decided by the rule. Nothing learns here.
+
+| The rule with nobody in range | As it is | With the rule | Difference, 95% range |
+|---|---|---|---|
+| 10 Marines on both sides | 77.1% | 92.7% | **+15.6 (10.1 to 21.9)** |
+| 10 Marines + 5 Marauders on both sides | 73.3% | 78.5% | +5.2 (-1.7 to 12.5) |
+| 12 Marines + 4 Marauders against 7 Zealots + 3 Stalkers | 93.8% | 93.8% | 0.0 (-3.8 to 4.2) |
+
+None is harmed, so step 1 may start, and no fight needs to be held with more weight.
+
+| The rule's use of Stimpack, and nothing else | As it is | With it | Difference, 95% range |
+|---|---|---|---|
+| 12 Marines + 4 Marauders against 10 Roaches + 22 Zerglings | 20.1% | 86.1% | +66.0 (59.4 to 72.6) |
+| 16 Marines against 8 Zealots with Charge | 20.8% | 78.8% | +58.0 (50.7 to 64.9) |
+| 16 Marines against 40 Zerglings | 1.4% | 30.9% | +29.5 (22.6 to 36.8) |
+
+So Stimpack is by far the largest gain that we know of, and one short habit gives it. That is for the plan after `army/steady`.
+
+*Proposed change to step 1, before any lesson:* the rule also teaches the approach in the two equal fights, not only with 20 Marines. Their limit gets stricter with it: instead of losing at most 3 points, they must gain at least 5 on `army/marksman`, half of the 10.4 measured here, with a range above 0. All else stays.
