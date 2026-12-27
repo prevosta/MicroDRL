@@ -4,11 +4,13 @@ from pathlib import Path
 
 import pytest
 
+import abilities
 import battle
 import upgrades
 from battle import AttackMove
 
 pytestmark = pytest.mark.game
+STIM, = abilities.of(48)  # of the Marine
 MARINES, LINGS = {"Marine": 4}, {"Zergling": 4}
 BETTER = ("Stimpack", "Combat Shield", "infantry weapons 2"), ("Zergling speed", "carapace 1")
 
@@ -63,7 +65,21 @@ def test_every_upgrade_is_known_to_the_game(game):
     look(game)
 
 
+@pytest.mark.parametrize("has_it", [True, False])
+def test_an_enemy_that_uses_stimpack(game, has_it):
+    """It keeps attacking meanwhile, and nothing happens without the upgrade."""
+    script = battle.AttackMoveStim(game.types)
+    game.stage(MARINES, MARINES, game.places(1)[0], 1, 0, upgrades=((), ("Stimpack",) * has_it))
+    stimmed, before = set(), len(game.ours)
+    while not game.over:
+        game.step(script(list(game.theirs.values()), list(game.ours.values())))
+        stimmed |= {u.tag for u in game.theirs.values() if STIM.buff in u.buff_ids}
+    assert (len(stimmed) == before) == has_it and bool(stimmed) == has_it
+    assert not game.ours or not has_it  # ours were not commanded
+
+
 def test_the_computer_player_still_plays():
+    """The last test here, as closing this game closes the shared one too."""
     game = battle.Game()
     try:
         game.start(Path("/maps/PylonAIE_v4.SC2Map"), ai="VeryEasy")
