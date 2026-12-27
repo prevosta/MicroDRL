@@ -355,9 +355,10 @@ def main():
     command += ["--memory", "5g" if zipped else "2500m", "--security-opt", "no-new-privileges"]
     for file, target in files.items():
         command += ["-v", f"{file.resolve()}:{target}:ro"]
-    command += [options.image, "python", "-B", "/test/ladder_test.py", "--inside", "--games", str(options.games)]
+    command += [options.image, "python", "-B", "/test/ladder_test.py", "--inside", *["/ours.zip"] * bool(options.bot)]
+    command += ["--games", str(options.games)]
     command += ["--seed", str(options.seed), "--opponent", "/opponent.zip" if zipped else options.opponent]
-    command += ["--races", *options.races] + ["/ours.zip"] * bool(options.bot)
+    command += ["--races", *options.races]
 
     opponent = Path(options.opponent).stem if zipped else options.opponent
     about = {
