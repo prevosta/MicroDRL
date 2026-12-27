@@ -775,6 +775,8 @@ A is taken if it reaches 85% of loaded shots at the weakest in both equal fights
 
 *Step 0, the equal fights (Inputs):* perfect aim gains `army/aimed` 8.7 points over both together (4.4 to 13.0): 10 Marines 68 to 78%, with Marauders 62 to 69%. So step 1 starts, and `army/marksman` must gain at least 4.4 points there. Always shooting when loaded adds nothing in these two.
 
+*Step 0, the other two fights (Inputs),* 288 each, `army/aimed` as it is, with perfect aim, and also always shooting when loaded: 20 Marines 47, 65, 62%; Adepts + Stalkers 54, 62, 69%. With 20 Marines aim gains 18 points (12 to 24), so the limit there applies: `army/marksman` must gain at least 9. With Adepts aim gains 8 points (1 to 15). Held fire was the guess for that fight, and is not shown: `army/aimed` moves or waits in only 2.3% of its loaded decisions there, and always shooting adds 6.9 points to better aim (-0.1 to 14.0).
+
 *The comparison* (`research/aim_lessons.py`): `army/aimed` played 540 fights once, all ways learned from them, 1,322 shots of whole fights held back. Any target as weak as the weakest counts as right. Only 1.9% of the decisions in the lessons are such shots, which is why the first lessons taught so little.
 
 | | At the weakest: 10 Marines / with Marauders | Other decisions as before |
