@@ -1,12 +1,14 @@
-"""What does the kiting rule do better than a model against Adepts and Stalkers? Trains nothing.
+"""What does the kiting rule do better than a model, against Adepts and Stalkers or with --twenty in 20 Marines on both
+sides? Trains nothing.
 
-    python adept_probe.py MODEL.zip WAY...     in the container, from /app
+    python adept_probe.py MODEL.zip WAY... [--twenty]     in the container, from /app
 
 The starts are those of `army_test.py --seed 50000 --repeat 3`, with hidden enemies and the most likely actions. WAY:
     model     the model as it is
     aim       the rule decides for loaded units with an enemy in range
     between   the rule decides for units that reload with an enemy in range
     approach  the rule decides for units with nobody in range
+    in-range  the rule decides for units with an enemy in range, loaded or not
     rule      the rule decides everything
 Prints a line per fight, which same_starts.py reads, with what the units did in it.
 """
@@ -25,7 +27,7 @@ from policy import ModelPolicy  # noqa: E402
 from terrain import DIRECTIONS  # noqa: E402
 from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_INPUTS, STEPS  # noqa: E402
 
-KIND = "12 Marine + 4 Marauder vs 7 Adept + 3 Stalker"
+KIND = "20 Marine vs 20 Marine" if "--twenty" in sys.argv else "12 Marine + 4 Marauder vs 7 Adept + 3 Stalker"
 
 
 def situations(rows):
@@ -42,6 +44,8 @@ def what(action: int, life, enemies) -> str:
     if ATTACK_ENEMY <= action < ATTACK_ENEMY + 8:
         own = life[action - ATTACK_ENEMY]
         return "shoots out of range" if own == np.inf else "weakest" if own <= life.min() + 1e-6 else "another"
+    if STEPS <= action < STEPS + 8 and not enemies[0, 0]:
+        return "steps, no enemy seen"
     if STEPS <= action < STEPS + 8:
         x, y = enemies[0, 3:5]
         along = (DIRECTIONS[action - STEPS] @ (x, y)) / max(np.hypot(x, y), 1e-3)
@@ -50,7 +54,7 @@ def what(action: int, life, enemies) -> str:
 
 
 def main():
-    path, ways = sys.argv[1], sys.argv[2:]
+    path, *ways = [a for a in sys.argv[1:] if not a.startswith("--")]
     fight, game = FIGHTS[KIND], battle.Game()
     try:
         for map_name in (m for m in MAPS if m not in HELD_OUT_MAPS):
@@ -62,6 +66,8 @@ def main():
                 actions = predict(rows, deterministic=True)[0].copy()
                 part, life, enemies = situations(rows)
                 by_rule = np.ones(len(rows), bool) if now["way"] == "rule" else part == now["way"]
+                if now["way"] == "in-range":
+                    by_rule = part != "approach"
                 if by_rule.any():
                     actions[by_rule] = kite(rows[by_rule, :N_INPUTS], rows[by_rule, N_INPUTS:] > 0.5)
                 for k, action in enumerate(actions):

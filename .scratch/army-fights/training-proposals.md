@@ -880,3 +880,22 @@ Written on 2026-12-26, before the measurement. 12 Marines + 4 Marauders against 
 - *First:* is the rule still better on the same starts, with a 95% range above 0? If not, there is no gap to explain, and we stop.
 - *A part is a cause* if the rule's play there gains at least 5 points with a 95% range above 0. With three parts tried, one that only just does is called likely, not shown.
 - *The aim did not carry over* if fewer than 85% of the loaded shots go at the weakest there. In the fights it was taught in it was 95%.
+
+### What came out
+
+288 starts each, most likely actions, hidden enemies. `army/marksman` as it is wins 55.2%.
+
+| Who decides | Won | Gain, 95% range | |
+|---|---|---|---|
+| The rule, everything | 74.7% | +19.4 (12.5 to 26.7) | the gap is real |
+| The rule, while a unit reloads with an enemy in range | 64.9% | +9.7 (2.8 to 16.7) | **a cause** |
+| The rule, the target of a loaded unit | 61.1% | +5.9 (-1.4 to 12.8) | not shown |
+| The rule, with nobody in range | 49.7% | -5.6 (-13.2 to 2.4) | no gain |
+
+- *Stepping back does harm here.* While it reloads with an enemy in range, `army/marksman` steps away in 24% of the decisions, and the rule never does. Against Marines the same habit won fights for the models before it.
+- *The aim did not carry over:* 61.5% of the decisions of loaded units with an enemy in range go at the weakest. In 25% it picks an enemy out of range, though another is in range.
+- The parts were changed one at a time. What both together gain is not measured.
+
+### The next look, written before it: is it the same with 20 Marines?
+
+The rule wins 9.5 points more there too, never steps back from Marines, and better aim does not close the gap. The guess: stepping back does harm in large fights as well. `adept_probe.py --twenty`, 288 starts: `army/marksman` as it is, `between`, `in-range` and the rule; and `in-range` in the Adept fight. A part is a cause by the same limit as above. About 30 minutes, one container, after the full test.
