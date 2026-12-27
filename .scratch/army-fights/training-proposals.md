@@ -917,3 +917,79 @@ Written on 2026-12-26, before the measurement. 12 Marines + 4 Marauders against 
 ### The next look, written before it: is it the same with 20 Marines?
 
 The rule wins 9.5 points more there too, never steps back from Marines, and better aim does not close the gap. The guess: stepping back does harm in large fights as well. `adept_probe.py --twenty`, 288 starts: `army/marksman` as it is, `between`, `in-range` and the rule; and `in-range` in the Adept fight. A part is a cause by the same limit as above. About 30 minutes, one container, after the full test.
+
+### What came out with 20 Marines: the guess was wrong
+
+288 starts each. `army/marksman` as it is wins 68.8%.
+
+| Who decides | Won | Gain, 95% range | |
+|---|---|---|---|
+| The rule, everything | 75.0% | +6.2 (-2.8 to 15.3) | the gap shows on 576 starts and in the full test, not here |
+| The rule, while a unit reloads with an enemy in range (it stands) | 58.0% | **-10.8** (-18.4 to -3.1) | stepping back helps here |
+| The rule, with an enemy in range | 59.7% | -9.0 (-17.0 to -1.0) | |
+| The rule, with nobody in range (it attack-moves) | **79.5%** | +10.8 (2.4 to 19.1) | **a cause** |
+
+The last line was added after the others had come out. The same follows from two of them: the rule in everything wins 15.3 points more (6.9 to 24.0) than the rule with an enemy in range, and they differ only with nobody in range.
+
+*Adepts, both parts with an enemy in range by the rule:* 76.4%, +21.2 (13.9 to 28.1). That closes the gap: the rule alone wins 74.7%.
+
+So `army/marksman` needs two different things:
+
+- *Against Adepts:* stand and shoot the weakest while an enemy is in range.
+- *In a large Terran fight:* go into the fight instead of moving about before it. Its steps between shots are better than the rule's.
+
+## 14. The plan: `army/steady`, then Stimpack. Lessons only
+
+Written on 2026-12-26. Nothing of it has been run.
+
+### Why not both at once
+
+Two habits at once are possible, but a miss would not tell which of them failed or which hurt the other. The lessons are also limited by memory: more kinds of fights leave fewer of each. So one after the other.
+
+- *First, these two parts of the play:* what they gain is measured, 11 and 21 points.
+- *Stimpack directly after:* the larger gap (`army/marksman` 35%, the rule with Stimpack 75% of set upgrades-v1), but what the rule's use of it gives `army/marksman` is not measured yet. Step 0 does that, so that the second plan is ready when the first run ends.
+
+### Step 0, no training, about 25 minutes, two containers, 288 starts each
+
+- The rule decides for units with nobody in range, in 10 Marines, 10 Marines + 5 Marauders, and 7 Zealots + 3 Stalkers. A habit taught with 20 Marines may spread to these. *If one of them loses at least 5 points with a range below 0,* that fight is taught to stay as it is, with more weight.
+- `army/marksman` with the rule's use of Stimpack, and nothing else, in the three fights that need it. For the plan after this one.
+
+### Step 1: `army/steady`, from `army/marksman`
+
+| Fight in the lessons | Who teaches |
+|---|---|
+| 20 Marines on both sides | the rule with nobody in range, and the aim |
+| 12 Marines + 4 Marauders against 7 Adepts + 3 Stalkers | the rule with an enemy in range |
+| The two equal fights of `army/marksman` | the aim, as before |
+| 7 Zealots + 3 Stalkers, 20 Zerglings | nobody: stay as it is |
+
+New code: a rule for each fight, and rules with an opinion on only one part. To save memory, only some of the decisions that stay as before are kept, and those count more. 3 lessons, about 10 minutes, nothing beside them.
+
+*Stop:* below 85% as taught on held-back fights, for any of the taught parts, it is not tested. Below 3 GB of free memory, the lessons stop.
+
+*Limits,* against `army/marksman` on the same starts, 95% range of the difference:
+
+| | Fights each | Limit |
+|---|---|---|
+| 7 Adepts + 3 Stalkers | 576 | gains at least 10 points, half of what was measured, range above 0 |
+| 20 Marines on both sides | 576 | gains at least 5 points, half of what was measured, range above 0 |
+| New and unseen, together: 14 Marines + 4 Marauders against 7 Adepts + 4 Stalkers, and 24 Marines on both sides | 576 of each | range of the gain above 0 |
+| The two equal fights | 1,152 of each | loses at most 3 points |
+| The full test, the three fights with Zealots together | 432 | loses at most 5 points |
+| The full test, the other fights that it won 96 to 100% | 576 | loses at most 3 points together |
+
+Reported, no limit: the whole full test against the rule. *It is better than the rule in goal 1* if the range there is above 0; today it is +2.0 (-0.3 to 4.5).
+
+*Time:* 10 minutes of lessons, about 60 of tests in two containers. With step 0 about 95 minutes.
+
+### Fresh fights
+
+Sized with the kiting rule only, 48 fights each on Ley Lines and Pylon (`research/size_probe.py`). They are a group of their own, so that set v1 stays as it is.
+
+- *Unseen, instead of the two that now steer us:* 14 Marines + 4 Marauders against 7 Adepts + 4 Stalkers (69%), 24 Marines on both sides (85%). 8 Adepts + 4 Stalkers, agreed before, is too hard: 15%.
+- *A harder test, `hard-v1`,* for the four fights that everybody wins: 16 Marines against 38 Zerglings (54%), 16 Marines against 6 Roaches + 15 Zerglings (69%), 12 Marines + 4 Marauders against 7 Roaches + 18 Zerglings (85%) and against 9 Banelings + 21 Zerglings (62%). None is trained on. One Zergling more or less changes a lot, so the sizes are uncertain by about 14 points.
+
+### Not now
+
+- *PPO from `army/marksman` with a holding cost:* its condition is met, but the lessons have a measured gain to reach for, in minutes. PPO has none: `army/seventh` lost what the lessons before it had given. It is the choice once we have no rule left that is better at some part.
+- *Teaching to stand between shots everywhere:* loses 10.8 points with 20 Marines.
