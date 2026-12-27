@@ -15,7 +15,7 @@ from battlefield import Ground
 from view import ATTACK_BUILDING, ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, BLOCKS, INPUTS, KEEP, MOVE_PLACE, STEPS, USE
 
 MARINE, REAPER, ZERGLING, BANELING, DEPOT, SCV, DRONE, TEMPLAR = 48, 49, 105, 9, 19, 45, 104, 75
-SIEGED = 32  # a Siege Tank that stands
+SIEGED, TANK, CYCLONE = 32, 33, 692  # SIEGED: a Siege Tank that stands
 STIM, GRENADE = (abilities.of(t)[0] for t in (MARINE, REAPER))
 Weapon = data_pb2.Weapon
 
@@ -33,6 +33,8 @@ KINDS = [
     kind(ZERGLING, 25, Weapon(type=Weapon.Ground, damage=5, attacks=1, range=0.1, speed=0.5)),
     kind(BANELING, 50), kind(SCV, 50), kind(DRONE, 50), kind(TEMPLAR, 200),
     kind(SIEGED, 275, Weapon(type=Weapon.Ground, damage=40, attacks=1, range=13, speed=3), speed=0),
+    kind(TANK, 275, Weapon(type=Weapon.Ground, damage=15, attacks=1, range=7, speed=1.04)),
+    kind(CYCLONE, 250, Weapon(type=Weapon.Any, damage=18, attacks=1, range=5, speed=1)),
     kind(DEPOT, 100, armor=1, attributes=(data_pb2.Structure,), speed=0),
 ]
 GROUND = np.zeros((60, 80), dtype=bool)
@@ -220,7 +222,7 @@ def test_a_unit_that_cannot_walk_only_attacks_what_it_reaches():
     others = [enemy(11, ZERGLING, 22, 30), enemy(12, ZERGLING, 30, 30), enemy(13, ZERGLING, 36, 30),
               enemy(14, DEPOT, 20, 40), enemy(15, DEPOT, 20, 55)]
     _, allowed = look(seeing(), [unit(1, SIEGED, 20, 30), unit(2, MARINE, 20, 28)], others)
-    assert not allowed[0, STEPS:ATTACK_ENEMY].any() and not allowed[0, MOVE_PLACE] and allowed[0, ATTACK_MOVE]
+    assert not allowed[0, STEPS:ATTACK_ENEMY].any() and not allowed[0, MOVE_PLACE] and not allowed[0, ATTACK_MOVE]
     assert allowed[0, ATTACK_ENEMY : ATTACK_ENEMY + 3].tolist() == [False, True, False]  # too near, in range, too far
     assert allowed[0, ATTACK_BUILDING : ATTACK_BUILDING + 2].tolist() == [True, False]
     assert allowed[1, STEPS : ATTACK_ENEMY + 3].all() and allowed[1, ATTACK_BUILDING : ATTACK_BUILDING + 2].all()
@@ -249,6 +251,40 @@ def test_a_unit_changes_form_as_long_as_it_has_the_order():
     ours = [unit(1, SIEGED, 20, 30, orders=siege), unit(2, SIEGED, 24, 30, orders=walk), unit(3, SIEGED, 28, 30)]
     inputs, _ = look(seeing(), ours)
     assert [float(inputs[i, INPUTS.index("unit.changing")]) for i in range(3)] == [1, 0, 0]
+
+
+def test_a_tank_sieges_and_then_waits():
+    v, foe = seeing(), enemy(11, ZERGLING, 30, 30)
+    inputs, allowed = look(v, [unit(1, TANK, 20, 30)], [foe], offered={1: {AbilityId.SIEGEMODE_SIEGEMODE.value}})
+    assert allowed[0, USE] and not allowed[0, USE + 1 : USE + view.AIMS].any() and allowed[0, STEPS]
+    assert value(inputs, "abilities1.changes_form") == 1 and value(inputs, "abilities1.range") == 1.3
+    assert v.orders([USE])[0].ability_id == AbilityId.SIEGEMODE_SIEGEMODE.value
+    siege = [{"ability_id": AbilityId.SIEGEMODE_SIEGEMODE.value}]
+    for kind in (TANK, SIEGED):  # its type changes long before it is ready
+        _, allowed = look(v, [unit(1, kind, 20, 30, orders=siege)], [foe], offered={1: {AbilityId.UNSIEGE_UNSIEGE.value}})
+        assert allowed[0].nonzero()[0].tolist() == [KEEP]
+    _, allowed = look(v, [unit(1, SIEGED, 20, 30)], [foe], offered={1: {AbilityId.UNSIEGE_UNSIEGE.value}})
+    assert allowed[0, USE] and allowed[0, ATTACK_ENEMY]
+    assert v.orders([USE])[0].ability_id == AbilityId.UNSIEGE_UNSIEGE.value
+
+
+def test_an_enemy_tank_shows_no_area_damage_of_its_other_form():
+    inputs, _ = look(seeing(), [unit(1, MARINE, 20, 30)], [enemy(11, TANK, 26, 30)])
+    assert value(inputs, "enemies1.area_damage") == 0 and value(inputs, "enemies1.splash") == 0
+
+
+def test_lock_on():
+    v, lock = seeing(), abilities.of(CYCLONE)[0]
+    ours, near, far = [unit(1, CYCLONE, 20, 30)], enemy(11, ZERGLING, 26, 30), enemy(12, ZERGLING, 32, 30)
+    _, allowed = look(v, ours, [near, far], offered={1: {lock.order}})
+    assert allowed[0, USE : USE + 3].tolist() == [False, True, False]
+    order = v.orders([USE + 1])[0]
+    assert (order.ability_id, order.target_unit_tag) == (lock.order, 11)
+    locked = enemy(11, ZERGLING, 26, 30, buff_ids=[lock.buff])
+    inputs, _ = look(v, ours, [locked, far], frame=8)
+    assert value(inputs, "abilities1.active") == 1 and value(inputs, "abilities1.cooldown") == 1
+    inputs, _ = look(v, ours, [near, far], frame=16)  # it broke off
+    assert value(inputs, "abilities1.active") == 0
 
 
 def test_more_units_with_an_ability_than_before_and_no_enemy_in_sight():

@@ -354,3 +354,9 @@ An SCV walks to its target by itself. Marines are refused.
 **Boost**: 4.25 instead of 2.5, for at least 48 frames, over at frame 128 at the latest, offered again after 320 at the latest.
 
 **Pickup and drop**: a Marauder within about 1 is inside 1 frame after the order. The Medivac flies to one further away by itself. A drop where it hovers puts one unit out 1 frame later, and four Marines out 16 frames apart. The weapon goes on loading while the unit is inside, so a pickup neither shortens nor resets it. A unit keeps its tag. If the Medivac is shot down, all passengers die with it, and the game reports each of their deaths.
+
+**A sieged Tank** shoots by itself. The game refuses to let it attack-move ("must target a unit") or hold its position, so it is only offered single targets in range and to unsiege.
+
+## A match ends by itself after about 524,000 frames (seen by Curriculum on 2026-12-27)
+
+Twice a match ended as a defeat for both sides, in fights that began at frames 523,944 and 524,074, so probably at 2^19 = 524,288. Fights had gone on normally until then. `army_test.py` and the lessons change maps long before; a script that plays about 700 fights or more on one map should start it again earlier, for example at 450,000. After such an end, starting on the same process can fail with "Cannot write to closing transport"; a new `Game` works.
