@@ -1780,12 +1780,12 @@ Written on 2026-12-27, before any fight of it. No training. Found by the Viewer'
   | `first` | no | 33% | 6% |
   | `third` | no | 48% | 23% |
   | `fourth` | no | 21% | 54% |
-  | `fifth` | no | 67% | 21% |
+  | `fifth` | yes, the first | 67% | 21% |
   | `sixth` | yes | 81% | 15% |
   | `aimed` | yes | 81% | 10% |
   | `seventh` | yes | 83% | 8% |
   | `marksman` | yes | 85% | 8% |
 
-  No model was ever good at it, and it got worse until almost none goes there. Hiding the enemies in training did not teach it, as in every training the enemy came by itself: whoever stands still was attacked anyway. `first` is the only one that chose to attack the place, in half of its decisions. What made `fourth` better than `fifth` is not looked for.
+  No model was ever good at it. The largest step for the worse is from `fourth` to `fifth`, which learned on from it with hidden enemies. That fits the cause: in every training the enemy came by itself, so with nobody in sight waiting was as good as going, or better. Two models that differ in one training do not prove it. `first` is the only one that chose to attack the place, in half of its decisions.
 - *Repeated, written before it was played:* part 2 with the same four players and the same limits, 432 starts each, other seeds (80000). The rule is not changed. Only these fights count, and there is no third try. If the limit is missed again, the switch and the rule are used only where the enemy may wait, and the user sees the cost.
 - *It does not enter step B by itself.* That waits for the user's yes as it was written.
