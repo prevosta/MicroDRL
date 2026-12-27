@@ -324,13 +324,20 @@ def cargo(lab):
         lab.step(); seen += [(lab.g.frame - began, round(math.hypot(lab.unit(m).pos.x - lab.x - 5, lab.unit(m).pos.y - lab.y), 1)) for u in us if lab.unit(u) and sum(1 for w in us if lab.unit(w)) > len(seen)][:1]
         if len(seen) == 4: break
     print("   out after (frames, how far the Medivac was from the spot)", seen)
-    print("== the Medivac dies with units inside", flush=True)
-    m, u, w = lab.scene((U.MEDIVAC, 1, 0, 0), (U.MARINE, 1, 1, 0), (U.MARAUDER, 1, 2, 0)); tags = {m: "Medivac", u: "Marine", w: "Marauder"}
-    for x in (u, w):
-        lab.order(m, load, target=x); lab.step(60)
-    print("   inside", inside(m)); lab.g.run(lab.g.client.debug_kill_unit([m])); told = []
-    for t in range(1, 60): lab.step(); told += [(t, tags.get(d, d)) for d in lab.g.dead]
-    print("   the game told of the deaths of", told, "still listed", [tags[x] for x in tags if lab.unit(x)])
+    for how in ("shot down", "removed by a debug command"):
+        m, u, w, foe = lab.scene((U.MEDIVAC, 1, 0, 0), (U.MARINE, 1, 1, 0), (U.MARAUDER, 1, 2, 0), (U.VIKINGFIGHTER, 2, 7, 5)); tags = {m: "Medivac", u: "Marine", w: "Marauder"}
+        for x in (u, w):
+            lab.order(m, load, target=x)
+            for _ in range(90):
+                lab.step(); lab.fill(m)
+                if lab.unit(x) is None: break
+        print(f"== the Medivac is {how} with {inside(m)} inside", flush=True); told, gone = [], None
+        if how == "shot down": lab.set(m, LIFE, 5); print("  ", lab.order(foe, ATTACK, target=m))
+        else: lab.g.run(lab.g.client.debug_kill_unit([m]))
+        for t in range(1, 160):
+            lab.step(); told += [(t, tags[d]) for d in lab.g.dead if d in tags]
+            if gone is None and lab.unit(m) is None: gone = t
+        print(f"   Medivac gone after {gone}; the game told of the deaths of {told}; still listed {[tags[x] for x in tags if lab.unit(x)]}", flush=True)
 
 
 if __name__ == "__main__":

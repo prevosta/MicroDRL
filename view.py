@@ -365,8 +365,9 @@ class View:
         self.ways = np.where(straight <= radius, 0, np.maximum(length - radius, 0))
 
         self.steps = np.minimum(STEP, np.maximum(walls - 0.25, 0))
-        allowed[:, STEPS:ATTACK_ENEMY] = walls >= NEAR_WALL
-        allowed[:, MOVE_PLACE] = straight >= 1
+        walks = us.speed > 0  # not in every form
+        allowed[:, STEPS:ATTACK_ENEMY] = (walls >= NEAR_WALL) & walks[:, None]
+        allowed[:, MOVE_PLACE] = (straight >= 1) & walks
         kinds = [[m.kind == kind for kind in KINDS] for m in self.missions]
         return (
             np.column_stack([walls / LOOK, slopes / 5, width / LOOK, choke / LOOK, choke_at / AHEAD]),
@@ -434,10 +435,17 @@ class View:
             self._area_slots(slots, frame),
         ], axis=2)
         hidden = np.array([u.cloak == raw_pb2.Cloaked for u in them.units]) | (unseen > 0)
-        allowed[:, ATTACK_ENEMY : ATTACK_ENEMY + k] = (ours[i, slots, 0] > 0) & ~hidden[slots]
+        allowed[:, ATTACK_ENEMY : ATTACK_ENEMY + k] = (
+            (ours[i, slots, 0] > 0) & ~hidden[slots] & self._reached(edge[i, slots], ours[i, slots, 1]))
         self.enemy_visible = np.zeros((n, ENEMIES), dtype=bool)
         self.enemy_visible[:, :k] = ~hidden[slots]
         return out.reshape(n, -1)
+
+    def _reached(self, edges: np.ndarray, reach: np.ndarray) -> np.ndarray:
+        """If each unit can get its weapon on the units in its slots: a unit that cannot walk only on those in range, and
+        some not on those that are too near. [unit, slot]"""
+        nearest = np.array([abilities.NEAREST.get(k.type, -math.inf) for k in self.us.kinds])
+        return ((self.us.speed > 0)[:, None] | (edges <= reach)) & (edges >= nearest[:, None])
 
     def _hits(self, attackers: Side, targets: Side) -> np.ndarray:
         """`hit` for all pairs: [attacker, target, (damage, range, period)]."""
@@ -505,12 +513,12 @@ class View:
         edge = np.hypot(offset[..., 0], offset[..., 1]) - us.radius[:, None] - walls.radius
         slots, i = edge.argsort(axis=1, kind="stable")[:, :k], np.arange(n)[:, None]
         self.building_slots[:, :k] = slots
-        ours = self._hits(us, walls)[..., 0][i, slots]
+        ours, reach, _ = self._hits(us, walls)[i, slots].transpose(2, 0, 1)
         out[:, :k] = np.stack([
             np.ones((n, k)), walls.cost[slots] / 500, offset[i, slots, 0] / 10, offset[i, slots, 1] / 10,
             edge[i, slots] / 10, walls.life[slots] / 1000, ours / 30,
         ], axis=2)
-        allowed[:, ATTACK_BUILDING : ATTACK_BUILDING + k] = ours > 0
+        allowed[:, ATTACK_BUILDING : ATTACK_BUILDING + k] = (ours > 0) & self._reached(edge[i, slots], reach)
         return out.reshape(n, -1)
 
     def _danger_slots(self, dangers: list[Danger]) -> np.ndarray:

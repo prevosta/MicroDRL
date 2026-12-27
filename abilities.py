@@ -60,6 +60,9 @@ ABILITIES = (
     ),
 )
 
+# How near an enemy may be, from edge to edge, for weapons that cannot hit what stands next to them. The game does not tell
+NEAREST = {U.SIEGETANKSIEGED.value: 2.0}
+
 # What the game offers our units besides: orders that the actions already cover, or that have nothing to do with fighting
 PLAIN = {
     A[name].value for name in (
