@@ -112,7 +112,7 @@ def lock_on(inputs, allowed):
     """Lock on to the enemy in reach that is worth most, by what it costs and still would destroy. While the lock holds
     stay out of the enemies' reach, but come closer when they get far away."""
     there, gap, reach = _enemies(inputs, "present", "distance", "reach")
-    # All of its damage, 400, does not fit in the input, which ends at 90. It is enough for almost anyone
+    # All of its damage, 500, does not fit in the input, which ends at 90. It is enough for almost anyone
     locks = (_ability(inputs, "energy") <= 0) & (_ability(inputs, "at_unit") > 0) & (_ability(inputs, "duration") > 0) & (_ability(inputs, "damage") > 0)
     can = allowed[:, USE + 1 : USE + 1 + ENEMIES] & locks[:, None]
     best = np.where(can, trade.worth(inputs), -np.inf).argmax(axis=1)
