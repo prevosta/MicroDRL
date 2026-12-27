@@ -1366,6 +1366,25 @@ Written on 2026-12-27, while the tests of `army/careful` were running and before
    - *What does save time:* a size is dropped after 8 of its 24 starts if the best rule won none or all of them. Counted over the 146 sizes, this would have stopped 65, none of them wrongly (between 40 and 85% in the end), and saved 27% of the playing time.
    - Nothing else changes: the size is still chosen from those played in full, by the same limits.
 
+11. *Hellions came out* (90 starts in each of 8 fights, three maps): `army/steady` wins 65%, `step-back` 62% (+2, -2 to 7), trade +16 against +13 (+3, -2 to 8). **They do not fall short.** But by enemy they are far apart:
+
+    | Enemy, its range | steady | step-back | Difference in points |
+    |---|---|---|---|
+    | Hydralisk, 5 | 89% | 42% | +47 (36 to 58) |
+    | Marine, 5 (kept out) | 93% | 56% | +38 (28 to 49) |
+    | Stalker, 6 | 89% | 64% | +24 (14 to 34) |
+    | Marauder, 6 | 96% | 83% | +12 (6 to 20) |
+    | Zealot, melee | 58% | 70% | -12 (-26 to 1) |
+    | Roach, 4 | 53% | 66% | -12 (-27 to 2) |
+    | Adept, 4 (kept out) | 30% | 57% | -27 (-40 to -13) |
+    | Hellbat, 2 | 9% | 59% | -50 (-61 to -39) |
+
+    *A guess, written before any Reaper or Siege Tank was measured:* the model learned to step back from melee enemies only, as its teacher `kiting` does, and not from enemies that shoot, but less far than itself. Marauders on one map and Ghosts on one map fit that. If it is right, then
+    - Reapers (range 5) lose at least 10 points to the rule against Hellbats, Adepts and Roaches, and less or nothing against Marines, Marauders, Stalkers and Hydralisks;
+    - Siege Tanks (range 7) lose at least 10 points against nearly every enemy that shoots, as all of them reach less far.
+
+    If so, the lesson is one and the same for all units: step back from whom you outrange. It would then be taught in those fights, whichever unit it is, and the model left as it is in the others. *That would change step B,* which chooses whole units. It is proposed to Orchestrator with all five results, not decided here.
+
 **The lots,** drawn before any fight with seed 20261228, two enemies of different races for each unit. They stay out of all lessons and of choosing the share above:
 
 | Unit | Kept out | May be taught |
