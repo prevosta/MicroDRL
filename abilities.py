@@ -65,6 +65,14 @@ ABILITIES = (
         "Unsiege", (U.SIEGETANKSIEGED.value,), A.UNSIEGE_UNSIEGE.value, aims=frozenset({"self"}), range=7, damage=15,
         duration=60, changes_form=True,
     ),
+    Ability(  # no radius: a Hellbat hits in a cone, a Hellion along a line. In a real game it needs an Armory
+        "To Hellbat", (U.HELLION.value,), A.MORPH_HELLBAT.value, aims=frozenset({"self"}), range=2, damage=18, duration=31,
+        changes_form=True,
+    ),
+    Ability(
+        "To Hellion", (U.HELLIONTANK.value,), A.MORPH_HELLION.value, aims=frozenset({"self"}), range=5, damage=8, duration=31,
+        changes_form=True,
+    ),
     Ability(  # auto-cast is off for SCVs that are created, so it must not be toggled
         "Repair", (U.SCV.value,), A.EFFECT_REPAIR_SCV.value, aims=frozenset({"ally"}), heals=True,
         works_on=frozenset({Mechanical}), comes=True,

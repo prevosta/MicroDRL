@@ -417,6 +417,18 @@ def cargo(lab):
         print(f"   Medivac gone after {gone}; the game told of the deaths of {told}; still listed {[tags[x] for x in tags if lab.unit(x)]}", flush=True)
 
 
+def armory(lab):
+    """What a Hellion and a Hellbat may do in a fight as we stage it, with an Armory far away, and when it is gone."""
+    start = lab.g.start_raw.start_locations[0]; corner = Point2((start.x, start.y))
+    def show(when): print(f"  {when}:", {lab.short(t)[0]: sorted(lab.names[a] for a in lab.offered(t) if "Morph" in lab.names[a]) for t in tags}, flush=True)
+    print("  from the enemy's start to each place:", sorted((round(min(math.dist((start.x, start.y), e) for e in p.ends)), p.name) for p in lab.g.places(24))[:8], flush=True)
+    tags = lab.scene((U.HELLION, 1, 0, 0), (U.HELLIONTANK, 1, 3, 0)); show("nothing else")
+    lab.g.run(lab.g.client.debug_create_unit([(U.ARMORY, 1, corner, 1)])); lab.step(4); show("with an Armory")
+    a = [u for u in lab.g.units if u.unit_type == U.ARMORY.value]; print("  ", [(u.pos.x, u.pos.y, u.build_progress, u.alliance) for u in a])
+    for t, order in zip(tags, (A.MORPH_HELLBAT, A.MORPH_HELLION)): print("   order", lab.order(t, order))
+    lab.step(40); show("after the change"); lab.g.run(lab.g.client.debug_kill_unit([u.tag for u in a])); lab.step(8); show("Armory gone")
+
+
 if __name__ == "__main__":
     lab = Lab()
     for part in sys.argv[1:]:

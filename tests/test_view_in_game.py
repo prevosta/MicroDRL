@@ -119,6 +119,33 @@ def test_a_tank_changes_form(game):
     assert abs(changed - TABLE["Siege"].duration) <= 2
 
 
+def test_hellions_and_hellbats_change_form(game):
+    """In a fight as we stage it, without buildings or upgrades, there and back."""
+    game.stage({"Hellion": 2}, {"Overseer": 1}, game.places(1)[0], 1, 0)
+    view, end, tags = View(game.unit_data, game.start_raw), game.places(1)[0].ends[1], set(game.ours)
+
+    def look():
+        ours = [u for u in game.units if u.tag in tags]
+        return ours, *game.run(view.observe(game.client, game.observation, ours, [Mission("attack", end, 2)] * 2))
+
+    for ability in (TABLE["To Hellbat"], TABLE["To Hellion"]):
+        ours, _, allowed = look()
+        assert allowed[:, USE].all() and {u.unit_type for u in ours} == set(ability.users)
+        actions = [sc2api_pb2.Action(action_raw=raw_pb2.ActionRaw(unit_command=o)) for o in view.orders([USE, USE])]
+        game.run(game.client._execute(action=sc2api_pb2.RequestAction(actions=actions)))
+        changing = []
+        for _ in range(45):
+            game.run(game.client.step(1))
+            game.run(game._observe())
+            _, inputs, allowed = look()
+            now = inputs[:, INPUTS.index("unit.changing")] > 0
+            assert not allowed[now, KEEP + 1 :].any()
+            changing.append(now)
+        frames = np.sum(changing, axis=0)
+        print(ability.name, "changing for", frames, "frames")
+        assert (abs(frames - ability.duration) <= 2).all() and not changing[-1].any()
+
+
 @pytest.mark.parametrize("name, healer, hurt", [("Heal", U.MEDIVAC, U.MARAUDER), ("Repair", U.SCV, U.SIEGETANK)])
 def test_healing_is_our_choice(game, name, healer, hurt):
     """Nothing is healed by itself, and it is when we say so, from any distance."""
@@ -310,6 +337,7 @@ def at_random(inputs, allowed, rng):
     ({"SiegeTank": 4, "Marine": 8}, {"Roach": 12}), ({"Cyclone": 5}, {"Roach": 10}),
     ({"Marine": 10, "Medivac": 2}, {"Zergling": 14}), ({"SiegeTank": 3, "SCV": 6}, {"Roach": 8}),
     ({"WidowMine": 5, "Marine": 6}, {"Roach": 8}), ({"Ghost": 5}, {"Zealot": 5, "Immortal": 1}),
+    ({"Hellion": 4, "HellionTank": 4}, {"Zergling": 20}),
 ])
 def test_allowed_actions_are_accepted(game, kinds):
     times, results = play(game, *kinds, 150, at_random)
@@ -352,7 +380,7 @@ def test_every_ability_of_our_units_has_a_row(game):
     data = game.run(game.client._execute(data=sc2api_pb2.RequestData(ability_id=True))).data.abilities
     names = {a.ability_id: a.friendly_name for a in data}
     missing = {}
-    for name in {name for fight in army_test.FIGHTS.values() for name in fight.ours} | {"SiegeTank", "SiegeTankSieged", "Cyclone", "Medivac", "WidowMine", "WidowMineBurrowed", "Ghost"}:
+    for name in {name for fight in army_test.FIGHTS.values() for name in fight.ours} | {"SiegeTank", "SiegeTankSieged", "Cyclone", "Medivac", "WidowMine", "WidowMineBurrowed", "Ghost", "HellionTank", "Hellion"}:
         kind = U(game.types.number[name])
         scene = Scene(game, (kind, True, 0))
         query = query_pb2.RequestQuery(abilities=[query_pb2.RequestQueryAvailableAbilities(unit_tag=scene.units[0])])
