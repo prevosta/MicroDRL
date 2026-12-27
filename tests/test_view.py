@@ -20,10 +20,10 @@ STIM, GRENADE = (abilities.of(t)[0] for t in (MARINE, REAPER))
 Weapon = data_pb2.Weapon
 
 
-def kind(number, cost, *weapons, speed=3.0, armor=0, attributes=(data_pb2.Light,)):
+def kind(number, cost, *weapons, speed=3.0, armor=0, attributes=(data_pb2.Light,), room=1):
     return data_pb2.UnitTypeData(
         unit_id=number, mineral_cost=cost, movement_speed=speed, armor=armor, weapons=weapons, attributes=attributes,
-        sight_range=9,
+        sight_range=9, cargo_size=room,
     )
 
 
@@ -35,7 +35,7 @@ KINDS = [
     kind(BANELING, 50), kind(SCV, 50), kind(DRONE, 50), kind(TEMPLAR, 200), kind(MEDIVAC, 200),
     kind(SIEGED, 275, Weapon(type=Weapon.Ground, damage=40, attacks=1, range=13, speed=3), speed=0),
     kind(TANK, 275, Weapon(type=Weapon.Ground, damage=15, attacks=1, range=7, speed=1.04),
-         attributes=(data_pb2.Armored, data_pb2.Mechanical)),
+         attributes=(data_pb2.Armored, data_pb2.Mechanical), room=4),
     kind(CYCLONE, 250, Weapon(type=Weapon.Any, damage=18, attacks=1, range=5, speed=1)),
     kind(DEPOT, 100, armor=1, attributes=(data_pb2.Structure,), speed=0),
 ]
@@ -297,6 +297,46 @@ def test_a_medivac_heals_the_most_hurt_living_units():
     inputs, allowed, chosen = look_at_healer(MEDIVAC, crowd + hurt)
     assert allowed == [True, True, False, False] and chosen[:2] == [21, 20]
     assert value(inputs, "allies1.health", 1) == 0.45  # the slots of the others still hold the nearest
+
+
+def test_only_one_medivac_heals_a_unit():
+    heal = abilities.of(MEDIVAC)[0]
+    busy = [{"ability_id": heal.order, "target_unit_tag": 20}]
+    ours = [unit(1, MEDIVAC, 20, 30, orders=busy), unit(2, MEDIVAC, 21, 30), unit(20, MARINE, 22, 30, health=10),
+            unit(21, MARINE, 23, 30, health=20)]
+    v, first = seeing(), USE + 1 + view.ENEMIES
+    _, allowed = look(v, ours, offered={1: {heal.order}, 2: {heal.order}})
+    assert allowed[0, first : first + 2].all()
+    assert allowed[1, first] and v.orders([KEEP, first, KEEP, KEEP])[0].target_unit_tag == 21
+
+
+def test_a_medivac_picks_up_and_drops():
+    v, cargo = seeing(), abilities.of(MEDIVAC)[2]
+    first, ally = USE + 2 * view.AIMS, USE + 2 * view.AIMS + 1 + view.ENEMIES
+    others = [unit(20, MARINE, 21, 30), unit(21, TANK, 24, 30), unit(22, SIEGED, 27, 30)]
+    empty = unit(1, MEDIVAC, 20, 30, cargo_space_max=8)
+    _, allowed = look(v, [empty, *others], offered={1: {cargo.order}})
+    assert not allowed[0, first] and allowed[0, ally : ally + 4].tolist() == [True, True, False, False]
+    order = v.orders([ally + 1, KEEP, KEEP, KEEP])[0]
+    assert (order.ability_id, order.target_unit_tag) == (cargo.order, 21)
+    fuller = unit(1, MEDIVAC, 20, 30, cargo_space_max=8, cargo_space_taken=6)
+    inputs, allowed = look(v, [fuller, *others], offered={1: {cargo.order, cargo.drops}})
+    assert allowed[0, first] and allowed[0, ally : ally + 4].tolist() == [True, False, False, False]
+    assert value(inputs, "abilities3.active") == 1 and value(inputs, "unit.cargo") == 0.75
+    order = v.orders([first, KEEP, KEEP, KEEP])[0]
+    assert order.ability_id == cargo.drops and order.target_world_space_pos.x == 20
+
+
+def test_a_medivac_boosts():
+    v, boost = seeing(), abilities.of(MEDIVAC)[1]
+    first = USE + view.AIMS
+    _, allowed = look(v, [unit(1, MEDIVAC, 20, 30)], offered={1: {boost.order}})
+    assert allowed[0, first] and not allowed[0, first + 1 : first + view.AIMS].any()
+    assert v.orders([first])[0].ability_id == boost.order
+    slow, _ = look(v, [unit(1, MEDIVAC, 20, 30)])
+    fast, allowed = look(v, [unit(1, MEDIVAC, 20, 30, buff_ids=[boost.buff])], frame=80)
+    assert fast[0, INPUTS.index("unit.speed")] == pytest.approx(1.7 * slow[0, INPUTS.index("unit.speed")])
+    assert value(fast, "abilities2.active") == 1 and value(fast, "abilities2.cooldown") == 0.75 and not allowed[0, first]
 
 
 def test_an_scv_repairs_machines_and_goes_there():

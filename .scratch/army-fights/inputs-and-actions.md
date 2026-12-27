@@ -58,7 +58,7 @@ our units an ability that has no row, so none can be forgotten.
 
 | **Added later: the unit** | 6 | How near is too near for its weapon, how far around its target it hurts others, if that includes friends, is hidden (cloaked or burrowed), is changing its form, how full its hold is |
 | **Added later: enemy slots** | 8 x 4 | Shields in points, energy, how far around its target it hurts others, how far it detects hidden units |
-| **Added later: ally slots** | 4 x 2 | Health lost in the last second, is inside a Medivac (always 0 until that is built) |
+| **Added later: ally slots** | 4 x 2 | Health lost in the last second, is inside a Medivac (always 0: units inside take no slot) |
 | **Added later: ability slots** | 3 x 1 | Damage that only shields take |
 | **Added last: Lock On** | 1 + 8 | If an enemy Cyclone has locked on to the unit; for each enemy, from how far it can lock on (0 if it cannot) |
 
@@ -86,7 +86,7 @@ Not in this list: a network with `mark_weakest` also works out, from these input
 | Attack building slot 1 or 2 | 2 | the slot is empty |
 | Use ability slot 1 to 3 on: itself or its own spot, enemy slot 1 to 8, ally slot 1 to 4 | 3 x 13 | not ready, wrong kind of target, out of reach, or already active |
 
-- Repair, healing, pickup and drop, and the Medivac's boost are to be learned by the policy (2026-12-27, see the end). Not built yet: the
+- Repair, healing, pickup and drop, and the Medivac's boost are to be learned by the policy (2026-12-27, see the end). Built, but not yet used by a model: the
   plan is in [terran-units.md](terran-units.md). A Zealot's charge stays automatic.
 - Not possible yet: aiming at a free spot, as a Stalker's blink needs. No Terran unit we plan for first needs it. It
   would add 8 directions per ability slot.
