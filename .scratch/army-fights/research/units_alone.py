@@ -6,7 +6,8 @@ Nobody learns. Weapons only, no upgrades, hidden enemies, most likely actions. I
     python -B FILE shares OUT NUMBER:OURS:THEIRS...       step-back with other shares, on Ley Lines, not in kept-out fights
     python -B FILE measure OUT MODEL NUMBER:OURS:THEIRS...  90 starts on three other maps
 
-Each fight is one line in OUT. A replay of each map is saved next to it, unless --no-replays is last."""
+Each fight is one line in OUT. A replay of each map is saved next to it, unless --no-replays is last. --maps=A,B, first after `measure`, plays
+only on these maps."""
 import sys; sys.path[:0] = ["/app"]
 import functools
 import json
@@ -27,7 +28,10 @@ UNITS = {
 COST = {"Marine": 50, "Marauder": 125, "HellionTank": 100, "SCV": 50, "Zealot": 100, "Stalker": 175, "Adept": 125, "Probe": 50, "Zergling": 25,
         "Roach": 100, "Hydralisk": 150, "Drone": 50, "Reaper": 100, "Hellion": 100, "Ghost": 275, "SiegeTank": 275, "Thor": 500, "VikingAssault": 225}
 FIGHTS = [(unit, enemy) for unit in UNITS for enemy in (WORKERS if unit == "SCV" else POOL)]
-LONGEST = 450_000  # game frames on one map. At 2**19 = 524,288 the game ends itself, as a defeat for both sides
+# Game frames on one map. At 2**19 = 524,288 the game ends itself, as a defeat for both sides. And a replay above 4 MiB is more than one
+# message from the game may have: saving it closes the connection. One of 524,074 frames had 4.1 MB, one of 395,286 with the model failed
+LONGEST = 150_000
+MOST = 60  # units on one side
 SHARES = (0.5, 0.95)  # beside lessons.OUT
 
 
@@ -58,18 +62,26 @@ class Player:
         self.save()
         self.map, self.starts = map_name, self.starts + 1
         self.replay = f"{Path(self.out.name).stem}-{map_name}-{self.starts}.SC2Replay" if self.replays else None
-        self.game.start(Path(f"/maps/{map_name}.SC2Map"))
+        try:
+            self.game.start(Path(f"/maps/{map_name}.SC2Map"))
+        except Exception as error:  # an old game may be broken since its replay was saved
+            print("A new game, as the old one does not start a map:", repr(error)[:100], flush=True)
+            self.new_game()
+            self.game.start(Path(f"/maps/{map_name}.SC2Map"))
         self.enemy, self.players = self.battle.AttackMove(self.game.types), {}
 
     def again(self, map_name: str):
         """After the game broke: a new one, as the old one may not start another map."""
         self.replay = None
+        self.new_game()
+        self.start(map_name)
+
+    def new_game(self):
         try:
             self.game.close()
         except Exception as error:
             print("closing:", repr(error)[:100], flush=True)
         self.game = self.battle.Game()
-        self.start(map_name)
 
     def by(self, name: str):
         if name not in self.players:
@@ -107,8 +119,8 @@ def size(player: Player, number: int):
     theirs = max(1, round(ours * COST[unit] / COST[enemy]))
     low, high = None, None  # the largest strength that is too weak, the smallest that is too strong
     grow_ours = ours >= theirs
-    count = ours if grow_ours else theirs
-    while len(tried) < 7 and count not in tried and 1 <= count <= 60:
+    count = min(ours if grow_ours else theirs, MOST)
+    while len(tried) < 7 and count not in tried and 1 <= count <= MOST:
         tried[count] = player.play(number, *((count, theirs) if grow_ours else (ours, count)), rules, each=4, seed=500)
         best = max(tried[count].values())
         if 0.5 <= best <= 0.75:
@@ -132,11 +144,14 @@ if __name__ == "__main__":
         for number, (unit, enemy) in enumerate(FIGHTS):
             print(number, unit, "against", enemy, "(kept out)" if enemy in UNITS[unit][1] else "")
         sys.exit()
+    maps = ("PersephoneAIE_v4", "PylonAIE_v4", "TorchesAIE_v4") if what == "measure" else ("LeyLinesAIE_v3",)
+    if rest[0].startswith("--maps="):
+        maps = rest.pop(0).removeprefix("--maps=").split(",")
     replays = rest[-1] != "--no-replays"
     rest = rest if replays else rest[:-1]
     player = Player(rest[0], rest[1] if what == "measure" else None, replays)
     fights = rest[2 if what == "measure" else 1:]
-    for map_name in ("PersephoneAIE_v4", "PylonAIE_v4", "TorchesAIE_v4") if what == "measure" else ("LeyLinesAIE_v3",):
+    for map_name in maps:
         player.start(map_name)
         for fight in fights:
             number, *sizes = map(int, fight.split(":"))

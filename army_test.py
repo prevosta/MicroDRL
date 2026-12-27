@@ -24,7 +24,8 @@ OUT = "runs/tests/army-fights"
 MAPS = ("LeyLinesAIE_v3", "PersephoneAIE_v4", "PylonAIE_v4", "TorchesAIE_v4", "MagannathaAIE_v2", "UltraloveAIE_v2")
 HELD_OUT_MAPS = {"MagannathaAIE_v2", "UltraloveAIE_v2"}  # never trained on
 SCRIPTS = ("attack-move", "focus-fire", "attack-move-stim")
-RULES = ("kiting", "kiting-stim", "step-back", "melee", "trade")  # in lessons.py. They know only what a model knows
+# In lessons.py. They know only what a model knows
+RULES = ("kiting", "kiting-stim", "step-back", "melee", "trade", "step-back-siege", "step-back-lock")
 KINDS = ("open", "choke", "ramp", "base")  # of places
 PLACES = 4  # on each map of each kind
 

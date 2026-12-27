@@ -33,13 +33,13 @@ def _unit(inputs, name):
     return inputs[:, [INPUTS.index(f"unit.{name}")]] * SCALE.get(name, 1)
 
 
-def scores(inputs, value=True, danger=True, goes_on=GOES_ON, worker=WORKER):
-    """[unit, enemy slot]: what killing that enemy is worth in minerals and gas, for each second that it takes.
+def worth(inputs, value=True, danger=True, goes_on=GOES_ON, worker=WORKER):
+    """[unit, enemy slot]: what killing that enemy is worth in minerals and gas.
 
     value: count what the enemy costs. danger: count what he would still destroy of ours. Allies at a target count as if
     they hit like the unit itself, and an enemy's damage is that against the unit itself."""
-    cost, is_worker, gap, health, our_hit, its_hit, reach, period, speed, attackers, burst = _enemies(
-        inputs, "cost", "worker", "distance", "health", "our_hit", "its_hit", "reach", "period", "speed", "attackers", "area_damage")
+    cost, is_worker, gap, its_hit, reach, period, speed, burst = _enemies(
+        inputs, "cost", "worker", "distance", "its_hit", "reach", "period", "speed", "area_damage")
     worth = np.where(is_worker > 0, worker, cost) if value else 0.0
     if danger:
         full = _unit(inputs, "health") / np.maximum(_unit(inputs, "health_share"), 1e-3)
@@ -49,9 +49,15 @@ def scores(inputs, value=True, danger=True, goes_on=GOES_ON, worker=WORKER):
         there, x, y = _allies(inputs, "present", "x", "y")
         hurt = 1 + ((there > 0) & (np.hypot(x, y) * 10 < SPLASHED)).sum(axis=1, keepdims=True)
         worth = worth + a_health * np.where(burst > 0, burst * hurt * (arrives < goes_on), shots)
+    return worth
+
+
+def scores(inputs, **options):
+    """[unit, enemy slot]: what killing that enemy is `worth`, for each second that it takes."""
+    gap, health, our_hit, attackers = _enemies(inputs, "distance", "health", "our_hit", "attackers")
     volleys = np.ceil(health / np.maximum(our_hit * (1 + attackers), 1e-3))
     walk = np.maximum(gap - _unit(inputs, "range"), 0) / np.maximum(_unit(inputs, "speed"), SLOW)
-    return worth / (np.maximum(volleys, 1) * np.maximum(_unit(inputs, "period"), 0.1) + walk)
+    return worth(inputs, **options) / (np.maximum(volleys, 1) * np.maximum(_unit(inputs, "period"), 0.1) + walk)
 
 
 def shoot_best(inputs, allowed, **options):
@@ -70,14 +76,21 @@ def pull_back(inputs, allowed):
 
     It pays if the enemy near it is no faster or reaches less far, so that it gets away, and at least two allies are near
     to fight on. Once nobody is near any more the unit has no reason to leave, and comes back."""
-    there, x, y, gap, its_hit, reach, speed = _enemies(inputs, "present", "x", "y", "distance", "its_hit", "reach", "speed")
+    there, gap, its_hit, reach, speed = _enemies(inputs, "present", "distance", "its_hit", "reach", "speed")
     near = (there > 0) & (its_hit > 0) & (gap < reach + 1)
     dying = _unit(inputs, "health")[:, 0] <= 2 * np.where(near, its_hit, 0).max(axis=1)
     escapes = ~near | (speed <= _unit(inputs, "speed")) | (reach < _unit(inputs, "range") - 0.5)
     others = (_allies(inputs, "present")[0] > 0).sum(axis=1) >= 2
+    leaves = near.any(axis=1) & dying & escapes.all(axis=1) & others
+    return step_away(inputs, allowed, near & leaves[:, None])
+
+
+def step_away(inputs, allowed, threats):
+    """A step away from these enemies, [unit, enemy slot]. The nearest count most. No opinion, -1, without any."""
+    x, y = _enemies(inputs, "x", "y")
     actions = np.full(len(inputs), -1)
-    for i in np.flatnonzero(near.any(axis=1) & dying & escapes.all(axis=1) & others):
-        at = np.stack([x[i], y[i]])[:, near[i]]
+    for i in np.flatnonzero(threats.any(axis=1)):
+        at = np.stack([x[i], y[i]])[:, threats[i]]
         away = -(at / np.maximum((at**2).sum(axis=0), 1e-6)).sum(axis=1)
         can = allowed[i, STEPS : STEPS + 8]
         if can.any():
