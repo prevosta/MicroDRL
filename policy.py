@@ -79,18 +79,20 @@ class Rule:
 class ModelPolicy:
     """A trained model as a script, for battle.Game.fight."""
 
-    def __init__(self, game: battle.Game, path, fog: bool = False, draw: bool = False, advance: bool = False):
+    def __init__(self, game: battle.Game, path, fog: bool = False, draw: bool = False, advance: bool = False,
+                 hold: bool = False):
         """path: a model's file or a rule's name. fog: keep enemies from it that its units could not see in a real game.
         draw: choose actions by their probability, as in training, instead of the most likely one.
         advance: units whose mission is to attack or raid attack-move to its place while no enemy is known, whatever the model
-        says. An enemy out of sight that the view still remembers is known."""
+        says. An enemy out of sight that the view still remembers is known.
+        hold: units that defend then stand in the area of their mission, or come back to it, whatever the model says."""
         torch.set_num_threads(1)  # More are not faster for so few units, and would slow a training next to it
         self.game = game
         self.model = Rule(RULES[path]) if path in RULES else PPO.load(path, device="cpu")
         # A model from before some inputs were added gets only those that it knows: they are the first ones
         self.known = N_INPUTS if path in RULES else self.model.policy.features_extractor.inputs
         self.view, self.fog = View(game.unit_data, game.start_raw), fog
-        self.draw, self.advance = draw, advance
+        self.draw, self.missing = draw, [skills.advance] * advance + [skills.hold] * hold  # rules for when no enemy is known
 
     def reset(self):
         self.view.reset()
@@ -109,7 +111,7 @@ class ModelPolicy:
         )
         rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
         actions = self.model.predict(rows, deterministic=not self.draw)[0]
-        if self.advance:
-            place = skills.advance(inputs, allowed)
-            actions = np.where(place >= 0, place, actions)
+        for rule in self.missing:
+            said = rule(inputs, allowed)
+            actions = np.where(said >= 0, said, actions)
         return self.view.orders(actions)

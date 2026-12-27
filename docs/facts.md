@@ -40,7 +40,7 @@ Read from the script inside `Tier1MicroAIArena_v6`. All 30 rounds were seen in t
 - One point per round, for whoever kills the other army. When the time runs out, the defender gets the point.
 - The timer is 60 game seconds, 960 frames, and starts again whenever a unit kills an enemy.
 - In odd rounds player 2 attacks, in even rounds player 1.
-- **There is no fog.** The script turns it off at the start (`VisEnable(c_visTypeFog, false)`), also in v3 and in `Tier2MicroAIArena_v1`. Checked in v6 on 2026-12-27, one game as Terran against Terran: in each of the 10 rounds the bot had the whole enemy army in its first observation, 27 to 30 away, and all 6,848 sightings of enemies had `display_type` 1. So fights with a revealed map are like the arena, and fights with a hidden map are like real maps.
+- **There is no fog.** The script turns it off at the start (`VisEnable(c_visTypeFog, false)`), also in v3 and in `Tier2MicroAIArena_v1`. Checked in v6 on 2026-12-27, one game as Terran against Terran: in each of the 10 rounds the bot had the whole enemy army in its first observation, 27 to 30 away, and all 6,848 sightings of enemies had `display_type` 1. Viewer saw the same in all 600 rounds of the arena games of that day, 200 against each race. So fights with a revealed map are like the arena, and fights with a hidden map are like real maps.
 
 | Rounds | Against Protoss | Against Terran (same army) | Against Zerg |
 |---|---|---|---|

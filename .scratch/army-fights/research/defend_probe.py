@@ -1,7 +1,8 @@
 """What do our models do when they are told to defend? Step 2 of ../defend.md. Nobody learns. In the microdrl image, with the repository on /app, the maps
 on /maps and runs/army on /models:
 
-    python -B FILE play OUT MAPS EACH PLAYER...     a player: a rule of lessons.py or NAME for /models/NAME/model.zip, then +defend, +attack or
+    python -B FILE [--seed=120000] play OUT MAPS EACH PLAYER...     a player: a rule of lessons.py or NAME for /models/NAME/model.zip, then +defend, +hold (told to
+                                                    defend, and stands or comes back while it knows of no enemy), +attack or
                                                     +advance (told to attack, and goes to the place while it knows of no enemy)
     python -B FILE table OUT...
 
@@ -66,7 +67,7 @@ def play(out, maps, each, *players):
                 policies = {}
                 for player in players:
                     name, _, told = player.partition("+")
-                    policies[player] = Watched(game, name if name in RULES else f"/models/{name}/model.zip", fog=True, advance=told == "advance")
+                    policies[player] = Watched(game, name if name in RULES else f"/models/{name}/model.zip", fog=True, advance=told == "advance", hold=told == "hold")
                 return policies, {name: battle.SCRIPTS[name](game.types) for name in ENEMIES}
 
             policies, scripts = begin()
@@ -80,7 +81,7 @@ def play(out, maps, each, *players):
                                 if (map_name, place.name, kind, side, enemy, player) in done: continue
                                 policy.home = defend(place.ends[side - 1])
                                 game.stage(fight.ours, fight.theirs, place, side, SEED + number, fight.enemy_race, fight.upgrades,
-                                           defends=player.endswith("+defend"), limit=MINUTE)
+                                           defends=player.endswith(("+defend", "+hold")), limit=MINUTE)
                                 r = game.fight(policy, script)
                                 in_area = {t: u for t, u in game.theirs.items() if math.dist((u.pos.x, u.pos.y), policy.home.place) <= policy.home.radius}
                                 lines.write(json.dumps({
@@ -114,11 +115,12 @@ def table(*files):
                   f"{share(lambda r: r['met'])}  {np.mean([r['far'] for r in some]):5.1f}   {' '.join(f'{a / b:4.0%}' if b else '   -' for a, b in zip(out, unknown))}  "
                   + ", ".join(f"{k} {n / unknown.sum():.0%}" for k, n in chosen.most_common(4)))
         for name in dict.fromkeys(p.partition("+")[0] for p in by):
-            for one, other in (("+defend", "+attack"), ("+defend", "+advance")):
+            for one, other in (("+defend", "+attack"), ("+defend", "+advance"), ("+hold", "+defend"), ("+hold", "+advance")):
                 if name + one in by and name + other in by:
                     a, b = by[name + one], by[name + other]; same = a.keys() & b.keys()
                     print(f"    {name}: {one[1:]} less {other[1:]}, {len(same)} same starts: trade {mean([a[s]['trade'] - b[s]['trade'] for s in same])}")
 
 
 if __name__ == "__main__":
+    if sys.argv[1].startswith("--seed="): SEED = int(sys.argv.pop(1).removeprefix("--seed="))
     {"play": play, "table": table}[sys.argv[1]](*sys.argv[2:])

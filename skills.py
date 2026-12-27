@@ -264,3 +264,14 @@ def advance(inputs, allowed):
     alone = _enemies(inputs, "present")[0].max(axis=1) <= 0
     goes = inputs[:, [INPUTS.index(f"mission.{kind}") for kind in GO_TO_THE_ENEMY]].max(axis=1) > 0
     return np.where(alone & goes & allowed[:, ATTACK_PLACE], ATTACK_PLACE, -1)
+
+
+def hold(inputs, allowed):
+    """The counterpart of `advance`, for units that defend: without any known enemy, stand in the area of the mission, and come back
+    to it from outside. Step by step, as an order to go to the place would lead everyone on to its middle, and nothing stops it."""
+    alone = _enemies(inputs, "present")[0].max(axis=1) <= 0
+    defends = inputs[:, INPUTS.index("mission.defend")] > 0
+    path = inputs[:, [INPUTS.index("mission.path_x"), INPUTS.index("mission.path_y")]]
+    towards = np.where(allowed[:, STEPS : STEPS + 8], path @ DIRECTIONS.T, -np.inf)
+    back = np.where(towards.max(axis=1) > 0, STEPS + towards.argmax(axis=1), np.where(allowed[:, ATTACK_PLACE], ATTACK_PLACE, KEEP))
+    return np.where(alone & defends, np.where(inputs[:, INPUTS.index("mission.way")] > 0, back, KEEP), -1)
