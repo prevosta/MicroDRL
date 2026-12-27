@@ -42,6 +42,21 @@ def test_the_same_seed_is_no_new_evidence(tmp_path):
     assert [r["won"] for r in records if r["seed"] == 5] == [False]
 
 
+def test_a_fight_taught_later_is_kept_out_for_no_policy(tmp_path):
+    adepts, banelings = {"theirs": {"Adept": 7}}, {"theirs": {"Baneling": 7}}
+    with_upgrades = adepts | {"ours_upgrades": ["Stimpack"], "theirs_upgrades": []}
+    old, new = {"policy": "army/old"}, {"policy": "army/new"}
+    lines = [army_fight(**old, **changes) for changes in (
+        {"map": "A"}, {"map": "B", "held_out": True}, adepts | {"map": "A", "held_out": True},
+        adepts | {"map": "B", "held_out": True}, banelings | {"map": "A", "held_out": True},
+        with_upgrades | {"map": "A", "held_out": True})]
+    write(tmp_path, "\n".join(map(json.dumps, lines)) + "\n")
+    assert read_records(tmp_path)[0] == lines  # nobody was taught: as the records say
+    lines += [army_fight(**new, **adepts, map="A"), army_fight(**new, **adepts, map="B", held_out=True)]
+    write(tmp_path, "\n".join(map(json.dumps, lines)) + "\n")
+    assert [r["held_out"] for r in read_records(tmp_path)[0]] == [False, True, False, True, True, True, False, True]
+
+
 def test_every_setting_counts_the_same():
     often = [record(round=1, won=True)] * 30
     rate, low, high = win_rate(often + [record(round=2, won=False)] * 10)
@@ -135,6 +150,8 @@ def test_the_headline_needs_the_whole_set(monkeypatch):
 
 def test_the_records_own_set_counts():
     assert {r["fights"] for r in results([army_fight(set="v2")])} == {"v2"}
+    assert {r["fights"] for r in results([army_fight(set="fresh-v1")])} == {"fresh fights"}
+    assert {r["fights"] for r in results([army_fight(set="hard-v1")])} == {"harder fights"}
     assert {r["fights"] for r in results([army_fight(set=None)])} == {"other"}
     repeated = {"ours": {"Marine": 10}, "theirs": {"Zergling": 20}, "set": None}
     assert {r["fights"] for r in results([army_fight(**repeated)])} == {"first training"}
