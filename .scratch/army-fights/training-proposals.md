@@ -1537,6 +1537,11 @@ Two parts, each measured alone with `step-back` around it, no training, 288 same
 
 A part becomes a teacher if it gains at least 5 for each 100 of ours, range above 0, and meets the conditions of point 2. If neither does, the lessons keep the teachers they have. Three times to choose from, four versions and the pulling back are about 60 to 80 minutes, after step A.
 
+**The new inputs: shields, splash, minimum range and more** (428 instead of 379, since 2026-12-27). `army/careful`, widened and not taught, plays as before: on 20,000 made-up situations it makes the same first choice in all, probabilities differ by less than 0.00001.
+
+- *The rules of now use none of them.* Shields: the time to kill counts health and shields together, which is right for all weapons of ours but EMP. The Ghost's rule will need them apart. Splash: the score takes an enemy's damage as if it hit one of us. If "damage" gains anything in the first measurement, a version that multiplies it by the allies standing near is tried next, against Tanks, Colossi, Archons and Ultralisks. Minimum range: for sieged Tanks, with their rule.
+- *In lessons* the new inputs start without effect but may be learned, as all others. No lesson is made to teach them. That they change nothing where they are not needed is what the limits check: the full test, the Stimpack fights and the units learned before. If a model from the new inputs misses one of these, the same lessons are given once more without them, to know the reason, before anything else is changed.
+
 ### 6. The reward for PPO, for later
 
 PPO stays paused. Today's reward counts shares of health, an enemy's in full and ours by half, and winning on top. The proposal:
