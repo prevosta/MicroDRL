@@ -55,11 +55,15 @@ def trade_well(inputs, allowed):
     return np.where(leave >= 0, leave, step_back(inputs, allowed, shoot=trade.shoot_best))
 
 
-def step_back_with(skill):
-    """Step back like `step_back`, but use an ability where this rule of skills.py says so."""
+def step_back_with(*rules):
+    """Step back like `step_back`, but use an ability where one of these rules of skills.py says so, the first before the
+    others."""
     def rule(inputs, allowed):
-        use = skill(inputs, allowed)
-        return np.where(use >= 0, use, step_back(inputs, allowed))
+        actions = step_back(inputs, allowed)
+        for skill in reversed(rules):
+            use = skill(inputs, allowed)
+            actions = np.where(use >= 0, use, actions)
+        return actions
     return rule
 
 
@@ -136,7 +140,10 @@ RULES = {"kiting": kite, "aim": aim, "between": between, "approach": approach, "
          "siege": skills.siege, "lock-on": skills.lock_on, "step-back-siege": step_back_with(skills.siege),
          "step-back-lock": step_back_with(skills.lock_on),
          "heal": skills.heal, "repair": skills.repair, "step-back-heal": step_back_with(skills.heal),
-         "step-back-repair": step_back_with(skills.repair)}
+         "step-back-repair": step_back_with(skills.repair),
+         "boost": skills.boost, "carry": skills.carry, "step-back-boost": step_back_with(skills.boost, skills.heal),
+         "step-back-carry": step_back_with(skills.carry, skills.heal),
+         "step-back-medivac": step_back_with(skills.boost, skills.carry, skills.heal)}
 STAY = "stay"  # in the place of a rule: the model as it was teaches, so that a fight can be held with more weight
 
 

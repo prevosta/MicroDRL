@@ -3,7 +3,7 @@ import pytest
 from sc2.ids.ability_id import AbilityId
 
 from lessons import RULES
-from skills import heal, lock_on, repair, siege
+from skills import BOOST, CARGO, boost, carry, heal, lock_on, repair, siege
 from test_view import CYCLONE, MARINE, MEDIVAC, SCV, SIEGED, TANK, ZERGLING, abilities, enemy, look, seeing, unit
 from view import ATTACK_ENEMY, ATTACK_MOVE, ENEMIES, KEEP, STEPS, USE
 
@@ -88,7 +88,7 @@ EAST, WEST, FIRST_ALLY = STEPS, STEPS + 4, USE + 1 + ENEMIES
 
 def treats(rule, healer, allies, *enemies, v=None, before=None, **more):
     """What a healer at x = 20 does, and whom it treats. allies: also as they were one second before."""
-    v, offered = v or seeing(), {1: {abilities.of(healer)[0].order}}
+    v, offered = v or seeing(), {1: {order for a in abilities.of(healer) for order in (a.order, a.drops)}}
     ours = [unit(1, healer, 20, 30, **more)]
     if before:
         look(v, ours + before, enemies, offered=offered)
@@ -137,3 +137,30 @@ def test_healers_have_no_opinion_about_others_and_never_attack():
     assert heal(*seen)[1] == repair(*seen)[0] == repair(*seen)[1] == -1
     actions = RULES["step-back-heal"](*seen)
     assert seen[1][0, actions[0]] and actions[1] == ATTACK_ENEMY
+
+
+NEARLY_DEAD, SHOT_AT = unit(11, MARINE, 22, 30, health=10), [unit(11, MARINE, 22, 30, health=16)]
+ROOM = {"cargo_space_max": 8}
+
+
+def test_a_medivac_lifts_out_who_is_nearly_dead_and_shot_at():
+    foe = enemy(21, ZERGLING, 23, 30)
+    assert treats(carry, MEDIVAC, [NEARLY_DEAD], foe, before=SHOT_AT, **ROOM) == CARGO + 1 + ENEMIES
+    assert treats(carry, MEDIVAC, [NEARLY_DEAD], foe, **ROOM) == -1  # nobody shoots at it
+    assert treats(carry, MEDIVAC, [unit(11, MARINE, 22, 30, health=30)], foe, before=[unit(11, MARINE, 22, 30)], **ROOM) == -1
+    marine = enemy(21, MARINE, 24, 30)
+    assert treats(carry, MEDIVAC, [NEARLY_DEAD], marine, before=SHOT_AT, **ROOM) == CARGO + 1 + ENEMIES
+    assert treats(carry, MEDIVAC, [NEARLY_DEAD], marine, before=SHOT_AT, health=15, **ROOM) == -1  # it is in danger itself
+
+
+@pytest.mark.parametrize("x, does", [(24, WEST), (32, CARGO)])
+def test_with_someone_inside_it_leaves_and_lets_out_where_it_is_safe(x, does):
+    assert treats(carry, MEDIVAC, [unit(12, MARINE, 21, 30)], enemy(21, ZERGLING, x, 30), cargo_space_taken=1, **ROOM) == does
+
+
+def test_when_a_medivac_flies_faster():
+    near, far = unit(11, MARINE, 22, 30, health=20), unit(11, MARINE, 27, 30, health=20)
+    assert treats(boost, MEDIVAC, [near]) == -1 and treats(boost, MEDIVAC, [far]) == BOOST
+    foe = enemy(21, MARINE, 24, 30)
+    assert treats(boost, MEDIVAC, [near], foe) == -1 and treats(boost, MEDIVAC, [near], foe, health=15) == BOOST
+    assert treats(boost, MEDIVAC, [near], foe, cargo_space_taken=1, **ROOM) == BOOST

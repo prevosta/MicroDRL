@@ -1,14 +1,14 @@
-"""When to use an ability, as rules by hand that know only the inputs of a unit: sieging, Lock On, healing and
-repair.
+"""When to use an ability, as rules by hand that know only the inputs of a unit: sieging, Lock On, healing,
+repair, and what else a Medivac can do.
 
 Like `lessons.stim`, each has an opinion only about its own ability, and says -1 on all else. See
-.scratch/army-fights/training-proposals.md, sections 20 and 21."""
+.scratch/army-fights/training-proposals.md, sections 20 to 22."""
 import numpy as np
 
 import trade
 from trade import _enemies, _unit
 from terrain import DIRECTIONS
-from view import ALLIES, ATTACK_ENEMY, ATTACK_MOVE, ENEMIES, INPUTS, KEEP, STEPS, TREAT, USE
+from view import AIMS, ALLIES, ATTACK_ENEMY, ATTACK_MOVE, ENEMIES, INPUTS, KEEP, STEPS, TREAT, USE
 
 TOO_NEAR = 4.0  # cells. With an enemy nearer than this it is too late to siege
 GONE = 2.0  # how far beyond its range the enemies must be before a Tank stops sieging. Else it would go back and forth
@@ -18,6 +18,10 @@ CLEAR = 2.0  # how far beyond an enemy's reach a unit stays while its lock holds
 BEHIND = 3.0  # cells that a unit without a patient stays behind the middle of its group, seen from the enemy
 CLOSE_BY = 4.0  # a patient within this needs no walk
 FAR, LOST = 0.6, 0.3  # what a patient counts who needs a walk, or who dies before it helps
+NEARLY_DEAD = 0.4  # share of its health below which an ally that is shot at is lifted out
+COME_FOR = 4.0  # cells that a Medivac flies to lift one out
+SAFE = 8.0  # with no enemy nearer than this it lets everyone out
+BOOST, CARGO = USE + AIMS, USE + 2 * AIMS  # the first actions of a Medivac's second and third ability
 AT_RISK = 0.5  # share of its health below which a healer leaves an enemy that can hit it
 FOLLOW = 9.0  # with nobody nearer than this, a unit whose lock holds comes closer. The lock breaks at 15
 
@@ -109,13 +113,51 @@ def lock_on(inputs, allowed):
 def heal(inputs, allowed):
     """For Medivacs: treat the ally within 8 with the most value to save, first those that are being shot at and can still be
     saved. Leave when hurt and in an enemy's reach. Otherwise stay behind the middle of the group."""
-    healers = _heals(inputs) & (_unit(inputs, "range")[:, 0] <= 0)
-    there, gap, its_hit, reach = _enemies(inputs, "present", "distance", "its_hit", "reach")
-    threats = (there > 0) & (its_hit > 0) & (gap < reach + 1) & (inputs[:, [INPUTS.index("unit.health_share")]] < AT_RISK)
-    leave = trade.step_away(inputs, allowed, threats)
+    leave = trade.step_away(inputs, allowed, _in_danger(inputs))
     patient = _patient(inputs, allowed, least=0)
     actions = np.where(leave >= 0, leave, np.where(patient >= 0, patient, _stay_behind(inputs, allowed)))
-    return np.where(healers, actions, -1)
+    return np.where(_is_medivac(inputs), actions, -1)
+
+
+def _in_danger(inputs):
+    """The enemies that can hit a healer which is hurt: [unit, enemy slot]."""
+    there, gap, its_hit, reach = _enemies(inputs, "present", "distance", "its_hit", "reach")
+    return (there > 0) & (its_hit > 0) & (gap < reach + 1) & (inputs[:, [INPUTS.index("unit.health_share")]] < AT_RISK)
+
+
+def boost(inputs, allowed):
+    """For Medivacs: fly faster to a patient that is out of reach, or away with someone inside or when hurt."""
+    patient = _patient(inputs, allowed, least=0) - (USE + 1 + ENEMIES)
+    x, y = _allies(inputs, "x", "y")
+    distance = 10 * np.hypot(x, y)[np.arange(len(inputs)), np.maximum(patient, 0)]
+    away = _in_danger(inputs).any(axis=1) | (_unit(inputs, "cargo")[:, 0] > 0) & ~_safe(inputs)
+    use = _is_medivac(inputs) & allowed[:, BOOST] & (away | (patient >= 0) & (distance > CLOSE_BY))
+    return np.where(use, BOOST, -1)
+
+
+def carry(inputs, allowed):
+    """For Medivacs: lift out the ally near that is worth most among those that are nearly dead and shot at, carry it away
+    from the enemies, and let it out once none is near. Not when the Medivac itself is in danger. No opinion without anybody
+    to lift out or inside."""
+    there, x, y, share, cost, lost = _allies(inputs, "present", "x", "y", "health_share", "cost", "lost")
+    first = CARGO + 1 + ENEMIES
+    can = allowed[:, first : first + ALLIES] & (there > 0) & (share < NEARLY_DEAD) & (lost > 0) & (10 * np.hypot(x, y) <= COME_FOR)
+    can &= ~_in_danger(inputs).any(axis=1, keepdims=True)
+    lift = np.where(can.any(axis=1), first + np.where(can, cost, -1).argmax(axis=1), -1)
+
+    loaded = _unit(inputs, "cargo")[:, 0] > 0
+    away = trade.step_away(inputs, allowed, _enemies(inputs, "present")[0] > 0)
+    out = np.where(allowed[:, CARGO], CARGO, KEEP)
+    return np.where(_is_medivac(inputs), np.where(loaded, np.where(_safe(inputs) | (away < 0), out, away), lift), -1)
+
+
+def _is_medivac(inputs):
+    return _heals(inputs) & (_unit(inputs, "range")[:, 0] <= 0)
+
+
+def _safe(inputs):
+    there, gap = _enemies(inputs, "present", "distance")
+    return ~((there > 0) & (gap < SAFE)).any(axis=1)
 
 
 def repair(inputs, allowed):

@@ -140,7 +140,8 @@ def _check_teaching(parser, options):
     for name, count, *fights in options.teach:
         if name not in ("aim", "between", "approach", "stim", "no-stim", "kiting", "kiting-stim", "step-back", "melee", "trade",
                         "siege", "lock-on", "step-back-siege", "step-back-lock",
-                        "heal", "repair", "step-back-heal", "step-back-repair", "stay"):
+                        "heal", "repair", "step-back-heal", "step-back-repair",
+                        "boost", "carry", "step-back-boost", "step-back-carry", "step-back-medivac", "stay"):
             parser.error(f"--teach: unknown rule {name}")
         if not count.replace(".", "", 1).isdigit() or not float(count):
             parser.error(f"--teach {name}: {count} is no weight")

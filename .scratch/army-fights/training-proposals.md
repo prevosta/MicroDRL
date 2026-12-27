@@ -1604,7 +1604,7 @@ Written on 2026-12-27, before either rule played a fight. No training. After sec
 - **`heal`,** for Medivacs. *Whom:* the hurt ally within 8 with the most value to save, its price times the share of health that it misses. It counts twice while it is being shot at, 0.3 if it loses as much in a second as it has left, and 0.6 if the Medivac has to fly to it. *Leave* when the Medivac has less than half its health and an enemy could hit it. *Otherwise* stay 3 cells behind the middle of the group, seen from the enemy.
 - **`repair`,** for SCVs beside other units. The same choice, but only machines that count more than the 100 of an SCV. Without a patient an SCV steps away from enemies that come near and stays behind the middle. SCVs among themselves fight as before.
 
-The numbers 2, 0.3, 0.6 and 3 are first guesses. *What the rules cannot know:* whom a Medivac heals already, so two may choose the same one.
+The numbers 2, 0.3, 0.6 and 3 are first guesses. Two Medivacs never heal the same unit: one that is being healed is not offered to another.
 
 ### The measurement
 
@@ -1612,3 +1612,14 @@ The numbers 2, 0.3, 0.6 and 3 are first guesses. *What the rules cannot know:* w
 - *Fights,* sized as in section 20. Healing: 12 Marines + 3 Marauders + 2 Medivacs against Roaches, against Marines + Marauders, against Zealots + Stalkers; kept out, against Zerglings + Banelings. Repair: 4 Siege Tanks + 6 Marines + 6 SCVs against Marines, against Roaches; kept out, against Zerglings.
 - *Where it may be wrong:* healing against 5 Immortals, which kill before it helps, and Zerglings, among which SCVs die.
 - 24 starts each for the sizes, then 90 on three other maps. *Limits as in section 20:* at least 10 points more wins or 10 better trade than the automatic version, range above 0, the other not worse. If it does not gain, **the automatic version stays, and we say so.** Then our bot has to switch it on again, which is a question for Inputs.
+
+## 22. Step C: boost, pickup and drop, first by rules
+
+Written on 2026-12-27, before any of them played a fight. No training. In this order, after sections 20 and 21: Marines + Siege Tanks, healing, repair, boost, pickup.
+
+- **`boost`:** to reach a patient more than 4 away, or to leave when the Medivac is hurt and can be hit, or has somebody inside and an enemy within 8.
+- **`carry`:** lift out an ally within 4 that has less than 40% of its health and is losing it, the one worth most. Not when the Medivac itself is hurt and can be hit. Then away from all enemies, and let everyone out once none is within 8, or when there is no way left. Healing goes on from there by `heal`.
+- *First guesses:* 4, 40% and 8. *What the rule cannot know:* if the weapon of the one inside is ready, and how many enemies can shoot at air beyond the nearest eight. *A known risk:* everyone inside dies with the Medivac.
+- *Measured in steps,* so that each shows its own gain: `step-back-heal`, then with `boost`, then with `carry` (`step-back-boost`, `step-back-carry`, `step-back-medivac` for all). Each is compared with the one before it, not with the automatic version. The fights are those of healing in section 21.
+- *Where it may be wrong:* picking up against enemies that shoot at air (Marines, Stalkers); each unit inside is also one that does not shoot. Against Roaches and Zealots, which cannot reach the Medivac, it should gain most.
+- *Limits as in section 20.* Two changes with nothing gained and it waits.
