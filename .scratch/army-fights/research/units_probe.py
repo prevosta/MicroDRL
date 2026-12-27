@@ -6,7 +6,7 @@ Nobody learns. Weapons only, no upgrades, hidden enemies, most likely actions. I
     python -B FILE shares OUT NUMBER:OURS:THEIRS...       step-back with other shares, on Ley Lines, not in kept-out fights
     python -B FILE measure OUT MODEL NUMBER:OURS:THEIRS...  90 starts on three other maps
 
-Each fight is one line in OUT."""
+Each fight is one line in OUT. A replay of each map is saved next to it, unless --no-replays is last."""
 import sys; sys.path[:0] = ["/app"]
 import functools
 import json
@@ -35,7 +35,7 @@ def rules_of(unit: str) -> tuple[str, ...]:
 
 
 class Player:
-    def __init__(self, out: str, model: str | None = None):
+    def __init__(self, out: str, model: str | None = None, replays: bool = True):
         import battle
         import lessons
         from policy import ModelPolicy
@@ -43,9 +43,20 @@ class Player:
             lessons.RULES[f"step-back {share}"] = functools.partial(lessons.step_back, share=share)
         self.battle, self.ModelPolicy, self.model = battle, ModelPolicy, model
         self.game, self.out = battle.Game(), open(out, "a", buffering=1)
+        self.replays, self.replay, self.starts = replays, None, 0
+
+    def save(self):
+        """The replay of all fights on the map that was played last."""
+        if self.replay:
+            try:
+                self.game.save_replay(Path(self.out.name).with_name(self.replay), Path("/replay-maps"))
+            except Exception as error:  # the game may have crashed. The results are safe
+                print(f"No replay {self.replay}: {error}", flush=True)
 
     def start(self, map_name: str):
-        self.map = map_name
+        self.save()
+        self.map, self.starts = map_name, self.starts + 1
+        self.replay = f"{Path(self.out.name).stem}-{map_name}-{self.starts}.SC2Replay" if self.replays else None
         self.game.start(Path(f"/maps/{map_name}.SC2Map"))
         self.enemy, self.players = self.battle.AttackMove(self.game.types), {}
 
@@ -63,11 +74,13 @@ class Player:
             for side in (1, 2):
                 for name in players:
                     self.game.stage({unit: ours}, {enemy: theirs}, place, side, seed + n, RACES[enemy])
+                    start = self.game.frame
                     result = self.game.fight(self.by(name), self.enemy)
                     won[name].append(bool(result["won"]))
                     self.out.write(json.dumps({
                         "number": number, "unit": unit, "enemy": enemy, "ours": ours, "theirs": theirs, "player": name, "map": self.map,
                         "place": place.name, "side": side, "seed": seed + n, "won": won[name][-1], "end": result["end"],
+                        "replay": self.replay, "start_frame": start, "end_frame": self.game.frame,
                         "ours_value": COST[unit] * ours, "ours_value_left": COST[unit] * result["ours_left"].get(unit, 0),
                         "theirs_value": COST[enemy] * theirs, "theirs_value_left": COST[enemy] * result["theirs_left"].get(enemy, 0),
                         "kept_out": enemy in UNITS[unit][1]}) + "\n")
@@ -106,7 +119,9 @@ if __name__ == "__main__":
         for number, (unit, enemy) in enumerate(FIGHTS):
             print(number, unit, "against", enemy, "(kept out)" if enemy in UNITS[unit][1] else "")
         sys.exit()
-    player = Player(rest[0], rest[1] if what == "measure" else None)
+    replays = rest[-1] != "--no-replays"
+    rest = rest if replays else rest[:-1]
+    player = Player(rest[0], rest[1] if what == "measure" else None, replays)
     fights = rest[2 if what == "measure" else 1:]
     for map_name in ("PersephoneAIE_v4", "PylonAIE_v4", "TorchesAIE_v4") if what == "measure" else ("LeyLinesAIE_v3",):
         player.start(map_name)
@@ -124,4 +139,5 @@ if __name__ == "__main__":
             except RuntimeError as error:
                 print(json.dumps({"number": number, "stopped": str(error)[:200]}), flush=True)
                 player.start(map_name)
+    player.save()
     player.game.close()
