@@ -1184,6 +1184,69 @@ The kiting rule with and without Stimpack, same starts, 14 Marines or 10 Marines
 
 About 45 minutes in two containers. An enemy counts only if the scripts and the simulator handle it, which is checked first.
 
+*Settled before any fight of step 0 was played, 2026-12-27* (`research/pays_probe.py`), where it differs from the above this counts:
+
+- *A likely reason to test with it,* from `upgrades.md`, section 7: Stimpack is punished where 10 health less means that one hit fewer kills. A model gets the damage of each enemy's hit and its own health as inputs, so it could learn this. Ten candidates where it is so: 4 Cyclones, 2 Brood Lords, 7 Hydralisks, 5 Stalkers, 7 Marauders, 6 landed Vikings, 5 Hellbats, 2 Archons, 6 Roaches with one attack upgrade, 7 Adepts. Four where it is not: 1 Thor, 2 Ultralisks, 6 Roaches, 5 Ravagers. All against Marines with only Stimpack.
+- *Size on one map, measure on others:* the number of Marines is chosen on Ley Lines, 24 starts for each number and rule, at most six numbers. Of those where the better rule wins 40 to 85%, the one with the largest difference is taken. Then 288 starts on Persephone, Pylon and Torches, for at most the four that look worst for Stimpack and the two that look best. Only these count.
+- *Punishes or pays:* at least 15 points, 95% range beside 0, and the better rule wins 40 to 85%, all on the three maps.
+- *The lots,* drawn before the first fight with seed 20261227: Archon, Hellbat, Viking, Thor, Adept, Ultralisk, Hydralisk, Brood Lord, Roach, Ravager, Marauder, Cyclone, Roach with upgrade, Stalker. The first two in this order that punish, and the first that pays, stay out of all lessons.
+- *Time:* up to 80 minutes in two containers, not 45, as more numbers are tried.
+
+**Round 1, the sizes on Ley Lines,** 24 starts each. Won by the rule without and with Stimpack, in percent, by the number of Marines:
+
+| Enemy | | Taken |
+|---|---|---|
+| 4 Cyclones | 13: 12, 8. 14: 46, 38. 15: 96, 58 | 14 |
+| 7 Adepts | 12: 17, 17. 13: 71, 62. 14: 100, 100 | 13 |
+| 2 Archons | 12: 29, 38. 13: 79, 79. 14: 92, 100 | 13 |
+| 6 Roaches, one attack upgrade | 12: 17, 29. 13: 79, 79. 14: 100, 100 | 13 |
+| 7 Hydralisks | 13: 0, 33. 14: 25, 62. 15: 54, 88 | 14 |
+| 6 landed Vikings | 14: 0, 8. 15: 17, 46. 16: 58, 88 | 15 |
+
+Not usable by the 40 to 85%: Stalkers, Marauders, Roaches, Ravagers and the Thor (Stimpack helps against all of them, for Roaches from 12 to 92%), Hellbats (always won), Ultralisks (never). Brood Lords cannot be staged, because of their Broodlings.
+
+*The likely reason does not hold alone:* one hit fewer also kills against Hydralisks, Stalkers, Marauders and Vikings, and there Stimpack helps.
+
+*Written after these sizes and before any measurement:*
+
+- All six taken are measured, and also 15 Marines against 4 Cyclones, which the 85% left out though it looks worst of all. What punishes or pays is judged as before.
+- *Round 2, only sizes at first, ten more fights* in which 3 hits become 2, most of them from far: more or fewer Cyclones, Cyclones with Marines, Ravagers with an attack upgrade, these with Roaches, 2 Immortals + 2 Stalkers, 4 Ghosts + 2 Marauders, 10 Adepts, 1 Immortal + 4 Adepts, 8 Roaches with the upgrade. At most three are measured, those that look worst for Stimpack.
+- *The lots stay as drawn,* by the kind of enemy: all fights with Cyclones count as one, and so do all with Roaches or Ravagers, at the place of the Roach. Fights with Ghosts or Immortals in them cannot be kept out, as both are taught. Two fights kept out are of two kinds.
+
+### Step 0 came out: one new kind punishes Stimpack, two were needed. Step 1 does not start
+
+288 same starts on Persephone, Pylon and Torches, only the rule plays, Marines with only Stimpack:
+
+| Marines | Enemy | Without | With | Difference, 95% range | By the limits |
+|---|---|---|---|---|---|
+| 14 | 4 Cyclones | 53.1% | 31.9% | -21.2 (-28.8 to -13.9) | **punishes** |
+| 18 | 5 Cyclones | 68.4% | 42.4% | -26.0 (-33.3 to -18.8) | **punishes** |
+| 15 | 4 Cyclones | 91.3% | 74.3% | -17.0 (-23.3 to -10.8) | too easy |
+| 13 | 3 Roaches + 3 Ravagers, one attack upgrade | 27.1% | 20.1% | -6.9 (-12.5 to -1.0) | neither, too hard |
+| 13 | 6 Roaches, one attack upgrade | 78.8% | 73.3% | -5.6 (-11.8 to 0.7) | neither |
+| 13 | 7 Adepts | 65.6% | 60.4% | -5.2 (-12.5 to 2.1) | neither |
+| 13 | 2 Archons | 72.9% | 87.5% | +14.6 (9.0 to 20.1) | neither, too easy |
+| 15 | 6 landed Vikings | 18.8% | 35.1% | +16.3 (10.4 to 22.2) | too hard |
+| 14 | 7 Hydralisks | 20.8% | 69.4% | +48.6 (42.0 to 55.2) | **pays** |
+
+- *By the lots,* 7 Hydralisks and the Cyclones stay out of all lessons.
+- *Two fights punish it, but both with Cyclones,* and two kept out have to be of two kinds, as written before the measurement. So the condition is missed.
+- Round 2, sizes only: 2 Immortals + 2 Stalkers and 4 Ghosts + 2 Marauders did not punish it, though Immortals or Ghosts alone do. 4 Ravagers with the upgrade looked bad for Stimpack in a fight that was too easy (88 to 54%, 24 starts); not measured.
+- *Fights that punish Stimpack are rare:* of 24 tried here, only those with Cyclones. In most, using it is right or makes little difference. So what `army/stim` lacks matters in fewer fights than Ghosts and Immortals alone suggest. How often they occur in real games is not known.
+
+**A changed plan, to be decided, not run:** teach `no-stim` with Hellions, Ghosts and Immortals, and keep out both fights with Cyclones and the one with Hydralisks. All other lessons and limits as in step 1; the first limit is then on the two Cyclone fights, the second on Hydralisks and the Zealots with Stalkers. It is a weaker test, as only one kind of enemy that punishes it is new to the model: a good result would show that it knows more than the names that it was taught, a bad one that this way does not work. About 90 minutes.
+
+### Which model counts as best where, until one is best in both
+
+| Units | Enemy | Best model | Why |
+|---|---|---|---|
+| Without Stimpack | any | `army/steady` | full test 90.0% against 89.1%, not clearly apart; clearly better on the two maps never seen |
+| With Stimpack | one that it helps against (sections 14 and 15), or equal Terran armies that use it too | `army/stim` | +49 and +47 points |
+| With Stimpack | one that punishes it: Ghosts, Immortals | `army/steady` | +37 points |
+| With Stimpack | not known | none | depends on the enemy, and that is what is missing |
+
+A new model is best in both if it meets all the limits below. Then it replaces the two.
+
 ### Step 1: the lessons, from `army/steady`
 
 | Fights | Who teaches |
