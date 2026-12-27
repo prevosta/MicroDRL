@@ -138,7 +138,12 @@ def _check_teaching(parser, options):
     if min(map(len, options.teach)) < 3:
         parser.error("--teach needs a rule, a weight and at least one fight")
     for name, count, *fights in options.teach:
-        if name not in ("aim", "between", "approach", "stim", "no-stim", "kiting", "kiting-stim", "step-back", "melee", "stay"):
+        if name not in ("aim", "between", "approach", "stim", "no-stim", "kiting", "kiting-stim", "step-back", "melee", "trade",
+                        "siege", "lock-on", "step-back-siege", "step-back-lock",
+                        "heal", "repair", "step-back-heal", "step-back-repair",
+                        "boost", "carry", "step-back-boost", "step-back-carry", "step-back-medivac",
+                        "mine", "ghost", "step-back-mine", "step-back-ghost",
+                        "advance", "step-back-advance", "stay"):
             parser.error(f"--teach: unknown rule {name}")
         if not count.replace(".", "", 1).isdigit() or not float(count):
             parser.error(f"--teach {name}: {count} is no weight")

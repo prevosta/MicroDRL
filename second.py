@@ -37,6 +37,7 @@ class Relay:
         self.wanted = None  # the ports that the bot wanted
         self.sent, self.says = Counter(), []  # kinds of actions, and what it wants to write in the chat
         self.asked, self.refused = Counter(), Counter()  # kinds of requests, in the whole game
+        self.units = []  # all that the bot saw last, as raw units
         self.reset()
 
     def reset(self):
@@ -46,6 +47,7 @@ class Relay:
         self.upgrades = []  # of the bot, as its game tells it
         self.first = self.last = None  # game frames of orders
         self.steps = 0
+        self.dead = set()  # tags of all that died in this fight, as the bot was told
 
     async def serve(self, http_request):
         from aiohttp import WSMsgType, web
@@ -86,7 +88,10 @@ class Relay:
             elif kind == "step":
                 self.steps += 1
             await self.game.send_bytes(request.SerializeToString())
-            answer = (await self.game.receive()).data
+            message = await self.game.receive()
+            if message.type != WSMsgType.BINARY:  # we have closed its game
+                break
+            answer = message.data
             if kind == "join_game":
                 self.joined.set()
             elif kind == "observation":
@@ -96,6 +101,8 @@ class Relay:
                 self.seen = max(self.seen, seen)
                 self.seen_first = seen if self.seen_first is None else self.seen_first
                 self.upgrades = sorted(observation.raw_data.player.upgrade_ids)
+                self.units = observation.raw_data.units
+                self.dead |= set(observation.raw_data.event.dead_units)
             await bot.send_bytes(answer)
         return bot
 
@@ -136,6 +143,7 @@ class BotPlayer:
     """A bot, the program that it plays in, and the relay between them."""
 
     ports = staticmethod(ports)
+    tells_units = True  # `units` and `dead` are what its own game shows, also with a hidden map
 
     def __init__(self, bot: Path, folder: Path = Path("/tmp/bot"), log: Path = Path("/tmp/log")):
         """bot: its zip. folder: where it gets unpacked. log: what it prints."""
@@ -160,7 +168,7 @@ class BotPlayer:
         self.relay = Relay(self.controller._ws, race)
         app = web.Application()
         app.router.add_get("/sc2api", self.relay.serve)
-        self.server = web.AppRunner(app)
+        self.server = web.AppRunner(app, shutdown_timeout=1)
         await self.server.setup()
         await web.TCPSite(self.server, "127.0.0.1", PORT).start()
         shutil.rmtree(self.folder, ignore_errors=True)  # of an earlier game, in which the bot may have written
@@ -177,6 +185,17 @@ class BotPlayer:
             await asyncio.wait_for(self.watch(self.relay.joined.wait()), JOINING)
         except asyncio.TimeoutError as error:
             raise BotStopped(f"the bot did not join within {JOINING} seconds") from error
+
+    @property
+    def units(self):
+        """From the bot's last observation, which can be a few frames older than ours."""
+        return self.relay.units
+
+    @property
+    def dead(self) -> set[int]:
+        """All that died in this fight. Not emptied at each step: the bot may look later than we do, and then we would miss
+        what it was told in between."""
+        return self.relay.dead
 
     async def begin(self, game: battle.Game):
         """A new fight is staged."""
@@ -219,10 +238,11 @@ class BotPlayer:
             self.program.kill()
         if self.program:
             await self.program.wait()
-        if self.server:
-            await self.server.cleanup()
+        # The game first: the bot's last step waits for an answer that never comes, and the server waits for that
         if self.game:
             await end(self.game)
+        if self.server:
+            await self.server.cleanup()
         self.game = self.server = self.program = self.guard = None
         self.stopped.clear()
 

@@ -1,9 +1,11 @@
 """What a downloaded bot may ask of its game."""
 import asyncio
 import sys
+import time
+from types import SimpleNamespace
 
 import pytest
-from aiohttp import ClientSession, web
+from aiohttp import ClientSession, WSMsgType, web
 from s2clientprotocol import common_pb2, sc2api_pb2
 
 from army_test import FIGHTS
@@ -25,7 +27,8 @@ class Game:
         response.observation.observation.game_loop = 40
         response.observation.observation.raw_data.units.add(alliance=4, tag=9, display_type=1)
         response.observation.observation.raw_data.units.add(alliance=4, tag=8, display_type=2)  # only remembered
-        return type("Message", (), {"data": response.SerializeToString()})
+        response.observation.observation.raw_data.event.dead_units.append(7)
+        return SimpleNamespace(type=WSMsgType.BINARY, data=response.SerializeToString())
 
 
 def ask(*requests):
@@ -109,6 +112,55 @@ def test_a_bot_may_end_between_two_maps(tmp_path):
             return "the next map"
 
         assert await player.watch(next_map()) == "the next map"
+
+    asyncio.run(play())
+
+
+def test_what_the_bot_is_told_about_units_is_kept():
+    look = sc2api_pb2.Request()
+    look.observation.SetInParent()
+    _, relay, _ = ask(look)
+    assert [u.tag for u in relay.units] == [9, 8] and relay.dead == {7}
+    relay.reset()
+    assert relay.dead == set()
+
+
+def test_closing_does_not_wait_for_an_open_step(tmp_path):
+    """When a map ends, the bot has asked for a step, and its game waits for us before it answers."""
+    closed = asyncio.Event()
+
+    class Waiting:
+        async def send_bytes(self, data):
+            pass
+
+        async def receive(self):
+            await closed.wait()
+            return SimpleNamespace(type=WSMsgType.CLOSED, data=None)
+
+    class Process:
+        async def _close_connection(self):
+            closed.set()
+
+        def _clean(self, verbose):
+            pass
+
+    async def play():
+        player = BotPlayer(tmp_path / "bot.zip")
+        player.game, player.relay = Process(), Relay(Waiting(), "Zerg")
+        app = web.Application()
+        app.router.add_get("/sc2api", player.relay.serve)
+        player.server = web.AppRunner(app, shutdown_timeout=1)
+        await player.server.setup()
+        await web.TCPSite(player.server, "127.0.0.1", 0).start()
+        url = f"http://127.0.0.1:{player.server.addresses[0][1]}/sc2api"
+        async with ClientSession() as session, session.ws_connect(url) as bot:
+            step = sc2api_pb2.Request()
+            step.step.count = 2
+            await bot.send_bytes(step.SerializeToString())
+            await asyncio.sleep(0.2)
+            began = time.time()
+            await player.close()
+            assert time.time() - began < 3 and player.relay.steps == 1
 
     asyncio.run(play())
 

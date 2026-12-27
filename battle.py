@@ -230,7 +230,24 @@ class AttackMoveStim(AttackMove):
         return orders
 
 
-SCRIPTS = {"attack-move": AttackMove, "focus-fire": FocusFire, "attack-move-stim": AttackMoveStim}
+class Wait(AttackMove):
+    """Stands where it is until an enemy comes near or somebody is hurt, then attack-moves. All other scripts come to us, so
+    against them it does not show if a policy never looks for an enemy that it cannot see."""
+
+    NEAR = 10.0  # about what most units see
+
+    def reset(self):
+        super().reset()
+        self.awake, self.life = False, {}
+
+    def __call__(self, ours: list, theirs: list) -> list:
+        hurt = any(life(u) < self.life.get(u.tag, 0) for u in ours)
+        self.life = {u.tag: life(u) for u in ours}
+        self.awake = self.awake or hurt or _gaps(ours, theirs).min() < self.NEAR
+        return super().__call__(ours, theirs) if self.awake else []
+
+
+SCRIPTS = {"attack-move": AttackMove, "focus-fire": FocusFire, "attack-move-stim": AttackMoveStim, "wait": Wait}
 
 
 def spots(army: Army, middle: tuple[float, float], rng: np.random.Generator) -> list[tuple[str, Point2]]:

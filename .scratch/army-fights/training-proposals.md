@@ -1357,6 +1357,88 @@ Written on 2026-12-27, while the tests of `army/careful` were running and before
 7. *Before it:* Inputs checks the damage, range and period of these weapons with real hits. Fights that end by time are counted, as walls and passages are not measured for the size of Thors and Tanks.
 8. *Cyclones are left out of step A.* The game casts their Lock On by itself, and the inputs then show a loaded weapon that does not shoot. They come back with their ability in step C. As enemies in section 17 they used it too, probably. So "Cyclones punish Stimpack" may be about Lock On and not about the hits of a weapon, which the model does see. That does not change the limits there, but what a miss would mean.
 
+9. *Unit by unit* (added on 2026-12-27 after sizing Marauders and Hellions, before any measurement). Each unit is measured as soon as its sizes are known. All five are measured before any lesson, as the order of the pairs depends on all of them.
+   `step-back` is measured with its share of 0.8, although the share is chosen for all units together only when all sizes are known. If another share is chosen, `step-back` alone plays the same starts again with it, and only those fights count for the rule. What was measured does not enter the choice of the share.
+   **Chosen on 2026-12-27: 0.95.** 28 fights (none of the kept-out ones), 24 same starts each. Range over fights and starts:
+
+   | Share | Wins | Trade | Wins against 0.8 | Trade against 0.8 |
+   |---|---|---|---|---|
+   | 0.5 | 19.9% | -34.2 | -42.3 (-51.6 to -31.8) | -42.6 (-55.7 to -29.9) |
+   | 0.8 | 62.2% | +8.4 | | |
+   | 0.95 | 79.5% | +27.8 | +17.3 (9.8 to 24.7) | +19.4 (12.7 to 26.7) |
+
+   Better for each of the five units, for Siege Tanks not beyond chance (+0.8 wins, -14.2 to 13.3). 0.95 is the largest that was tried, so the best may lie even higher; that is not looked for now. As written above, `step-back` alone plays the measured starts again with 0.95, from the same code (762a0ba) with nothing else changed, and only those fights count for the rule. *What this does to the results so far:* the gaps in points 11 to 14 were measured against a weaker teacher, so they and the choice of the lessons are provisional until then. The sizes stay, although the rule now wins more than the 62% that they aimed at.
+
+10. *The second part* (Hellbats, Thors, landed Vikings, SCVs), written on 2026-12-27 when all sizes of the first five units were known, before any fight of the second.
+   - *What sizing cost:* 45 fights, 146 sizes tried, 3.2 for each. 38 fights are usable.
+   - *A better first guess does not exist in these numbers.* Starting from armies of equal value misses the fair size by a typical factor of 1.46. Guessing one unit from the other four: by the enemy 1.47, by the sizes of the same unit found so far 1.41, by both 1.42. A fair size is about the pair, not about either side. So sizing still starts from equal value.
+   - *What does save time:* a size is dropped after 8 of its 24 starts if the best rule won none or all of them. Counted over the 146 sizes, this would have stopped 65, none of them wrongly (between 40 and 85% in the end), and saved 27% of the playing time.
+   - Nothing else changes: the size is still chosen from those played in full, by the same limits.
+
+11. *Hellions came out* (90 starts in each of 8 fights, three maps): `army/steady` wins 65%, `step-back` 62% (+2, -2 to 7), trade +16 against +13 (+3, -2 to 8). **They do not fall short.** But by enemy they are far apart:
+
+    | Enemy, its range | steady | step-back | Difference in points |
+    |---|---|---|---|
+    | Hydralisk, 5 | 89% | 42% | +47 (36 to 58) |
+    | Marine, 5 (kept out) | 93% | 56% | +38 (28 to 49) |
+    | Stalker, 6 | 89% | 64% | +24 (14 to 34) |
+    | Marauder, 6 | 96% | 83% | +12 (6 to 20) |
+    | Zealot, melee | 58% | 70% | -12 (-26 to 1) |
+    | Roach, 4 | 53% | 66% | -12 (-27 to 2) |
+    | Adept, 4 (kept out) | 30% | 57% | -27 (-40 to -13) |
+    | Hellbat, 2 | 9% | 59% | -50 (-61 to -39) |
+
+    *A guess, written before any Reaper or Siege Tank was measured:* the model learned to step back from melee enemies only, as its teacher `kiting` does, and not from enemies that shoot, but less far than itself. Marauders on one map and Ghosts on one map fit that. If it is right, then
+    - Reapers (range 5) lose at least 10 points to the rule against Hellbats, Adepts and Roaches, and less or nothing against Marines, Marauders, Stalkers and Hydralisks;
+    - Siege Tanks (range 7) lose at least 10 points against nearly every enemy that shoots, as all of them reach less far.
+
+    If so, the lesson is one and the same for all units: step back from whom you outrange. It would then be taught in those fights, whichever unit it is, and the model left as it is in the others. *That would change step B,* which chooses whole units. It is proposed to Orchestrator with all five results, not decided here.
+
+12. *Marauders and Ghosts came out,* 90 starts in each of 7 fights, three maps, before any Reaper or Siege Tank was judged. Points of `army/steady` less `step-back`:
+
+    | Enemy, its range | Marauders (6) | Ghosts (6) |
+    |---|---|---|
+    | All together | 41 against 65%: -24 (-30 to -18), trade -19 (-24 to -14) | 11 against 59%: -48 (-55 to -41), trade -48 (-54 to -42) |
+    | Marine, 5 | -63 | -71 |
+    | Hydralisk, 5 | not usable | -69 |
+    | Adept, 4 | -43 | -61 |
+    | Roach, 4 | -60 (kept out) | -43 |
+    | Hellbat, 2 | -18 | -53 (kept out) |
+    | Marauder, 6 | -8 (-22 to 7) | not usable |
+    | Zealot, melee | +23 (kept out) | -10 (-23 to 3, kept out) |
+    | Zergling, melee | +2 (-10 to 13) | -30 (-43 to -17) |
+
+    **Both fall short,** in wins and in trade. The guess of point 11 holds for all enemies that shoot less far. *It does not explain Ghosts against Zerglings.* Those are melee, and the model is still behind.
+
+13. *Reapers came out* (90 starts in each of 9 fights, three maps): `army/steady` wins 42%, `step-back` 53% (-11, -17 to -6), trade -21 against -3 (-18, -22 to -14). **They fall short.**
+
+    | Enemy, its range | steady | kiting | step-back | steady less step-back |
+    |---|---|---|---|---|
+    | Hellbat, 2 | 0% | 0% | 48% | -48 (-58 to -38) |
+    | Zealot, melee | 21% | 0% | 66% | -44 (-56 to -33) |
+    | Marine, 5 (kept out) | 9% | 46% | 51% | -42 (-53 to -30) |
+    | Marauder, 6 | 67% | 63% | 77% | -10 (-22 to 1) |
+    | Zergling, melee | 52% | 0% | 57% | -4 (-18 to 9) |
+    | Stalker, 6 (kept out) | 39% | 58% | 41% | -2 (-16 to 12) |
+    | Hydralisk, 5 | 60% | 56% | 60% | 0 (-13 to 13) |
+    | Roach, 4 | 59% | 68% | 54% | +4 (-9 to 19) |
+    | Adept, 4 | 69% | 66% | 26% | +43 (30 to 56) |
+
+    **The guess of point 11 is wrong for Reapers.** It foresaw a gap against Hellbats, Adepts and Roaches, and none against Marines. Only Hellbats came out so. Marines and Zealots are where the gap is, and against Adepts the model is far better than the rule. So "step back from whom you outrange" is not the one lesson that is missing. *What holds in all four units so far:* which enemy it is matters more than which unit of ours, the rule is much better in some fights and much worse in others, and no single range or type explains which.
+    Also, `step-back` is not the better rule everywhere: for Reapers against Adepts, Roaches and Stalkers it is `kiting`. By trade, choosing the rule for each fight on Ley Lines names the same one as the other three maps in 27 of the 31 fights of the four units.
+
+14. *Siege Tanks came out,* unsieged, 90 starts in each of 7 fights, three maps: `army/steady` wins 18%, `step-back` 62% (-44, -50 to -38), trade -36 against +5 (-40, -46 to -35). **They fall short,** in every fight with ranges below 0: Marines -67, Hydralisks -62, Roaches -53, Hellbats -47 (kept out), Zerglings -31, Marauders -26, Zealots -22 (kept out). The guess of point 11 is right for them, but the melee enemies fall in too.
+
+**Step A, first part, in one table** (wins; trade for each 100 of ours):
+
+| Unit | steady | step-back | Difference | Falls short |
+|---|---|---|---|---|
+| Ghost | 11%; -53 | 59%; -5 | -48 (-55 to -41); -48 (-54 to -42) | yes |
+| Siege Tank, unsieged | 18%; -36 | 62%; +5 | -44 (-50 to -38); -40 (-46 to -35) | yes |
+| Marauder | 41%; -2 | 65%; +17 | -24 (-30 to -18); -19 (-24 to -14) | yes |
+| Reaper | 42%; -21 | 53%; -3 | -11 (-17 to -6); -18 (-22 to -14) | yes |
+| Hellion | 65%; +16 | 62%; +13 | +2 (-2 to 7); +3 (-2 to 8) | no |
+
 **The lots,** drawn before any fight with seed 20261228, two enemies of different races for each unit. They stay out of all lessons and of choosing the share above:
 
 | Unit | Kept out | May be taught |
@@ -1381,6 +1463,41 @@ If a kept-out fight can not be sized, the next in the row takes its place. A uni
 - *Starts from* the last model that met its limits. A model that misses one is not built upon.
 - *Stop:* below 85% as taught on held-back fights for either unit, no tests. Below 3 GB free, the lessons stop. One attempt for each pair; a second is a new plan.
 
+**From which model: `army/careful`, decided by the user on 2026-12-27** (passed on by Orchestrator), after its results were known and against the rule in "What we start from", which said `army/steady`, as `army/careful` missed a limit. The reason: it is level with or better than `army/steady` except against Cyclones, and it can use Stimpack.
+
+- Step A goes on with `army/steady` as started, so the gaps it finds are those of `army/steady`. Before the lessons for a pair of units, `army/careful` plays that pair's fights on the same starts, about 15 minutes. A unit in which it does not fall short by the sentence in step A gets no lessons. The limits are against `army/careful`.
+- All limits on Stimpack stay in. The two Cyclone fights are measured each time too, 288 each: a later model may lose at most 5 points there on `army/careful` (56.2%), and the number shows whether seeing Lock On helps.
+
+**The choice of the lessons, by fight and not by unit.** Written on 2026-12-27 at about 11:50, asked for by Orchestrator, before the Siege Tanks came out. Four units were known then, and of the Tanks one fight on one map (20 Marines: 17 against 83%). It replaces "a unit falls short, so it is taught" and the fights in the list above. `research/units_judge.py choose` applies it; nobody picks by hand.
+
+1. *Who is compared.* `army/careful`, as the lessons start from it, not `army/steady`. It plays all 38 usable fights on the starts of step A (90 each, seed 60000) before the first lesson, about half an hour.
+2. *The teacher of a fight* is the rule that trades better there in the sizing on Ley Lines, `kiting` or `step-back`.
+3. **Taught:** the teacher is ahead of the model by at least 10 points of wins or 10 trade for each 100 of ours, with that 95% range above 0, and the other of the two is not worse with its range below 0.
+4. **Held as it is:** every other fight that is not kept out. It is never taught, also if the rule looks a little better.
+5. **A kept-out enemy is never chosen,** neither to teach nor to hold. By the same sentence it is marked beforehand as "should gain" or "should hold".
+6. *Which two units first:* those whose taught fights have the largest leads in trade, added up. The others wait, so that it can be seen if they are helped.
+7. *In a run:* of each of the two units at most four taught fights, those with the largest leads in trade. Six fights are held: 10 Marines, Adepts + Stalkers, Zealots with Charge, Ghosts as enemies, and of each of the two units the fight in which the model is furthest ahead of its rule. If a unit has no such fight, 10 Marines + 5 Marauders and Hellions as enemies take the places.
+
+*Judged on new starts.* A fight that is chosen because the rule was ahead there looks better for the rule than it is. So after the lessons `army/careful`, the new model and the rules all play again with **seed 90000**, on the same three maps, whose places are the same, and on Magannatha and Ultralove, where nothing was ever taught or chosen. Leads and gains are both counted there, never on seed 60000.
+
+*The limits for units change with it,* all on new starts, together over the two units:
+
+| Fights of the two units | Limit |
+|---|---|
+| Taught | gain at least half of what the teacher is ahead on the new starts, range above 0 |
+| Kept out, "should gain" | range of the gain above 0 |
+| Kept out, "should hold", and those held or not used | lose at most 5 points |
+
+The limits for the full test, Stimpack, Cyclones and earlier units stay.
+
+**Does a lesson for two units help the others?** Written on 2026-12-27, before Reapers and Siege Tanks were measured and before any lesson. If the gap is one and the same (point 11 of step A), teaching two units may teach all.
+
+- After the lessons of the first pair, the new model plays *all* usable fights of the five units, and `army/careful` the same starts: 38 fights, 90 starts, about 6,800 fights in all, roughly an hour in two containers. The half for `army/careful` is needed anyway, to know which units it falls short with.
+- *A unit that was not taught is helped* if over its fights together it gains at least half of what the rule was ahead of `army/careful`, 95% range above 0. It then gets no lessons of its own. It still has to meet the limit for units learned before.
+- *Helped in part:* a gain with its range above 0, but less than half. It keeps its turn.
+- *Not helped:* anything else. If no untaught unit is helped, the lesson is about units and not about ranges, and step B goes on pair by pair as written.
+- The fights that were level or better before are counted too, all together: they may lose at most 5 points. A lesson to step back may make the model step back from everyone, which is wrong against enemies that reach as far.
+
 *Limits, against the model it came from,* same starts:
 
 | | Fights | Limit |
@@ -1393,8 +1510,6 @@ If a kept-out fight can not be sized, the next in the row takes its place. A uni
 | Every unit learned before, its two kept-out fights | 288 each unit | loses at most 5 points together |
 
 Small losses could add up over many steps. So each model is also compared with *the one that step B started from*: the full test may lose at most 3 points in all. If it loses more, the order stops and we think again.
-
-*If the base is `army/steady`,* which hardly uses Stimpack, the fights that need it (12% won) have nothing to lose, so that limit is dropped, and they are not in the lessons. The fights that punish it stay, as `army/steady` wins them, and a new unit's lessons must not teach it to use Stimpack there. Stimpack then stays a separate model, and joining the two is a step of its own.
 
 ### Step C: abilities, one at a time, about 90 minutes each
 
@@ -1413,23 +1528,38 @@ Each needs Inputs' work first and a rule by hand that shows a gain of at least 1
 - *A unit inside a Medivac* decides nothing, and must count neither as lost nor as saved until it is out. Whether the fights and the reward do that is checked before any lesson.
 - Picking up is the hardest: it only pays after several decisions in a row. If the rule gains and the lessons do not pass it on, that is where PPO would come back.
 
-### Step D: mixed compositions, first measure, then lessons, about 2 hours in two steps
+### Step D: mixed compositions, first measure, then lessons, about 2 hours for each pair of mixes
 
-| Army | Why |
-|---|---|
-| Marines, Marauders, Siege Tanks | the most common one |
-| Hellions, Cyclones | fast, both shoot and step back |
-| Hellbats, Thors | slow, short and long range together |
-| Marines, Marauders, Ghosts | with Stimpack |
-| Marines, landed Vikings | after an air fight |
-| Marines, Marauders, Medivacs | healing, later pick up and drop. The first mix to be tried |
-| Medivacs with Siege Tanks or Thors | pick up and drop of expensive units, if they can be carried |
-| SCVs with Siege Tanks or Thors | the policy chooses whom to repair |
-| SCVs with Marines against Zerglings | defending workers |
+*Changed on 2026-12-27, before any lot was drawn or fight played,* after the armies of 535 tournament games of 2017 to 2019 (`research/pro-fights.md`). The order follows how often a mix is played. The kinds of units are fairly safe there, the numbers are not, so sizes are found as in step A.
 
-*Added for goal 2, the micro arena,* as a cheap addition after the ones above, which decide the order (goal 1): Hellions + SCVs, Hellions + Reapers, and Marines + 2 Marauders + Hellions, each against the same army, and the last one also against Zealots + Stalkers; and Marauders against Queens + Zerglings. They are played on real maps and with other sizes than the arena's 15 setups (`docs/facts.md`), so that the arena stays a fair test. Marines + Marauders against Banelings + Zerglings stays out of all lessons. The lots for what is kept out are drawn among the nine of the table only.
+| | Ours | May be taught, enemy | Kept out, enemy | Why here |
+|---|---|---|---|---|
+| 1 | Marines, Siege Tanks, Medivacs | Marines + Siege Tanks, Roaches + Ravagers | Zerglings + Banelings | in 52, 69 and 93% of the games against Zerg, Protoss and Terran |
+| 2 | Marines, Marauders, Medivacs | Stalkers + Zealots + a Colossus, Zerglings + Queens | Stalkers + Zealots + an Immortal | 76% against Protoss |
+| 3 | Marines, Marauders, Widow Mines | Stalkers alone | Stalkers + Zealots | 47% against Protoss. Needs their burrow |
+| 4 | Marines, Marauders, Siege Tanks | Stalkers + a Colossus | Zerglings + Banelings | 47% against Protoss, 22% against Zerg |
+| 5 | Marines, Marauders, Ghosts | Stalkers + Zealots + Immortals | Stalkers + High Templars | 35% against Protoss, late |
+| 6 | Hellions, Cyclones | Roaches + Ravagers | Zerglings + Queens | 26% against Zerg. Needs Lock On |
+| 7 | SCVs with Siege Tanks and Marines | Marines | Zerglings + Banelings | the policy chooses whom to repair. No numbers from replays |
+| 8 | Marines, landed Vikings | Marines | Stalkers | after an air fight. Whether landed ones are common is not known |
+| 9 | Hellbats, Thors | Zealots | Zerglings + Hydralisks | 7% against Zerg, 0% otherwise: last, or not at all |
 
-Each against two enemy armies of different races, sized as in step A. Two of the nine are kept out of all lessons, drawn by lot before the first is sized. As each unit decides for itself, a mix may work without lessons; that is measured first. What is new in a mix is who stands in front, and no rule of ours knows that. If the model loses there, a rule for it comes first.
+- *The lots,* seed 20261229: for each mix, one enemy army stays out of all lessons, as in the table. And one whole mix of places 4 to 8 does: **Marines, Marauders, Siege Tanks**. The first three are too important to leave out.
+- *Upgrades:* as players have them from minute 8: Stimpack and Combat Shield for Marines and Marauders, Concussive Shells against Protoss, level 1 weapons and armor on both sides, speed of Zerglings and Banelings, Charge.
+- *Enemies are mixed too.* Queens stand with the Zerglings in most early fights against Zerg, and the goal 1 test has none.
+- *Without Medivacs in the code* the first two are measured without them, and again with them.
+- Liberators fly and are for later. So are Tanks and Thors carried by Medivacs, which replays cannot show.
+
+*Added for goal 2, the micro arena,* as a cheap addition after the ones above, which decide the order (goal 1): Hellions + SCVs, Hellions + Reapers, and Marines + 2 Marauders + Hellions, each against the same army, and the last one also against Zealots + Stalkers; and Marauders against Queens + Zerglings. They are played on real maps and with other sizes than the arena's 15 setups (`docs/facts.md`), so that the arena stays a fair test. Marines + Marauders against Banelings + Zerglings stays out of all lessons.
+
+All fights are sized as in step A. As each unit decides for itself, a mix may work without lessons; that is measured first. What is new in a mix is who stands in front, and no rule of ours knows that. If the model loses there, a rule for it comes first.
+
+### Later: fighting against ourselves
+
+Two steps that the user approved for the plan on 2026-12-27 (passed on by Inputs; details in `self-play.md`). Nothing to do before their turn.
+
+1. *After the Siege Tank's forms:* a frozen model commands the enemy, in tests only, as one more name after "against". Inputs makes the inputs work from the enemy's side, the name in `army_test.py` is ours. It shows how our models do against an opponent who steps back and aims.
+2. *After the single units and the first mixes:* frozen older models as opponents in about a quarter of the fights of a training, scripts in the rest. The quarter is a first guess. Judged by the fixed tests, not by wins against ourselves. In lessons only the teacher's opponent changes; in PPO it is a training of its own, with the reward of section 19, and that needs the user's yes. The plan of either goes to the user first, with its stop rule and time, whatever its length.
 
 ### Order and time
 
@@ -1492,6 +1622,7 @@ Old tests recounted, set v1, 1,728 same starts, enemy attack-moves (`research/sa
 | Too low for enemy workers | with no fighter able to hit us near, workers in reach are left alone in more than 10% of the decisions | a higher one, if it costs no more than above |
 | A lost SCV hides a good fight | a won fight with a plain trade above 0 has one below 0 with the number in more than 10% of them | the score for ours is looked at, not the rule |
 
+- *Known from the rule itself, before any fight:* with 100 for a worker and 5 seconds, a Marine shoots a Probe before an equally near enemy Marine; with 50 it is the other way around. So the first sign is likely to show, and the longer an enemy is thought to go on, the later it does.
 - *If ours and theirs need different numbers, that is allowed.* A reason exists: ours are in the fight on purpose and most often come back to work or repair, theirs mostly mine and are the aim of a raid. One number for both is only the simplest start.
 - *Plain fights,* without workers, do not depend on it.
 - What comes out goes to Orchestrator, who tells the user, before the number is changed. About 40 minutes, with the measurement of point 5.
@@ -1518,6 +1649,11 @@ Two parts, each measured alone with `step-back` around it, no training, 288 same
 
 A part becomes a teacher if it gains at least 5 for each 100 of ours, range above 0, and meets the conditions of point 2. If neither does, the lessons keep the teachers they have. Three times to choose from, four versions and the pulling back are about 60 to 80 minutes, after step A.
 
+**The new inputs: shields, splash, minimum range and more** (428 instead of 379, since 2026-12-27). `army/careful`, widened and not taught, plays as before: on 20,000 made-up situations it makes the same first choice in all, probabilities differ by less than 0.00001.
+
+- *The rules of now use none of them.* Shields: the time to kill counts health and shields together, which is right for all weapons of ours but EMP. The Ghost's rule will need them apart. Splash: the score takes an enemy's damage as if it hit one of us. If "damage" gains anything in the first measurement, a version that multiplies it by the allies standing near is tried next, against Tanks, Colossi, Archons and Ultralisks. Minimum range: for sieged Tanks, with their rule.
+- *In lessons* the new inputs start without effect but may be learned, as all others. No lesson is made to teach them. That they change nothing where they are not needed is what the limits check: the full test, the Stimpack fights and the units learned before. If a model from the new inputs misses one of these, the same lessons are given once more without them, to know the reason, before anything else is changed.
+
 ### 6. The reward for PPO, for later
 
 PPO stays paused. Today's reward counts shares of health, an enemy's in full and ours by half, and winning on top. The proposal:
@@ -1532,3 +1668,127 @@ It needs a new value network, as the old one learned to foresee the old reward.
 ### Order
 
 Step A as planned, then the trade rule (point 5), then step B with the better teachers. The code for points 2 and 3 is an hour of work without the game, to be shared with Inputs.
+
+## 20. Step C: sieging and Lock On, first by rules
+
+Written on 2026-12-27, before either rule played a fight. No training. It starts when step A has measured its first five units and leaves a place; the trade measurement of section 19 stays next in line for the other one.
+
+### The rules
+
+In `skills.py`. Each speaks only about its own ability, so that lessons can teach that part alone, as with `stim`. For the measurement they are combined with `step-back`, which does all the rest.
+
+- **`siege`.** *Siege* when the nearest enemy that a Tank can hit is within 13 but not within 4, and somebody of ours stands in front: one of the four nearest allies, or the middle of the group, is nearer to that enemy than the Tank. *Leave it* when no enemy stands between 2, its nearest, and 15: all are gone, or too near to be hit. The 2 cells above its range keep it from going back and forth, as each change costs about 4 seconds. While it changes it only waits. *A sieged Tank shoots* where the hit and its splash destroy the most value, less what the splash costs our own; if nothing pays, it does what the game does by itself.
+- **`lock-on`.** *Lock on* to the enemy within 7 that is worth most: its price and what it would still destroy of ours, as in section 19. *While the lock holds*, step away from any enemy that has the unit in its reach or nearly, stand still otherwise, and come closer when nobody is within 9, as the lock breaks at 15.
+
+*What the rules cannot know:* which enemy the lock is on, as no input says so, so two Cyclones may choose the same one, and one may walk away from its target; allies beyond the nearest four, so a Tank may hit one of its own; and how long an enemy will still need to arrive is not looked at, only how near he is. The input of the lock's damage ends at 90 of its 500, so the rule does not use it. *Measured by Inputs on 2026-12-27:* no order breaks a lock, it holds for 321 frames and is ready 64 frames after its end, so the rule may step away all the time. On a target with little health most of it is lost; the rule does not count that, which is the first thing to change if it falls short.
+
+### The measurement
+
+Marines and Siege Tanks first, as professionals play that most. 13 fights, `research/skills_measure.py list`. Kept out of all lessons, as in the lots of step D: Zerglings + Banelings against Marines + Tanks, Zerglings + Queens against Hellions + Cyclones.
+
+1. *Players.* For Tanks: `step-back` without sieging, with `siege`, and with `siege` without the need for somebody in front. For Cyclones: `step-back`, and with `lock-on`. **The game casts Lock On by itself when a Cyclone attack-moves,** so this compares our rule with the automatic version, not with none. That is what decides if there is something to teach.
+2. *Sizes* on Ley Lines, 24 starts each. The enemy army is scaled until our players win nearest to half on average, usable within 25 to 75%. Not by the better one, as in step A: here a loss has to show as well as a gain.
+3. *Measure* on Persephone, Pylon and Torches, 90 same starts each. Hidden enemies. About 70 minutes in all in one container, a guess.
+
+### What decides, written before
+
+- *A rule becomes a teacher* if over its fights together, without the kept-out ones, it wins at least 10 points more or trades at least 10 better for each 100 of ours than `step-back` alone, 95% range above 0. The other of the two must not be worse with its range below 0.
+- *With or without somebody in front:* the version with somebody in front is the one that is judged. The other is only reported. (Changed on 2026-12-27, before any of these fights. It was the one with the better trade on Ley Lines. But our map is revealed, and Inputs measured that a sieged Tank then shoots at 12 cells without anybody who sees the target, which it cannot do on the ladder. So the version without anybody in front would look better than it is.)
+- *Our fights flatter both rules,* and that is said wherever their numbers are shown: Tanks reach farther than our units see, and a Cyclone alone would lose its lock at about 10.6 instead of 15. So the share of the lock's time that none of ours sees the locked target (it carries the buff LOCKON), and the share of the Tanks' time that they shoot at somebody nobody sees, are counted too. If either is above 10%, the gain is not trusted before it is measured with a hidden map. Orchestrator went further on the same day: a rule that shows a gain is always measured with a hidden map before a lesson is proposed from it. Inputs built that (`Game.start(..., hidden_map=True)`): the enemy is then a rule as second player, and the same starts do not repeat exactly, so it needs as many fights as different starts would.
+- *Where it is wrong.* Two fights are there for it: 13 Zealots arrive before a Tank is ready, and 4 Tanks alone have nobody in front. For Cyclones, many cheap Marines. A fight in which the rule loses at least 5 points or trades 5 worse, range below 0, is taught as "do not", with the model as it was or a rule that says no. If there is none, one is looked for before any lesson. That was the mistake of section 15.
+- *The kept-out fights* are reported and decide nothing.
+- *If a rule gains nothing,* replays and the number of uses show why, and it may be changed once, then measured again with other starts (seed 70000). After that it waits.
+
+## 21. Step C: healing and repair, first by rules
+
+Written on 2026-12-27, before either rule played a fight. No training. After section 20.
+
+### The rules
+
+- **`heal`,** for Medivacs. *Whom:* the hurt ally within 8 with the most value to save, its price times the share of health that it misses. It counts twice while it is being shot at, 0.3 if it loses as much in a second as it has left, and 0.6 if the Medivac has to fly to it. *Leave* when the Medivac has less than half its health and an enemy could hit it. *Otherwise* stay 3 cells behind the middle of the group, seen from the enemy.
+- **`repair`,** for SCVs beside other units. The same choice, but only machines that count more than the 100 of an SCV. Without a patient an SCV steps away from enemies that come near and stays behind the middle. SCVs among themselves fight as before.
+
+The numbers 2, 0.3, 0.6 and 3 are first guesses. Two Medivacs never heal the same unit: one that is being healed is not offered to another.
+
+### The measurement
+
+- *Against the automatic version,* as in section 18, not against none: all other units play `step-back`, the Medivacs attack-move and heal by themselves as the game does, and SCVs repair by auto-cast while they attack-move. Our own Medivacs no longer do that once a rule or model plays, so the measurement has to give it back to them. This is said wherever such numbers are shown.
+- *Fights,* sized as in section 20. Healing: 12 Marines + 3 Marauders + 2 Medivacs against Roaches, against Marines + Marauders, against Zealots + Stalkers; kept out, against Zerglings + Banelings. Repair: 4 Siege Tanks + 6 Marines + 6 SCVs against Marines, against Roaches; kept out, against Zerglings.
+- *Where it may be wrong:* healing against 5 Immortals, which kill before it helps, and Zerglings, among which SCVs die.
+- 24 starts each for the sizes, then 90 on three other maps. *Limits as in section 20:* at least 10 points more wins or 10 better trade than the automatic version, range above 0, the other not worse. If it does not gain, **the automatic version stays, and we say so.** Then our bot has to switch it on again, which is a question for Inputs.
+
+## 22. Step C: boost, pickup and drop, first by rules
+
+Written on 2026-12-27, before any of them played a fight. No training. In this order, after sections 20 and 21: Marines + Siege Tanks, healing, repair, boost, pickup.
+
+- **`boost`:** to reach a patient more than 4 away, or to leave when the Medivac is hurt and can be hit, or has somebody inside and an enemy within 8.
+- **`carry`:** lift out an ally within 4 that has less than 40% of its health and is losing it, the one worth most. Not when the Medivac itself is hurt and can be hit. Then away from all enemies, and let everyone out once none is within 8, or when there is no way left. Healing goes on from there by `heal`.
+- *First guesses:* 4, 40% and 8. *What the rule cannot know:* if the weapon of the one inside is ready, and how many enemies can shoot at air beyond the nearest eight. *A known risk:* everyone inside dies with the Medivac.
+- *Measured in steps,* so that each shows its own gain: `step-back-heal`, then with `boost`, then with `carry` (`step-back-boost`, `step-back-carry`, `step-back-medivac` for all). Each is compared with the one before it, not with the automatic version. The fights are those of healing in section 21.
+- *Where it may be wrong:* picking up against enemies that shoot at air (Marines, Stalkers); each unit inside is also one that does not shoot. Against Roaches and Zealots, which cannot reach the Medivac, it should gain most.
+- *Limits as in section 20.* Two changes with nothing gained and it waits.
+
+## 23. Step C: Widow Mines, Snipe and EMP, first by rules
+
+Written on 2026-12-27, before any of them played a fight. No training. Last in step C, after pickup.
+
+- **`mine`:** burrow when an enemy is within 13. Burrowing takes 53 frames, in which most units walk about 8, so it is ready when he is within 5. In practice that is when the first enemy is seen. Shoot at the enemy where most value dies in the circle, less what our own there lose. Come up when nobody is within 15. The game also shoots by itself, which the rule can not stop: friends beside the target are hurt then.
+- **`ghost`:** EMP where it takes at least 150 shields in all, otherwise Snipe the living enemy of which its 130 damage destroys the most value, at least 75. Snipe only if the Ghost lost no health in the last second and no enemy has it in reach, as being hurt ends it.
+- *First guesses:* 13, 15, 150 and 75. (The first version said 9 and 11, from a time of 28 frames that Inputs corrected on the same day, before any fight.) A new Ghost has 75 energy, enough for one of the two.
+- *Fights with Mines:* Marines + Marauders + Mines, as in step D. **At least half of them have an Overseer with the enemy,** so that they do not flatter us: without a detector, nobody shoots at a burrowed Mine. Both kinds are reported apart, and the ones with an Overseer decide. No Observers or Dark Templar as enemies, as the game refuses our orders to them.
+- *Fights with Ghosts:* Ghosts + Marines against High Templars + Zealots, Stalkers + Zealots (EMP), Hydralisks + Zerglings and Ultralisks (Snipe).
+- *Where they may be wrong:* Mines beside our own Marines against Zerglings; Snipe against many cheap enemies, where a Ghost shoots nobody for two seconds.
+- *Limits as in section 20.*
+
+## 24. Nobody goes to an enemy that cannot be seen
+
+Written on 2026-12-27, before any fight of it. No training. Found by the Viewer's session: with hidden enemies, `army/steady` against itself ended by time on Pylon in 12 of 12 fights and on Ley Lines in 6 of 12, both armies about 20 apart.
+
+- *Why, from the code:* the view allows attack-move only when an enemy is known. All our rules say attack-move when they have nobody to shoot, so without a known enemy they say something impossible and the unit stands still. A test shows it for `step-back`. Lessons drop such decisions, so no lesson ever taught what to do then. *Not shown yet:* that this is also why the model stands still.
+- *Why no measurement showed it:* all scripts attack-move, so the enemy always came to us.
+- *New opponent `wait`:* it stands still until one of ours is within 10 or one of its own is hurt, then it attack-moves.
+- *New rule `advance`:* without any known enemy, attack-move to the place of the mission, which is where enemies were last seen or started. `step-back-advance` is `step-back` with it. `step-back` itself stays as it is, so that its measurements stay valid.
+- *Part 1, hidden enemies, against `wait`:* `attack-move` as control, `step-back`, `step-back-advance`, `army/steady`, `army/careful`, `army/stim`. Fights "20 Marine vs 20 Marine" and "16 Marine vs 8 Zealot", on Ley Lines, Pylon and Torches, open ground, chokes and ramps, 36 same starts each. Shown: wins, trade, fights in which nobody met, and the share of our units that ever see an enemy. A fight stops after one minute if none of ours has seen an enemy by then. `research/wait_probe.py`.
+- *A switch, off by default:* `army_test.py --advance` sends each unit of a model to the place of the mission while no enemy is known, whatever the model says. An enemy out of sight counts as known for the 5 seconds that the view remembers it, so nobody runs back in after a moment of lost sight. After these 5 seconds he does go back, to where the enemy was last seen. `steady`, `careful` and `stim` play part 1 with it too. It shows how much of the loss is only this.
+- *Part 2, against `attack-move`:* `step-back`, `step-back-advance`, `careful` and `careful` with the switch, the same starts. To see that going there does no harm. The switch is harmless if it trades at most 5 worse (lower end of the range).
+- *Known without the game* (Inputs, `research/no_enemy_known.py`): `marksman`, `steady`, `stim` and `careful` give "attack-move to the place" 0% and take single steps, mostly in the same two directions wherever the place is. Allowing attack-move without an enemy would not help, as they would not choose it. So the way is to use the action that exists, not to change what is allowed.
+- *At the place, and still nobody:* the unit stands there. Where to look next is up to the commander, who gives the next mission. That is not solved here.
+- *Part 3, the cause:* what is chosen while no enemy is known, if moves lead towards the mission, and what the inputs of the mission and the time say then. `steady` and `careful` with the whole map visible. And since which model it happens: the older ones on Pylon, 24 starts.
+- *Is the test itself right?* `attack-move` has to meet the enemy in at least 95% of its fights, and no waiting unit may walk more than 1 before anybody meets. Otherwise the test is repaired first.
+- *A policy passes* if at most 5% of its fights end without meeting, or by time, and at least 90% of its units ever see an enemy, or as many as with `attack-move` if that is less.
+- *The rule is good enough as a teacher* if it passes, and trades against `attack-move` at most 5 worse than `step-back` (lower end of the range). If not, it is changed once and measured again on other seeds. If a model fails and the rule is good enough, a lesson is proposed to the user together with step B.
+- **Results of parts 1 and 2** (2026-12-27, code a369824, 72 same starts each):
+
+  | Against `wait` | Wins | Trade | Nobody met | Units that ever see an enemy |
+  |---|---|---|---|---|
+  | `attack-move`, the control | 24% | -19 | 0% | 99% |
+  | `step-back` | 0% | 0 | 100% | 0% |
+  | `step-back-advance` | 76% | +26 | 0% | 99% |
+  | `steady` | 12% | +8 | 82% | 18% |
+  | `careful` | 12% | +6 | 82% | 18% |
+  | `steady` with the switch | 74% | +34 | 0% | 99% |
+  | `careful` with the switch | 79% | +36 | 0% | 99% |
+  | `stim` | 14% | +6 | 82% | 18% |
+  | `stim` with the switch | 72% | +31 | 0% | 99% |
+  | `steady`, sees the whole map | 81% | +35 | 0% | 99% |
+  | `careful`, sees the whole map | 76% | +33 | 0% | 99% |
+
+  The test is right: the control always meets the enemy, and no waiting unit walked. `steady`, `careful` and `step-back` fail. Both models fight as well with the switch as when they see everything (`careful` +2.8 wins, -5.6 to 11.1), so this step is all that is missing. While they know nobody they only take single steps, on average neither towards the mission nor away from it.
+  Against `attack-move`: `step-back-advance` trades 1.8 less than `step-back` (-10.3 to 6.7), `careful` with the switch 4.2 less than without (-11.3 to 2.4). **By the limit, harmless is not shown.** That was to be expected: with 72 starts the range is about 8 to each side, so even an equal rule would have missed it. My mistake in the plan.
+- **Part 3, since when** (Pylon, 48 fights each, hidden enemies, against `wait`; in the order of the runs):
+
+  | Model | Trained with hidden enemies | Nobody met | Wins |
+  |---|---|---|---|
+  | `first` | no | 33% | 6% |
+  | `third` | no | 48% | 23% |
+  | `fourth` | no | 21% | 54% |
+  | `fifth` | yes, the first | 67% | 21% |
+  | `sixth` | yes | 81% | 15% |
+  | `aimed` | yes | 81% | 10% |
+  | `seventh` | yes | 83% | 8% |
+  | `marksman` | yes | 85% | 8% |
+
+  No model was ever good at it. The largest step for the worse is from `fourth` to `fifth`, which learned on from it with hidden enemies. That fits the cause: in every training the enemy came by itself, so with nobody in sight waiting was as good as going, or better. Two models that differ in one training do not prove it. `first` is the only one that chose to attack the place, in half of its decisions.
+- *Repeated, written before it was played:* part 2 with the same four players and the same limits, 432 starts each, other seeds (80000). The rule is not changed. Only these fights count, and there is no third try. If the limit is missed again, the switch and the rule are used only where the enemy may wait, and the user sees the cost.
+- *Standing before an empty place* (written before it was counted). Inputs found, without the game: for the 5 seconds that an enemy out of sight is remembered, `steady` and `careful` keep 6 to 7 away from his old place, even when they see that nobody is there. Counted in 72 fights each against `attack-move` and against `wait`: the share of a unit's decisions in which it only remembers enemies and the place of the nearest is well inside its sight (7 from edge to edge; one who just stepped out of sight is at the edge of it). Often means more than 5% of the decisions. Then, or if the check for harm fails, Inputs builds "forget whom we see gone" as a switch, to be measured before the lesson. Such fights flatter: these enemies never slip away, as real ones do.
+- *It does not enter step B by itself.* That waits for the user's yes as it was written.

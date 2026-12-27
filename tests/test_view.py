@@ -485,6 +485,15 @@ def test_a_grenade_is_thrown_at_spots_in_range():
     assert value(look(v, ours, lings, frame=164)[0], "abilities1.cooldown") == 0.5
 
 
+def test_a_grenade_with_nobody_in_sight_after_a_fight_with_fewer_units():
+    v = seeing()
+    look(v, [unit(1, REAPER, 20, 30)], [enemy(11, ZERGLING, 23, 30)])
+    v.reset()
+    ours = [unit(2, REAPER, 20, 30), unit(3, REAPER, 22, 30)]
+    allowed = look(v, ours, offered={2: {GRENADE.order}, 3: {GRENADE.order}})[1]
+    assert not allowed[:, USE + 1 : USE + 1 + view.ENEMIES].any()
+
+
 def test_dangers_on_the_ground():
     v, bile = seeing(), next(a for a in abilities.ABILITIES if a.name == "Corrosive Bile")
     effect = {"effect_id": bile.effect, "pos": [{"x": 21, "y": 30}], "alliance": 4}

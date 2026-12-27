@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 # Only these are packed, never .env. The bot itself becomes run.py, which aiarena starts
 FILES = {name: name for name in (
     "ladder.py", "policy.py", "view.py", "sight.py", "terrain.py", "missions.py", "lessons.py", "battle.py",
-    "battlefield.py", "abilities.py", "upgrades.py", "attack_move.py",
+    "battlefield.py", "abilities.py", "upgrades.py", "attack_move.py", "skills.py", "trade.py",
     "seats.py",  # the model's file refers to it
 )} | {"ladder_bot.py": "run.py"}
 LIMIT = 50e6  # bytes that aiarena allows
