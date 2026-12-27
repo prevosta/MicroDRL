@@ -14,7 +14,6 @@ import time
 from pathlib import Path
 
 from army_test import KINDS
-from second import JOINING, PORTS, BotPlayer, Relay
 
 ROOT = Path(__file__).resolve().parent
 BOTS = {  # the races whose units each can command
@@ -47,8 +46,8 @@ def probe(options):
     from sc2.data import Race
     from sc2.paths import Paths
     from sc2.player import Bot
-    from sc2.portconfig import Portconfig
     from sc2.sc2process import SC2Process
+    from second import JOINING, BotPlayer
 
     log = Path("/tmp/log")
 
@@ -58,7 +57,7 @@ def probe(options):
         second = None
 
         @property
-        def relay(self) -> Relay | None:
+        def relay(self):
             return self.second and self.second.relay
 
         def run(self, work):
@@ -67,15 +66,15 @@ def probe(options):
         async def _start(self, map_file: Path, enemy_race: str, ai, seed: int):
             self.map = Paths.MAPS / f"{map_file.stem}_empty.SC2Map"
             self.map.write_bytes(without_bases(map_file))
-            self.process, self.second = SC2Process(), BotPlayer(Path("/bot.zip"), enemy_race, log=log)
+            self.process, self.second = SC2Process(), BotPlayer(Path("/bot.zip"), log=log)
             self.controller, _ = await asyncio.gather(self.process.__aenter__(), self.second.start())
             self.client = Client(self.controller._ws)
             players = [Bot(Race.Terran, BotAI()), Bot(Race[enemy_race], BotAI())]
             made = await self.controller.create_game(maps.get(self.map.stem), players, realtime=False, random_seed=seed)
             if made.create_game.HasField("error"):
                 raise RuntimeError(f"create_game failed: {made.create_game}")
-            ports = Portconfig(server_ports=PORTS[0], player_ports=[PORTS[1]])
-            await asyncio.gather(self.client.join_game(race=Race.Terran, portconfig=ports), self.second.join())
+            await asyncio.gather(self.client.join_game(race=Race.Terran, portconfig=self.second.ports()),
+                                 self.second.join(enemy_race))
             await self.client.debug_show_map()
             self.ai, self.upgrades = None, battle.NO_UPGRADES
             data = await self.client._execute(data=sc2api_pb2.RequestData(unit_type_id=True))

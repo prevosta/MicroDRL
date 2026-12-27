@@ -88,7 +88,7 @@ def test_the_probe_plays_fights_of_the_army_test():
 
 def test_a_bot_that_ends_is_noticed_while_we_wait_for_the_game(tmp_path):
     async def play():
-        player = BotPlayer(tmp_path / "bot.zip", "Zerg")
+        player = BotPlayer(tmp_path / "bot.zip")
         assert await player.watch(asyncio.sleep(0, "before it runs")) == "before it runs"
         player.program = await asyncio.create_subprocess_exec(sys.executable, "-c", "import time; time.sleep(0.3); exit(7)")
         assert await player.watch(asyncio.sleep(0, "while it runs")) == "while it runs"

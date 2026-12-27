@@ -94,13 +94,16 @@ class ModelPolicy:
         self.sight = Sight(list(self.game.theirs.values())) if self.fog else None
 
     def __call__(self, ours: list, theirs: list) -> list:
+        return self.game.run(self.decide(ours, theirs))
+
+    async def decide(self, ours: list, theirs: list) -> list:
         time_left = 1 - self.game.frames / battle.TIME_LIMIT
         hidden, mission = frozenset(), None
         if self.fog:
             hidden, mission = self.sight.look(self.game.units, self.view.kinds, self.view.terrain)
         missions = [mission or attack_the_enemy(theirs)] * len(ours)
-        inputs, allowed = self.game.run(
-            self.view.observe(self.game.client, self.game.observation, ours, missions, time_left, hidden)
+        inputs, allowed = await self.view.observe(
+            self.game.client, self.game.observation, ours, missions, time_left, hidden
         )
         rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
         return self.view.orders(self.model.predict(rows, deterministic=not self.draw)[0])

@@ -1,13 +1,19 @@
 """A second player with a StarCraft II of its own, joined to a game of ours. It commands the enemies in our staged fights.
 
 `BotPlayer` is a downloaded bot. It is not trusted: it runs as a user that cannot read our code, in a container without a
-network, and what it asks the game goes through `Relay`.
+network, and what it asks the game goes through `Relay`. `ModelPlayer` is a frozen model of ours. It gets a game of its own
+because only a unit's owner is told its orders, its cooldown and its abilities.
+
+battle.Game calls them: `start` and `join` for each game, `begin` for each staged fight, and then `act` and `step`. `opponent`
+makes one from its name.
 """
 import asyncio
 import os
 import shutil
 from collections import Counter
 from pathlib import Path
+
+import battle
 
 PORT, FIRST_GAME_PORT = 5000, 5100
 PORTS = [FIRST_GAME_PORT + 2, FIRST_GAME_PORT + 3], [FIRST_GAME_PORT + 4, FIRST_GAME_PORT + 5]  # as aiarena's bots do
@@ -112,12 +118,21 @@ class Relay:
                 self.last = frame
 
 
+def ports():
+    """For both joins: the two players must name the same."""
+    from sc2.portconfig import Portconfig
+
+    return Portconfig(server_ports=PORTS[0], player_ports=[PORTS[1]])
+
+
 class BotPlayer:
     """A bot, the program that it plays in, and the relay between them. For one game."""
 
-    def __init__(self, bot: Path, race: str, folder: Path = Path("/tmp/bot"), log: Path = Path("/tmp/log")):
-        """bot: its zip. race: what it joins as. folder: where it gets unpacked. log: what it prints."""
-        self.bot, self.race, self.folder, self.log = bot, race, folder, log
+    ports = staticmethod(ports)
+
+    def __init__(self, bot: Path, folder: Path = Path("/tmp/bot"), log: Path = Path("/tmp/log")):
+        """bot: its zip. folder: where it gets unpacked. log: what it prints."""
+        self.bot, self.folder, self.log = bot, folder, log
         self.game = self.server = self.program = self.relay = None
 
     async def start(self):
@@ -127,12 +142,12 @@ class BotPlayer:
         self.game = SC2Process()
         self.controller = await self.game.__aenter__()
 
-    async def join(self):
-        """Start the bot, and wait until it is in the game. We have to join at the same time, with `PORTS`."""
+    async def join(self, race: str):
+        """Start the bot, and wait until it is in the game. We have to join at the same time, with the same `ports`."""
         from aiohttp import web
         from ladder_test import AIARENA_USER, unpack
 
-        self.relay = Relay(self.controller._ws, self.race)
+        self.relay = Relay(self.controller._ws, race)
         app = web.Application()
         app.router.add_get("/sc2api", self.relay.serve)
         self.server = web.AppRunner(app)
@@ -151,6 +166,16 @@ class BotPlayer:
             await asyncio.wait_for(self.watch(self.relay.joined.wait()), JOINING)
         except asyncio.TimeoutError as error:
             raise BotStopped(f"the bot did not join within {JOINING} seconds") from error
+
+    async def begin(self, game: battle.Game):
+        """A new fight is staged."""
+        self.relay.reset()
+
+    async def act(self):
+        """The bot gives its orders by itself."""
+
+    async def step(self, frames: int):
+        """The bot steps by itself. The game waits for the slower of us two."""
 
     async def watch(self, work):
         """The result of work, but BotStopped as soon as the bot's program ends: the game would wait for it forever."""
@@ -173,3 +198,83 @@ class BotPlayer:
             await self.server.cleanup()
         if self.game:
             await self.game.__aexit__(None, None, None)
+
+
+class ModelPlayer(battle.Game):
+    """A frozen model that sees the game from its own side, exactly as our policy sees it from ours."""
+
+    ports = staticmethod(ports)
+
+    def __init__(self, model: Path):
+        self.model = model
+        self.process = self.policy = None
+        self.ours, self.theirs = {}, {}  # from its side: `ours` are the units that it commands
+
+    async def start(self):
+        from sc2.client import Client
+        from sc2.sc2process import SC2Process
+
+        self.process = SC2Process()
+        self.client = Client((await self.process.__aenter__())._ws)
+
+    async def join(self, race: str):
+        from sc2.data import Race
+
+        await self.client.join_game(race=Race[race], portconfig=self.ports())
+
+    async def begin(self, game: battle.Game):
+        """A new fight is staged, and we both have observed the same frame."""
+        if self.frame != game.frame:
+            raise RuntimeError(f"The second player is at frame {self.frame}, and we are at {game.frame}")
+        units = {u.tag: u for u in self.units}
+        self.ours, self.theirs = (
+            {tag: units[tag] for tag in side if tag in units and units[tag].alliance == alliance}
+            for side, alliance in ((game.theirs, battle.SELF), (game.ours, battle.ENEMY))
+        )
+        if self.ours.keys() != game.theirs.keys() or self.theirs.keys() != game.ours.keys():
+            raise RuntimeError("The second player does not see the same units as we do")
+        self.start_frame, self.inside = self.frame, set()
+        if self.policy is None:
+            from policy import ModelPolicy
+
+            self.types, self.unit_data = game.types, game.unit_data
+            self.start_raw = (await self.client.get_game_info())._proto.start_raw
+            # The whole map is revealed in our games, so the model is kept from knowing what its units cannot see
+            self.policy = ModelPolicy(self, self.model, fog=True)
+        self.policy.reset()
+
+    async def act(self):
+        """Give orders for what it saw at this frame."""
+        from s2clientprotocol import raw_pb2, sc2api_pb2
+
+        orders = await self.policy.decide(list(self.outside.values()), list(self.theirs.values()))
+        if orders:
+            actions = [sc2api_pb2.Action(action_raw=raw_pb2.ActionRaw(unit_command=order)) for order in orders]
+            await self.client._execute(action=sc2api_pb2.RequestAction(actions=actions))
+
+    async def step(self, frames: int):
+        await self.client.step(frames)
+        await self._look()
+
+    async def watch(self, work):
+        return await work
+
+    async def close(self):
+        if self.process:
+            await self.process.__aexit__(None, None, None)
+            self.process = None
+
+
+def opponent(name: str, folder: Path):
+    """What commands the enemies: a second player, or a script. The other one of the two is None.
+
+    name: of a script, "model-NAME" or "bot-NAME". folder: has the models as NAME/model.zip and the bots as NAME/NAME.zip.
+    The script comes as its class, as it needs the unit types of the game."""
+    kind, _, rest = name.partition("-")
+    if name in battle.SCRIPTS:
+        return None, battle.SCRIPTS[name]
+    if kind == "model":
+        return ModelPlayer(folder / rest / "model.zip"), None
+    if kind == "bot":
+        return BotPlayer(folder / rest / f"{rest}.zip"), None
+    raise ValueError(f"unknown opponent {name}")
