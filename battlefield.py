@@ -1,7 +1,6 @@
 """Real maps without bases, and the places on them where two armies can meet."""
 import bz2
 import hashlib
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -13,7 +12,16 @@ from scipy.sparse.csgraph import connected_components, dijkstra
 
 SCRIPT = "MapScript.galaxy"
 BZIP2 = b"\x10"  # MPQ compression type
-STEPS = {"bases": (b"MeleeInitResources();", b"MeleeInitUnits();", b"MeleeInitOptions();"), "ai": (b"MeleeInitAI();",)}
+STEPS = b"MeleeInitResources();", b"MeleeInitUnits();", b"MeleeInitOptions();", b"MeleeInitAI();"  # what the maps do
+# What they do instead: nothing at the start, and later what chat messages say. "1 Stimpack 1 2 Charge 0" gives player 1
+# an upgrade and takes one back from player 2. See upgrades.py
+NEW_SCRIPT = b"""include "TriggerLibs/NativeLib"
+bool u(bool a,bool b){string s=EventChatMessage(false);int i=1;while(StringWord(s,i)!=""){libNtve_gf_SetUpgradeLevelForPlayer(\
+StringToInt(StringWord(s,i)),StringWord(s,i+1),StringToInt(StringWord(s,i+2)));i=i+3;}return true;}
+bool m(bool a,bool b){%s return true;}
+void InitMap(){libNtve_InitLib();TriggerAddEventMapInit(TriggerCreate("m"));\
+TriggerAddEventChatMessage(TriggerCreate("u"),c_playerAny,"",false);}
+"""
 
 ROOM = 4.0  # free ground around the middle of an army at the start
 WAY = (20.0, 27.0)  # length of the way between two armies: out of sight of each other, but near
@@ -32,17 +40,16 @@ SIZES = {"hall": 2.5, "production": 1.5, "supply": 1.0, "army": ROOM - WALKWAY} 
 
 
 def without_bases(path: Path, ai: bool = False) -> bytes:
-    """The map file's bytes, but games on it start empty and never end by themselves.
+    """The map file's bytes, but games on it start empty, never end by themselves, and take upgrades by chat.
 
     ai: let the computer player of the game think. Otherwise it leaves its units alone."""
     archive = mpyq.MPQArchive(str(path))
     script = archive.read_file(SCRIPT)
-    for step in STEPS["bases"] + (() if ai else STEPS["ai"]):
+    for step in STEPS:
         if script.count(step) != 1:
             raise ValueError(f"{path.name} does not start its games as expected: {step.decode()}")
-        script = script.replace(step, b" " * len(step))
-    # The archive's indexes store file sizes, so blank comments out instead of removing them
-    script = re.sub(rb"//[^\r\n]*", lambda match: b" " * len(match[0]), script)
+    # The archive's indexes store file sizes, so the new script gets as long as the old one
+    script = (NEW_SCRIPT % (b"MeleeInitAI();" if ai else b"")).ljust(len(script))
     block = archive.block_table[archive.get_hash_table_entry(SCRIPT).block_table_index]
     packed = BZIP2 + bz2.compress(script)
     if len(packed) > block.archived_size:

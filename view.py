@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import numpy as np
 from s2clientprotocol import data_pb2, query_pb2, raw_pb2, sc2api_pb2
 from sc2.ids.ability_id import AbilityId
+from sc2.ids.buff_id import BuffId
 from sc2.ids.unit_typeid import UnitTypeId
 
 import abilities
@@ -28,6 +29,9 @@ CROWD = 2.0  # enemies this near to each other stand close
 WORKERS = {t.value for t in (UnitTypeId.SCV, UnitTypeId.PROBE, UnitTypeId.DRONE, UnitTypeId.MULE)}
 BUNKER = UnitTypeId.BUNKER.value
 THROWN = {a.thrown for a in abilities.ABILITIES if a.thrown}
+# What shows on a unit and changes how fast it moves and shoots. The game's data keeps telling the normal values
+FASTER = {BuffId.STIMPACK.value: (1.5, 1.5), BuffId.STIMPACKMARAUDER.value: (1.5, 1.5), BuffId.SLOW.value: (0.5, 1.0)}
+PER_LEVEL = {UnitTypeId.ROACH.value: 2}  # damage that an attack upgrade adds to each hit, where it is not 1
 ATTACK, MOVE = AbilityId.ATTACK_ATTACK.value, AbilityId.MOVE_MOVE.value
 ATTACKS = {ATTACK, AbilityId.ATTACK.value}
 MOVES = {MOVE, AbilityId.MOVE.value}
@@ -107,13 +111,13 @@ class Kind:
 def hit(attacker: Kind, target: Kind, attack: int, armor: int, flying: bool) -> tuple[float, float, float]:
     """The damage, range and period in game frames of one attack on the target. 0 when it cannot be hit.
 
-    attack, armor: upgrade levels. Each counts as 1, which is right for most weapons."""
+    attack, armor: upgrade levels. Each counts as 1, which is right for most units, except those in PER_LEVEL."""
     best = 0.0, 0.0, 0.0
     for w in attacker.weapons:
         if w.type == (data_pb2.Weapon.Ground if flying else data_pb2.Weapon.Air):
             continue
         bonus = sum(b.bonus for b in w.damage_bonus if b.attribute in target.attributes)
-        damage = max(w.damage + attack + bonus - target.armor - armor, 0.5) * w.attacks
+        damage = max(w.damage + attack * PER_LEVEL.get(attacker.type, 1) + bonus - target.armor - armor, 0.5) * w.attacks
         best = max(best, (damage, w.range, w.speed * SECOND))
     return best
 
@@ -139,6 +143,9 @@ class Side:
             self.period, self.speed, self.armor, self.power,
         ) = table[:, 2:].T
         self.flying = flying.astype(bool)
+        pace = [[FASTER[b] for b in u.buff_ids if b in FASTER] or [(1.0, 1.0)] for u in units]
+        moves, self.shoots = np.array([np.prod(p, axis=0) for p in pace]).reshape(len(units), 2).T
+        self.speed, self.period, self.power = self.speed * moves, self.period / self.shoots, self.power * self.shoots
         self.tags = [u.tag for u in units]
 
     def __len__(self) -> int:
@@ -444,7 +451,9 @@ class View:
                 if key not in self.hits:
                     self.hits[key] = hit(self.kinds[attacker], self.kinds[target], attack, armor, flying)
                 table[r, c] = self.hits[key]
-        return table[[rows.index(x) for x in a]][:, [columns.index(x) for x in b]]
+        hits = table[[rows.index(x) for x in a]][:, [columns.index(x) for x in b]]
+        hits[..., 2] /= attackers.shoots[:, None]
+        return hits
 
     def _area_slots(self, slots: np.ndarray, frame: int) -> np.ndarray:
         """What the enemies in the slots can do to everyone in a circle: [unit, slot, (damage, range, radius, ready)]."""

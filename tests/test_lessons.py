@@ -6,10 +6,10 @@ import torch
 
 import army_env
 import train
-from lessons import RULES, aim, fights_of, give_lessons, returns_of, teach_actions, teach_values
+from lessons import RULES, aim, kite, kite_with_stim, fights_of, give_lessons, returns_of, teach_actions, teach_values
 from policy import PossibleActions
 from seats import SeatRows, make_policy
-from view import ATTACK_ENEMY, BLOCKS, INPUTS, N_ACTIONS, N_INPUTS
+from view import ATTACK_ENEMY, BLOCKS, INPUTS, N_ACTIONS, N_INPUTS, USE
 
 
 def test_returns_end_with_the_fight():
@@ -160,3 +160,20 @@ def test_values_are_learned_without_touching_the_actions(monkeypatch):
     report = teach_values(model.policy, seen, np.zeros(4000, int), 2 * seen[:, 0] + 1)
     assert report["value_explained"] > 0.9
     assert torch.equal(before, model.policy.get_distribution(torch.as_tensor(seen[:9])).distribution.logits)
+
+
+def test_when_the_rule_uses_stimpack():
+    """The ability in slot 1 speeds up and costs 10 health."""
+    inputs, allowed = np.zeros((5, N_INPUTS), np.float32), np.zeros((5, N_ACTIONS), bool)
+    columns = ("unit.range", "unit.health", "abilities1.speeds_up", "abilities1.health", "enemies1.present",
+               "enemies1.distance")
+    inputs[:, [INPUTS.index(name) for name in columns]] = [
+        (0.5, 0.45, 1, 1 / 3, 1, 0.59),
+        (0.5, 0.45, 1, 1 / 3, 1, 0.61),  # too far
+        (0.5, 0.20, 1, 1 / 3, 1, 0.30),  # too weak
+        (0.5, 0.45, 0, 1 / 3, 1, 0.30),  # another ability
+        (0.5, 0.45, 1, 1 / 3, 1, 0.30),  # not ready, or active
+    ]
+    allowed[:4, USE] = True
+    assert (kite_with_stim(inputs, allowed) == USE).tolist() == [True, False, False, False, False]
+    assert kite_with_stim(inputs, allowed)[1:].tolist() == kite(inputs, allowed)[1:]

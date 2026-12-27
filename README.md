@@ -38,8 +38,11 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   swapped, at 4 of them with one army inside its base: our Marines and Marauders against Terran, Zerg and Protoss armies. `--policy` and `--opponent` choose who
   commands: `attack-move`, the reference, `focus-fire`, or the `.zip` of a trained model. `--set first-training` plays
   only the fights of the first trainings, `--set base-v1` those at bases. Results go to `runs/tests/army-fights/`, one line per fight.
+  `--set upgrades-v1` plays the fights in which armies have upgrades, which are in no other set.
   `--replays` saves replays, which open only next to the copy of the map that is saved with them.
 - `battlefield.py`, `battle.py`: real maps without bases and the places on them; staging a fight, and the two scripts.
+- `upgrades.py`: the upgrades that each army can have in a fight. The start script that `battlefield.py` puts into our maps
+  sets them when a chat message says so.
 - `view.py`: what each of our units sees and can do, the same in training, tests and the bot. It uses `terrain.py` (walls,
   heights, chokes, ways to a place), `abilities.py` (the table of all abilities) and `missions.py` (what units are told to
   do, and the script that decides it).
@@ -53,7 +56,8 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   Two more options change how it learns. `--copy kiting` first teaches a new policy to play like the kiting rule in
   `lessons.py`, which shoots and steps back; with `--decisions 0` it stops there. With `--from` and
   `--copy-fights`, the rule teaches a model only in those fights, and in the others it learns to stay as it is. `--copy aim` does the
-  same, but teaches only to shoot the weakest enemy in range. `--own-part 0` rewards every unit only
+  same, but teaches only to shoot the weakest enemy in range.
+  `--copy kiting-stim` is the kiting rule that also uses Stimpack. `--own-part 0` rewards every unit only
   for what the whole army does. `--rate 1e-4` learns in smaller steps,
   `--entropy 0.001` pays less for staying undecided between orders.
 - `army_env.py`: the fights a policy trains in and their reward. `policy.py`: a policy that never picks an impossible

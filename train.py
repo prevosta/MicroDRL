@@ -221,7 +221,7 @@ def main():
                         "see in a real game, in training and in its tests")
     parser.add_argument("--own-part", type=float, help="share of the reward for damage that is for what a unit did "
                         "itself, from 0 to 1. The rest is for the whole army. Default: 0.5")
-    parser.add_argument("--copy", choices=["kiting", "aim"], help="first teach a policy to play like this rule. With "
+    parser.add_argument("--copy", choices=["kiting", "aim", "kiting-stim"], help="first teach a policy to play like this rule. With "
                         "--decisions 0 it learns nothing else. aim: only which enemy to shoot, for a model of --from")
     parser.add_argument("--copy-fights", nargs="+", choices=FIGHTS, metavar="FIGHT",
                         help="the rule teaches the model of --from only in these fights. In the others it learns to "

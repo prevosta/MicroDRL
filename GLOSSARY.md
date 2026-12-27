@@ -147,5 +147,5 @@ Said of a **Level** whose latest **Fights** were won often enough for its **Trac
 _Avoid_: Beaten, passed
 
 **Upgrade**:
-An improvement from the game's research that all enemies of a type have during a **Fight**.
+An improvement from the game's research that one side has during a **Fight**, for all its units that it concerns.
 _Avoid_: Research, ability

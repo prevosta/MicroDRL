@@ -46,7 +46,8 @@ KEYS = {
 }
 # army-fights adds "fight", a name for the pair of armies, "set", the fixed set of fights it belongs to, and where to
 # find the replay. A test of a model that is still in training adds "decisions": how many it had learned from. One that
-# hid the enemies out of sight from the model adds "fog", and "+fog" to the name of the policy
+# hid the enemies out of sight from the model adds "fog", and "+fog" to the name of the policy. A fight with upgrades adds
+# "ours_upgrades" and "theirs_upgrades", lists of names
 REFERENCE = "attack-move"  # the policy that every other one is compared with
 # The goal 1 test, version 1: these armies at 12 places without a base on each of six maps, from both sides. It never
 # changes, so that its win rate can show progress. Another set of fights is another version
@@ -98,6 +99,11 @@ def army(units: dict) -> str:
     return " + ".join(f"{count} {unit}" for unit, count in sorted(units.items(), key=lambda u: (-u[1], u[0])))
 
 
+def upgrades(record: dict) -> tuple[str, str]:
+    """Ours and the enemy's. Most records are of fights without any, and do not mention them."""
+    return tuple(", ".join(sorted(record.get(key, ()))) for key in ("ours_upgrades", "theirs_upgrades"))
+
+
 def fight_set(record: dict) -> str:
     """The fixed set of fights that this one belongs to. Win rates over different sets cannot be compared.
 
@@ -111,6 +117,8 @@ def _named_set(record: dict) -> str:
     if record["test"] == "micro-arena":
         return "micro arena"
     number, kind = record["place"].split()
+    if any(upgrades(record)):
+        return "with upgrades"
     armies = army(record["ours"]), army(record["theirs"])
     if "set" in record:
         # Playing a fight again gives it no set. That keeps version 1 fixed, but here more fights only tell more
@@ -129,7 +137,7 @@ def setting(record: dict) -> tuple:
     # In the micro arena, defending or attacking decides where we start, not the player number
     side = record["defends"] if record["test"] == "micro-arena" else record["side"]
     return (*(record[key] for key in ("test", "opponent", "enemy_race", "map", "place", "round")), side,
-            army(record["ours"]), army(record["theirs"]))
+            army(record["ours"]), army(record["theirs"]), *upgrades(record))
 
 
 def _without_repeats(records: list[dict]) -> list[dict]:
@@ -218,15 +226,16 @@ def matchups(records: list[dict]) -> list[dict]:
     keys = ("test", "policy", "opponent", "enemy_race", "round")
     groups = defaultdict(list)
     for r in records:
-        groups[*(r[key] for key in keys), fight_set(r), army(r["ours"]), army(r["theirs"])].append(r)
+        groups[*(r[key] for key in keys), fight_set(r), army(r["ours"]), army(r["theirs"]), *upgrades(r)].append(r)
     rows = []
     in_order = sorted(groups.items(), key=lambda group: [str(value).zfill(2) for value in group[0]])
-    for (*values, fights, ours, theirs), played in in_order:
+    for (*values, fights, ours, theirs, ours_upgrades, theirs_upgrades), played in in_order:
         rate, low, high = win_rate(played)
         held_out = {r["held_out"] for r in played}  # the same armies may meet on both kinds of maps
         rows.append({**dict(zip(keys, values)), "fights": fights, "ours": ours,
                      "held_out": "partly" if len(held_out) == 2 else "yes" if True in held_out else "no",
-                     "theirs": theirs, "mirrored": "yes" if ours == theirs else "no", "played": len(played),
+                     "theirs": theirs, "ours_upgrades": ours_upgrades, "theirs_upgrades": theirs_upgrades,
+                     "mirrored": "yes" if (ours, ours_upgrades) == (theirs, theirs_upgrades) else "no", "played": len(played),
                      "win_rate": rate, "low": low, "high": high, "value_left": value_left(played),
                      "time_up": sum(r["end"] == "time" for r in played)})
     return rows

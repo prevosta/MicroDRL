@@ -81,7 +81,7 @@ class FakeGame:
     def start(self, path, seed):
         self.maps.append(path)
 
-    def stage(self, ours, theirs, place, side, seed):
+    def stage(self, ours, theirs, place, side, seed, upgrades):
         self.stages.append((place.kind, side, seed))
         self.frames = 0
         self.ours, self.theirs = (

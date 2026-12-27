@@ -239,3 +239,19 @@ def test_the_same_fight_at_two_points_of_a_training_is_kept(tmp_path):
     lines = [record(seed=1, decisions=100), record(seed=1, decisions=200), record(seed=1, decisions=200)]
     write(tmp_path, "\n".join(map(json.dumps, lines)) + "\n")
     assert len(read_records(tmp_path)[0]) == 2
+
+
+def test_fights_with_upgrades_are_apart():
+    plain = record(test="army-fights", round=None, place="1 open", ours={"Marine": 10}, theirs={"Marine": 10}, seed=1,
+                   set="v1")
+    ours = plain | {"ours_upgrades": ["Stimpack", "Combat Shield"], "theirs_upgrades": [], "won": False}
+    both = ours | {"theirs_upgrades": ["Combat Shield", "Stimpack"]}
+    assert len({collect.setting(r) for r in (plain, ours, both)}) == 3
+    assert [collect.fight_set(r) for r in (plain, ours, both)] == ["version 1", "with upgrades", "with upgrades"]
+    assert collect.fight_set(ours | {"set": None, "theirs": {"Zergling": 20}}) == "with upgrades"
+    rows = {(r["ours_upgrades"], r["theirs_upgrades"]): r for r in matchups([plain, ours, both])}
+    assert len(rows) == 3
+    assert {key: r["mirrored"] for key, r in rows.items()} == {
+        ("", ""): "yes", ("Combat Shield, Stimpack", ""): "no",
+        ("Combat Shield, Stimpack", "Combat Shield, Stimpack"): "yes",
+    }
