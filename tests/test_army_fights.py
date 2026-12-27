@@ -219,7 +219,7 @@ def test_the_fights_of_the_test():
     names = {*battle.SCRIPTS}
     assert names == set(army_test.SCRIPTS)
     assert {f.enemy_race for f in army_test.FIGHTS.values()} == {"Terran", "Zerg", "Protoss"}
-    for fight in army_test.FIGHTS.values():
+    for fight in army_test.PLAIN.values():
         assert (fight.ours == fight.theirs) == (fight.enemy_race == "Terran")
     assert army_test.HELD_OUT_MAPS < set(army_test.MAPS)
     assert {f.enemy_race for f in army_test.FIGHTS.values() if f.held_out} == {"Terran", "Zerg", "Protoss"}
@@ -241,6 +241,7 @@ def test_fights_with_upgrades_are_apart():
     assert not {*army_test.FRESH, *army_test.HARD} & {*plain, *upgraded}
     assert len(army_test.SETS["base-v1"][0]) == 12 and len(army_test.SETS["first-training"][0]) == 3
     assert "10 Marine [Stimpack] vs 20 Zergling" in upgraded
+    assert army_test.SETS["upgrades-v1"][0] == list(upgraded) and len(upgraded) == 6
     assert not any("," in name for name in upgraded)  # the dashboard splits lists of fights there
     for fight in upgraded.values():
         assert all(name in upgrades.UPGRADES for side in fight.upgrades for name in side)

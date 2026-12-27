@@ -95,7 +95,11 @@ UPGRADED = _named(
     # Sized on 24 fights on Ley Lines
     Fight(BIO, {"Zealot": 8, "Stalker": 3}, "Protoss", held_out=True, upgrades=(SHELLS, ("Charge",))),
 )
-FIGHTS = PLAIN | FRESH | HARD | UPGRADED
+RESTRAINT = _named(
+    # The rule wins 13 points less when it uses Stimpack: .scratch/army-fights/upgrades.md, section 6
+    Fight(TEN, {"Hellion": 7}, "Terran", upgrades=(("Stimpack",), ())),
+)
+FIGHTS = PLAIN | FRESH | HARD | UPGRADED | RESTRAINT
 
 
 # What a policy has to play to be compared with others: fights and kinds of places, on all maps, both sides. When any of
