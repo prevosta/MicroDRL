@@ -304,3 +304,13 @@ Loading a map takes 3 to 6 seconds, and the other games wait for it. Six games, 
 | Drawn at random, 100 fights each | 2,346 | 16 to 323 |
 | In turn, 50 fights each (chosen) | 2,168 | 143 to 218 |
 | In turn, 25 fights each | 1,813 | 165 to 185 |
+
+## Terran units: weapons, ranges and large units (measured on 2026-12-27)
+
+By [units_probe.py](../.scratch/army-fights/research/units_probe.py), parts `weapons`, `reach` and `walk`, in our 4.10 game. Outputs in `runs/army/units/`.
+
+- **Damage and time between shots in the inputs are right** for Marine, Marauder, Reaper, Hellion, Hellbat, Siege Tank and Viking (both forms), Thor (both forms), SCV and Ghost, against light and armoured targets, on the ground and in the air where they can shoot there. Damage was exact. The time between shots was between 0.2 frames shorter and 1.4 frames longer than the data's.
+- **Ranges are right.** Walking up to a standing target, the first shot came 0 to 0.26 inside the stated range, measured from edge to edge. Not tested: the sieged Tank's range of 13 and its minimum range.
+- **A Cyclone uses Lock On by itself**, even after its auto-cast was toggled: in 3 of 4 tries it did 20 damage every 12.9 frames. In the fourth its weapon did what the inputs say (17 every 16.8 frames against armoured).
+- **Large units pass our places.** A Marine, an unsieged Tank and a Thor, each alone, walked between the ends of all 24 places without a base on PylonAIE_v4. The Thor took 17 to 30% longer than the Marine.
+- **A Thor can need a long way round** where the other units tried go straight: 12 from its target, it first walked away from it for more than 100 frames.
