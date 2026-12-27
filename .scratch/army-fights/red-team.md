@@ -7,7 +7,75 @@ The seven micro arena bots in `runs/ladder/opponents/` (see `docs/facts.md`), as
 
 ## Part 1: as the enemy in our own fights
 
-To be filled in with the results of `red_team.py`.
+**Answer: yes for the three sharpy bots and a_move_bot.** They get a game of their own that is joined to ours, and command
+the whole enemy army from the first frame. Not built yet as an `--opponent`; the plan is below.
+
+### What each bot does
+
+Measured on 2026-12-27 with `red_team.py`, on Pylon at an open place, a choke, a ramp and a base, from both sides. One game
+plays all fights of a race. Our army attack-moves without Stimpack.
+
+| Bot | Works | Why, or what it does | Seconds a fight |
+|---|---|---|---|
+| sharpy-micro-T | **yes** | gives orders to all enemies in all 48 fights. Uses Stimpack. Decides every 2 frames | 2.6 to 5.2 |
+| sharpy-micro-P | **yes** | the same program as sharpy-micro-T, set to Protoss | 2.5 and 5.5 |
+| sharpy-micro-Z | **yes** | the same program, set to Zerg | 2.9 and 4.2 |
+| a_move_bot | **yes** | attack-moves once with every unit: adds nothing to our own `attack-move` | 0.7 to 1.3 |
+| kiss | no | joins and sees our units (it writes "I see Marine" in the chat), but never sent an order in 48 fights. Its units only shoot back. It is a compiled program, so the reason is not known | |
+| angler | no, from reading its code | does nothing unless both sides have a Pylon, and uses fixed places of the arena map. Not run | |
+| Nani-Z | no, from reading its code | brings a library for Python 3.11 only, our image has 3.12. Commands only Zerglings and Roaches. Not run | |
+
+Fights that our attack-moving army won. **These are too few to say how strong a bot is**; they only show that the bots fight:
+
+| Enemies | sharpy, joined as that race | sharpy-micro-T, joined as Terran | a_move_bot |
+|---|---|---|---|
+| 10 Marines, 5 Marauders, against the same | 6 of 8 | 3 of 4 | 5 of 8 |
+| the same, both with Stimpack, Combat Shield and Concussive Shells | 1 of 8 | 3 of 4 | 3 of 8 |
+| 5 Zealots, 3 Stalkers, against 16 Marines | 0 of 8 | 0 of 4 | 4 of 8 |
+| 8 Zealots with Charge, against 16 Marines | 1 of 8 | 0 of 4 | 1 of 8 |
+| 7 Roaches, 16 Zerglings, against 12 Marines, 4 Marauders | 4 of 8 | 1 of 4 | 5 of 8 |
+| 40 fast Zerglings, against 16 Marines | 0 of 8 | 0 of 4 | 0 of 8 |
+
+The first column is sharpy-micro-T, which can join as any race (a first, shorter run of 4 Terran fights is left out: 1 won). sharpy-micro-P and -Z had 0, 1, 5 and 0 of 8 in their four fights.
+
+### What a second player costs and changes
+
+| | One player | Second player that only attack-moves | sharpy |
+|---|---|---|---|
+| Start and join | 7 s | 9.5 s | 9.5 to 12 s |
+| A fight of 10 Marines and 5 Marauders on each side | 0.46 s | 1.0 to 1.3 s | 3.4 to 3.9 s |
+| Peak memory of the container | 1.0 GB | 2.0 GB | up to 2.2 GB |
+
+- **Nothing limits the fights.** Staging, places, upgrades for both armies and many fights in one game work as before.
+- **One sharpy serves all races.** sharpy-micro-T joined as Terran gave orders to all Protoss and Zerg units too.
+- **The bot has no fog.** It sees all our units from the first frame, probably because we reveal the map for ourselves (not
+  tested without). Every record must say so.
+- **A bot that ends or stops answering is a problem, never our win.** Both were tried with small bots of our own: reported
+  after 0.8 s and after 60 s.
+- **Not tried:** Ley Lines and other maps, spell casters, Medivacs, Siege Tanks and other units, more than 40 enemies, and a
+  trained model of ours as the other side.
+
+### How it becomes an `--opponent`
+
+1. **Name:** `--opponent bot-sharpy-micro-T`, written as "FIGHT against bot-sharpy-micro-T", as agreed in `self-play.md`. Only
+   this one: P and Z are the same program, a_move_bot is our own `attack-move`, and the others do not work.
+2. **`Game.start` takes the opponent.** The second player must be there when the game is created. An opponent has two parts:
+   how it joins (nothing for a script), and what gives its orders (nothing for a bot). Inputs splits `Game._start` into
+   joining and reading data. The code that joins is `Game._start` in `probe()` of `red_team.py`, and moves to a module that
+   `red_team.py` and `army_test.py` both use.
+3. **The container.** `army_test.py` shows its container the project. With a bot it must not: only the files that are needed,
+   the maps, our model and the bot's zip, in a place that the bot's user cannot read, as `red_team.py` does. No network, no
+   new privileges. The records come out through the program's output, as no folder may be writable for the bot.
+4. **`Relay` stays between the bot and the game:** no cheats, no leaving, our ports, and no chat, because our maps turn chat
+   messages into upgrades.
+5. **The record** gets `"opponent": "bot-sharpy-micro-T"` and `"opponent_fog": false`. A fight with a problem counts for
+   nobody and is shown.
+6. **Fights:** all of `army_test.py` with Terran, Protoss or Zerg enemies can be started. Before the first table, count for
+   each kind of unit whether sharpy gives it orders and uses its spells, as only 6 kinds have been tried.
+7. **Cost:** 100 fights of this size take about 4 to 9 minutes in one container. 2 GB, and more with our model in it, so no
+   second container next to a training without asking.
+
+Only for tests: a training against it would be about 8 times slower than against a script, before any learning.
 
 ## Part 2: our AI in the micro arena against the seven
 
