@@ -405,8 +405,8 @@ def main():
                         "in a real game. Its results get a name of their own")
     parser.add_argument("--draw", action="store_true", help="a model draws its actions by their probability, as in "
                         "training, instead of the most likely one. Its results get a name of their own")
-    parser.add_argument("--advance", action="store_true", help="units of a model or rule attack-move to the place of the "
-                        "mission while no enemy is known. Its results get a name of their own")
+    parser.add_argument("--advance", action="store_true", help="units of a model or rule attack-move to the place of their "
+                        "mission, if it is to attack or raid, while no enemy is known. Its results get a name of their own")
     parser.add_argument("--hidden-map", action="store_true", help="both sides get only what their units see, as on the ladder. "
                         "Only against model-NAME and bot-NAME, and always for the set sharpy-v1 against a bot. Our scripts are "
                         "still told where all enemies are. The opponent gets a name of its own in the results")

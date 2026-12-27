@@ -9,7 +9,7 @@ import pytest
 import battle
 from build_zip import FILES, ROOT
 from ladder_bot import ROUND, LadderBot, Rounds, with_attack_moves
-from view import ATTACK_MOVE, ATTACK_PLACE, N_ACTIONS, N_INPUTS
+from view import ATTACK_MOVE, ATTACK_PLACE, INPUTS, N_ACTIONS, N_INPUTS
 
 MARINE, HELLION = 48, 53
 
@@ -65,6 +65,17 @@ def test_an_old_model_gets_only_the_inputs_that_it_knows(known):
     LadderBot.choose(bot, np.arange(2 * N_INPUTS).reshape(2, N_INPUTS), np.ones((2, N_ACTIONS), bool))
     assert seen[0].shape == (2, known + N_ACTIONS)
     assert seen[0][0, :known].tolist() == list(range(known)) and (seen[0][:, known:] == 1).all()
+
+
+@pytest.mark.parametrize("kind, enemies, chosen", [
+    ("attack", 0, ATTACK_PLACE), ("defend", 0, 0), ("attack", 1, 0),
+])
+def test_without_a_known_enemy_the_bot_goes_to_the_place_of_its_attack(kind, enemies, chosen):
+    model = SimpleNamespace(predict=lambda rows, deterministic: (np.zeros(len(rows), int), None))
+    inputs = np.zeros((1, N_INPUTS))
+    inputs[0, INPUTS.index(f"mission.{kind}")], inputs[0, INPUTS.index("enemies1.present")] = 1, enemies
+    bot = SimpleNamespace(model=model, known=N_INPUTS)
+    assert LadderBot.choose(bot, inputs, np.ones((1, N_ACTIONS), bool)).tolist() == [chosen]
 
 
 def test_the_zip_has_every_file_that_its_files_import():
