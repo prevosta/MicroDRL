@@ -1453,10 +1453,19 @@ Reports trade beside wins, see section 18. The script records what was left of b
 
 Two parts, each measured alone with `step-back` around it, no training, 288 same starts in eight fights, on Ley Lines first and then three other maps:
 
-- *Which target:* the most value for each hit still needed, instead of the least health. The inputs have what it takes: cost, health, damage of our hit. Among enemies that cost the same it is the same as today, so it can only differ in mixed armies.
+- *Which target,* by one score in minerals and gas, as the user asked on 2026-12-27 that a target's damage counts too, against the time to kill it:
+
+      score = (its value + what it would still destroy of ours) / time to kill it
+
+  - What it would still destroy = its damage for each second against the unit that decides × our value for each point of health × how long it would go on. That time is the only number to choose: 2, 5 or 10 seconds, on Ley Lines, then fixed.
+  - Time to kill = its health and shields over the damage for each second of the unit and of the allies that shoot at it already, plus the time to walk until it is in range. Counted in whole shots, as half a shot kills nobody.
+  - Banelings and storms count with their area damage and the number of ours near them.
+  - The unit keeps its target unless another scores at least 20% better. It leaves out an enemy that the allies' next shots kill anyway.
+  - Four versions on the same starts: *weakest* (as today), *value* alone, *damage* alone, both. So we see what each part gains. Two sets of fights: mixed enemies, where they can differ (Zealots + Stalkers, Roaches + Zerglings, Marines + Marauders, Banelings + Zerglings, workers beside fighters), and one with a single kind, where the score should choose nearly as weakest does. Fights that are kept out of lessons are not used to choose the number.
+  - The inputs have all of it: cost, health, damage of our hit and of theirs, both periods, reach, distance, allies that attack it, area damage. Two simplifications: allies at a target are counted as if they hit like the unit itself, and an enemy's damage is that against the unit itself, not against each of ours. Both are exact for armies of one kind. The splash of weapons (Hellbats, Tanks) comes with Inputs' new inputs and is left out until its values are checked.
 - *Pulling back a hurt unit* where it pays: if the next hit or two would kill it, an enemy that can hit it is near, it is as fast as he is or he reaches less far, and at least two others of ours can still shoot. It comes back when nobody aims at it. Not always and not never: in open fights with equal ranges every unit pulled back is damage lost.
 
-A part becomes a teacher if it gains at least 5 for each 100 of ours, range above 0, and meets the conditions of point 2. If neither does, the lessons keep the teachers they have. About 60 minutes, after step A.
+A part becomes a teacher if it gains at least 5 for each 100 of ours, range above 0, and meets the conditions of point 2. If neither does, the lessons keep the teachers they have. Three times to choose from, four versions and the pulling back are about 60 to 80 minutes, after step A.
 
 ### 6. The reward for PPO, for later
 
