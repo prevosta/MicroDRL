@@ -417,6 +417,54 @@ def cargo(lab):
         print(f"   Medivac gone after {gone}; the game told of the deaths of {told}; still listed {[tags[x] for x in tags if lab.unit(x)]}", flush=True)
 
 
+def armory(lab):
+    """What a Hellion and a Hellbat may do in a fight as we stage it, with an Armory far away, and when it is gone."""
+    start = lab.g.start_raw.start_locations[0]; corner = Point2((start.x, start.y))
+    def show(when): print(f"  {when}:", {lab.short(t)[0]: sorted(lab.names[a] for a in lab.offered(t) if "Morph" in lab.names[a]) for t in tags}, flush=True)
+    print("  from the enemy's start to each place:", sorted((round(min(math.dist((start.x, start.y), e) for e in p.ends)), p.name) for p in lab.g.places(24))[:8], flush=True)
+    tags = lab.scene((U.HELLION, 1, 0, 0), (U.HELLIONTANK, 1, 3, 0)); show("nothing else")
+    lab.g.run(lab.g.client.debug_create_unit([(U.ARMORY, 1, corner, 1)])); lab.step(4); show("with an Armory")
+    a = [u for u in lab.g.units if u.unit_type == U.ARMORY.value]; print("  ", [(u.pos.x, u.pos.y, u.build_progress, u.alliance) for u in a])
+    for t, order in zip(tags, (A.MORPH_HELLBAT, A.MORPH_HELLION)): print("   order", lab.order(t, order))
+    lab.step(40); show("after the change"); lab.g.run(lab.g.client.debug_kill_unit([u.tag for u in a])); lab.step(8); show("Armory gone")
+
+
+def hellion(lab):
+    """How long the change lasts, and if an order during it ends it early: when the unit first walks and first shoots."""
+    start = lab.g.start_raw.start_locations[0]
+    for kind, order, x in ((U.HELLION, A.MORPH_HELLBAT, 1.8), (U.HELLIONTANK, A.MORPH_HELLION, 4)):
+        for told, when in (("nothing", 0), ("attack", 2), ("attack", 20), ("attack", 40), ("move", 2), ("move", 20), ("move", 40)):
+            tag, foe = lab.scene((kind, 1, 0, 0), (U.ULTRALISK, 2, x + 1.5, 0))
+            lab.g.run(lab.g.client.debug_create_unit([(U.ARMORY, 1, Point2((start.x, start.y)), 1)])); lab.step(4)
+            y = lab.unit(tag).pos.y; at = lab.unit(tag).pos.x; answer, ended, walked, shot = lab.order(tag, order), None, None, None; lab.fill(tag, foe)
+            for f in range(1, 130):
+                lab.step(); u = lab.unit(tag); lost = lab.fill(tag, foe)[1]
+                if ended is None and not any(o.ability_id == order.value for o in u.orders): ended = f
+                if walked is None and math.hypot(u.pos.x - at, u.pos.y - y) > 0.1: walked = f
+                if shot is None and lost and sum(lost) > 5: shot = f
+                if f == when: lab.order(tag, ATTACK, target=foe) if told == "attack" else lab.order(tag, MOVE, x=-6)
+            print(f"  {order.name} {answer}, told {told} at {when}: order gone after {ended}, walked after {walked}, hit after {shot}", flush=True)
+
+
+def durations(lab):
+    """How long each change of form lasts as we stage fights: nothing unlocked, only an Armory. Then with the tech tree unlocked."""
+    start = lab.g.start_raw.start_locations[0]
+    pairs = [(U.SIEGETANK, A.SIEGEMODE_SIEGEMODE, A.UNSIEGE_UNSIEGE), (U.WIDOWMINE, A.BURROWDOWN_WIDOWMINE, A.BURROWUP_WIDOWMINE), (U.HELLION, A.MORPH_HELLBAT, A.MORPH_HELLION),
+             (U.THOR, A.MORPH_THORHIGHIMPACTMODE, A.MORPH_THOREXPLOSIVEMODE), (U.VIKINGASSAULT, A.MORPH_VIKINGFIGHTERMODE, A.MORPH_VIKINGASSAULTMODE)]
+    for unlocked in (False, True):
+        if unlocked: lab.debug(debug_pb2.DebugCommand(game_state=debug_pb2.tech_tree)); lab.step(4)
+        print("  upgrades that the game lists:", list(lab.g.observation.raw_data.player.upgrade_ids), "unlocked", unlocked)
+        for kind, *orders in pairs:
+            for _ in range(2):
+                tag, = lab.scene((kind, 1, 0, 0)); lab.g.run(lab.g.client.debug_create_unit([(U.ARMORY, 1, Point2((start.x, start.y)), 1)])); lab.step(4)
+                for order in orders:
+                    answer, last = lab.order(tag, order), None
+                    for f in range(1, 130):
+                        lab.step()
+                        if any(o.ability_id == order.value for o in lab.unit(tag).orders): last = f
+                    print(f"  {order.name} {answer}: order there until {last}", flush=True)
+
+
 if __name__ == "__main__":
     lab = Lab()
     for part in sys.argv[1:]:

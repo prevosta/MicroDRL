@@ -23,7 +23,7 @@ measured before they go into `abilities.py`. Ranges are to the target's edge.
 | **Marine** | Range 5. Stimpack | nothing | yes |
 | **Marauder** | Range 6, more against armoured. Stimpack, slowing shells | nothing | yes |
 | **Reaper** | Range 5. Grenade, which has its row. Jumps cliffs | Cliffs count as walls for it, so it is told of no jumps | yes, also the grenade |
-| **Hellion** | Range 5, 8 damage, a shot every 40 frames (measured), hits all in a line (memory). Turns into a Hellbat | The line, and the change of form | yes |
+| **Hellion** | Range 5, 8 damage, a shot every 40 frames (measured), hits all in a line (memory). Turns into a Hellbat and back in 66 frames, built, needs an Armory (staged with it) | The line | yes |
 | **Hellbat**, `HellionTank` | Range 2, hits all in a cone (memory) | The same | yes |
 | **Siege Tank**, `SiegeTank` | Range 7 (memory). Sieged: range 13, 40 damage, every 48 frames, speed 0 (measured). It hurts friends and cannot hit within 2 (memory) | Both forms | not sieged: yes |
 | **Thor** | Range 7 against ground (memory). A second mode, only for its weapon against air | The mode | yes |

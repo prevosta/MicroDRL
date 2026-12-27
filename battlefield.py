@@ -153,10 +153,14 @@ class Ground:
             return "ramp", end
         return "choke" if narrowest < CHOKE else "open", end
 
+    def halls(self, resources: list[tuple[str, float, float]]) -> list[tuple[float, float]]:
+        """The spots for a town hall, one for each group of minerals and geysers that has room for it."""
+        return [h for h in map(self._hall, _clusters(resources)) if h]
+
     def bases(self, resources: list[tuple[str, float, float]], each: int, seed: int = 0) -> list[Place]:
         """`each` places where one army stands in its base, far apart. resources: "mineral" or "geyser" and position."""
         rng = np.random.default_rng(seed)
-        halls = [h for h in map(self._hall, _clusters(resources)) if h]
+        halls = self.halls(resources)
         chosen, places = [], []
         while halls and len(places) < each:
             apart = [min((np.hypot(h[0] - c[0], h[1] - c[1]) for c in chosen), default=0.0) for h in halls]
