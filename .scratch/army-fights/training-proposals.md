@@ -1357,6 +1357,9 @@ Written on 2026-12-27, while the tests of `army/careful` were running and before
 7. *Before it:* Inputs checks the damage, range and period of these weapons with real hits. Fights that end by time are counted, as walls and passages are not measured for the size of Thors and Tanks.
 8. *Cyclones are left out of step A.* The game casts their Lock On by itself, and the inputs then show a loaded weapon that does not shoot. They come back with their ability in step C. As enemies in section 17 they used it too, probably. So "Cyclones punish Stimpack" may be about Lock On and not about the hits of a weapon, which the model does see. That does not change the limits there, but what a miss would mean.
 
+9. *Unit by unit* (added on 2026-12-27 after sizing Marauders and Hellions, before any measurement). Each unit is measured as soon as its sizes are known. All five are measured before any lesson, as the order of the pairs depends on all of them.
+   `step-back` is measured with its share of 0.8, although the share is chosen for all units together only when all sizes are known. If another share is chosen, `step-back` alone plays the same starts again with it, and only those fights count for the rule. What was measured does not enter the choice of the share.
+
 **The lots,** drawn before any fight with seed 20261228, two enemies of different races for each unit. They stay out of all lessons and of choosing the share above:
 
 | Unit | Kept out | May be taught |
