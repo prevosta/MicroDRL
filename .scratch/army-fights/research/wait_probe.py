@@ -22,6 +22,7 @@ from view import ACTION_KINDS, ATTACK_ENEMY, BLOCKS, INPUTS, STEPS, View
 
 NAMES = "20 Marine vs 20 Marine", "16 Marine vs 8 Zealot"
 MINUTE = battle.TIME_LIMIT // 2
+LONGEST = 120_000  # game frames in one replay: one above 4 MiB breaks the connection to the game when it is saved
 # A model with the name of a rule, as stim, is written ./stim
 SHOWN = [k for k, name in enumerate(INPUTS) if name.startswith("mission.")]
 AT = {name: INPUTS.index(f"mission.{name}") for name in ("path_x", "path_y", "x", "y")}
@@ -95,15 +96,31 @@ if __name__ == "__main__":
     game = battle.Game()
     with open(out, "a", buffering=1) as lines:
         for map_name in maps.split(","):
-            game.start(Path(f"/maps/{map_name}.SC2Map"))
-            view = View(game.unit_data, game.start_raw)
-            enemy, players = battle.SCRIPTS[opponent](game.types), {}
-            for name in names:
+            part, view = 0, None
+
+            def begin():
+                """Start the map, and again for each replay."""
+                global view, enemy, players, part
+                game.start(Path(f"/maps/{map_name}.SC2Map"))
+                view, part = View(game.unit_data, game.start_raw), part + 1
+                enemy, players = battle.SCRIPTS[opponent](game.types), {}
+                for name in names:
+                    try:
+                        players[name] = player_of(game, name)
+                    except Exception as error:  # a model from before the inputs that we have now
+                        print(name, "cannot play:", repr(error)[:200], flush=True)
+
+            def save():
+                replay = f"{Path(out).stem}-{map_name}-{part}.SC2Replay"
                 try:
-                    players[name] = player_of(game, name)
-                except Exception as error:  # a model from before the inputs that we have now
-                    print(name, "cannot play:", repr(error)[:200], flush=True)
+                    game.save_replay(Path(out).with_name(replay), Path("/replay-maps"))
+                except Exception as error:
+                    print(f"No replay {replay}: {error}", flush=True)
+
+            begin()
             for number, place in enumerate(p for p in game.places(int(each)) if p.kind != "base"):
+                if game.frame > LONGEST:
+                    save(), begin()
                 for kind in NAMES:
                     fight = FIGHTS[kind]
                     for side in (1, 2):
@@ -122,12 +139,8 @@ if __name__ == "__main__":
                                 "inputs": {INPUTS[k]: round(float(v), 3) for k, v in zip(SHOWN, np.mean(policy.rows, axis=0))}}
                             lines.write(json.dumps({
                                 "player": name, "opponent": opponent, "map": map_name, "place": place.name, "side": side, "seed": seed + number,
-                                "fight": kind, "start_frame": start, "end_frame": game.frame, "ours_value": price(fight.ours),
+                                "fight": kind, "part": part, "start_frame": start, "end_frame": game.frame, "ours_value": price(fight.ours),
                                 "theirs_value": price(fight.theirs), "ours_value_left": price(result["ours_left"]),
                                 "theirs_value_left": price(result["theirs_left"]), **result, **seen}) + "\n")
-            replay = f"{Path(out).stem}-{map_name}.SC2Replay"
-            try:
-                game.save_replay(Path(out).with_name(replay), Path("/replay-maps"))
-            except Exception as error:
-                print(f"No replay {replay}: {error}", flush=True)
+            save()
     game.close()
