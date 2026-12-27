@@ -82,6 +82,8 @@ def steps(shots):
     head = ["share of the reload moving", "first move after (s)", "back (range units)", "shoots again within 2 reloads", "wait / reload, if so"]
     gets = [lambda r: r["moves"], lambda r: r["first_move"], lambda r: r["back"], lambda r: r.get("soon"), lambda r: r.get("wait")]
     show("After a shot, by nearest enemy", ["unit", "nearest enemy"] + head, [[*k] + [value(g, f) for f in gets] for k, g in grouped(shots, foe)])
+    show("Only where the kiting rule steps back: an enemy of shorter range within 2 of hitting", ["unit"] + head,
+         [[k] + [value(g, f) for f in gets] for k, g in grouped(shots, lambda r: r["kind"] if r["pressed"] and "moves" in r and not r["sieged"] else None)])
 
     def apart(r):
         if (k := foe(r)) is None or k[0] not in ("Marine", "Marauder"):

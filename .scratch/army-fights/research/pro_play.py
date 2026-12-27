@@ -109,6 +109,8 @@ def shots(game, window, moments, near, unit, kind, track, say):
         foe = theirs[nearest]
         record |= {"near": game.kind[int(foe[TYPE])], "near_gap": round(float(between[nearest]), 2), "near_range": game.range[int(foe[TYPE])],
                    "near_building": int(foe[TYPE]) in game.building, "range": reach, "health": round(float(fought(row) / (row[HPMAX] + row[SHMAX])), 2)}
+        reaches = np.array([0.0 if int(e[TYPE]) in game.building else game.range[int(e[TYPE])] for e in theirs])
+        record["pressed"] = bool(((reaches > 0) & (reaches < reach - 0.5) & (between <= reaches + 2)).any())  # where the kiting rule would step back
         if target is not None and target in inside:
             life = theirs[:, HP] + theirs[:, SH]
             record |= {"target": game.kind[int(theirs[target, TYPE])], "in_range": dict(collections.Counter(game.kind[int(theirs[i, TYPE])] for i in inside)),
