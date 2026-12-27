@@ -65,7 +65,7 @@ def look(v, ours, others=(), frame=0, mission=Mission("attack", (60, 30), 3), of
     raw = raw_pb2.ObservationRaw(units=[*ours, *others], effects=effects, event={"dead_units": dead})
     missions = mission if isinstance(mission, list) else [mission] * len(ours)
     inputs, allowed = v.build(raw, frame, ours, missions, 1.0, offered or {})
-    assert inputs.shape == (len(ours), 379) and allowed.shape == (len(ours), 61)
+    assert inputs.shape == (len(ours), 428) and allowed.shape == (len(ours), 61)
     assert np.isfinite(inputs).all() and np.abs(inputs).max() <= 3 and allowed[:, KEEP].all()
     return inputs, allowed
 
@@ -75,7 +75,10 @@ def value(inputs, name, row=0) -> float:
 
 
 def test_names_are_unique_and_every_action_has_one_kind():
-    assert len(set(INPUTS)) == 379 and list(BLOCKS.values())[-1].stop == 379
+    assert len(set(INPUTS)) == 428 and list(BLOCKS.values())[-1].stop == 428
+    # Models from before know the first ones by their place
+    old = ["unit", "terrain", "mission", "armies", "abilities", "enemies", "allies", "buildings", "dangers"]
+    assert [BLOCKS[b].start for b in old] == [0, 16, 35, 46, 64, 109, 293, 341, 355] and BLOCKS["dangers"].stop == 379
     assert sorted(a for actions in view.ACTION_KINDS.values() for a in actions) == list(range(61))
 
 
@@ -220,6 +223,23 @@ def test_a_unit_that_cannot_walk_only_attacks_what_it_reaches():
     assert allowed[0, ATTACK_ENEMY : ATTACK_ENEMY + 3].tolist() == [False, True, False]  # too near, in range, too far
     assert allowed[0, ATTACK_BUILDING : ATTACK_BUILDING + 2].tolist() == [True, False]
     assert allowed[1, STEPS : ATTACK_ENEMY + 3].all() and allowed[1, ATTACK_BUILDING : ATTACK_BUILDING + 2].all()
+
+
+def test_what_was_added_later(monkeypatch):
+    monkeypatch.setitem(abilities.SPLASH, SIEGED, (1.5, True))
+    v = seeing()
+    ours = [unit(1, SIEGED, 20, 30), unit(2, MARINE, 22, 30, health=45)]
+    others = [enemy(11, TEMPLAR, 30, 30, health=40, shield=40, energy=75), enemy(12, SIEGED, 40, 30),
+              enemy(13, ZERGLING, 45, 30, detect_range=11)]
+    look(v, ours, others)
+    ours[1] = unit(2, MARINE, 22, 30, health=30, is_burrowed=True)
+    inputs, _ = look(v, ours, others, frame=4)
+    assert value(inputs, "enemies1.health") == 0.8 and value(inputs, "enemies1.shields") == 0.4  # health is both
+    assert value(inputs, "enemies1.energy") == 0.75 and value(inputs, "enemies3.detects") == 1.1
+    assert value(inputs, "enemies2.splash") == 0.5 and value(inputs, "enemies4.shields") == 0
+    assert (value(inputs, "unit.nearest"), value(inputs, "unit.splash"), value(inputs, "unit.hurts_friends")) == (0.2, 0.5, 1)
+    assert value(inputs, "unit.nearest", 1) == 0 and value(inputs, "unit.cloaked", 1) == 1 and value(inputs, "unit.cloaked") == 0
+    assert value(inputs, "allies1.lost") == 0.5 and value(inputs, "allies2.lost") == 0
 
 
 def test_orders_are_not_repeated():

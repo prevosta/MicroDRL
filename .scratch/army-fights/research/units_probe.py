@@ -1,5 +1,5 @@
 """What the Terran ground units do in the game, next to what the inputs say: weapons, forms, Lock On, Mine and Ghost, SCV.
-Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE weapons|forms|lock|mine|ghost|scv|repair|heal|boost|cargo [more ...]
+Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE weapons|splash|forms|lock|mine|ghost|scv|repair|heal|boost|cargo [more ...]
 
 Units are filled up again after every frame, so that nobody dies and each hit is seen by itself. See terran-units.md, "Probes"."""
 import sys; sys.path[:0] = ["/app"]
@@ -104,6 +104,26 @@ def weapons(lab):
             got = sorted(g[1] for g in groups[1:-1] or groups); middle = got[len(got) // 2] if got else 0
             print(f"   {what:16} view: {damage:5.1f} every {period:5.1f} from {reach:4.1f} | game: {middle:5.1f} every {every:5.1f}, first shots at {[s[1] for s in shots[:2]]}, cooldown {shots[0][2] if shots else None}, all {[round(g[1], 1) for g in groups[:6]]}"
                   + ("" if abs(middle - damage) < 1.1 and abs(every - period) < 2 else "   <-- DIFFERS") + f" {told if told != [1] else ''}", flush=True)
+
+
+def splash(lab):
+    """Who else is hurt: Marines of both sides around a Marauder that is shot at. Distances from edge to edge, along the shot and across it."""
+    shooters = [(U.HELLION, 4), (U.HELLIONTANK, 1.5), (U.SIEGETANK, 6), (U.SIEGETANKSIEGED, 9), (U.THOR, 6), (U.ULTRALISK, .8), (U.ARCHON, 2), (U.COLOSSUS, 6), (U.IMMORTAL, 5), (U.LURKERMPBURROWED, 6)]
+    for kind, far in shooters:
+        hurt = {"theirs": [], "ours": []}; spared = {"theirs": [], "ours": []}
+        for dx, dy in ((0, .8), (0, 1.3), (0, 1.8), (0, 2.4), (0, 3), (.9, 0), (1.5, 0), (2.5, 0), (3.5, 0), (4.5, 0), (-1, .6), (1, 1)):
+            for side in (2, 1):
+                r = lab.kinds[kind.value]; s, m, o = lab.scene((kind, 1, 0, 0), (U.MARAUDER, 2, far + 1.5, 0), (U.MARINE, side, far + 1.5 + dx, dy)); lab.order(o, HOLD)
+                lab.order(s, ATTACK, target=m); who = "ours" if side == 1 else "theirs"
+                for _ in range(110):
+                    a, b = lab.unit(m), lab.unit(o); at = round(a.pos.x and b.pos.x - a.pos.x, 1), round(b.pos.y - a.pos.y, 1); lab.step(); first, other = lab.fill(m, o)[:2]
+                    if first is None or first[0] > 5: lab.step(2); other = max(other or (99,), lab.fill(o)[0] or (99,)); break
+                else: continue
+                # a Marine that stands next to its foe may be hurt by its own fight: only losses at the moment of the shot count
+                (hurt if other[0] > 6.5 else spared)[who].append((*at, other[0]) if other[0] > 6.5 else at)
+        print(f"{kind.name}: hurt {hurt}\n    spared {spared}", flush=True)
+    for kind in (U.PHOTONCANNON, U.OBSERVER, U.OVERSEER, U.RAVEN, U.MISSILETURRET, U.MARINE):
+        t, = lab.scene((kind, 2, 0, 0)); print(f"{kind.name} of the enemy: detect_range {lab.unit(t).detect_range}", flush=True)
 
 
 def forms(lab):

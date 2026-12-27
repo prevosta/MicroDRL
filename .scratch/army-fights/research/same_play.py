@@ -12,7 +12,8 @@ model, maps, *fights = sys.argv[1:]; g = battle.Game()
 for map_name in maps.split(","):
     g.start(Path(f"/maps/{map_name}.SC2Map")); policy, enemy = ModelPolicy(g, model, fog=True), battle.AttackMove(g.types)
     predict, seen = policy.model.predict, None
-    def look(rows, **options): seen.update(rows.tobytes()); return predict(rows, **options)
+    # Only what every version has: the first 379 inputs and the 61 possible actions
+    def look(rows, **options): seen.update(rows[:, :379].tobytes()); seen.update(rows[:, -61:].tobytes()); return predict(rows, **options)
     policy.model.predict = look
     for n, place in enumerate(g.places(4)):
         for name in fights:

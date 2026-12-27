@@ -1,11 +1,12 @@
 """The mark on the weakest enemy in range, without the game."""
 import gymnasium as gym
 import numpy as np
+import pytest
 import torch
 from stable_baselines3 import PPO
 
 from lessons import aim
-from policy import InputsOnly, PossibleActions, add_marks, weakest_in_range
+from policy import InputsOnly, PossibleActions, take_over, weakest_in_range
 from seats import SeatRows, make_policy
 from view import ATTACK_ENEMY, BLOCKS, ENEMIES, INPUTS, N_ACTIONS, N_INPUTS
 
@@ -32,8 +33,14 @@ def some_units(count: int = 500) -> np.ndarray:
     return rows
 
 
-def a_model(mark: bool):
-    return make_policy(SeatRows(Rows(), 1), PossibleActions, n_steps=8, batch_size=8, seed=0,
+class OldRows(Rows):
+    """From before inputs were added."""
+
+    observation_space = gym.spaces.Box(-np.inf, np.inf, (379 + N_ACTIONS,), np.float32)
+
+
+def a_model(mark: bool, rows=Rows):
+    return make_policy(SeatRows(rows(), 1), PossibleActions, n_steps=8, batch_size=8, seed=0,
                        policy_kwargs={"net_arch": [16], "features_extractor_kwargs": {"mark_weakest": mark}})
 
 
@@ -50,7 +57,7 @@ def test_the_mark_is_on_the_target_of_the_rule_and_on_those_as_weak():
 
 def test_a_model_that_gets_marks_first_plays_as_before(tmp_path):
     rows, old, new = some_units(), a_model(False), a_model(True)
-    add_marks(new.policy, old.policy)
+    take_over(new.policy, old.policy)
     with torch.no_grad():
         seen = torch.as_tensor(rows)
         for of_old, of_new in ((old.policy.get_distribution(seen).distribution.probs,
@@ -63,6 +70,18 @@ def test_a_model_that_gets_marks_first_plays_as_before(tmp_path):
         loaded = PPO.load(tmp_path / "model.zip", device="cpu")
         assert loaded.policy.features_extractor.mark_weakest == mark
         assert (loaded.predict(rows, deterministic=True)[0] == model.predict(rows, deterministic=True)[0]).all()
+
+
+@pytest.mark.parametrize("had, gets", [(False, False), (False, True), (True, True)])
+def test_a_model_from_before_some_inputs_plays_as_before(had, gets):
+    rows, old, new = some_units(), a_model(had, OldRows), a_model(gets)
+    take_over(new.policy, old.policy)
+    before, seen = torch.as_tensor(np.delete(rows, np.s_[379:N_INPUTS], axis=1)), torch.as_tensor(rows)
+    with torch.no_grad():
+        assert torch.allclose(old.policy.get_distribution(before).distribution.probs,
+                              new.policy.get_distribution(seen).distribution.probs, atol=1e-6)
+        assert torch.allclose(old.policy.predict_values(before), new.policy.predict_values(seen), atol=1e-5)
+    assert (old.predict(before.numpy(), deterministic=True)[0] == new.predict(rows, deterministic=True)[0]).all()
 
 
 def test_without_marks_the_network_sees_only_the_inputs():

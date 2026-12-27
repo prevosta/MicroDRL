@@ -1,4 +1,4 @@
-"""What each of our units sees and can do: 379 inputs and 61 actions, the same in training, in tests and in the bot.
+"""What each of our units sees and can do: 428 inputs and 61 actions, the same in training, in tests and in the bot.
 
 The meaning of every input and action is in .scratch/army-fights/inputs-and-actions.md. Everything here works on raw units,
 and for all of our units at once.
@@ -61,14 +61,20 @@ LAYOUT = {
     ),
     "buildings": BUILDINGS * ("present", "cost", "x", "y", "distance", "health", "our_hit"),
     "dangers": DANGERS * ("present", "x", "y", "distance", "radius", "damage", "hits_in", "gone_in"),
+    # More about the same units and slots. Models from before have only the first inputs, so new ones go to the very end
+    "more unit": ("nearest", "splash", "hurts_friends", "cloaked", "changing", "cargo"),
+    "more enemies": ENEMIES * ("shields", "energy", "splash", "detects"),
+    "more allies": ALLIES * ("lost", "inside"),
+    "more abilities": SLOTS * ("shields",),
 }
 SLOTS_OF = {"abilities": SLOTS, "enemies": ENEMIES, "allies": ALLIES, "buildings": BUILDINGS, "dangers": DANGERS}
 BLOCKS, INPUTS = {}, []  # where each block of inputs is, and the names of all inputs
 for _block, _names in LAYOUT.items():
     BLOCKS[_block] = slice(len(INPUTS), len(INPUTS) + len(_names))
-    _each = len(_names) // SLOTS_OF.get(_block, 1)
+    _about = _block.removeprefix("more ")
+    _each = len(_names) // SLOTS_OF.get(_about, 1)
     INPUTS += [
-        f"{_block}{i // _each + 1}.{name}" if _block in SLOTS_OF else f"{_block}.{name}"
+        f"{_about}{i // _each + 1}.{name}" if _about in SLOTS_OF else f"{_about}.{name}"
         for i, name in enumerate(_names)
     ]
 N_INPUTS = len(INPUTS)
@@ -189,6 +195,7 @@ class View:
         self.used = {}  # the frame at which an ability went on cooldown, by tag and name
         self.ready_before = set()  # tag and name
         self.last = {}  # the last attack-move of each unit: action and frame
+        self.changing = {}  # units that were told to change their form: the type they had, by tag
 
     def way(self) -> np.ndarray:
         """How far each unit has to walk to the edge of its mission's area, from the last observation."""
@@ -243,6 +250,7 @@ class View:
         allowed[:, KEEP] = True
 
         self._remember_losses(raw, frame)
+        self.changing = {u.tag: self.changing[u.tag] for u in ours if self.changing.get(u.tag) == u.unit_type}
         targets = [u.orders[0].target_unit_tag if u.orders else 0 for u in ours]
         inputs[:, BLOCKS["unit"]] = self._unit(frame)
         inputs[:, BLOCKS["terrain"]], inputs[:, BLOCKS["mission"]] = self._ground(allowed, time_left)
@@ -252,6 +260,8 @@ class View:
         inputs[:, BLOCKS["buildings"]] = self._building_slots(allowed)
         inputs[:, BLOCKS["dangers"]] = self._danger_slots(self._dangers(raw, frame))
         inputs[:, BLOCKS["abilities"]] = self._ability_slots(allowed, offered, frame)
+        for block, values in self._more().items():
+            inputs[:, BLOCKS[block]] = values
 
         armed = np.array([bool(k.weapons) for k in self.us.kinds])
         allowed[:, ATTACK_MOVE] = armed & (len(self.them) > 0)
@@ -575,6 +585,37 @@ class View:
         self.ready_before = ready_now
         return out.reshape(len(us), -1)
 
+    def _more(self) -> dict[str, np.ndarray]:
+        """What was added later about our units and those in their slots."""
+        us, them, n = self.us, self.them, len(self.us)
+        own = [
+            (
+                abilities.NEAREST.get(u.unit_type, 0) / 10, *self._splash(u),
+                u.is_burrowed or u.cloak not in (raw_pb2.CloakedUnknown, raw_pb2.NotCloaked),
+                u.tag in self.changing, u.cargo_space_taken / max(u.cargo_space_max, 1),
+            )
+            for u in us.units
+        ]
+        theirs = [(u.shield / 100, u.energy / 100, self._splash(u)[0], u.detect_range / 10) for u in them.units]
+        allies = [(sum(l for _, l in self.losses[tag]) / 30, 0) for tag in us.tags]  # nobody can be inside yet
+        shields = [[a.shields / 100 for a in k.abilities] + [0] * (SLOTS - len(k.abilities)) for k in us.kinds]
+        return {
+            "more unit": np.array(own, float), "more enemies": self._of_slots(self.enemy_slots, theirs, 4).reshape(n, -1),
+            "more allies": self._of_slots(self.ally_slots, allies, 2).reshape(n, -1), "more abilities": np.array(shields, float),
+        }
+
+    @staticmethod
+    def _splash(unit) -> tuple[float, bool]:
+        """How far around its target a unit's weapon hurts others, and if that includes its friends."""
+        radius, friends = abilities.SPLASH.get(unit.unit_type, (0.0, False))
+        return radius / 3, friends
+
+    @staticmethod
+    def _of_slots(slots: np.ndarray, about: list[tuple], each: int) -> np.ndarray:
+        """The values of the unit in each slot, 0 in empty ones: [unit, slot, value]."""
+        table = np.array([*about, (0.0,) * each], float)  # an empty slot is -1, so the last row
+        return table[slots]
+
     @staticmethod
     def _near(edges: np.ndarray, slots: np.ndarray, side: Side, radius: float, spot: bool, reach: float) -> np.ndarray:
         if spot and len(side):
@@ -633,6 +674,8 @@ class View:
         if slot >= len(own):
             return None
         a, tag = own[slot], self.us.tags[i]
+        if a.changes_form:
+            self.changing[tag] = self.us.kinds[i].type
         if aim == 0:
             at, target = self.us.at[i], tag
             if "self" in a.aims:

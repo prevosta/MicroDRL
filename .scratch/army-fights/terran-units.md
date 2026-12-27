@@ -8,8 +8,8 @@ armies. SCVs and landed Vikings are in, and the policy learns repair and all tha
 - **Eight of the twelve can be staged and trained with their weapons as the code is:** Marine, Marauder, Reaper, Hellion, Hellbat, Siege Tank
   (not sieged), Thor and landed Viking. So can the SCV and the Ghost, without repair and without their abilities. The **Cyclone** can too, but it
   casts Lock On by itself, so that is not "weapons only". Only the **Widow Mine** cannot: without burrowing it does nothing.
-- **Nothing here needs a new input or action.** They stay 379 and 61, so old models load. They also play the old fights identically, if two rules are
-  kept, which are under "What to build".
+- **Actions stay 61. Inputs grow once, from 379 to 428** (2026-12-27), together with the enemies' shields. Old models load and get only what they knew. They
+  also play the old fights identically, if two rules are kept, which are under "What to build".
 - **The weapon values come from the game's own data.** I know of no wrong one among these units, but not all were checked with real hits. Probe 1
   does that, in about 10 minutes, and should come before Curriculum's first measurement.
 
@@ -74,9 +74,7 @@ After each step, `army/steady` and `army/stim` play the old fights with old and 
 **What stays hard to see for a model:**
 
 - Damage inputs end at 90. Lock On, Snipe and the Mine's hit all look the same there. They still differ in range, energy, cooldown and duration.
-- Health and shields are one number, so a Ghost cannot tell whom EMP hurts most. That would be new inputs. An old model can get them with weight 0, as
-  was done for the mark on the weakest enemy.
-- **Cloak and detection are not covered.** Burrowed Mines and cloaked Ghosts are not told whether the enemy can see them. Our staged enemies have no detectors
+- **Cloak and detection:** a unit now knows that it is hidden, and how far each enemy detects. Our staged enemies have no detectors
   unless we add them, so such fights would flatter us. Take detectors into some of the Mine's fights.
 - A Tank sieged at range 13 shoots farther than it sees (memory: 11), so it needs allies in front. By itself it can only use part of it.
 - The Mine shoots about twice a minute (memory) and fights last two minutes. Judge it by value destroyed too, not only by wins.
@@ -113,7 +111,7 @@ So about 40 minutes for probes 1 to 5, and 20 for 7 to 9. What they measure goes
 ## Repair, healing and Medivacs
 
 The user decided on 2026-12-27, as passed on by the Orchestrator, that the policy itself learns repair, healing, pickup and drop, and the boost. Before,
-healing and repair were to stay automatic. Nothing of this is built. Inputs and actions still stay 379 and 61.
+healing and repair were to stay automatic. Nothing of this is built, but the inputs for it are there.
 
 ### Repair and healing
 

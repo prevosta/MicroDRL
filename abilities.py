@@ -22,6 +22,7 @@ class Ability:
     radius: float = 0.0
     damage: float = 0.0  # all of it, to a unit that stays, without the bonus
     light: float = 0.0  # the bonus against light units
+    shields: float = 0.0  # that it takes only from shields. Apart, as `damage` shows on the enemies that have the ability
     health: float = 0.0  # what it costs
     energy: float = 0.0
     cooldown: int = 0
@@ -62,6 +63,9 @@ ABILITIES = (
 
 # How near an enemy may be, from edge to edge, for weapons that cannot hit what stands next to them. The game does not tell
 NEAREST = {U.SIEGETANKSIEGED.value: 2.0}
+
+# How far around its target a weapon hurts others, and if that includes friends. The game does not tell
+SPLASH = {}
 
 # What the game offers our units besides: orders that the actions already cover, or that have nothing to do with fighting
 PLAIN = {
