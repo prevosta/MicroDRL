@@ -1027,3 +1027,53 @@ None is harmed, so step 1 may start, and no fight needs to be held with more wei
 So Stimpack is by far the largest gain that we know of, and one short habit gives it. That is for the plan after `army/steady`.
 
 *Changed in step 1, agreed before any lesson:* the rule also teaches the approach in the two equal fights, not only with 20 Marines. Their limit gets stricter with it: instead of losing at most 3 points, they must gain at least 5 on `army/marksman`, half of the 10.4 measured here, with a range above 0. All else stays.
+
+## 15. The plan after `army/steady`: `army/stim`. Lessons only
+
+Written on 2026-12-26, while `army/steady` was being tested and before any result of it. Nothing of this has been run.
+
+**Why:** the rule's use of Stimpack, and nothing else, takes `army/marksman` from 14.1 to 65.3% in the three fights that need it (section 14). No other gain that we know of is near it. PPO would hardly find it alone: without it these fights are lost.
+
+**From:** `army/steady` if it meets its limits, otherwise `army/marksman`.
+
+### When not to use it
+
+`army/marksman` hardly ever uses Stimpack, so a lesson that only shows when to use it could teach "always". Three things hold against that:
+
+- *The rule itself is careful:* only with an enemy in range or at most 1 beyond, not while it is active, and with more than twice the health that it costs. All other moments teach not to.
+- *Hellions punish it* (`upgrades.md`, section 6): 10 Marines against 7, the rule wins 61% without and 49% with it. There a rule of its own, `no-stim`, teaches the model to do what it did before, in just the moments where the rule would use it. They count as much as the uses elsewhere.
+- *One example can be learned by heart.* Inputs looks for a second fight that punishes it, with another enemy. It is kept out of all lessons, and tells whether the model knows when, or only "not against Hellions".
+
+### The lessons
+
+| Fight | Who teaches |
+|---|---|
+| 16 Marines against 40 Zerglings with speed, and against 8 Zealots with Charge; 12 Marines + 4 Marauders against 10 Roaches + 22 Zerglings with speed | `stim`, each use counts 10 times |
+| 10 Marines + 5 Marauders on both sides, all with upgrades; 10 Marines with Stimpack against 20 Zerglings | `stim`, the same |
+| 10 Marines with Stimpack against 7 Hellions | `no-stim`, each counts 10 times |
+| 10 Marines, 10 Marines + 5 Marauders, 20 Marines on both sides; 7 Adepts + 3 Stalkers; 7 Zealots + 3 Stalkers | nobody: stay as it is |
+
+4 lessons of 180 fights, as there are eleven kinds of fights, and 25% of the decisions that stay as they were, for the memory. About 10 minutes, alone on the computer. *Stop:* `stim` or `no-stim` below 85% as taught on held-back fights: no tests. Less than 3 GB free: the lessons stop.
+
+### Limits
+
+Against the model it came from, same starts, most likely actions, hidden enemies, 95% range of the difference:
+
+| | Fights each | Limit |
+|---|---|---|
+| The three fights that need Stimpack, together | 864 | gains at least 25 points, half of what was measured, and each of the three has a range above 0 |
+| Unseen: 12 Marines + 4 Marauders against 8 Zealots with Charge + 3 Stalkers | 288 | gains at least 10 points, range above 0 (`army/marksman` 11%, the rule with Stimpack 60%) |
+| 7 Hellions | 576 | loses at most 5 points |
+| The equal fights without upgrades | 576 of each | loses at most 3 points together |
+| The full test, set v1 | 1,728 | loses at most 2 points |
+
+A loss is judged by the measured difference, as in section 14.
+
+*Reported, no limit:* how often each unit uses it, by fight; the second fight that punishes it, once there is one; the equal fight with upgrades against an enemy that uses Stimpack too (`--opponent attack-move-stim`: `army/marksman` 10%, the rule with it 53%); the gap to the rule with Stimpack.
+
+*Time:* 10 minutes of lessons, about 75 of tests in two containers. The tests of `army/steady` serve as its starting numbers where the starts are the same.
+
+### Not in this step
+
+- *An enemy that uses Stimpack, in the lessons:* a real opponent will, but the lessons play against `attack-move` only, and that is a change of its own. It is the next one to think about if the reported fight stays far below the rule.
+- *Other abilities and enemy upgrades.* One thing at a time.

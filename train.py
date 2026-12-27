@@ -127,7 +127,7 @@ def _check_teaching(parser, options):
     if min(map(len, options.teach)) < 3:
         parser.error("--teach needs a rule, a weight and at least one fight")
     for name, count, *fights in options.teach:
-        if name not in ("aim", "between", "approach", "kiting", "kiting-stim", "stay"):
+        if name not in ("aim", "between", "approach", "stim", "no-stim", "kiting", "kiting-stim", "stay"):
             parser.error(f"--teach: unknown rule {name}")
         if not count.replace(".", "", 1).isdigit() or not float(count):
             parser.error(f"--teach {name}: {count} is no weight")
@@ -247,8 +247,9 @@ def main():
                         help="the rule teaches the model of --from only in these fights. In the others it learns to "
                         "stay as it is")
     parser.add_argument("--teach", nargs="+", action="append", metavar=("RULE WEIGHT FIGHT", "FIGHT"),
-                        help="instead of --copy, once for each rule: aim, between, approach, kiting or kiting-stim, "
-                        "how much its decisions count, and the fights in which it teaches the model of --from. stay: "
+                        help="instead of --copy, once for each rule: aim, between, approach, stim, no-stim, "
+                        "kiting or kiting-stim, how much its decisions count, and the fights in which it teaches the "
+                        "model of --from. stay: "
                         "the model as it was, to hold a fight with more weight")
     parser.add_argument("--keep-share", type=float, default=1, help="share of the decisions that only keep the model "
                         "as it was which a lesson uses. They count more for it. Less than 1 saves memory")
