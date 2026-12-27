@@ -965,6 +965,14 @@ Two habits at once are possible, but a miss would not tell which of them failed 
 
 New code: a rule for each fight, and rules with an opinion on only one part. To save memory, only some of the decisions that stay as before are kept, and those count more. 3 lessons, about 10 minutes, nothing beside them.
 
+*The command,* written before step 0 had a result. An aimed shot counts 10 times, as in `army/marksman`, because such decisions are rare. The other parts are a third or more of the decisions in their fights, so they count once.
+
+    python train.py steady --from runs/army/marksman/model.zip --lessons 3 --lesson-fights 180 --keep-share 0.4 --decisions 0 --snapshots 0 --fog --own-part 0 --rate 1e-4 --entropy 0.001 \
+        --teach aim 10 "10 Marine vs 10 Marine" "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder" "20 Marine vs 20 Marine" "12 Marine + 4 Marauder vs 7 Adept + 3 Stalker" \
+        --teach approach 1 "20 Marine vs 20 Marine" --teach between 1 "12 Marine + 4 Marauder vs 7 Adept + 3 Stalker" --fights (these four, 7 Zealots + 3 Stalkers, 20 Zerglings)
+
+*If one fight is harmed in step 0,* `--teach stay 3` with that fight is added: all its decisions that no rule teaches are kept as they were, and count 3 times.
+
 *Stop:* below 85% as taught on held-back fights, for any of the taught parts, it is not tested. Below 3 GB of free memory, the lessons stop.
 
 *Limits,* against `army/marksman` on the same starts, 95% range of the difference:
@@ -977,6 +985,10 @@ New code: a rule for each fight, and rules with an opinion on only one part. To 
 | The two equal fights | 1,152 of each | loses at most 3 points |
 | The full test, the three fights with Zealots together | 432 | loses at most 5 points |
 | The full test, the other fights that it won 96 to 100% | 576 | loses at most 3 points together |
+
+*How a loss is judged, written before step 0 and step 1:* by the measured difference, not by its range; the range is reported beside it. In the equal fights two of our models differ by about 1.2 points from chance alone (one standard error, 2,304 fights each). So a model that lost nothing would miss "at most 3 points" about once in 150 times, and one that really lost 5 would pass about once in 20. A range that has to exclude the loss would fail a good model far more often. In the Zealot fights and those won 96 to 100% chance is about as small, as nearly all are won.
+
+*If step 0 shows harm* in one of the three fights where `army/marksman` is good, that one is taught to stay as it is with more weight. If it is two or more, step 1 does not start.
 
 Reported, no limit: the whole full test against the rule. *It is better than the rule in goal 1* if the range there is above 0; today it is +2.0 (-0.3 to 4.5).
 
