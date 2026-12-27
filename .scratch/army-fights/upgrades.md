@@ -101,3 +101,36 @@ The six fights, 144 each on all six maps, hidden enemies, most likely actions. I
   lessons from these fights can teach when to start it, near an enemy and not again while it is active, but not when to leave it.
 - **The enemy never uses Stimpack** in the equal fight, as the scripts that command him do not know abilities.
 - Not checked: whether the chat messages show in replays and videos.
+
+## 6. An enemy that uses Stimpack, and a fight that punishes it
+
+**The enemy:** `--opponent attack-move-stim` attack-moves as before, and each unit uses Stimpack at the same moments as `kiting-stim`: an
+enemy at most 1 beyond its range, not active, more health than twice the cost. `attack-move` is unchanged. 10 Marines + 5 Marauders on
+both sides with the same upgrades, 144 fights on six maps, hidden enemies:
+
+| Won by | Enemy never uses it (section 5) | Enemy uses it |
+|---|---|---|
+| Rule without Stimpack | 56% | 9% |
+| Rule with it | 96% | 53% |
+| `army/marksman` | 67% | 10% |
+
+So the 96% in section 5 was mostly the enemy leaving his upgrade unused.
+
+**The search:** the rule with and without Stimpack, our army with only that upgrade ([stim_costs_probe.py](research/stim_costs_probe.py)). 14
+fights on Ley Lines, 48 each, then 5 more with sizes in between. The three that looked worst for Stimpack played again on Persephone, Pylon
+and Torches, 288 each. The limit, written before the search: at least 10 points fewer wins with it, 95% range below 0.
+
+| Ours | Enemy | Without | With | Difference, in points |
+|---|---|---|---|---|
+| 10 Marines | 7 Hellions | 61% | 49% | **-12.8 (-20.3 to -5.4)** |
+| 16 Marines | 9 Adepts | 41% | 41% | -0.7 (-7.2 to +5.8) |
+| 16 Marines | 7 Adepts that shoot faster | 93% | 89% | -4.5 (-8.9 to -0.1) |
+
+- **One fight punishes Stimpack: 7 Hellions.** It is in `army_test.py` in a group of its own, `RESTRAINT`, so that the set `upgrades-v1` stays
+  as it is. On all six maps, 144 each: rule 60% without, 43% with, `army/marksman` 29%.
+- A likely reason, not tested: Hellions hurt several Marines at once, and with 10 health less a Marine dies to fewer hits.
+- **It is one example.** A policy could learn "not against Hellions" instead of when it pays. In lessons, `kiting` has to be the teacher there.
+- Banelings, Reapers and Stalkers did not punish it. Banelings with Zerglings, all fast: 4% without, 69% with (48 fights).
+- Not usable: sieged Siege Tanks and 2 Colossi with 2 Zealots, which the rule never beat either way. With 3 sieged tanks the game itself
+  ended the match as a defeat for both, probably because nobody fought for long.
+- Not tried: units that start with little health. The rule leaves Stimpack alone at 20 health or less, and staging cannot set health yet.
