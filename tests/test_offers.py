@@ -7,7 +7,7 @@ from stable_baselines3 import PPO
 
 import offers
 from lessons import RULES, STAY, give_lessons
-from offers import ABOUT, NAMES, STIMPACK, limit, limit_rows, of, used
+from offers import ABOUT, NAMES, STIMPACK, limit, limit_rows, of, used, withheld
 from policy import PossibleActions
 from seats import SeatRows, make_policy
 from test_lessons import TwoKinds
@@ -39,8 +39,9 @@ def test_only_what_a_model_was_taught_is_offered(name):
     assert left[0, :USE].all() and left[0, USE:].reshape(SLOTS, AIMS).all(axis=1).tolist() == [False, True, False]
     assert (limit(inputs, allowed.copy(), NAMES)[0, USE:].reshape(SLOTS, AIMS).all(axis=1) == [True, True, False]).all()
     assert not limit(inputs, allowed.copy(), ())[0, USE:].any()
-    assert used(inputs, np.array([USE + AIMS])) == {name} and used(inputs, np.array([USE])) == {other}
-    assert used(inputs, np.array([0])) == set()
+    assert withheld(inputs, allowed, left) == {other} and not withheld(inputs, left, left)
+    assert used(inputs, np.array([USE + AIMS])) == {name: 1} and used(inputs, np.array([USE])) == {other: 1}
+    assert used(inputs, np.array([0])) == {}
 
 
 def test_many_rows_are_limited_as_one_is(monkeypatch):
@@ -91,8 +92,9 @@ def test_a_lesson_adds_the_abilities_that_its_rules_use(monkeypatch, rules, taug
     monkeypatch.setattr("lessons.teach_values", teach)
     games = Tanks()
     model = make_policy(SeatRows(games, 2), PossibleActions, n_steps=8, batch_size=8, seed=0)
-    give_lessons(model, rules, fights=20, lessons=2, only=[("new",), ("old",)], weight=[1, 1])
+    report = give_lessons(model, rules, fights=20, lessons=2, only=[("new",), ("old",)], weight=[1, 1])
     assert model.abilities == taught and all(asked)
+    assert [list(r["uses_shown"]) for r in report[:2]] == [taught] * 2 and all(n > 50 for n in report[0]["uses_shown"].values())
     flags = [seen[:, N_INPUTS + SIEGE] for seen in learned]
     assert all((f == bool(taught)).all() for f in flags)  # what it learns from is what it will see
     played, steps = np.array(games.played), len(games.played) // 3

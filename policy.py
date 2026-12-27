@@ -101,6 +101,7 @@ class ModelPolicy:
 
     def reset(self):
         self.view.reset()
+        self.withheld = set()  # names of the abilities that the model was not offered in this fight, though it could use them
         self.sight = Sight(list(self.game.theirs.values()), self.game.hidden_map) if self.fog else None
 
     def __call__(self, ours: list, theirs: list) -> list:
@@ -117,6 +118,7 @@ class ModelPolicy:
             self.game.client, self.game.observation, ours, [shown] * len(ours), self.game.time_left, hidden
         )
         offered = offers.limit(inputs, allowed.copy(), self.abilities)
+        self.withheld |= offers.withheld(inputs, allowed, offered)
         rows = np.concatenate([inputs[:, : self.known], offered], axis=1).astype(np.float32)
         actions = self.model.predict(rows, deterministic=not self.draw)[0]
         if shown != told:

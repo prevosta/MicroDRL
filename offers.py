@@ -40,7 +40,7 @@ def of(model, path: Path | None = None) -> tuple[str, ...]:
 
 def _in_slots(inputs: np.ndarray, name: str) -> np.ndarray:
     """Which ability slots hold this ability: [unit, slot]."""
-    slots = inputs[:, BLOCKS["abilities"]].reshape(len(inputs), SLOTS, -1)[:, :, SAME:]
+    slots = inputs[:, BLOCKS["abilities"]].reshape(len(inputs), SLOTS, SAME + ABOUT.shape[1])[:, :, SAME:]
     return (np.abs(slots - ABOUT[NAMES.index(name)]) < 1e-4).all(axis=2)
 
 
@@ -64,8 +64,15 @@ def limit_rows(rows: np.ndarray, names) -> np.ndarray:
     return rows
 
 
-def used(inputs: np.ndarray, actions: np.ndarray) -> set[str]:
-    """The names of the abilities that these actions use."""
+def withheld(inputs: np.ndarray, allowed: np.ndarray, offered: np.ndarray) -> set[str]:
+    """The names of the abilities that `limit` took away: `allowed` is what the game offers, `offered` what is left."""
+    units, uses = np.nonzero(allowed[:, USE:] & ~offered[:, USE:])
+    return set(used(inputs[units], USE + uses))
+
+
+def used(inputs: np.ndarray, actions: np.ndarray) -> dict[str, int]:
+    """How often these actions use each ability, by name."""
     using = np.asarray(actions) >= USE
     inputs, slots = inputs[using], (np.asarray(actions)[using] - USE) // AIMS
-    return {name for name in NAMES if len(slots) and _in_slots(inputs, name)[np.arange(len(slots)), slots].any()}
+    counts = {name: int(_in_slots(inputs, name)[np.arange(len(slots)), slots].sum()) for name in NAMES}
+    return {name: count for name, count in counts.items() if count}

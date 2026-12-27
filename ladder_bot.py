@@ -79,6 +79,7 @@ class LadderBot(BotAI):
         # A model from before some inputs were added gets only those that it knows: they are the first ones
         self.known = self.model.policy.features_extractor.inputs
         self.abilities = offers.of(self.model, model)
+        self.withheld = set()  # names of the abilities that units had and the model was not offered
         self.view = self.rounds = None
 
     async def on_start(self):
@@ -124,6 +125,9 @@ class LadderBot(BotAI):
         inputs: [unit, input], allowed: [unit, action], both as View makes them. told: the inputs with the mission that the units
         have, if the model is shown another."""
         offered = offers.limit(inputs, allowed.copy(), self.abilities)
+        if new := offers.withheld(inputs, allowed, offered) - self.withheld:
+            self.withheld |= new
+            logger.info(f"Not offered to the model, as it was not taught them: {', '.join(sorted(new))}")
         rows = np.concatenate([inputs[:, : self.known], offered], axis=1).astype(np.float32)
         actions = self.model.predict(rows, deterministic=True)[0]
         for rule in (skills.advance, skills.hold):

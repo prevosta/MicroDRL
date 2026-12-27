@@ -314,12 +314,14 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
             use = (taught > 0) | (rng.random(len(taught)) < keep)
             seen, shown, taught = seen[use], shown[use], taught[use]
         by_rule = taught > 0
-        model.abilities = sorted({*model.abilities, *offers.used(seen[by_rule, :N_INPUTS], shown[by_rule])})
+        uses = offers.used(seen[by_rule, :N_INPUTS], shown[by_rule])
+        model.abilities = sorted({*model.abilities, *uses})
         examples.append((seen, shown, taught))  # in the order of play, so that whole fights are held back
         merged = [np.concatenate(part) for part in zip(*examples)]
         offers.limit_rows(merged[0], model.abilities)  # as the pupil will see them when it plays
         learned = teach_actions(model.policy, *merged[:2], seed, merged[2], weight, epochs, 1 / keep)
-        report.append({"lesson": number + 1, "won": round(won, 3), "abilities": model.abilities} | learned)
+        report.append({"lesson": number + 1, "won": round(won, 3), "abilities": model.abilities,
+                       "uses_shown": uses} | learned)
         print(report[-1], flush=True)
     seen, shown, _, _, returns, won = play(pupil)
     report.append({"lesson": "value", "won": round(won, 3)} | teach_values(
