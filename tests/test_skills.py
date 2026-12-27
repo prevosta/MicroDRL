@@ -6,7 +6,7 @@ from sc2.ids.ability_id import AbilityId
 import view
 from lessons import RULES
 from missions import Mission
-from skills import BOOST, CARGO, advance, boost, carry, ghost, heal, lock_on, mine, repair, siege
+from skills import BOOST, CARGO, advance, boost, carry, ghost, heal, hold, lock_on, mine, repair, siege
 from test_view import BURROWED, CYCLONE, GHOST, MINE, TEMPLAR, MARINE, MEDIVAC, SCV, SIEGED, TANK, ZERGLING, abilities, enemy, look, seeing, unit
 from view import ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, STEPS, USE
 
@@ -233,6 +233,15 @@ def test_only_units_that_attack_or_raid_go_there_each_by_its_own_mission():
     assert advance(*seen).tolist() == [ATTACK_PLACE, -1, ATTACK_PLACE, -1, ATTACK_PLACE]
     assert v.orders(RULES["step-back-advance"](*seen)) and not v.orders(RULES["step-back-advance"](*look(v, ours, mission=missions[1])))
     assert (advance(*look(v, ours, [enemy(11, ZERGLING, 28, 30)], mission=missions)) == -1).all()
+
+
+def test_who_defends_stands_in_the_area_and_comes_back_to_it():
+    v, ours = seeing(), [unit(1, MARINE, 20, 30), unit(2, MARINE, 27, 30), unit(3, MARINE, 40, 30), unit(4, MARINE, 27, 31)]
+    missions = [Mission("defend", (30, 30), 8)] * 3 + [Mission("attack", (60, 30), 3)]
+    seen = look(v, ours, mission=missions)
+    assert hold(*seen).tolist() == [STEPS, KEEP, STEPS + 4, -1]  # east, stand, west, not its mission
+    assert advance(*seen).tolist() == [-1, -1, -1, ATTACK_PLACE]
+    assert (hold(*look(v, ours, [enemy(11, ZERGLING, 28, 30)], mission=missions)) == -1).all()
 
 
 def test_an_enemy_that_just_went_out_of_sight_is_still_known():

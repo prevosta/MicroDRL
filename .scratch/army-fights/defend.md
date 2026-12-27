@@ -81,6 +81,19 @@ So against a lure "keep" is a trap. The rule can give "move to place" there as a
 1. **The game's own habit** with "keep": done, see above.
 2. **What the models do today** when told "defend": `steady` and `careful`, both missions, the two enemies, 72 starts each. It shows what there is to teach. With 72 starts
    the trade is only known to about 8 on each side, enough for "who listens", not for small gains.
+   **Added on the same day at the wish of Orchestrator,** after 487 of the 864 fights were seen (told to defend, `steady` and `careful` take steps nearly always and walk out of the area),
+   and before this player played: **`+hold`**, the model with a switch, the counterpart of `--advance`. Told to defend and with nobody known, a unit inside the area
+   gets no order, and one outside comes back step by step. Everything else is the model's. Off by default (`ModelPolicy(..., hold=True)`).
+   - *In step 2* it plays the same 72 starts, as a first look. That can not decide: the range is about 8 to each side or more.
+   - *What decides* are new starts (seed 120000), `careful` only, the model told to defend with and without the switch: 216 starts for each enemy, 108 in each of
+     the two fights, about half an hour with one game. Agreed with Orchestrator before the switch played:
+     - **Against who comes:** the lower end of the 95% range of the trade difference is above -5, Curriculum's limit for the rule. It is only called a gain if that end is above 0. The
+       reason: an order that is obeyed at equal trade is already worth having, and 216 starts may not show a small gain.
+     - **Against who stays away:** the place is held in at least 95% of the fights, and the enemy is met in at most 5%. The trade there is reported too, as the price of obeying. Whether
+       to attack a weaker enemy is for whoever gives the mission.
+   - *Why the trade does not decide against who stays away* (the numbers of the 487 fights were known when this was written): who stands gets 0 there by definition. The models that wander off meet him in about 30% of the fights, and gain by it against 8 Zealots, who are
+     weaker, and lose by it against 20 Marines. A comparison of the trade would reward leaving the place where the enemy happens to be weak.
+   - *If it passes,* the packed bot gets it for "defend". If it misses one condition, it does not, and the lesson has to teach it.
 3. **Is the rule right?** Against `step-back` with "attack" in the same fights, 432 starts for each enemy. The rule speaks only while no enemy is known. *Good enough to teach:* against who comes, "defend" is better than "attack" with the rule that goes, range
    above 0, or the mission would make no difference (Curriculum measured 5.6 with `step-back`, 2.5 to 8.7). Compared with `step-back` that stands, its trade is at most 5 worse (lower end of the range).
    432 starts tell it to about 3 on each side, so an equally good rule passes nearly always, and with a limit of 3 it would fail half the time. If it misses, it is changed once and measured on new seeds.
