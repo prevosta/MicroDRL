@@ -1184,6 +1184,25 @@ The kiting rule with and without Stimpack, same starts, 14 Marines or 10 Marines
 
 About 45 minutes in two containers. An enemy counts only if the scripts and the simulator handle it, which is checked first.
 
+*Settled before any fight of step 0 was played, 2026-12-27* (`research/pays_probe.py`), where it differs from the above this counts:
+
+- *A likely reason to test with it,* from `upgrades.md`, section 7: Stimpack is punished where 10 health less means that one hit fewer kills. A model gets the damage of each enemy's hit and its own health as inputs, so it could learn this. Ten candidates where it is so: 4 Cyclones, 2 Brood Lords, 7 Hydralisks, 5 Stalkers, 7 Marauders, 6 landed Vikings, 5 Hellbats, 2 Archons, 6 Roaches with one attack upgrade, 7 Adepts. Four where it is not: 1 Thor, 2 Ultralisks, 6 Roaches, 5 Ravagers. All against Marines with only Stimpack.
+- *Size on one map, measure on others:* the number of Marines is chosen on Ley Lines, 24 starts for each number and rule, at most six numbers. Of those where the better rule wins 40 to 85%, the one with the largest difference is taken. Then 288 starts on Persephone, Pylon and Torches, for at most the four that look worst for Stimpack and the two that look best. Only these count.
+- *Punishes or pays:* at least 15 points, 95% range beside 0, and the better rule wins 40 to 85%, all on the three maps.
+- *The lots,* drawn before the first fight with seed 20261227: Archon, Hellbat, Viking, Thor, Adept, Ultralisk, Hydralisk, Brood Lord, Roach, Ravager, Marauder, Cyclone, Roach with upgrade, Stalker. The first two in this order that punish, and the first that pays, stay out of all lessons.
+- *Time:* up to 80 minutes in two containers, not 45, as more numbers are tried.
+
+### Which model counts as best where, until one is best in both
+
+| Units | Enemy | Best model | Why |
+|---|---|---|---|
+| Without Stimpack | any | `army/steady` | full test 90.0% against 89.1%, not clearly apart; clearly better on the two maps never seen |
+| With Stimpack | one that it helps against (sections 14 and 15), or equal Terran armies that use it too | `army/stim` | +49 and +47 points |
+| With Stimpack | one that punishes it: Ghosts, Immortals | `army/steady` | +37 points |
+| With Stimpack | not known | none | depends on the enemy, and that is what is missing |
+
+A new model is best in both if it meets all the limits below. Then it replaces the two.
+
 ### Step 1: the lessons, from `army/steady`
 
 | Fights | Who teaches |
