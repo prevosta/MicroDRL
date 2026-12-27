@@ -245,7 +245,7 @@ def probe(options):
                             first=None if relay.first is None else relay.first - started,
                             last=None if relay.last is None else relay.last - started,
                             orders=dict(relay.orders.most_common(6)))
-            say(event="end", race=race, refused=dict(game.relay.refused), memory=memory())
+            say(event="end", race=race, refused=dict(game.relay.refused), memory=memory(), processes=processes())
         except Exception as error:
             say(event="problem", race=race, text=f"{type(error).__name__}: {error}", seconds=time.time() - began,
                 log=log.read_text(errors="replace")[-2500:] if log.exists() else "")
@@ -258,6 +258,20 @@ def memory() -> float | None:
     """The most this container ever used, in GB."""
     peak = Path("/sys/fs/cgroup/memory.peak")
     return int(peak.read_text()) / 2**30 if peak.exists() else None
+
+
+def processes() -> dict[str, list[float]]:
+    """The memory of every large process now, in GB: two games, the bot and we."""
+    found = {}
+    for status in Path("/proc").glob("[0-9]*/status"):
+        try:
+            lines = dict(line.split(":", 1) for line in status.read_text().splitlines() if ":" in line)
+        except OSError:  # it ended just now
+            continue
+        size = int(lines.get("VmRSS", "0 kB").split()[0]) / 2**20
+        if size > 0.02:
+            found.setdefault(lines["Name"].strip(), []).append(round(size, 2))
+    return found
 
 
 def say(**line):

@@ -11,10 +11,10 @@ To be filled in with the results of `red_team.py`.
 
 ## Part 2: our AI in the micro arena against the seven
 
-**Missing:** a packer. The old one, `build_zip.py` on `reaper-master`, packs the Reaper bot, and its `bot.py` uses code
-that `master` no longer has. `ladder_test.py` plays any packed bot against any other already, without a network.
+**Built, but not played yet:** `ladder_bot.py` and `build_zip.py`. `army/steady` and `army/stim` are packed (1.3 MB each),
+and the packed bots load and decide in a container without a network, as aiarena's user. `ladder_test.py` can play them.
 
-### What to build
+### How it is built
 
 1. **`ladder_bot.py`**, a python-sc2 bot that plays `ModelPolicy`'s part in a game that it did not start. `ModelPolicy`
    cannot be used as it is: it gets everything from `battle.Game`, whose calls to the game wait for each other in a way
@@ -31,7 +31,7 @@ that `master` no longer has. `ladder_test.py` plays any packed bot against any o
 
 2. **`build_zip.py`** again, for a model of `runs/army/`. In the zip: `run.py`, `ladder.py`, `ladder_bot.py`, `policy.py`,
    `view.py`, `sight.py`, `terrain.py`, `missions.py`, `battlefield.py`, `battle.py`, `abilities.py`, `upgrades.py`,
-   `lessons.py`, and the model. It loads the packed bot once in a container, as the user without a name, before it
+   `lessons.py`, `attack_move.py`, `seats.py` (the model's file refers to it), and the model. It loads the packed bot once in a container, as the user without a name, before it
    writes the zip. Never `.env`.
 3. **A new round** is when units of ours appear that were not there before: then `View.reset()`.
 4. **Units the model was not trained with**, such as Hellions and Reapers, attack-move. `army/steady` and `army/stim`
@@ -47,7 +47,7 @@ that `master` no longer has. `ladder_test.py` plays any packed bot against any o
 
 ### Order of work, and what it costs
 
-1. The bot and the packer, with fast tests. No game needed.
+1. The bot and the packer, with fast tests. Done.
 2. One game against attack-moving, to see that the model really commands every round: `ladder_test.py` already counts the
    steps on which a bot failed, if the bot logs "Micro failed".
 3. 10 games for each race against attack-moving, next to the numbers in `docs/facts.md`: 30 games of about 12 seconds.
