@@ -40,6 +40,7 @@ class Watched(ModelPolicy):
         # Decisions of units: all, those in which all known enemies are only remembered, and those of them in which the unit itself sees the
         # place of the nearest one, so that it is empty. Then what they do there
         self.memory, self.at_empty = collections.Counter(), collections.Counter()
+        self.stood, self.most = collections.Counter(), 0.0  # by unit: how often so far. The largest share of the living with 2 seconds or more
 
     def __call__(self, ours, theirs):
         predict = self.model.predict
@@ -53,6 +54,8 @@ class Watched(ModelPolicy):
             nearest = np.where(there, gap, np.inf).min(axis=1)
             empty = only & (nearest < WELL_INSIDE)
             self.memory.update({"all": len(rows), "only remembered": int(only.sum()), "in sight": int((only & (nearest < SIGHT)).sum()), "place empty": int(empty.sum())})
+            self.stood.update(u.tag for u, e in zip(ours, empty) if e)
+            self.most = max(self.most, float(np.mean([self.stood[u.tag] * battle.GAME_STEP >= 2 * battle.FRAMES_PER_SECOND for u in ours])))
             for action in np.asarray(actions)[empty]:
                 self.at_empty[next(kind for kind, those in ACTION_KINDS.items() if action in those)] += 1
             for row, action in zip(rows[unknown], np.asarray(actions)[unknown]):
@@ -81,12 +84,24 @@ def middle(side) -> np.ndarray:
     return np.mean([(u.pos.x, u.pos.y) for u in side], axis=0)
 
 
+def shape(ours, theirs) -> dict:
+    """How an army stands towards the other one: how far its units are spread along the way there and across it (standard
+    deviation), and the share of them that are within 6 of an enemy, so that they can shoot."""
+    at, others = (np.array([(u.pos.x, u.pos.y) for u in side]) for side in (ours, theirs))
+    way = others.mean(axis=0) - at.mean(axis=0)
+    way = way / max(np.hypot(*way), 1e-6)
+    off = at - at.mean(axis=0)
+    gaps = np.hypot(*(at[:, None] - others[None]).transpose(2, 0, 1)).min(axis=1)
+    return {"deep": round(float((off @ way).std()), 2), "wide": round(float((off @ np.array([-way[1], way[0]])).std()), 2),
+            "shoots": round(float((gaps <= 6).mean()), 2)}
+
+
 def play(game, kinds, terrain, policy, enemy) -> dict:
     """Like Game.fight, and watches who sees whom, and if the enemy moves before anybody met."""
     policy.reset(), enemy.reset()
     first, waiting = len(game.outside), {u.tag: (u.pos.x, u.pos.y) for u in game.theirs.values()}
     start, saw, walked = float(np.hypot(*(middle(game.ours.values()) - middle(game.theirs.values())))), set(), 0.0
-    met = None
+    met, first_shot, whole = None, {}, None
     while not game.over and (met is not None or game.frames < MINUTE):
         ours, theirs = list(game.outside.values()), list(game.theirs.values())
         for u in ours:
@@ -94,13 +109,20 @@ def play(game, kinds, terrain, policy, enemy) -> dict:
                 saw.add(u.tag)
         if saw and met is None:
             met = game.frames
+        alive = [sum(battle.life(u) for u in side) for side in (ours, theirs)]
+        whole = whole or alive
+        for side, now, before in zip(("ours", "theirs"), alive, whole):
+            if now < before and f"{side}_hurt_at" not in first_shot:
+                first_shot[f"{side}_hurt_at"] = game.frames
+                if "ours" not in first_shot:
+                    first_shot |= {"ours": shape(ours, theirs), "theirs": shape(theirs, ours)}
         if not getattr(enemy, "awake", True):
             walked = max([walked, *(float(np.hypot(u.pos.x - waiting[u.tag][0], u.pos.y - waiting[u.tag][1])) for u in theirs)])
         game.step(policy(ours, theirs) + enemy(theirs, ours))
     result = game.result()
     if met is None:
         result["end"] = "never met"
-    return {**result, "apart": start, "met": met, "saw": len(saw) / first, "enemy_walked": walked}
+    return {**result, "apart": start, "met": met, "saw": len(saw) / first, "enemy_walked": walked, "first_shot": first_shot}
 
 
 if __name__ == "__main__":
@@ -156,6 +178,6 @@ if __name__ == "__main__":
                                 "fight": kind, "part": part, "start_frame": start, "end_frame": game.frame, "ours_value": price(fight.ours),
                                 "theirs_value": price(fight.theirs), "ours_value_left": price(result["ours_left"]),
                                 "theirs_value_left": price(result["theirs_left"]), **result, **seen,
-                                **({"memory": dict(policy.memory), "at_empty": dict(policy.at_empty)} if hasattr(policy, "memory") else {})}) + "\n")
+                                **({"memory": dict(policy.memory), "at_empty": dict(policy.at_empty), "stood": round(policy.most, 3)} if hasattr(policy, "memory") else {})}) + "\n")
             save()
     game.close()
