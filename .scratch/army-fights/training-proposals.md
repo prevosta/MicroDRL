@@ -1447,6 +1447,28 @@ If a kept-out fight can not be sized, the next in the row takes its place. A uni
 - Step A goes on with `army/steady` as started, so the gaps it finds are those of `army/steady`. Before the lessons for a pair of units, `army/careful` plays that pair's fights on the same starts, about 15 minutes. A unit in which it does not fall short by the sentence in step A gets no lessons. The limits are against `army/careful`.
 - All limits on Stimpack stay in. The two Cyclone fights are measured each time too, 288 each: a later model may lose at most 5 points there on `army/careful` (56.2%), and the number shows whether seeing Lock On helps.
 
+**The choice of the lessons, by fight and not by unit.** Written on 2026-12-27 at about 11:50, asked for by Orchestrator, before the Siege Tanks came out. Four units were known then, and of the Tanks one fight on one map (20 Marines: 17 against 83%). It replaces "a unit falls short, so it is taught" and the fights in the list above. `research/units_judge.py choose` applies it; nobody picks by hand.
+
+1. *Who is compared.* `army/careful`, as the lessons start from it, not `army/steady`. It plays all 38 usable fights on the starts of step A (90 each, seed 60000) before the first lesson, about half an hour.
+2. *The teacher of a fight* is the rule that trades better there in the sizing on Ley Lines, `kiting` or `step-back`.
+3. **Taught:** the teacher is ahead of the model by at least 10 points of wins or 10 trade for each 100 of ours, with that 95% range above 0, and the other of the two is not worse with its range below 0.
+4. **Held as it is:** every other fight that is not kept out. It is never taught, also if the rule looks a little better.
+5. **A kept-out enemy is never chosen,** neither to teach nor to hold. By the same sentence it is marked beforehand as "should gain" or "should hold".
+6. *Which two units first:* those whose taught fights have the largest leads in trade, added up. The others wait, so that it can be seen if they are helped.
+7. *In a run:* of each of the two units at most four taught fights, those with the largest leads in trade. Six fights are held: 10 Marines, Adepts + Stalkers, Zealots with Charge, Ghosts as enemies, and of each of the two units the fight in which the model is furthest ahead of its rule. If a unit has no such fight, 10 Marines + 5 Marauders and Hellions as enemies take the places.
+
+*Judged on new starts.* A fight that is chosen because the rule was ahead there looks better for the rule than it is. So after the lessons `army/careful`, the new model and the rules all play again with **seed 90000**, on the same three maps, whose places are the same, and on Magannatha and Ultralove, where nothing was ever taught or chosen. Leads and gains are both counted there, never on seed 60000.
+
+*The limits for units change with it,* all on new starts, together over the two units:
+
+| Fights of the two units | Limit |
+|---|---|
+| Taught | gain at least half of what the teacher is ahead on the new starts, range above 0 |
+| Kept out, "should gain" | range of the gain above 0 |
+| Kept out, "should hold", and those held or not used | lose at most 5 points |
+
+The limits for the full test, Stimpack, Cyclones and earlier units stay.
+
 **Does a lesson for two units help the others?** Written on 2026-12-27, before Reapers and Siege Tanks were measured and before any lesson. If the gap is one and the same (point 11 of step A), teaching two units may teach all.
 
 - After the lessons of the first pair, the new model plays *all* usable fights of the five units, and `army/careful` the same starts: 38 fights, 90 starts, about 6,800 fights in all, roughly an hour in two containers. The half for `army/careful` is needed anyway, to know which units it falls short with.
