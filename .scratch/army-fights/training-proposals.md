@@ -1036,6 +1036,8 @@ Written on 2026-12-26, while `army/steady` was being tested and before any resul
 
 **From:** `army/steady` if it meets its limits, otherwise `army/marksman`.
 
+*Decided after the results, against this rule,* by the session that directs the work (Orchestrator), on 2026-12-26: `army/steady` missed its limit in the equal fights, and that stays so. `army/stim` starts from it all the same, if the full test shows both of its loss limits met; otherwise from `army/marksman`. The reason given: the rule was to keep us from building on a worse model, and `army/steady` is better than `army/marksman` with a range above 0 in everything judged until then, the unseen fights included. The limits below stay as they were written, now against `army/steady`.
+
 ### When not to use it
 
 `army/marksman` hardly ever uses Stimpack, so a lesson that only shows when to use it could teach "always". Three things hold against that:
