@@ -3,8 +3,8 @@ import pytest
 from sc2.ids.ability_id import AbilityId
 
 from lessons import RULES
-from skills import BOOST, CARGO, boost, carry, heal, lock_on, repair, siege
-from test_view import CYCLONE, MARINE, MEDIVAC, SCV, SIEGED, TANK, ZERGLING, abilities, enemy, look, seeing, unit
+from skills import BOOST, CARGO, boost, carry, ghost, heal, lock_on, mine, repair, siege
+from test_view import BURROWED, CYCLONE, GHOST, MINE, TEMPLAR, MARINE, MEDIVAC, SCV, SIEGED, TANK, ZERGLING, abilities, enemy, look, seeing, unit
 from view import ATTACK_ENEMY, ATTACK_MOVE, ENEMIES, KEEP, STEPS, USE
 
 SIEGE, UNSIEGE, LOCK = AbilityId.SIEGEMODE_SIEGEMODE.value, AbilityId.UNSIEGE_UNSIEGE.value, abilities.of(CYCLONE)[0]
@@ -164,3 +164,39 @@ def test_when_a_medivac_flies_faster():
     foe = enemy(21, MARINE, 24, 30)
     assert treats(boost, MEDIVAC, [near], foe) == -1 and treats(boost, MEDIVAC, [near], foe, health=15) == BOOST
     assert treats(boost, MEDIVAC, [near], foe, cargo_space_taken=1, **ROOM) == BOOST
+
+
+def acts(rule, kind, *enemies, allies=(), **more):
+    """What a unit at x = 20 does that can use all its abilities."""
+    offered = {1: {a.order for a in abilities.of(kind)}}
+    return rule(*look(seeing(), [unit(1, kind, 20, 30, **more), *allies], enemies, offered=offered))[0]
+
+
+def test_a_mine_burrows_before_they_arrive_and_goes_on_when_they_are_gone():
+    assert acts(mine, MINE, enemy(11, ZERGLING, 28, 30)) == USE and acts(mine, MINE, enemy(11, ZERGLING, 35, 30)) == EAST
+    assert acts(mine, MINE) == 3  # to the place of the mission
+    assert acts(mine, BURROWED, enemy(11, ZERGLING, 28, 30)) == KEEP and acts(mine, BURROWED, enemy(11, ZERGLING, 35, 30)) == USE
+    assert acts(mine, BURROWED) == USE
+
+
+def test_a_mine_shoots_where_most_dies_and_not_beside_its_friends():
+    shot = USE + 14
+    crowd = [enemy(11, ZERGLING, 22, 30), enemy(12, ZERGLING, 24, 30), enemy(13, ZERGLING, 24.5, 30)]
+    assert acts(mine, BURROWED, *crowd) == shot + 1
+    assert acts(mine, BURROWED, *crowd, allies=[unit(2 + k, MARINE, 24.3, 30 + k / 5) for k in range(3)]) == shot
+
+
+def test_when_a_ghost_snipes_and_when_it_throws_emp():
+    templar, shielded = enemy(11, TEMPLAR, 28, 30), [enemy(11 + k, TEMPLAR, 28 + k / 2, 30, shield=80) for k in range(2)]
+    assert acts(ghost, GHOST, templar) == USE + 1 and acts(ghost, GHOST, *shielded) == USE + 14
+    assert acts(ghost, GHOST, enemy(11, ZERGLING, 28, 30)) == -1  # not worth the energy
+    assert acts(ghost, GHOST, templar, enemy(12, MARINE, 24, 30)) == -1  # he would end it
+    assert acts(ghost, GHOST, templar, buff_ids=[abilities.of(GHOST)[0].buff]) == KEEP
+
+
+def test_no_rule_speaks_for_the_units_of_another():
+    foe = enemy(11, TEMPLAR, 27, 30, shield=80)
+    kinds = {siege: TANK, lock_on: CYCLONE, heal: MEDIVAC, repair: SCV, mine: MINE, ghost: GHOST}
+    allies = [unit(2, MARINE, 22, 30)]
+    for rule, own in kinds.items():
+        assert {kind for kind in kinds.values() if acts(rule, kind, foe, allies=allies) >= 0} <= {own}

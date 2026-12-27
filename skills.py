@@ -1,14 +1,14 @@
 """When to use an ability, as rules by hand that know only the inputs of a unit: sieging, Lock On, healing,
-repair, and what else a Medivac can do.
+repair, what else a Medivac can do, Widow Mines, Snipe and EMP.
 
 Like `lessons.stim`, each has an opinion only about its own ability, and says -1 on all else. See
-.scratch/army-fights/training-proposals.md, sections 20 to 22."""
+.scratch/army-fights/training-proposals.md, sections 20 to 23."""
 import numpy as np
 
 import trade
 from trade import _enemies, _unit
 from terrain import DIRECTIONS
-from view import AIMS, ALLIES, ATTACK_ENEMY, ATTACK_MOVE, ENEMIES, INPUTS, KEEP, STEPS, TREAT, USE
+from view import AIMS, ALLIES, ATTACK_ENEMY, ATTACK_MOVE, ENEMIES, INPUTS, KEEP, MOVE_PLACE, STEPS, TREAT, USE
 
 TOO_NEAR = 4.0  # cells. With an enemy nearer than this it is too late to siege
 GONE = 2.0  # how far beyond its range the enemies must be before a Tank stops sieging. Else it would go back and forth
@@ -17,6 +17,9 @@ FRINGE = 0.5  # share of the damage that reaches those next to the target
 CLEAR = 2.0  # how far beyond an enemy's reach a unit stays while its lock holds
 BEHIND = 3.0  # cells that a unit without a patient stays behind the middle of its group, seen from the enemy
 CLOSE_BY = 4.0  # a patient within this needs no walk
+MINE_REACH, MINE_READY, MINE_HIT, MINE_BESIDE = 5.0, 4.0, 125.0, 40.0  # how much nearer an enemy comes until it is ready
+SNIPE_HIT, SNIPE_WORTH = 130.0, 75.0  # the value it has to destroy
+EMP_TAKES, EMP_WORTH = 100.0, 150.0  # shields, of one and of all together
 FAR, LOST = 0.6, 0.3  # what a patient counts who needs a walk, or who dies before it helps
 NEARLY_DEAD = 0.4  # share of its health below which an ally that is shot at is lifted out
 COME_FOR = 4.0  # cells that a Medivac flies to lift one out
@@ -30,8 +33,8 @@ def _allies(inputs, *names):
     return [inputs[:, [INPUTS.index(f"allies{k + 1}.{name}") for k in range(ALLIES)]] for name in names]
 
 
-def _ability(inputs, name, scale=1.0):
-    return inputs[:, INPUTS.index(f"abilities1.{name}")] * scale
+def _ability(inputs, name, scale=1.0, slot=1):
+    return inputs[:, INPUTS.index(f"abilities{slot}.{name}")] * scale
 
 
 def siege(inputs, allowed, front=True):
@@ -41,7 +44,7 @@ def siege(inputs, allowed, front=True):
     front: False sieges without anybody in front."""
     actions = np.full(len(inputs), -1)
     there, x, y, gap, our_hit = _enemies(inputs, "present", "x", "y", "distance", "our_hit")
-    changes, stands = _ability(inputs, "changes_form") > 0, _unit(inputs, "speed")[:, 0] <= 0
+    changes, stands = _changes(inputs) & (_unit(inputs, "range")[:, 0] > 0), _unit(inputs, "speed")[:, 0] <= 0
     targets = (there > 0) & (our_hit > 0)
 
     longer = _ability(inputs, "range", 10) > _unit(inputs, "range")[:, 0] + 0.5
@@ -59,8 +62,12 @@ def siege(inputs, allowed, front=True):
     sieged = changes & stands
     actions[sieged] = np.where(left | ~allowed[:, USE], _best_shot(inputs, allowed), USE)[sieged]
     changing = inputs[:, INPUTS.index("unit.changing")] > 0
-    actions[changing] = KEEP  # nothing else is possible
+    actions[changing & (_unit(inputs, "range")[:, 0] > 0)] = KEEP  # nothing else is possible
     return actions
+
+
+def _changes(inputs):
+    return _ability(inputs, "changes_form") > 0
 
 
 def _shielded(inputs, enemy):
@@ -75,22 +82,28 @@ def _shielded(inputs, enemy):
 def _best_shot(inputs, allowed):
     """The enemy whose place in the splash is worth most, less what it costs our own. Keep, so the game's choice, if none
     pays."""
-    there, x, y, health, our_hit, cost = _enemies(inputs, "present", "x", "y", "health", "our_hit", "cost")
-    friends, fx, fy, life, price = _allies(inputs, "present", "x", "y", "health", "cost")
-    splash = inputs[:, [INPUTS.index("unit.splash")]][:, :, None] * 3
+    our_hit = _enemies(inputs, "our_hit")[0]
     own = inputs[:, [INPUTS.index("unit.hurts_friends")]] > 0
-
-    def beside(x2, y2):  # [unit, target, other]
-        return 10 * np.hypot(x[:, :, None] - x2[:, None], y[:, :, None] - y2[:, None]) <= splash
-
-    direct = cost * np.minimum(our_hit / np.maximum(health, 1), 1)
-    fringe = (there > 0) * cost * np.minimum(FRINGE * our_hit / np.maximum(health, 1), 1)
-    others = beside(x, y) & ~np.eye(ENEMIES, dtype=bool)
-    gains = direct + (others * fringe[:, None]).sum(axis=2)
-    loss = (friends > 0) * price * 500 * np.minimum(FRINGE * our_hit.max(axis=1, keepdims=True) / np.maximum(life * 100, 1), 1)
-    gains = gains - own * (beside(fx, fy) * loss[:, None]).sum(axis=2)
+    gains = _worth_of_circle(inputs, our_hit, FRINGE * our_hit, inputs[:, [INPUTS.index("unit.splash")]] * 3,
+                             own * FRINGE * our_hit.max(axis=1, keepdims=True))
     gains = np.where(allowed[:, ATTACK_ENEMY : ATTACK_ENEMY + ENEMIES], gains, -np.inf)
     return np.where(gains.max(axis=1) > 0, ATTACK_ENEMY + gains.argmax(axis=1), KEEP)
+
+
+def _worth_of_circle(inputs, hit, beside, radius, friends_lose):
+    """[unit, enemy slot]: the value of the health that a hit on this enemy takes there and around it, less what our own
+    lose. hit, beside: the damage to each enemy as the target and as one next to it. friends_lose: that of each ally."""
+    there, x, y, health, cost = _enemies(inputs, "present", "x", "y", "health", "cost")
+    friends, fx, fy, life, price = _allies(inputs, "present", "x", "y", "health", "cost")
+
+    def near(x2, y2):  # [unit, target, other]
+        return 10 * np.hypot(x[:, :, None] - x2[:, None], y[:, :, None] - y2[:, None]) <= np.reshape(radius, (-1, 1, 1))
+
+    direct = cost * np.minimum(hit / np.maximum(health, 1), 1)
+    fringe = (there > 0) * cost * np.minimum(beside / np.maximum(health, 1), 1)
+    others = near(x, y) & ~np.eye(ENEMIES, dtype=bool)
+    loss = (friends > 0) * price * 500 * np.minimum(friends_lose / np.maximum(life * 100, 1), 1)
+    return direct + (others * fringe[:, None]).sum(axis=2) - (near(fx, fy) * loss[:, None]).sum(axis=2)
 
 
 def lock_on(inputs, allowed):
@@ -98,7 +111,7 @@ def lock_on(inputs, allowed):
     stay out of the enemies' reach, but come closer when they get far away."""
     there, gap, reach = _enemies(inputs, "present", "distance", "reach")
     # All of its damage, 400, does not fit in the input, which ends at 90. It is enough for almost anyone
-    locks = (_ability(inputs, "at_unit") > 0) & (_ability(inputs, "duration") > 0) & (_ability(inputs, "damage") > 0)
+    locks = (_ability(inputs, "energy") <= 0) & (_ability(inputs, "at_unit") > 0) & (_ability(inputs, "duration") > 0) & (_ability(inputs, "damage") > 0)
     can = allowed[:, USE + 1 : USE + 1 + ENEMIES] & locks[:, None]
     best = np.where(can, trade.worth(inputs), -np.inf).argmax(axis=1)
     actions = np.where(can.any(axis=1), USE + 1 + best, -1)
@@ -152,7 +165,7 @@ def carry(inputs, allowed):
 
 
 def _is_medivac(inputs):
-    return _heals(inputs) & (_unit(inputs, "range")[:, 0] <= 0)
+    return _heals(inputs) & (_unit(inputs, "range")[:, 0] <= 0) & (inputs[:, INPUTS.index("unit.worker")] <= 0)
 
 
 def _safe(inputs):
@@ -196,3 +209,46 @@ def _stay_behind(inputs, allowed):
     can = allowed[:, STEPS : STEPS + 8]
     step = np.where(can, spot @ DIRECTIONS.T, -np.inf).argmax(axis=1)
     return np.where((np.hypot(*spot.T) > 2) & can.any(axis=1), STEPS + step, KEEP)
+
+
+def mine(inputs, allowed):
+    """For Widow Mines: burrow when an enemy will be in range about when that is over, and shoot where most value dies, less
+    what it costs our own. Come up when nobody is near, and go on with the army."""
+    mines = _changes(inputs) & (_unit(inputs, "range")[:, 0] <= 0)
+    there, x, y, gap = _enemies(inputs, "present", "x", "y", "distance")
+    nearest = np.where(there > 0, gap, np.inf).min(axis=1)
+    first = np.where(there > 0, gap, np.inf).argmin(axis=1)
+    i, stands = np.arange(len(inputs)), _unit(inputs, "speed")[:, 0] <= 0
+
+    toward = np.stack([x[i, first], y[i, first]], axis=1) @ DIRECTIONS.T
+    can = allowed[:, STEPS : STEPS + 8]
+    step = np.where(can.any(axis=1), STEPS + np.where(can, toward, -np.inf).argmax(axis=1), KEEP)
+    walk = np.where(np.isfinite(nearest), step, np.where(allowed[:, MOVE_PLACE], MOVE_PLACE, KEEP))
+    above = np.where((nearest <= MINE_REACH + MINE_READY) & allowed[:, USE], USE, walk)
+
+    shots = USE + AIMS + 1
+    gains = _worth_of_circle(inputs, np.full(gap.shape, MINE_HIT), np.full(gap.shape, MINE_BESIDE), np.full(len(inputs), 1.75),
+                             np.full((len(inputs), 1), MINE_BESIDE))
+    gains = np.where(allowed[:, shots : shots + ENEMIES], gains, -np.inf)
+    shoot = np.where(gains.max(axis=1) > 0, shots + gains.argmax(axis=1), KEEP)
+    below = np.where((nearest > MINE_REACH + MINE_READY + GONE) & allowed[:, USE], USE, shoot)
+    return np.where(mines, np.where(inputs[:, INPUTS.index("unit.changing")] > 0, KEEP, np.where(stands, below, above)), -1)
+
+
+def ghost(inputs, allowed, snipe=True, emp=True):
+    """For Ghosts: EMP where it takes many shields, otherwise Snipe the living enemy of which it destroys most value, if
+    nobody shoots at the Ghost, as that would end it. A Ghost that aims waits."""
+    ghosts = (_ability(inputs, "energy") > 0) & (_ability(inputs, "damage") > 0) & (_ability(inputs, "shields", slot=2) > 0)
+    health, cost, there, x, y, gap, reach, its_hit = _enemies(
+        inputs, "health", "cost", "present", "x", "y", "distance", "reach", "its_hit")
+    shields = inputs[:, [INPUTS.index(f"enemies{k + 1}.shields") for k in range(ENEMIES)]] * 100 * there
+    near = 10 * np.hypot(x[:, :, None] - x[:, None], y[:, :, None] - y[:, None]) <= 1.5
+    first = USE + AIMS + 1
+    taken = np.where(allowed[:, first : first + ENEMIES], (near * np.minimum(shields, EMP_TAKES)[:, None]).sum(axis=2), 0)
+    actions = np.where(emp & (taken.max(axis=1) >= EMP_WORTH), first + taken.argmax(axis=1), -1)
+
+    calm = (inputs[:, INPUTS.index("unit.lost")] <= 0) & ~((there > 0) & (its_hit > 0) & (gap < reach)).any(axis=1)
+    worth = np.where(allowed[:, USE + 1 : USE + 1 + ENEMIES], cost * np.minimum(SNIPE_HIT / np.maximum(health, 1), 1), 0)
+    aim = snipe & calm & (worth.max(axis=1) >= SNIPE_WORTH) & (actions < 0)
+    actions = np.where(aim, USE + 1 + worth.argmax(axis=1), actions)
+    return np.where(ghosts, np.where(_ability(inputs, "active") > 0, KEEP, actions), -1)

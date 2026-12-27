@@ -236,6 +236,31 @@ def mine(lab):
     print("== an enemy told to attack the burrowed Mine:", lab.order(z, ATTACK, target=w), "and its spot:", lab.order(z, ATTACK, x=0)); lab.step(120); print("   Mine lost", lab.fill(w), "Zergling", lab.fill(z), lab.short(z))
 
 
+def reload(lab):
+    """How long a Mine needs between two shots, and whom its hit hurts, from the middle of the target to their edge. Overlords have
+    no weapon and live through a hit."""
+    for step, side in ((.45, 1), (.45, 2), (.6, 1)):
+        w, m, *others = lab.scene((U.WIDOWMINE, 1, 0, 0), (U.OVERLORD, 2, 5, 0), *[(U.OVERLORD, side, 5.5 + .1 * i, 1.6 + step * i) for i in range(4)])
+        lab.order(w, A.BURROWDOWN_WIDOWMINE); offered, hits = None, []
+        for f in range(1100):
+            lab.step(); lost = lab.fill(m, *others); now = A.WIDOWMINEATTACK_WIDOWMINEATTACK.value in lab.offered(w)
+            if now != offered: print(f"   +{f}: attack {'offered' if now else 'not offered'}", lab.short(w), flush=True); offered = now
+            if any(l and l[0] > 20 for l in lost):
+                units = (m, *others); k = max(range(len(units)), key=lambda q: lost[q][0] if lost[q] else 0); at = lab.unit(units[k]).pos; hits.append(f)
+                print(f"   +{f}: hit", [("ours" if u.alliance == 1 else "theirs", "middle to edge", round(math.hypot(u.pos.x - at.x, u.pos.y - at.y) - u.radius, 2), l[0]) for u, l in ((lab.unit(q), l) for q, l in zip(units, lost)) if u], flush=True)
+                if len(hits) == 2 or step == .6 or side == 2: break
+        print("   hits at", hits, flush=True)
+
+
+def observer(lab):
+    """Whether an enemy's Observer moves when told, and what the game shows of it."""
+    for near in (0, 1):  # a Raven of ours that sees it, or none
+        o, *_ = lab.scene((U.OBSERVER, 2, 0, 0), *([(U.RAVEN, 1, 5, 4)] if near else []))
+        print("detected" if near else "not detected", "order", lab.order(o, MOVE, x=12), flush=True)
+        for f in range(0, 64, 8):
+            u = lab.unit(o); print("  ", f, u and (round(u.pos.x - lab.x, 2), "cloak", u.cloak, "display", u.display_type, "health", u.health, "detects", u.detect_range), flush=True); lab.step(8)
+
+
 def ghost(lab):
     ultra, probe = U.ULTRALISK, U.ARCHON
     for how in ("left alone", "the Ghost is hurt", "the Ghost is told to move", "at a machine"):

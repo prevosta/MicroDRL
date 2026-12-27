@@ -110,7 +110,7 @@ So about 40 minutes for probes 1 to 5, and 20 for 7 to 9. What they measure goes
 - Pickup does not make a weapon ready sooner. It saves a hurt unit, and the weapon loads on inside.
 - All passengers die with their Medivac, and the game reports it, so losses are counted right.
 - A Cyclone locks on by itself when it attack-moves, not when told to attack one target.
-- Still open: how long a Mine needs to be ready again, how a Mine's circle hurts friends, whether a Cyclone keeps its lock when it is told to attack another, and a Thor's splash in the air.
+- Still open: whether a Cyclone keeps its lock when it is told to attack another, and a Thor's splash in the air.
 
 ## Who changes what, agreed with Curriculum on 2026-12-27
 
@@ -147,8 +147,8 @@ The Orchestrator's guess holds, and it is even simpler: **load and unload share 
 
 ### Units inside
 
-**Built as the table below says, except** "What tells the Medivac": it sees how full its hold is, and that someone is inside, but not who or how
-hurt. A drop lets everyone out below the Medivac.
+**Built as the table below says.** The Medivac sees how full its hold is, and the two
+most hurt of those inside take its first ally slots. A drop lets everyone out below the Medivac.
 
 **Before that** (from the code): the unit leaves the game's list. We only take units out when the game says that they died, so it
 stays in our army as we last saw it. It counts as alive, for army value and for the end of the fight, and is neither lost nor saved in the reward. But the

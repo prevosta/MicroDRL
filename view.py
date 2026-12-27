@@ -25,6 +25,7 @@ MEMORY = 5 * SECOND  # how long an enemy that is out of sight stays known
 RENEW = 16  # game frames after which an attack-move is ordered again
 STEP = 3.0  # how far one move goes
 NEAR_WALL = 0.75  # moves toward a wall that is nearer than this are blocked
+RIDERS = 2  # of its ally slots a Medivac needs for those inside, the most hurt first
 TREAT = 8.0  # how far away hurt allies come first in the slots of a unit that can heal them
 LOCKS = [a for a in abilities.ABILITIES if a.on_target]
 CROWD = 2.0  # enemies this near to each other stand close
@@ -535,20 +536,38 @@ class View:
         return (room > 0) & (room <= unit.cargo_space_max - unit.cargo_space_taken)
 
     def _ally_slots(self) -> np.ndarray:
+        out = self._allies_near()
+        self.riders = {}  # how many of the first ally slots of a unit tell about those inside it
+        for i, u in enumerate(self.us.units):
+            if not u.passengers:
+                continue
+            inside = sorted(u.passengers, key=lambda p: (p.health + p.shield) / max(p.health_max + p.shield_max, 1))[:RIDERS]
+            k = self.riders[i] = len(inside)
+            for slots in (out[i], self.ally_slots[i], self.ally_edges[i]):
+                slots[k:] = slots[:-k].copy()
+            # Not one of our units outside, so no action can aim at them
+            self.ally_slots[i, :k], self.ally_edges[i, :k] = -1, np.inf
+            for slot, p in enumerate(inside):
+                kind, life, full = self.kinds[p.unit_type], p.health + p.shield, p.health_max + p.shield_max
+                out[i, slot] = (1, kind.cost / 500, kind.worker, 1, 0, 0, life / max(full, 1), life / 100, kind.range / 10, 0,
+                                p.energy / 100, 0)
+        return out.reshape(len(self.us), -1)
+
+    def _allies_near(self) -> np.ndarray:
         us, n = self.us, len(self.us)
         out = np.zeros((n, ALLIES, 12))
         self.ally_slots = np.full((n, ALLIES), -1)
         self.ally_edges = np.full((n, ALLIES), np.inf)
         k = min(n - 1, ALLIES)
         if not k:
-            return out.reshape(n, -1)
+            return out
         offset = _gaps(us.at, us.at)
         edge = np.hypot(offset[..., 0], offset[..., 1]) - us.radius[:, None] - us.radius
         np.fill_diagonal(edge, np.inf)
         rank = edge.argsort(axis=1, kind="stable")
         for j, kind in enumerate(us.kinds):
             for a in kind.abilities:
-                if a.works_on:  # first those it can heal, the most hurt before the others
+                if a.works_on and a.heals:  # first those it can heal, the most hurt before the others
                     needs = self._needs(a, j) & (edge[j] <= TREAT)
                     rank[j] = np.lexsort((edge[j], np.where(needs, us.life / us.full, 1), ~needs))
         slots, i = rank[:, :k], np.arange(n)[:, None]
@@ -559,7 +578,7 @@ class View:
             offset[i, slots, 0] / 10, offset[i, slots, 1] / 10, (us.life / us.full)[slots], us.life[slots] / 100,
             us.range[slots] / 10, us.cooldown[slots] / 20, us.energy[slots] / 100, (level[slots] - level[:, None]) / 5,
         ], axis=2)
-        return out.reshape(n, -1)
+        return out
 
     def _building_slots(self, allowed: np.ndarray) -> np.ndarray:
         us, walls, n = self.us, self.walls, len(self.us)
@@ -635,6 +654,8 @@ class View:
                 if spot or "enemy" in a.aims:
                     # A spot is a point: its distance is to the middle of the enemy
                     near = self._near(self.enemy_edges[i], self.enemy_slots[i], self.them, us.radius[i], spot, a.range)
+                    if a.works_on and len(self.them):
+                        near &= np.array([bool(a.works_on & k.attributes) for k in self.them.kinds])[self.enemy_slots[i]]
                     allowed[i, first + 1 : first + 1 + ENEMIES] = near & (spot | self.enemy_visible[i])
                 if spot or "ally" in a.aims:
                     reach = math.inf if a.comes else a.range
@@ -659,11 +680,14 @@ class View:
             for u in us.units
         ]
         theirs = [(u.shield / 100, u.energy / 100, self._splash(u)[0], u.detect_range / 10) for u in them.units]
-        allies = [(sum(l for _, l in self.losses[tag]) / 30, 0) for tag in us.tags]  # nobody can be inside yet
+        allies = [(sum(l for _, l in self.losses[tag]) / 30, 0) for tag in us.tags]  # those outside
+        about_allies = self._of_slots(self.ally_slots, allies, 2)
+        for i, k in self.riders.items():
+            about_allies[i, :k, 1] = 1
         shields = [[a.shields / 100 for a in k.abilities] + [0] * (SLOTS - len(k.abilities)) for k in us.kinds]
         return {
             "more unit": np.array(own, float), "more enemies": self._of_slots(self.enemy_slots, theirs, 4).reshape(n, -1),
-            "more allies": self._of_slots(self.ally_slots, allies, 2).reshape(n, -1), "more abilities": np.array(shields, float),
+            "more allies": about_allies.reshape(n, -1), "more abilities": np.array(shields, float),
             "yet more unit": np.array([[any(a.buff in u.buff_ids for a in LOCKS)] for u in us.units], float),
             "yet more enemies": self._of_slots(self.enemy_slots, [(k.lock_range / 10,) for k in them.kinds], 1).reshape(n, -1),
         }

@@ -143,6 +143,8 @@ RULES = {"kiting": kite, "aim": aim, "between": between, "approach": approach, "
          "step-back-repair": step_back_with(skills.repair),
          "boost": skills.boost, "carry": skills.carry, "step-back-boost": step_back_with(skills.boost, skills.heal),
          "step-back-carry": step_back_with(skills.carry, skills.heal),
+         "mine": skills.mine, "ghost": skills.ghost, "step-back-mine": step_back_with(skills.mine),
+         "step-back-ghost": step_back_with(skills.ghost),
          "step-back-medivac": step_back_with(skills.boost, skills.carry, skills.heal)}
 STAY = "stay"  # in the place of a rule: the model as it was teaches, so that a fight can be held with more weight
 

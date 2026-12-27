@@ -1414,6 +1414,14 @@ If a kept-out fight can not be sized, the next in the row takes its place. A uni
 - Step A goes on with `army/steady` as started, so the gaps it finds are those of `army/steady`. Before the lessons for a pair of units, `army/careful` plays that pair's fights on the same starts, about 15 minutes. A unit in which it does not fall short by the sentence in step A gets no lessons. The limits are against `army/careful`.
 - All limits on Stimpack stay in. The two Cyclone fights are measured each time too, 288 each: a later model may lose at most 5 points there on `army/careful` (56.2%), and the number shows whether seeing Lock On helps.
 
+**Does a lesson for two units help the others?** Written on 2026-12-27, before Reapers and Siege Tanks were measured and before any lesson. If the gap is one and the same (point 11 of step A), teaching two units may teach all.
+
+- After the lessons of the first pair, the new model plays *all* usable fights of the five units, and `army/careful` the same starts: 38 fights, 90 starts, about 6,800 fights in all, roughly an hour in two containers. The half for `army/careful` is needed anyway, to know which units it falls short with.
+- *A unit that was not taught is helped* if over its fights together it gains at least half of what the rule was ahead of `army/careful`, 95% range above 0. It then gets no lessons of its own. It still has to meet the limit for units learned before.
+- *Helped in part:* a gain with its range above 0, but less than half. It keeps its turn.
+- *Not helped:* anything else. If no untaught unit is helped, the lesson is about units and not about ranges, and step B goes on pair by pair as written.
+- The fights that were level or better before are counted too, all together: they may lose at most 5 points. A lesson to step back may make the model step back from everyone, which is wrong against enemies that reach as far.
+
 *Limits, against the model it came from,* same starts:
 
 | | Fights | Limit |
@@ -1642,3 +1650,15 @@ Written on 2026-12-27, before any of them played a fight. No training. In this o
 - *Measured in steps,* so that each shows its own gain: `step-back-heal`, then with `boost`, then with `carry` (`step-back-boost`, `step-back-carry`, `step-back-medivac` for all). Each is compared with the one before it, not with the automatic version. The fights are those of healing in section 21.
 - *Where it may be wrong:* picking up against enemies that shoot at air (Marines, Stalkers); each unit inside is also one that does not shoot. Against Roaches and Zealots, which cannot reach the Medivac, it should gain most.
 - *Limits as in section 20.* Two changes with nothing gained and it waits.
+
+## 23. Step C: Widow Mines, Snipe and EMP, first by rules
+
+Written on 2026-12-27, before any of them played a fight. No training. Last in step C, after pickup.
+
+- **`mine`:** burrow when an enemy is within 9, which leaves it time to be ready when he is within 5. Shoot at the enemy where most value dies in the circle, less what our own there lose. Come up when nobody is within 11. The game also shoots by itself, which the rule can not stop: friends beside the target are hurt then.
+- **`ghost`:** EMP where it takes at least 150 shields in all, otherwise Snipe the living enemy of which its 130 damage destroys the most value, at least 75. Snipe only if the Ghost lost no health in the last second and no enemy has it in reach, as being hurt ends it.
+- *First guesses:* 9, 11, 150 and 75. A new Ghost has 75 energy, enough for one of the two.
+- *Fights with Mines:* Marines + Marauders + Mines, as in step D. **At least half of them have an Overseer with the enemy,** so that they do not flatter us: without a detector, nobody shoots at a burrowed Mine. Both kinds are reported apart, and the ones with an Overseer decide. No Observers or Dark Templar as enemies, as the game refuses our orders to them.
+- *Fights with Ghosts:* Ghosts + Marines against High Templars + Zealots, Stalkers + Zealots (EMP), Hydralisks + Zerglings and Ultralisks (Snipe).
+- *Where they may be wrong:* Mines beside our own Marines against Zerglings; Snipe against many cheap enemies, where a Ghost shoots nobody for two seconds.
+- *Limits as in section 20.*

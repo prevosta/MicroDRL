@@ -78,6 +78,7 @@ class FakeGame:
         places = [SimpleNamespace(kind="open"), SimpleNamespace(kind="ramp")]
         self.ground = SimpleNamespace(places=lambda each, seed: places)
         self.types = SimpleNamespace(
+            name={48: "Marine", 105: "Zergling"},
             army_value=lambda army: sum({"Marine": 50, "Zergling": 25}[name] * count for name, count in army.items())
         )
         self.unit_data = self.start_raw = self.client = self.observation = None
