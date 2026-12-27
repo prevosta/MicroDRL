@@ -1501,6 +1501,8 @@ The limits for the full test, Stimpack, Cyclones and earlier units stay.
 | Hellion | 59%; +7 | 72%; +27 | -14 (-18 to -10); -21 (-25 to -17) | yes | 3, 246 |
 | Marauder | 34%; -7 | 84%; +38 | -50 (-55 to -45); -45 (-50 to -40) | yes | 4, 210 |
 
+**The Reaper's row was offered an ability that the models were not taught** (found on 2026-12-27 at 18:40): the grenade, to `army/careful` and `army/steady`. How much of their loss it is, is measured again. The other four rows stand: that code had no Snipe, EMP, siege mode or change of form.
+
 Hellions are not behind everywhere: against Hydralisks, Marines, Marauders and Stalkers the model is far better than the rule. And `army/careful` is behind `army/steady` with units alone: 26% against 36% wins, trade -12.5 (-13.6 to -11.5), nearly all of it Reapers (8% against 42%). The lessons still start from it, as the user decided: `army/steady` hardly uses Stimpack, and the loss is in what is taught now. This was said after the numbers were known.
 
 ### The first lessons of step B: Reapers and Ghosts, `army/solo-1`
@@ -1548,21 +1550,24 @@ Written on 2026-12-27 at 15:10, before the start. The user's yes of 14:40, passe
 | Punishes Stimpack, 864 | wins +0.2 | -5 | met |
 | Cyclones, 576 | wins +13.7 (8.5 to 18.9) | -5 | met |
 
+- *The first four rows were offered abilities that `army/careful` was not taught:* the grenade to Reapers, Snipe and EMP to Ghosts. So part of the gain may only be that `army/solo-2` learned not to use them. `army/careful` plays the same starts again with no ability offered (`measure-bare-careful`), and `army/steady` its Reapers (`measure-bare-steady`). The rows from v1 on are Marines and Marauders and are not touched.
 - *Lost in v1:* 16 Marines against 34 Zerglings 95 to 42% wins, Banelings + Zerglings 100 to 70%, Zealots + Stalkers 97 to 76%, 8 Zealots 100 to 94%. Marines and mixes of Marines + Marauders against themselves, and Roaches + Zerglings, kept their wins.
 - *It is the model, not the code:* `army/careful` played v1 on older code (34ba23d), but Marauders alone lose as much with both models on the same code: against Zealots 80 to 19%, against Zerglings 56 to 8%.
 - *Not good everywhere with the new units either:* Reapers against Stalkers, kept out, fell from 21 to 0% wins.
 - *Likely cause, not tested:* only one of the six fights that were held was against enemies that have to touch us, 8 Zealots with Charge, and that one kept its wins (+1.0). Against 40 Zerglings the new model steps back in 19% of its decisions instead of 37%.
 
-**Hellions and Siege Tanks were measured wrongly.** Since step A they can change form, and `army/careful`, taught to use Stimpack just before contact, does it all the time: 62 to 89% of its decisions fall in a change, and it won 0 of 1,350 fights. With the change not offered, 18 starts each: Hellions against 16 Marines 89% instead of 0%, 4 Tanks against 20 Marines 17% instead of 0%. Step A was "weapons only", so both models repeat these 15 fights without the change (`measure-forms-old`, `measure-forms-new`). It cannot turn the result into a pass. The way out, proposed to Inputs: a model is offered only the abilities it was taught.
+**Hellions and Siege Tanks were measured wrongly.** Since step A they can change form, and `army/careful`, taught to use Stimpack just before contact, does it all the time: 62 to 89% of its decisions fall in a change, and it won 0 of 1,350 fights. With the change not offered, 18 starts each: Hellions against 16 Marines 89% instead of 0%, 4 Tanks against 20 Marines 17% instead of 0%. Step A was "weapons only", so both models repeat these 15 fights without the change (`measure-forms-old`, `measure-forms-new`). It cannot turn the result into a pass. The way out, built by Inputs (77e8c97 on `forms`, not merged yet): a model is offered only the abilities it was taught, and its file names them.
 
 ### Before the next lesson: why the old play was lost
 
-Written on 2026-12-27 before either was measured, on Orchestrator's questions. Nobody learns in it.
+Written on 2026-12-27 before any of it was measured, on Orchestrator's questions. Nobody learns in it.
 
 1. *Whose decisions changed?* `army/careful` and `army/solo-2` play the same starts, and in every decision both, `step-back` and `kiting` say what they would do (`research/who_decides.py`). 16 Marines against 34 Zerglings and against 8 Zealots, 12 Marines + 4 Marauders against 7 Zealots + 3 Stalkers, 8 Marauders against 8 Zealots, 20 Marines against 20; 32 starts each for each player. Where the two models differ: if `army/solo-2` mostly does what `step-back` says, it carried the rule over to the old units. If it mostly agrees with nobody, the old play only faded, and more held fights are the answer.
 2. *Is `step-back` with 0.95 better than `army/careful` in v1?* All 1,728 starts. If it is, by trade and with a range above 0, it can teach Marines too, and there is no conflict to guard against. If it is worse, Marines keep the decisions of `army/careful`. Judged for each fight as well, as the answer may differ for enemies that have to touch us.
 
-All units stay in one policy, as the user wants. The plan of the next lesson, from `army/careful`, is written after both, with its limits, before it starts. In its tests v1 comes first: if that is missed, the others are not played.
+3. *What do `army/careful` and `army/steady` do without abilities they were not taught?* See above. After it, two choices are looked at again: the model that step B starts from (26 against 36% wins alone, nearly all of it Reapers), and which units need a lesson.
+
+All units stay in one policy, as the user wants. The plan of the next lesson, from `army/careful`, is written after all three, with its limits, before it starts. In its tests v1 comes first: if that is missed, the others are not played.
 
 **Does a lesson for two units help the others?** Written on 2026-12-27, before Reapers and Siege Tanks were measured and before any lesson. If the gap is one and the same (point 11 of step A), teaching two units may teach all.
 
