@@ -78,9 +78,10 @@ UPGRADED = _named(
     Fight(MARINES, {"Zergling": 40}, "Zerg", upgrades=(STIM, ("Zergling speed",))),
     Fight(MARINES, {"Zealot": 8}, "Protoss", upgrades=(STIM, ("Charge",))),
     Fight(BIO, {"Roach": 10, "Zergling": 22}, "Zerg", upgrades=(SHELLS, ("Zergling speed",))),
-    # Can be won without it, so that using it always is not simply right
+    # Can be won without it. Using it still helps in both
     Fight(TEN, {"Zergling": 20}, "Zerg", upgrades=(("Stimpack",), ())),
     Fight({"Marine": 10, "Marauder": 5}, {"Marine": 10, "Marauder": 5}, "Terran", upgrades=(SHELLS, SHELLS)),
+    # Sized on 24 fights on Ley Lines
     Fight(BIO, {"Zealot": 8, "Stalker": 3}, "Protoss", held_out=True, upgrades=(SHELLS, ("Charge",))),
 )
 FIGHTS = PLAIN | UPGRADED

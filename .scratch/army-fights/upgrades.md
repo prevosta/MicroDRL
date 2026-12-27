@@ -1,6 +1,6 @@
 # Upgrades and Stimpack in our fights: findings and plan
 
-Written on 2026-12-26. Nothing in the code is changed yet; the probes are in [research](research).
+Written on 2026-12-26, before the code was changed. The probes are in [research](research). What was built, and how it went, is in section 5.
 
 ## 1. A fight can give each side its own upgrades: checked in the game
 
@@ -70,3 +70,34 @@ itself. Lessons from the rule, as for `army/marksman`, fit better than PPO. The 
 
 Steps 1 to 3 touch `battle.py`, `battlefield.py`, `army_test.py`, `army_env.py`, `lessons.py`, `view.py` and `dashboard/collect.py`, so
 nothing else should change them meanwhile.
+
+## 5. Built, and the results
+
+- **Upgrades in fights:** `upgrades.py` has the names, `Fight.upgrades` says which side has which, `Game.stage` sets them. It stops with an
+  error if our own are not as planned. The enemy's cannot be seen; they are sent before ours, so ours show that the message arrived.
+  Records of such fights have `ours_upgrades` and `theirs_upgrades`, and the dashboard keeps them in a set of their own.
+- **Inputs:** smaller than planned. Of what our infantry can have, only Stimpack and being slowed change speed or time between shots, and
+  both show on the unit, ours or the enemy's. Our researched upgrades need no code for that yet. The Roach's attack level counts 2 now.
+- **Nothing old changed:** `army/marksman` played 256 fights without upgrades with the old and the new code ([same_play.py](research/same_play.py):
+  4 kinds of fights, Ley Lines and Pylon, both sides). Every input, possible action, order and result was the same, as it was when the old
+  code played twice. The dashboard made the same rows of 48,786 old records.
+
+The six fights, 144 each on all six maps, hidden enemies, most likely actions. In brackets: the share of our army's value left.
+
+| Ours | Enemy | Rule without Stimpack | Rule with it | `army/marksman` |
+|---|---|---|---|---|
+| 16 Marines | 40 Zerglings with speed | 0% (0%) | 51% (18%) | 3% (1%) |
+| 16 Marines | 8 Zealots with Charge | 1% (0%) | 83% (28%) | 19% (6%) |
+| 12 Marines + 4 Marauders | 10 Roaches, 22 Zerglings with speed | 1% (0%) | 61% (21%) | 13% (4%) |
+| 10 Marines, only Stimpack | 20 Zerglings | 99% (51%) | 100% (94%) | 97% (69%) |
+| 10 Marines + 5 Marauders | the same, with the same upgrades | 56% (21%) | 96% (50%) | 67% (26%) |
+| 12 Marines + 4 Marauders, held out | 8 Zealots with Charge, 3 Stalkers | 0% (0%) | 60% (21%) | 11% (3%) |
+
+- The first three were sized on Pylon, one of the six maps. Without Pylon the rule with Stimpack wins 49, 82 and 60%. The held-out one was
+  sized on 24 fights on Ley Lines.
+- **`army/marksman` hardly uses Stimpack:** 12 times in 36 fights, though it could in over 90% of its decisions. The rule uses it 1.0 to 1.4
+  times per unit and fight.
+- **No fight here punishes Stimpack.** The last two open ones were meant to, but the rule keeps more of its army with it there too. So
+  lessons from these fights can teach when to start it, near an enemy and not again while it is active, but not when to leave it.
+- **The enemy never uses Stimpack** in the equal fight, as the scripts that command him do not know abilities.
+- Not checked: whether the chat messages show in replays and videos.
