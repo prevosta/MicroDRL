@@ -4,12 +4,14 @@ import copy
 import numpy as np
 import torch
 
+import skills
+import trade
 from terrain import DIRECTIONS
 from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_INPUTS, STEPS, USE
 
 RATE, BATCH, EPOCHS = 1e-3, 1024, 10
 VALUE_EPOCHS = 2  # a fight has one end, so there is less to learn from, and more would only learn it by heart
-OUT = 0.8  # share of its period that a unit steps back in. Before that its shot is not out yet
+OUT = 0.95  # share of its period that a unit steps back in. Before that its shot is not out yet. 0.8 until 2026-12-27
 THREAT = 2.0  # how far beyond its reach an enemy makes a unit step back
 STIM_REACH = 1.0  # how far beyond its range an enemy may be when a unit uses Stimpack
 HELD_BACK = 0.1  # share of the decisions that only measure how well it learned
@@ -34,22 +36,35 @@ def kite(inputs, allowed, rng=None):
     return actions
 
 
-def step_back(inputs, allowed, share=OUT):
-    """Shoot the weakest enemy in range, and between shots step away from the enemies that reach less far. Like `kite`, for
+def step_back(inputs, allowed, share=OUT, shoot=None):
+    """Shoot the weakest enemy in range, or whom `shoot` says, and between shots step away from the enemies that reach less far. Like `kite`, for
     any unit: that one fits a Marine, as it only steps away from melee enemies, and only in the last 11 frames."""
-    actions = attack_near(inputs, allowed)
+    actions = (shoot or attack_near)(inputs, allowed)
     enemies = inputs[:, BLOCKS["enemies"]].reshape(len(inputs), 8, -1)
-    there, x, y, gap, reach = (enemies[:, :, k] for k in (0, 3, 4, 5, 9))
+    there, gap, reach = (enemies[:, :, k] for k in (0, 5, 9))
     unit = {name: inputs[:, INPUTS.index(f"unit.{name}")] for name in ("cooldown", "period", "range")}
     threats = (there > 0) & (reach < unit["range"][:, None] - 0.05) & (gap < reach + THREAT / 10)
     between = (unit["cooldown"] > 0) & (unit["cooldown"] < share * unit["period"])
-    for i in np.flatnonzero(between & threats.any(axis=1)):
-        at = np.stack([x[i], y[i]])[:, threats[i]]
-        away = -(at / np.maximum((at**2).sum(axis=0), 1e-6)).sum(axis=1)
-        can = allowed[i, STEPS : STEPS + 8]
-        if can.any():
-            actions[i] = STEPS + np.where(can, DIRECTIONS @ away, -np.inf).argmax()
-    return actions
+    away = trade.step_away(inputs, allowed, threats & between[:, None])
+    return np.where(away >= 0, away, actions)
+
+
+def trade_well(inputs, allowed):
+    """Step back like `step_back`, but shoot whom it pays most to kill, and leave when the next hits would kill."""
+    leave = trade.pull_back(inputs, allowed)
+    return np.where(leave >= 0, leave, step_back(inputs, allowed, shoot=trade.shoot_best))
+
+
+def step_back_with(*rules):
+    """Step back like `step_back`, but use an ability where one of these rules of skills.py says so, the first before the
+    others."""
+    def rule(inputs, allowed):
+        actions = step_back(inputs, allowed)
+        for skill in reversed(rules):
+            use = skill(inputs, allowed)
+            actions = np.where(use >= 0, use, actions)
+        return actions
+    return rule
 
 
 def attack_near(inputs, allowed):
@@ -121,7 +136,17 @@ def _only(say, inputs, allowed):
 
 
 RULES = {"kiting": kite, "aim": aim, "between": between, "approach": approach, "stim": stim, "no-stim": no_stim,
-         "kiting-stim": kite_with_stim, "step-back": step_back, "melee": attack_near}
+         "kiting-stim": kite_with_stim, "step-back": step_back, "melee": attack_near, "trade": trade_well,
+         "siege": skills.siege, "lock-on": skills.lock_on, "step-back-siege": step_back_with(skills.siege),
+         "step-back-lock": step_back_with(skills.lock_on),
+         "heal": skills.heal, "repair": skills.repair, "step-back-heal": step_back_with(skills.heal),
+         "step-back-repair": step_back_with(skills.repair),
+         "boost": skills.boost, "carry": skills.carry, "step-back-boost": step_back_with(skills.boost, skills.heal),
+         "step-back-carry": step_back_with(skills.carry, skills.heal),
+         "mine": skills.mine, "ghost": skills.ghost, "step-back-mine": step_back_with(skills.mine),
+         "step-back-ghost": step_back_with(skills.ghost),
+         "advance": skills.advance, "step-back-advance": step_back_with(skills.advance),
+         "step-back-medivac": step_back_with(skills.boost, skills.carry, skills.heal)}
 STAY = "stay"  # in the place of a rule: the model as it was teaches, so that a fight can be held with more weight
 
 

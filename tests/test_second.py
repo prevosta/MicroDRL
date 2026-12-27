@@ -95,7 +95,8 @@ def test_with_a_hidden_map_a_player_need_not_see_the_other():
 
 def test_only_a_second_player_that_tells_its_units_can_hide_the_map():
     game = battle.Game()
-    for second in (None, BotPlayer(Path("bot.zip"))):
+    assert BotPlayer.tells_units and ModelPlayer.tells_units
+    for second in (None, object()):
         with pytest.raises(ValueError):
             game.start(Path("map"), second=second, hidden_map=True)
     game.loop.close()
