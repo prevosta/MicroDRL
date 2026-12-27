@@ -40,6 +40,7 @@ class Watched(ModelPolicy):
         # Decisions of units: all, those in which all known enemies are only remembered, and those of them in which the unit itself sees the
         # place of the nearest one, so that it is empty. Then what they do there
         self.memory, self.at_empty = collections.Counter(), collections.Counter()
+        self.stood, self.most = collections.Counter(), 0.0  # by unit: how often so far. The largest share of the living with 2 seconds or more
 
     def __call__(self, ours, theirs):
         predict = self.model.predict
@@ -53,6 +54,8 @@ class Watched(ModelPolicy):
             nearest = np.where(there, gap, np.inf).min(axis=1)
             empty = only & (nearest < WELL_INSIDE)
             self.memory.update({"all": len(rows), "only remembered": int(only.sum()), "in sight": int((only & (nearest < SIGHT)).sum()), "place empty": int(empty.sum())})
+            self.stood.update(u.tag for u, e in zip(ours, empty) if e)
+            self.most = max(self.most, float(np.mean([self.stood[u.tag] * battle.GAME_STEP >= 2 * battle.FRAMES_PER_SECOND for u in ours])))
             for action in np.asarray(actions)[empty]:
                 self.at_empty[next(kind for kind, those in ACTION_KINDS.items() if action in those)] += 1
             for row, action in zip(rows[unknown], np.asarray(actions)[unknown]):
@@ -175,6 +178,6 @@ if __name__ == "__main__":
                                 "fight": kind, "part": part, "start_frame": start, "end_frame": game.frame, "ours_value": price(fight.ours),
                                 "theirs_value": price(fight.theirs), "ours_value_left": price(result["ours_left"]),
                                 "theirs_value_left": price(result["theirs_left"]), **result, **seen,
-                                **({"memory": dict(policy.memory), "at_empty": dict(policy.at_empty)} if hasattr(policy, "memory") else {})}) + "\n")
+                                **({"memory": dict(policy.memory), "at_empty": dict(policy.at_empty), "stood": round(policy.most, 3)} if hasattr(policy, "memory") else {})}) + "\n")
             save()
     game.close()
