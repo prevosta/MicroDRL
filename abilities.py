@@ -65,6 +65,14 @@ ABILITIES = (
         "Unsiege", (U.SIEGETANKSIEGED.value,), A.UNSIEGE_UNSIEGE.value, aims=frozenset({"self"}), range=7, damage=15,
         duration=60, changes_form=True,
     ),
+    Ability(  # no radius: a Hellbat hits in a cone, a Hellion along a line. Both ways need an Armory
+        "To Hellbat", (U.HELLION.value,), A.MORPH_HELLBAT.value, aims=frozenset({"self"}), range=2, damage=18, duration=66,
+        changes_form=True,
+    ),
+    Ability(
+        "To Hellion", (U.HELLIONTANK.value,), A.MORPH_HELLION.value, aims=frozenset({"self"}), range=5, damage=8, duration=66,
+        changes_form=True,
+    ),
     Ability(  # auto-cast is off for SCVs that are created, so it must not be toggled
         "Repair", (U.SCV.value,), A.EFFECT_REPAIR_SCV.value, aims=frozenset({"ally"}), heals=True,
         works_on=frozenset({Mechanical}), comes=True,
@@ -83,10 +91,10 @@ ABILITIES = (
     ),
     Ability(
         "Burrow", (U.WIDOWMINE.value,), A.BURROWDOWN_WIDOWMINE.value, aims=frozenset({"self"}), range=5, radius=1.75, damage=125,
-        shields=35, duration=28, hurts_friends=True, changes_form=True,
+        shields=35, duration=53, hurts_friends=True, changes_form=True,
     ),
     Ability(
-        "Unburrow", (U.WIDOWMINEBURROWED.value,), A.BURROWUP_WIDOWMINE.value, aims=frozenset({"self"}), duration=12,
+        "Unburrow", (U.WIDOWMINEBURROWED.value,), A.BURROWUP_WIDOWMINE.value, aims=frozenset({"self"}), duration=20,
         changes_form=True,
     ),
     Ability(  # the game also uses it by itself. Others in the circle lose 40

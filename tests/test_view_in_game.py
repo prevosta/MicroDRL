@@ -119,6 +119,56 @@ def test_a_tank_changes_form(game):
     assert abs(changed - TABLE["Siege"].duration) <= 2
 
 
+@pytest.mark.parametrize("name, kind", [
+    ("Siege", U.SIEGETANK), ("Unsiege", U.SIEGETANKSIEGED), ("Burrow", U.WIDOWMINE), ("Unburrow", U.WIDOWMINEBURROWED),
+])
+def test_how_long_a_change_of_form_takes(game, name, kind):
+    """Without upgrades, as in our fights. With those of the tech tree some take half as long."""
+    scene = Scene(game, (kind, True, 0))
+    if name == "Unburrow":
+        scene.step(60)  # it may still be on its way down
+    scene.order(scene.units[0], TABLE[name].order)
+    last = 0
+    for frame in range(1, 101):
+        scene.step()
+        if any(o.ability_id == TABLE[name].order for o in scene.unit(0).orders):
+            last = frame
+    print(name, "takes", last, "frames")
+    assert abs(last - TABLE[name].duration) <= 3
+
+
+def test_hellions_and_hellbats_change_form(game):
+    """In a fight as we stage it, there and back. The Armory that it takes stands far away."""
+    game.stage({"Hellion": 2}, {"Overseer": 1}, game.places(1)[0], 1, 0)
+    view, end, tags = View(game.unit_data, game.start_raw), game.places(1)[0].ends[1], set(game.ours)
+
+    def look():
+        ours = [u for u in game.units if u.tag in tags]
+        return ours, *game.run(view.observe(game.client, game.observation, ours, [Mission("attack", end, 2)] * 2))
+
+    armory, = [u for u in game.units if u.unit_type == U.ARMORY.value]
+    away = [math.dist((armory.pos.x, armory.pos.y), e) for e in game.places(1)[0].ends]
+    print("Armory away from the ends", np.round(away))
+    assert min(away) > 40
+
+    for ability in (TABLE["To Hellbat"], TABLE["To Hellion"]):
+        ours, _, allowed = look()
+        assert allowed[:, USE].all() and {u.unit_type for u in ours} == set(ability.users)
+        actions = [sc2api_pb2.Action(action_raw=raw_pb2.ActionRaw(unit_command=o)) for o in view.orders([USE, USE])]
+        game.run(game.client._execute(action=sc2api_pb2.RequestAction(actions=actions)))
+        changing = []
+        for _ in range(100):
+            game.run(game.client.step(1))
+            game.run(game._observe())
+            _, inputs, allowed = look()
+            now = inputs[:, INPUTS.index("unit.changing")] > 0
+            assert not allowed[now, KEEP + 1 :].any()
+            changing.append(now)
+        frames = np.sum(changing, axis=0)
+        print(ability.name, "changing for", frames, "frames")
+        assert (abs(frames - ability.duration) <= 2).all() and not changing[-1].any()
+
+
 @pytest.mark.parametrize("name, healer, hurt", [("Heal", U.MEDIVAC, U.MARAUDER), ("Repair", U.SCV, U.SIEGETANK)])
 def test_healing_is_our_choice(game, name, healer, hurt):
     """Nothing is healed by itself, and it is when we say so, from any distance."""
@@ -310,6 +360,7 @@ def at_random(inputs, allowed, rng):
     ({"SiegeTank": 4, "Marine": 8}, {"Roach": 12}), ({"Cyclone": 5}, {"Roach": 10}),
     ({"Marine": 10, "Medivac": 2}, {"Zergling": 14}), ({"SiegeTank": 3, "SCV": 6}, {"Roach": 8}),
     ({"WidowMine": 5, "Marine": 6}, {"Roach": 8}), ({"Ghost": 5}, {"Zealot": 5, "Immortal": 1}),
+    ({"Hellion": 4, "HellionTank": 4}, {"Zergling": 20}),
 ])
 def test_allowed_actions_are_accepted(game, kinds):
     times, results = play(game, *kinds, 150, at_random)

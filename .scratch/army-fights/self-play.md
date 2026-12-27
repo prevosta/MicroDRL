@@ -1,6 +1,6 @@
 # Fighting against ourselves
 
-Status: planned, nothing built. The user approved both steps, in this order, on 2026-12-27.
+Status: step 1 is being built: `Game.start(second=...)` in `battle.py` takes a second player (not yet run with one), Viewer writes the players in `second.py`. The user approved both steps, in this order, on 2026-12-27.
 
 Our training enemies are scripts, and most attack-move. A policy can learn their habits and still lose to an enemy that kites, focuses fire,
 retreats or sieges.
