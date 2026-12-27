@@ -15,6 +15,11 @@ class Mission:
     radius: float
 
 
+def defend(place: tuple[float, float]) -> Mission:
+    """Hold the ground around the spot where our army starts. It never moves, so it tells nothing about the enemy."""
+    return Mission("defend", place, 8.0)
+
+
 def attack_the_enemy(theirs: list) -> Mission:
     """Attack where the enemy army is. theirs: raw units, at least one."""
     x, y = (sum(getattr(u.pos, axis) for u in theirs) / len(theirs) for axis in "xy")

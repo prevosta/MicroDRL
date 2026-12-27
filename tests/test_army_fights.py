@@ -14,6 +14,7 @@ import battlefield
 import upgrades
 from battle import AttackMove, AttackMoveStim, FocusFire, Game, Weapon, spots
 from battlefield import CHOKE, KINDS, RAMP, ROOM, WAY, Ground
+from missions import defend
 
 MARINE, ZERGLING, MEDIVAC, OVERSEER = 48, 105, 54, 129
 TYPES = battle.UnitTypes.__new__(battle.UnitTypes)
@@ -131,6 +132,26 @@ def test_how_fights_end(last, won, end):
     result = Fake((US, THEM), last).fight(AttackMove(TYPES), AttackMove(TYPES))
     assert (result["won"], result["end"]) == (won, end)
     assert result["frames"] == (battle.TIME_LIMIT if end == "time" else battle.GAME_STEP)
+
+
+@pytest.mark.parametrize("ours, theirs, held", [
+    (US, side(unit(11, 9, 0)), True), (US, side(unit(11, 7, 0)), False),  # the area reaches 8 far
+    (US, side(unit(11, 9, 0), unit(12, 1, 0, MEDIVAC, flying=True)), True),  # it cannot take the place
+    (side(unit(1, 30, 0)), side(unit(11, 9, 0)), True),  # leaving is allowed
+    (US, {}, True), ({}, side(unit(11, 30, 0)), False),
+])
+def test_when_a_place_is_held(ours, theirs, held):
+    game = Fake((US, THEM), (ours, theirs))
+    game.defended, game.limit = defend((0, 0)), 400
+    result = game.fight(AttackMove(TYPES), AttackMove(TYPES))
+    assert result["held"] is held and result["frames"] <= 400
+    assert (result["end"] == "time") == bool(ours and theirs) == (result["frames"] == 400)
+
+
+def test_a_usual_fight_says_nothing_about_a_place():
+    game = Fake((US, THEM))
+    assert game.defended is None and game.time_left == 1
+    assert "held" not in game.fight(AttackMove(TYPES), AttackMove(TYPES)) and game.time_left == 0
 
 
 def ground(columns=80, rows=60) -> tuple[np.ndarray, np.ndarray]:

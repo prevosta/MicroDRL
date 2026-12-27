@@ -25,6 +25,7 @@ from sc2.sc2process import SC2Process
 
 import abilities
 from battlefield import Ground, Place, without_bases
+from missions import Mission, defend
 from upgrades import messages, numbers
 
 logger.disable("sc2")
@@ -265,6 +266,8 @@ class Game:
     """One StarCraft II program. Plays fights one after the other on one map until `start` is called again."""
 
     inside = frozenset()  # tags of our units in a Medivac
+    defended: Mission | None = None  # what our units are told in this fight. None: to attack the enemy
+    limit = TIME_LIMIT  # game frames that this fight may last
     hidden_map = False
     second = None
     tells_units = True  # as a second player: its `units`, and in `dead` the tags of those that died since we last looked
@@ -409,11 +412,15 @@ class Game:
 
     def stage(
         self, ours: Army, theirs: Army, place: Place, side: int, seed: int, enemy_race: str = "Terran",
-        upgrades: Upgrades = NO_UPGRADES,
+        upgrades: Upgrades = NO_UPGRADES, defends: bool = False, limit: int = TIME_LIMIT,
     ):
         """Clear the map and set up a fight. side: 1 or 2, the end of the place where our army starts. If the place has
         a base, it belongs to the army at its first end. enemy_race: decides what an enemy base looks like.
-        upgrades: only for this fight."""
+        upgrades, defends, limit: only for this fight. defends: our units are told to hold the place where they start,
+        and the result says if they did. Scripts do not listen to that. limit: game frames until the time is up."""
+        self.defended, self.limit = defend(place.ends[side - 1]) if defends else None, limit
+        if self.second:
+            self.second.limit = limit
         self.run(self._stage(ours, theirs, place, side, seed, enemy_race, upgrades))
 
     async def _stage(
@@ -499,6 +506,11 @@ class Game:
         """How long the fight has lasted."""
         return self.frame - self.start_frame
 
+    @property
+    def time_left(self) -> float:
+        """As policies know it: 1 is as long as a usual fight."""
+        return self.limit / TIME_LIMIT - self.frames / TIME_LIMIT
+
     def step(self, orders: list):
         self.run(self._step(orders))
 
@@ -555,7 +567,7 @@ class Game:
 
     @property
     def over(self) -> bool:
-        return not (self._can_fight(self.ours) and self._can_fight(self.theirs) and self.frames < TIME_LIMIT)
+        return not (self._can_fight(self.ours) and self._can_fight(self.theirs) and self.frames < self.limit)
 
     def result(self) -> dict:
         """How a fight that is over went."""
@@ -564,7 +576,12 @@ class Game:
         return {
             "ours_left": ours_left, "theirs_left": theirs_left, "won": ours and not theirs,
             "end": "time" if ours and theirs else "kills", "frames": self.frames,
-        }
+        } | ({"held": ours and not self._can_fight(self._in_area(self.theirs))} if self.defended else {})
+
+    def _in_area(self, side: dict) -> dict:
+        """Those units that are at the place that we defend."""
+        x, y = self.defended.place
+        return {tag: u for tag, u in side.items() if math.hypot(u.pos.x - x, u.pos.y - y) <= self.defended.radius}
 
     def _can_fight(self, side: dict) -> bool:
         return any(self.types.name[u.unit_type] not in SUPPORT for u in side.values())
