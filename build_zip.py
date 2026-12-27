@@ -29,9 +29,9 @@ from pathlib import Path
 import numpy as np
 import run
 from view import N_ACTIONS, N_INPUTS
-model = run.LadderBot(Path("/tmp/bot/model.zip")).model
-assert model.observation_space.shape == (N_INPUTS + N_ACTIONS,), "the model has other inputs or actions than view.py"
-print("action", *model.predict(np.ones((1, N_INPUTS + N_ACTIONS), np.float32), deterministic=True)[0])
+bot = run.LadderBot(Path("/tmp/bot/model.zip"))
+assert bot.known <= N_INPUTS and bot.model.action_space.n == N_ACTIONS, "the model has other inputs or actions than view.py"
+print(f"knows {bot.known} of {N_INPUTS} inputs, action", *bot.choose(np.ones((1, N_INPUTS)), np.ones((1, N_ACTIONS))))
 """
 
 

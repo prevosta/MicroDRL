@@ -73,6 +73,8 @@ class LadderBot(BotAI):
         super().__init__()
         torch.set_num_threads(1)
         self.model = PPO.load(model, device="cpu")
+        # A model from before some inputs were added gets only those that it knows: they are the first ones
+        self.known = self.model.policy.features_extractor.inputs
         self.view = self.rounds = None
 
     async def on_start(self):
@@ -108,9 +110,12 @@ class LadderBot(BotAI):
         inputs, allowed = await self.view.observe(
             self.client, self.state.observation, ours, [self.rounds.mission] * len(ours), self.rounds.time_left(frame)
         )
-        rows = np.concatenate([inputs, allowed], axis=1).astype(np.float32)
-        actions = self.model.predict(rows, deterministic=True)[0]
-        return self.view.orders(with_attack_moves(actions, [u.unit_type for u in ours], allowed))
+        return self.view.orders(with_attack_moves(self.choose(inputs, allowed), [u.unit_type for u in ours], allowed))
+
+    def choose(self, inputs: np.ndarray, allowed: np.ndarray) -> np.ndarray:
+        """The model's action for each unit. inputs: [unit, input], allowed: [unit, action], both as View makes them."""
+        rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
+        return self.model.predict(rows, deterministic=True)[0]
 
 
 if __name__ == "__main__":

@@ -77,9 +77,32 @@ The first column is sharpy-micro-T, which can join as any race (a first, shorter
 
 Only for tests: a training against it would be about 8 times slower than against a script, before any learning.
 
+### The first real test, fixed on 2026-12-27 before any of it was played
+
+**Question:** do our models do better against `bot-sharpy-micro-T` than a simple rule and than attack-moving, and how much do
+they lose when the enemy is no longer a script?
+
+- **Set `sharpy-v1`**, six fights, two for each enemy race. sharpy is known to command all of their units:
+  - 10 Marine + 5 Marauder vs 10 Marine + 5 Marauder, without upgrades
+  - the same, both with Combat Shield, Concussive Shells and Stimpack
+  - 16 Marine vs 5 Zealot + 3 Stalker
+  - 16 Marine [Combat Shield & Stimpack] vs 8 Zealot [Charge]
+  - 12 Marine + 4 Marauder vs 7 Roach + 16 Zergling
+  - 16 Marine [Combat Shield & Stimpack] vs 40 Zergling [Zergling speed]
+- **Where:** all six maps, one open place, one choke and one ramp on each, from both sides, seed 0. That is 36 of each fight, 216
+  for each policy, always from the same starts.
+- **Who plays our army:** `army/steady+fog`, `army/careful+fog`, `kiting-stim+fog` and `attack-move`.
+- **Against:** `bot-sharpy-micro-T`, and the same starts against `attack-move`.
+- **What counts:** the share of fights won over all 216. Next to it each fight, and the army value left. By chance alone a
+  share moves by up to about 7 points, so a difference under about 10 points between two policies decides nothing. Single
+  fights (36) only show differences of about 25 points.
+- **Not equal:** sharpy sees all our units, our models only what their units could see.
+- **Cost:** about 15 minutes for each policy against sharpy, 3 against the script: about 75 minutes in all, one container.
+- **Stop** if more than 5% of the first 50 fights have a problem.
+
 ## Part 2: our AI in the micro arena against the seven
 
-**Built, but not played yet:** `ladder_bot.py` and `build_zip.py`. `army/steady` and `army/stim` are packed (1.3 MB each),
+**Built, but not played yet:** `ladder_bot.py` and `build_zip.py`. `army/steady` and `army/careful` are packed (1.3 MB each),
 and the packed bots load and decide in a container without a network, as aiarena's user. `ladder_test.py` can play them.
 
 ### How it is built
@@ -102,8 +125,10 @@ and the packed bots load and decide in a container without a network, as aiarena
    `lessons.py`, `attack_move.py`, `seats.py` (the model's file refers to it), and the model. It loads the packed bot once in a container, as the user without a name, before it
    writes the zip. Never `.env`.
 3. **A new round** is when units of ours appear that were not there before: then `View.reset()`.
-4. **Units the model was not trained with**, such as Hellions and Reapers, attack-move. `army/steady` and `army/stim`
-   learned with Marines and Marauders.
+4. **Units the model was not trained with**, such as Hellions and Reapers, attack-move. `army/steady` and
+   `army/careful` learned with Marines and Marauders.
+
+5. **An old model gets only the inputs that it knows**, as in `ModelPolicy`: `steady` and `careful` know 379 of today's 437.
 
 ### What will differ from training, so look at it first
 
@@ -119,7 +144,7 @@ and the packed bots load and decide in a container without a network, as aiarena
 2. One game against attack-moving, to see that the model really commands every round: `ladder_test.py` already counts the
    steps on which a bot failed, if the bot logs "Micro failed".
 3. 10 games for each race against attack-moving, next to the numbers in `docs/facts.md`: 30 games of about 12 seconds.
-4. 10 games against each of the seven that starts: about 30 seconds a game, so 5 minutes for each bot. Two games in one
-   container, about 2 GB more.
+4. 10 games against sharpy-micro-T, about 30 seconds a game. The old reference is attack-moving with 21% of 90 rounds. Two
+   games in one container.
 
 Nothing is uploaded and no aiarena match is requested.

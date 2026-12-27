@@ -8,8 +8,8 @@ import pytest
 
 import battle
 from build_zip import FILES, ROOT
-from ladder_bot import ROUND, Rounds, with_attack_moves
-from view import ATTACK_MOVE, ATTACK_PLACE, N_ACTIONS
+from ladder_bot import ROUND, LadderBot, Rounds, with_attack_moves
+from view import ATTACK_MOVE, ATTACK_PLACE, N_ACTIONS, N_INPUTS
 
 MARINE, HELLION = 48, 53
 
@@ -50,6 +50,21 @@ def test_units_that_the_model_does_not_know_attack_move():
     allowed = np.ones((3, N_ACTIONS), dtype=bool)
     allowed[2, ATTACK_MOVE] = False  # no enemy known
     assert with_attack_moves(np.array([0, 0, 0]), [MARINE, HELLION, HELLION], allowed).tolist() == [0, ATTACK_MOVE, ATTACK_PLACE]
+
+
+@pytest.mark.parametrize("known", [N_INPUTS - 5, N_INPUTS])
+def test_an_old_model_gets_only_the_inputs_that_it_knows(known):
+    seen = []
+
+    class Model:
+        def predict(self, rows, deterministic):
+            seen.append(rows)
+            return np.zeros(len(rows), int), None
+
+    bot = SimpleNamespace(model=Model(), known=known)
+    LadderBot.choose(bot, np.arange(2 * N_INPUTS).reshape(2, N_INPUTS), np.ones((2, N_ACTIONS), bool))
+    assert seen[0].shape == (2, known + N_ACTIONS)
+    assert seen[0][0, :known].tolist() == list(range(known)) and (seen[0][:, known:] == 1).all()
 
 
 def test_the_zip_has_every_file_that_its_files_import():
