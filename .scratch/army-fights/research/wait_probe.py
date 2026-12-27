@@ -1,6 +1,6 @@
 """Does a policy go to an enemy that it cannot see? Section 24 of training-proposals.md. Nobody learns. In the microdrl image, from /app:
 
-    python -B FILE OUT MAPS EACH OPPONENT PLAYER...       a player: attack-move, a rule, or NAME for /models/NAME/model.zip. NAME+all sees the
+    python -B FILE [--seed=70000] OUT MAPS EACH OPPONENT PLAYER...       a player: attack-move, a rule, or NAME for /models/NAME/model.zip. NAME+all sees the
                                                     whole map, NAME+advance goes to the mission's place while no enemy is known. EACH places of each kind, once from each side, for each of FIGHTS
 
 Each fight is one line in OUT. A fight is stopped after a minute if none of ours has seen an enemy by then, as nothing changes any more: "never met".
@@ -22,7 +22,12 @@ from view import ACTION_KINDS, ATTACK_ENEMY, BLOCKS, INPUTS, STEPS, View
 
 NAMES = "20 Marine vs 20 Marine", "16 Marine vs 8 Zealot"
 MINUTE = battle.TIME_LIMIT // 2
+LONGEST = 120_000  # game frames in one replay: one above 4 MiB breaks the connection to the game when it is saved
+# A model with the name of a rule, as stim, is written ./stim
 SHOWN = [k for k, name in enumerate(INPUTS) if name.startswith("mission.")]
+ENEMY = [name.split(".")[1] for name in INPUTS if name.startswith("enemies1.")]
+GAP, UNSEEN = ENEMY.index("distance"), ENEMY.index("unseen")
+SIGHT, WELL_INSIDE = 8.5, 7.0  # from edge to edge. Marines see 9. One who just stepped out of sight is at the edge, and not gone
 AT = {name: INPUTS.index(f"mission.{name}") for name in ("path_x", "path_y", "x", "y")}
 
 
@@ -32,6 +37,9 @@ class Watched(ModelPolicy):
     def reset(self):
         super().reset()
         self.chosen, self.rows, self.towards = collections.Counter(), [], []
+        # Decisions of units: all, those in which all known enemies are only remembered, and those of them in which the unit itself sees the
+        # place of the nearest one, so that it is empty. Then what they do there
+        self.memory, self.at_empty = collections.Counter(), collections.Counter()
 
     def __call__(self, ours, theirs):
         predict = self.model.predict
@@ -39,6 +47,14 @@ class Watched(ModelPolicy):
         def watched(rows, **options):
             actions, state = predict(rows, **options)
             unknown = rows[:, BLOCKS["enemies"]].reshape(len(rows), 8, -1)[:, :, 0].max(axis=1) <= 0
+            slots = rows[:, BLOCKS["enemies"]].reshape(len(rows), 8, -1)
+            there, gap, gone = slots[:, :, 0] > 0, slots[:, :, GAP] * 10, slots[:, :, UNSEEN] > 0
+            only = there.any(axis=1) & (gone | ~there).all(axis=1)
+            nearest = np.where(there, gap, np.inf).min(axis=1)
+            empty = only & (nearest < WELL_INSIDE)
+            self.memory.update({"all": len(rows), "only remembered": int(only.sum()), "in sight": int((only & (nearest < SIGHT)).sum()), "place empty": int(empty.sum())})
+            for action in np.asarray(actions)[empty]:
+                self.at_empty[next(kind for kind, those in ACTION_KINDS.items() if action in those)] += 1
             for row, action in zip(rows[unknown], np.asarray(actions)[unknown]):
                 self.chosen[next(kind for kind, those in ACTION_KINDS.items() if action in those)] += 1
                 self.rows.append(row[SHOWN])
@@ -88,24 +104,42 @@ def play(game, kinds, terrain, policy, enemy) -> dict:
 
 
 if __name__ == "__main__":
-    out, maps, each, opponent, *names = sys.argv[1:]
+    rest = sys.argv[1:]
+    seed = int(rest.pop(0).removeprefix("--seed=")) if rest[0].startswith("--seed=") else 70000
+    out, maps, each, opponent, *names = rest
     game = battle.Game()
     with open(out, "a", buffering=1) as lines:
         for map_name in maps.split(","):
-            game.start(Path(f"/maps/{map_name}.SC2Map"))
-            view = View(game.unit_data, game.start_raw)
-            enemy, players = battle.SCRIPTS[opponent](game.types), {}
-            for name in names:
+            part, view = 0, None
+
+            def begin():
+                """Start the map, and again for each replay."""
+                global view, enemy, players, part
+                game.start(Path(f"/maps/{map_name}.SC2Map"))
+                view, part = View(game.unit_data, game.start_raw), part + 1
+                enemy, players = battle.SCRIPTS[opponent](game.types), {}
+                for name in names:
+                    try:
+                        players[name] = player_of(game, name)
+                    except Exception as error:  # a model from before the inputs that we have now
+                        print(name, "cannot play:", repr(error)[:200], flush=True)
+
+            def save():
+                replay = f"{Path(out).stem}-{map_name}-{part}.SC2Replay"
                 try:
-                    players[name] = player_of(game, name)
-                except Exception as error:  # a model from before the inputs that we have now
-                    print(name, "cannot play:", repr(error)[:200], flush=True)
+                    game.save_replay(Path(out).with_name(replay), Path("/replay-maps"))
+                except Exception as error:
+                    print(f"No replay {replay}: {error}", flush=True)
+
+            begin()
             for number, place in enumerate(p for p in game.places(int(each)) if p.kind != "base"):
+                if game.frame > LONGEST:
+                    save(), begin()
                 for kind in NAMES:
                     fight = FIGHTS[kind]
                     for side in (1, 2):
                         for name, policy in list(players.items()):
-                            game.stage(fight.ours, fight.theirs, place, side, 70000 + number, fight.enemy_race, fight.upgrades)
+                            game.stage(fight.ours, fight.theirs, place, side, seed + number, fight.enemy_race, fight.upgrades)
                             start = game.frame
                             try:
                                 result = play(game, view.kinds, view.terrain, policy, enemy)
@@ -118,13 +152,10 @@ if __name__ == "__main__":
                                 "chosen": dict(policy.chosen), "towards": policy.towards and float(np.mean(policy.towards)),
                                 "inputs": {INPUTS[k]: round(float(v), 3) for k, v in zip(SHOWN, np.mean(policy.rows, axis=0))}}
                             lines.write(json.dumps({
-                                "player": name, "opponent": opponent, "map": map_name, "place": place.name, "side": side, "seed": 70000 + number,
-                                "fight": kind, "start_frame": start, "end_frame": game.frame, "ours_value": price(fight.ours),
+                                "player": name, "opponent": opponent, "map": map_name, "place": place.name, "side": side, "seed": seed + number,
+                                "fight": kind, "part": part, "start_frame": start, "end_frame": game.frame, "ours_value": price(fight.ours),
                                 "theirs_value": price(fight.theirs), "ours_value_left": price(result["ours_left"]),
-                                "theirs_value_left": price(result["theirs_left"]), **result, **seen}) + "\n")
-            replay = f"{Path(out).stem}-{map_name}.SC2Replay"
-            try:
-                game.save_replay(Path(out).with_name(replay), Path("/replay-maps"))
-            except Exception as error:
-                print(f"No replay {replay}: {error}", flush=True)
+                                "theirs_value_left": price(result["theirs_left"]), **result, **seen,
+                                **({"memory": dict(policy.memory), "at_empty": dict(policy.at_empty)} if hasattr(policy, "memory") else {})}) + "\n")
+            save()
     game.close()

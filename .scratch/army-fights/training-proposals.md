@@ -1680,7 +1680,7 @@ In `skills.py`. Each speaks only about its own ability, so that lessons can teac
 - **`siege`.** *Siege* when the nearest enemy that a Tank can hit is within 13 but not within 4, and somebody of ours stands in front: one of the four nearest allies, or the middle of the group, is nearer to that enemy than the Tank. *Leave it* when no enemy stands between 2, its nearest, and 15: all are gone, or too near to be hit. The 2 cells above its range keep it from going back and forth, as each change costs about 4 seconds. While it changes it only waits. *A sieged Tank shoots* where the hit and its splash destroy the most value, less what the splash costs our own; if nothing pays, it does what the game does by itself.
 - **`lock-on`.** *Lock on* to the enemy within 7 that is worth most: its price and what it would still destroy of ours, as in section 19. *While the lock holds*, step away from any enemy that has the unit in its reach or nearly, stand still otherwise, and come closer when nobody is within 9, as the lock breaks at 15.
 
-*What the rules cannot know:* which enemy the lock is on, as no input says so, so two Cyclones may choose the same one, and one may walk away from its target; allies beyond the nearest four, so a Tank may hit one of its own; and how long an enemy will still need to arrive is not looked at, only how near he is. The input of the lock's damage ends at 90 of its 400, so the rule does not use it.
+*What the rules cannot know:* which enemy the lock is on, as no input says so, so two Cyclones may choose the same one, and one may walk away from its target; allies beyond the nearest four, so a Tank may hit one of its own; and how long an enemy will still need to arrive is not looked at, only how near he is. The input of the lock's damage ends at 90 of its 500, so the rule does not use it. *Measured by Inputs on 2026-12-27:* no order breaks a lock, it holds for 321 frames and is ready 64 frames after its end, so the rule may step away all the time. On a target with little health most of it is lost; the rule does not count that, which is the first thing to change if it falls short.
 
 ### The measurement
 
@@ -1693,7 +1693,8 @@ Marines and Siege Tanks first, as professionals play that most. 13 fights, `rese
 ### What decides, written before
 
 - *A rule becomes a teacher* if over its fights together, without the kept-out ones, it wins at least 10 points more or trades at least 10 better for each 100 of ours than `step-back` alone, 95% range above 0. The other of the two must not be worse with its range below 0.
-- *With or without somebody in front:* the version with the better trade on Ley Lines is the one that is judged on the other maps. The other is only reported.
+- *With or without somebody in front:* the version with somebody in front is the one that is judged. The other is only reported. (Changed on 2026-12-27, before any of these fights. It was the one with the better trade on Ley Lines. But our map is revealed, and Inputs measured that a sieged Tank then shoots at 12 cells without anybody who sees the target, which it cannot do on the ladder. So the version without anybody in front would look better than it is.)
+- *Our fights flatter both rules,* and that is said wherever their numbers are shown: Tanks reach farther than our units see, and a Cyclone alone would lose its lock at about 10.6 instead of 15. So the share of the lock's time that none of ours sees the locked target (it carries the buff LOCKON), and the share of the Tanks' time that they shoot at somebody nobody sees, are counted too. If either is above 10%, the gain is not trusted before it is measured with a hidden map. Orchestrator went further on the same day: a rule that shows a gain is always measured with a hidden map before a lesson is proposed from it. Inputs built that (`Game.start(..., hidden_map=True)`): the enemy is then a rule as second player, and the same starts do not repeat exactly, so it needs as many fights as different starts would.
 - *Where it is wrong.* Two fights are there for it: 13 Zealots arrive before a Tank is ready, and 4 Tanks alone have nobody in front. For Cyclones, many cheap Marines. A fight in which the rule loses at least 5 points or trades 5 worse, range below 0, is taught as "do not", with the model as it was or a rule that says no. If there is none, one is looked for before any lesson. That was the mistake of section 15.
 - *The kept-out fights* are reported and decide nothing.
 - *If a rule gains nothing,* replays and the number of uses show why, and it may be changed once, then measured again with other starts (seed 70000). After that it waits.
@@ -1756,4 +1757,38 @@ Written on 2026-12-27, before any fight of it. No training. Found by the Viewer'
 - *Is the test itself right?* `attack-move` has to meet the enemy in at least 95% of its fights, and no waiting unit may walk more than 1 before anybody meets. Otherwise the test is repaired first.
 - *A policy passes* if at most 5% of its fights end without meeting, or by time, and at least 90% of its units ever see an enemy, or as many as with `attack-move` if that is less.
 - *The rule is good enough as a teacher* if it passes, and trades against `attack-move` at most 5 worse than `step-back` (lower end of the range). If not, it is changed once and measured again on other seeds. If a model fails and the rule is good enough, a lesson is proposed to the user together with step B.
+- **Results of parts 1 and 2** (2026-12-27, code a369824, 72 same starts each):
+
+  | Against `wait` | Wins | Trade | Nobody met | Units that ever see an enemy |
+  |---|---|---|---|---|
+  | `attack-move`, the control | 24% | -19 | 0% | 99% |
+  | `step-back` | 0% | 0 | 100% | 0% |
+  | `step-back-advance` | 76% | +26 | 0% | 99% |
+  | `steady` | 12% | +8 | 82% | 18% |
+  | `careful` | 12% | +6 | 82% | 18% |
+  | `steady` with the switch | 74% | +34 | 0% | 99% |
+  | `careful` with the switch | 79% | +36 | 0% | 99% |
+  | `stim` | 14% | +6 | 82% | 18% |
+  | `stim` with the switch | 72% | +31 | 0% | 99% |
+  | `steady`, sees the whole map | 81% | +35 | 0% | 99% |
+  | `careful`, sees the whole map | 76% | +33 | 0% | 99% |
+
+  The test is right: the control always meets the enemy, and no waiting unit walked. `steady`, `careful` and `step-back` fail. Both models fight as well with the switch as when they see everything (`careful` +2.8 wins, -5.6 to 11.1), so this step is all that is missing. While they know nobody they only take single steps, on average neither towards the mission nor away from it.
+  Against `attack-move`: `step-back-advance` trades 1.8 less than `step-back` (-10.3 to 6.7), `careful` with the switch 4.2 less than without (-11.3 to 2.4). **By the limit, harmless is not shown.** That was to be expected: with 72 starts the range is about 8 to each side, so even an equal rule would have missed it. My mistake in the plan.
+- **Part 3, since when** (Pylon, 48 fights each, hidden enemies, against `wait`; in the order of the runs):
+
+  | Model | Trained with hidden enemies | Nobody met | Wins |
+  |---|---|---|---|
+  | `first` | no | 33% | 6% |
+  | `third` | no | 48% | 23% |
+  | `fourth` | no | 21% | 54% |
+  | `fifth` | yes, the first | 67% | 21% |
+  | `sixth` | yes | 81% | 15% |
+  | `aimed` | yes | 81% | 10% |
+  | `seventh` | yes | 83% | 8% |
+  | `marksman` | yes | 85% | 8% |
+
+  No model was ever good at it. The largest step for the worse is from `fourth` to `fifth`, which learned on from it with hidden enemies. That fits the cause: in every training the enemy came by itself, so with nobody in sight waiting was as good as going, or better. Two models that differ in one training do not prove it. `first` is the only one that chose to attack the place, in half of its decisions.
+- *Repeated, written before it was played:* part 2 with the same four players and the same limits, 432 starts each, other seeds (80000). The rule is not changed. Only these fights count, and there is no third try. If the limit is missed again, the switch and the rule are used only where the enemy may wait, and the user sees the cost.
+- *Standing before an empty place* (written before it was counted). Inputs found, without the game: for the 5 seconds that an enemy out of sight is remembered, `steady` and `careful` keep 6 to 7 away from his old place, even when they see that nobody is there. Counted in 72 fights each against `attack-move` and against `wait`: the share of a unit's decisions in which it only remembers enemies and the place of the nearest is well inside its sight (7 from edge to edge; one who just stepped out of sight is at the edge of it). Often means more than 5% of the decisions. Then, or if the check for harm fails, Inputs builds "forget whom we see gone" as a switch, to be measured before the lesson. Such fights flatter: these enemies never slip away, as real ones do.
 - *It does not enter step B by itself.* That waits for the user's yes as it was written.
