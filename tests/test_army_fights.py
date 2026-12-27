@@ -238,6 +238,7 @@ def test_fights_with_upgrades_are_apart():
     assert not plain.keys() & upgraded.keys()
     assert not any(any(f.upgrades) for f in plain.values()) and all(f.upgrades[0] for f in upgraded.values())
     assert len(army_test.SETS["v1"][0]) == 12  # the fixed sets do not grow
+    assert not {*army_test.FRESH, *army_test.HARD} & {*plain, *upgraded}
     assert len(army_test.SETS["base-v1"][0]) == 12 and len(army_test.SETS["first-training"][0]) == 3
     assert "10 Marine [Stimpack] vs 20 Zergling" in upgraded
     assert not any("," in name for name in upgraded)  # the dashboard splits lists of fights there

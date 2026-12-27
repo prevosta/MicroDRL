@@ -41,7 +41,7 @@ KEYS = {
     "end": "kills or time",
     "frames": "how long it lasted",
     "seed": "null when the game's randomness was not fixed",
-    "held_out": "whether this map or army is kept out of training",
+    "held_out": "whether this map or army was kept out of training then. See _same_held_out",
     "problem": "null, or why the result cannot be trusted",
 }
 # army-fights adds "fight", a name for the pair of armies, "set", the fixed set of fights it belongs to, and where to
@@ -67,7 +67,8 @@ VERSION_1 = {
 }
 VERSION_1_SETTINGS = len(VERSION_1) * 6 * 12 * 2
 FIRST_TRAINING = {("10 Marine", enemy) for enemy in ("20 Zergling", "25 Zergling", "4 Zealot + 1 Stalker")}
-SETS = {"v1": "version 1", "first-training": "first training", "base-v1": "at a base", None: "other"}
+SETS = {"v1": "version 1", "first-training": "first training", "base-v1": "at a base", "fresh-v1": "fresh fights",
+        "hard-v1": "harder fights", None: "other"}
 WINDOW = 200  # training fights in each win rate of a curve
 POINTS = 100  # of a curve
 SILENT = 600  # seconds without a new fight, after which a training no longer counts as running
@@ -92,7 +93,20 @@ def read_records(folder: Path) -> tuple[list[dict], list[dict]]:
                                  "policy": record.get("policy"), "opponent": record.get("opponent")})
             else:
                 records.append(record)
-    return _without_repeats(records), problems
+    return _without_repeats(_same_held_out(records)), problems
+
+
+def _same_held_out(records: list[dict]) -> list[dict]:
+    """The records with one answer for each fight to what is kept out of training, so that all policies are split alike.
+
+    What a record says was true when it was played. A fight that is taught later is no longer kept out for any policy,
+    nor for those that never trained on it. A map or a pair of armies is open to training once any record says so.
+    """
+    def fight(record):
+        return record["test"], army(record["ours"]), army(record["theirs"]), *upgrades(record)
+    maps = {r["map"] for r in records if not r["held_out"]}
+    fights = {fight(r) for r in records if not r["held_out"]}
+    return [r | {"held_out": r["map"] not in maps or fight(r) not in fights} for r in records]
 
 
 def army(units: dict) -> str:

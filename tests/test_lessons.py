@@ -147,6 +147,52 @@ def test_the_rule_can_count_more_than_staying_as_it_was():
         assert report["same_where_the_rule_teaches"] == follows
 
 
+def test_two_rules_teach_their_own_parts_and_fights(monkeypatch):
+    """One rule speaks on 3 in the old fights, one on 1 and 3 in the new ones, where a third one that comes later is not
+    heard on 3. All else stays, though little of it is kept."""
+    monkeypatch.setattr("lessons.BATCH", 64)
+    says = {"made up": lambda first: first, "3 to 0": lambda first: np.where(first == 3, 0, -1),
+            "1 to 2": lambda first: np.where(first == 1, 2, np.where(first == 3, 1, -1)),
+            "late": lambda first: np.where(first == 3, 2, -1)}
+    for name, say in says.items():
+        monkeypatch.setitem(RULES, name, lambda inputs, allowed, say=say: say(inputs[:, 0].astype(int)))
+    rows = SeatRows(TwoKinds(), 2)
+    model = make_policy(rows, PossibleActions, n_steps=8, batch_size=8, gamma=0.5, seed=0)
+    give_lessons(model, "made up", fights=400, lessons=1)
+    report = give_lessons(model, ["3 to 0", "1 to 2", "late"], fights=400, lessons=2, keep=0.4, weight=[2, 1, 1],
+                          only=[("old",), ("new",), ("new",)])
+    assert report[1]["examples"] < 0.9 * 6000 and min(report[1]["same_by_rule"]) > 0.95
+    assert len(report[1]["same_by_rule"]) == 2  # nothing was left for the late one
+    seen = np.concatenate([rows.reset() for _ in range(100)])
+    seen = seen[seen.any(axis=1)]
+    first, old = seen[:, 0].astype(int), seen[:, 1] == 1
+    right = np.where(old, np.array([0, 1, 2, 0])[first], np.array([0, 2, 2, 1])[first])
+    assert (model.predict(seen, deterministic=True)[0] == right).mean() > 0.95
+
+
+def test_a_fight_can_be_held_with_more_weight(monkeypatch):
+    monkeypatch.setattr("lessons.BATCH", 64)
+    monkeypatch.setitem(RULES, "made up", lambda inputs, allowed: inputs[:, 0].astype(int))
+    model = make_policy(SeatRows(TwoKinds(), 2), PossibleActions, n_steps=8, batch_size=8, gamma=0.5, seed=0)
+    give_lessons(model, "made up", fights=400, lessons=1)
+    report = give_lessons(model, ["stay"], fights=400, lessons=1, keep=0.4, weight=[3], only=[("old",)])[0]
+    # All 1,000 decisions of the old fight, where one of the two units is dead, and 0.4 of the 2,000 of the other
+    assert 1700 < report["examples"] < 1900 and report["same_by_rule"][0] > 0.95
+
+
+def test_each_part_of_the_play_has_one_rule():
+    """Loaded or not, somebody in range or not: aim, between and approach say together what kiting does."""
+    rng = np.random.default_rng(0)
+    inputs, allowed = rng.random((500, N_INPUTS)), np.ones((500, N_ACTIONS), bool)
+    inputs[:, INPUTS.index("unit.cooldown")] *= rng.random(500) > 0.5
+    inputs[:, INPUTS.index("unit.range")] = 0.15
+    parts = np.array([RULES[name](inputs, allowed) for name in ("aim", "between", "approach")])
+    spoken = parts >= 0
+    # A loaded unit that is near a melee enemy also only aims; nobody says anything twice
+    assert (spoken.sum(axis=0) == 1).all() and spoken.any(axis=1).all()
+    assert (parts.max(axis=0) == RULES["kiting"](inputs, allowed)).all()
+
+
 def test_the_own_part_is_the_same_everywhere():
     assert train.OWN_PART == army_env.OWN_PART
 

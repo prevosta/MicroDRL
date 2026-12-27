@@ -70,7 +70,18 @@ PLAIN = FIRST | _named(  # without upgrades
     Fight(BIO, {"Zealot": 7, "Stalker": 3}, "Protoss"),
     _mirrored(Marine=14, Marauder=3, held_out=True),
     Fight(BIO, {"Baneling": 7, "Zergling": 18}, "Zerg", held_out=True),
-    Fight(BIO, {"Adept": 7, "Stalker": 3}, "Protoss", held_out=True),
+    Fight(BIO, {"Adept": 7, "Stalker": 3}, "Protoss"),  # held out until army/steady, which learns from it
+)
+# Never trained on, and sized with the kiting rule only, on 48 fights each on Ley Lines and Pylon
+FRESH = _named(
+    _mirrored(Marine=24, held_out=True),
+    Fight({"Marine": 14, "Marauder": 4}, {"Adept": 7, "Stalker": 4}, "Protoss", held_out=True),
+)
+HARD = _named(  # for those of PLAIN that good players nearly always win
+    Fight(MARINES, {"Zergling": 38}, "Zerg", held_out=True),
+    Fight(MARINES, {"Roach": 6, "Zergling": 15}, "Zerg", held_out=True),
+    Fight(BIO, {"Roach": 7, "Zergling": 18}, "Zerg", held_out=True),
+    Fight(BIO, {"Baneling": 9, "Zergling": 21}, "Zerg", held_out=True),
 )
 STIM, SHELLS = ("Stimpack", "Combat Shield"), ("Stimpack", "Combat Shield", "Concussive Shells")
 UPGRADED = _named(
@@ -84,7 +95,7 @@ UPGRADED = _named(
     # Sized on 24 fights on Ley Lines
     Fight(BIO, {"Zealot": 8, "Stalker": 3}, "Protoss", held_out=True, upgrades=(SHELLS, ("Charge",))),
 )
-FIGHTS = PLAIN | UPGRADED
+FIGHTS = PLAIN | FRESH | HARD | UPGRADED
 
 
 # What a policy has to play to be compared with others: fights and kinds of places, on all maps, both sides. When any of
@@ -94,6 +105,8 @@ SETS = {
     "first-training": (list(FIRST), KINDS[:3]),
     "base-v1": ([name for name in PLAIN if name not in FIRST], KINDS[3:]),
     "upgrades-v1": (list(UPGRADED), KINDS[:3]),
+    "fresh-v1": (list(FRESH), KINDS[:3]),
+    "hard-v1": (list(HARD), KINDS[:3]),
 }
 
 
