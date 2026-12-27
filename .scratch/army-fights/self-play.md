@@ -34,6 +34,17 @@ and a new kind of enemy at once we could not tell which of them made a model wor
 - **Judged as today:** by the fixed tests against scripts, by scripts it never trained against, and by the frozen opponent of step 1. Beating itself proves
   nothing.
 - **Stop** if it gets worse on the fixed tests.
+- **The user sees its plan first,** with a stop rule and the time it takes, however short it is.
+
+## Naming and plugging in opponents (proposed to Curriculum and Viewer on 2026-12-27, not agreed yet)
+
+- **Name:** a script keeps its name. Others get a prefix: `model-steady` for `runs/army/steady/model.zip`, `bot-NAME` for a downloaded bot. No colon or
+  slash, as names go into file names. In a training it stays `"FIGHT against model-steady"`.
+- **What it is:** what scripts are today, a call `(its units, its enemies) -> orders`. It is made once for a game, from the game instead of only its unit
+  types, and may have a `reset()` that is called before each fight, as models and bots remember things.
+- **One place makes them** from their name, used by tests and trainings alike.
+- **Downloaded bots are untrusted:** only in a container without network, our repository or `.env`. So `bot-NAME` may have to be a small piece that talks to
+  that container. Not for trainings before the user has seen a plan.
 
 ## Who
 
