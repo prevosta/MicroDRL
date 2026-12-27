@@ -77,7 +77,8 @@ Not in this list: a network with `mark_weakest` also works out, from these input
 | Attack building slot 1 or 2 | 2 | the slot is empty |
 | Use ability slot 1 to 3 on: itself or its own spot, enemy slot 1 to 8, ally slot 1 to 4 | 3 x 13 | not ready, wrong kind of target, out of reach, or already active |
 
-- Abilities that the game uses well by itself stay automatic: healing, repair, a Zealot's charge.
+- Repair, healing, pickup and drop, and the Medivac's boost are to be learned by the policy (2026-12-27, see the end). Not built yet: the
+  plan is in [terran-units.md](terran-units.md). A Zealot's charge stays automatic.
 - Not possible yet: aiming at a free spot, as a Stalker's blink needs. No Terran unit we plan for first needs it. It
   would add 8 directions per ability slot.
 - With one flat list of actions, each can be blocked exactly. Two separate choices (what, then at whom) would be shorter,
@@ -304,6 +305,12 @@ Assumed, not tested:
 ## Decided by the user on 2026-12-25
 
 1. One table of abilities, written by us, manages them all.
-2. Healing, repair and similar abilities stay automatic.
+2. ~~Healing, repair and similar abilities stay automatic.~~ Replaced on 2026-12-27, see below.
 3. We start without aiming at free spots.
 4. Leaving the mission's place costs nothing by itself: only the mission's result counts.
+
+## Decided by the user on 2026-12-27
+
+As passed on by the Orchestrator. It replaces decision 2 above: **the policy itself learns** SCV repair, Medivac healing, picking up and dropping
+units ("drop kiting": a hurt unit is picked up and dropped back) and the Medivac's boost. How is in
+[terran-units.md](terran-units.md), "Repair, healing and Medivacs".

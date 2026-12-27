@@ -1,0 +1,340 @@
+"""What the Terran ground units do in the game, next to what the inputs say: weapons, forms, Lock On, Mine and Ghost, SCV.
+Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE weapons|forms|lock|mine|ghost|scv|repair|heal|boost|cargo [more ...]
+
+Units are filled up again after every frame, so that nobody dies and each hit is seen by itself. See terran-units.md, "Probes"."""
+import sys; sys.path[:0] = ["/app"]
+import math
+from pathlib import Path
+from s2clientprotocol import debug_pb2, query_pb2, raw_pb2, sc2api_pb2
+from sc2.ids.ability_id import AbilityId as A
+from sc2.ids.buff_id import BuffId
+from sc2.ids.unit_typeid import UnitTypeId as U
+from sc2.position import Point2
+import battle
+from view import Kind, hit
+
+LIFE, SHIELDS, ENERGY = debug_pb2.DebugSetUnitValue.Life, debug_pb2.DebugSetUnitValue.Shields, debug_pb2.DebugSetUnitValue.Energy
+HOLD, MOVE, ATTACK, STOP = A.HOLDPOSITION_HOLD, A.MOVE_MOVE, A.ATTACK_ATTACK, A.STOP_STOP
+
+
+class Lab:
+    def __init__(self):
+        self.g = g = battle.Game(); g.start(Path("/maps/PylonAIE_v4.SC2Map"))
+        place = next(p for p in g.places(1) if p.kind == "open"); self.x, self.y = place.ends[0]
+        self.kinds = {u.unit_id: Kind(u) for u in g.unit_data}; self.data = {u.unit_id: u for u in g.unit_data}
+        self.names = {a.ability_id: a.friendly_name for a in self.ask(data=sc2api_pb2.RequestData(ability_id=True)).data.abilities}
+
+    def ask(self, **request): return self.g.run(self.g.client._execute(**request))
+    def debug(self, *commands): self.ask(debug=sc2api_pb2.RequestDebug(debug=commands))
+    def set(self, tag, what, value): self.debug(debug_pb2.DebugCommand(unit_value=debug_pb2.DebugSetUnitValue(unit_value=what, value=value, unit_tag=tag)))
+    def step(self, n=1): self.g.run(self.g.client.step(n)); self.g.run(self.g._observe())
+    def unit(self, tag): return next((u for u in self.g.units if u.tag == tag), None)
+
+    def scene(self, *units):
+        """units: type, player, x and y from the middle of an open place. Returns their tags; all hold their position."""
+        while old := [u.tag for u in self.g.units if u.alliance in (1, 4)]: self.g.run(self.g.client.debug_kill_unit(old)); self.step(8)
+        tags = []
+        for kind, player, x, y in units:
+            before = {u.tag for u in self.g.units}
+            self.g.run(self.g.client.debug_create_unit([(kind, 1, Point2((self.x + x, self.y + y)), player)])); self.step(3)
+            tags.append(next(u.tag for u in self.g.units if u.tag not in before and u.unit_type == kind.value))
+            self.order(tags[-1], HOLD)
+        self.step(4); return tags
+
+    def order(self, tag, ability, x=None, y=0.0, target=None):
+        o = raw_pb2.ActionRawUnitCommand(unit_tags=[tag], ability_id=ability.value)
+        if x is not None: o.target_world_space_pos.x, o.target_world_space_pos.y = self.x + x, self.y + y
+        if target: o.target_unit_tag = target
+        return self.act(raw_pb2.ActionRaw(unit_command=o))
+
+    def act(self, raw): return list(self.ask(action=sc2api_pb2.RequestAction(actions=[sc2api_pb2.Action(action_raw=raw)])).action.result)
+    def toggle(self, tag, ability): return self.act(raw_pb2.ActionRaw(toggle_autocast=raw_pb2.ActionRawToggleAutocast(ability_id=ability.value, unit_tags=[tag])))
+
+    def offered(self, tag):
+        q = query_pb2.RequestQuery(abilities=[query_pb2.RequestQueryAvailableAbilities(unit_tag=tag)])
+        return {x.ability_id for x in self.ask(query=q).query.abilities[0].abilities}
+
+    def fill(self, *tags):
+        """Fills them up and returns what each had lost."""
+        lost = []
+        for tag in tags:
+            u = self.unit(tag)
+            if u is None: lost.append(None); continue
+            lost.append((round(u.health_max - u.health, 1), round(u.shield_max - u.shield, 1)))
+            if u.health < u.health_max: self.set(tag, LIFE, u.health_max)
+            if u.shield < u.shield_max: self.set(tag, SHIELDS, u.shield_max)
+        return lost
+
+    def gap(self, a, b):
+        a, b = self.unit(a), self.unit(b); return math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y) - a.radius - b.radius
+
+    def short(self, tag):
+        u = self.unit(tag)
+        if u is None: return "gone"
+        return (U(u.unit_type).name, [self.names.get(o.ability_id, o.ability_id) for o in u.orders], [BuffId(b).name for b in u.buff_ids], "loading" if u.weapon_cooldown > 0 else "loaded")
+
+
+OURS = [U.MARINE, U.MARAUDER, U.REAPER, U.HELLION, U.HELLIONTANK, U.SIEGETANK, U.SIEGETANKSIEGED, U.THOR, U.THORAP, U.VIKINGASSAULT, U.VIKINGFIGHTER, U.SCV, U.CYCLONE, U.GHOST, U.WIDOWMINE, U.WIDOWMINEBURROWED]
+TARGETS = [(U.HELLION, "light"), (U.MARAUDER, "armoured"), (U.PHOENIX, "light, flies"), (U.MEDIVAC, "armoured, flies")]
+
+
+def weapons(lab):
+    for kind in OURS:
+        d, k = lab.data[kind.value], lab.kinds[kind.value]
+        tag, = lab.scene((kind, 1, 0, 0)); u = lab.unit(tag)
+        print(f"{d.name}: cost {k.cost}, life {u.health_max:.0f}, armour {k.armor:.0f}, speed {k.speed:.2f}, radius {u.radius:.2f}, sight {k.sight}, energy {u.energy:.0f}, flies {u.is_flying}, attributes {sorted(d.attributes)}, weapons",
+              [(w.type, w.damage, w.attacks, round(w.range, 2), round(w.speed * 16, 1), [(b.attribute, b.bonus) for b in w.damage_bonus]) for w in d.weapons], "offered", sorted(lab.names[a] for a in lab.offered(tag)), flush=True)
+        for target, what in TARGETS:
+            flies = target in (U.PHOENIX, U.MEDIVAC); damage, reach, period = hit(k, lab.kinds[target.value], 0, 0, flies)
+            if not damage: continue
+            a, b = lab.scene((kind, 1, 0, 0), (target, 2, min(reach, 9) + 0.5, 0))
+            if kind == U.CYCLONE: lab.toggle(a, A.LOCKON_LOCKON)
+            told, shots, hits, last = lab.order(a, ATTACK, target=b), [], [], 0
+            for _ in range(200):
+                lab.step(); now = lab.unit(a)
+                if now is None: break
+                if now.weapon_cooldown > last + 1: shots.append((lab.g.frame, round(lab.gap(a, b), 2), round(now.weapon_cooldown, 1)))
+                last = now.weapon_cooldown; lost = lab.fill(b, a)[0]
+                if lost and sum(lost) > 1.5: hits.append((lab.g.frame, sum(lost)))
+            groups = []  # hits of one attack come within a few frames
+            for f, l in hits:
+                if groups and f - groups[-1][0] < period / 2: groups[-1][1] += l
+                else: groups.append([f, l])
+            every = (groups[-1][0] - groups[0][0]) / (len(groups) - 1) if len(groups) > 1 else math.nan
+            got = sorted(g[1] for g in groups[1:-1] or groups); middle = got[len(got) // 2] if got else 0
+            print(f"   {what:16} view: {damage:5.1f} every {period:5.1f} from {reach:4.1f} | game: {middle:5.1f} every {every:5.1f}, first shots at {[s[1] for s in shots[:2]]}, cooldown {shots[0][2] if shots else None}, all {[round(g[1], 1) for g in groups[:6]]}"
+                  + ("" if abs(middle - damage) < 1.1 and abs(every - period) < 2 else "   <-- DIFFERS") + f" {told if told != [1] else ''}", flush=True)
+
+
+def forms(lab):
+    lab.debug(debug_pb2.DebugCommand(game_state=debug_pb2.tech_tree))
+    pairs = [(U.SIEGETANK, A.SIEGEMODE_SIEGEMODE, U.SIEGETANKSIEGED, A.UNSIEGE_UNSIEGE), (U.VIKINGASSAULT, A.MORPH_VIKINGFIGHTERMODE, U.VIKINGFIGHTER, A.MORPH_VIKINGASSAULTMODE),
+             (U.WIDOWMINE, A.BURROWDOWN_WIDOWMINE, U.WIDOWMINEBURROWED, A.BURROWUP_WIDOWMINE), (U.THOR, A.MORPH_THORHIGHIMPACTMODE, U.THORAP, A.MORPH_THOREXPLOSIVEMODE),
+             (U.HELLION, A.MORPH_HELLBAT, U.HELLIONTANK, A.MORPH_HELLION)]
+    for first, there, second, back in pairs:
+        tag, foe = lab.scene((first, 1, 0, 0), (U.MARAUDER, 2, 12, 0)); print(f"== {first.name} (cost {lab.kinds[first.value].cost}) and {second.name} (cost {lab.kinds[second.value].cost})", flush=True)
+        for ability, goal in ((there, second), (back, first)):
+            before = lab.unit(tag); x, y = before.pos.x, before.pos.y; start = lab.g.frame
+            print(f"  {ability.name}: offered {ability.value in lab.offered(tag)}, order {lab.order(tag, ability)}"); last, changed, free, moved = None, None, None, None
+            for f in range(1, 140):
+                lab.step(); u = lab.unit(tag)
+                if u is None: print("   gone"); break
+                now = (lab.short(tag), u.is_flying, u.is_burrowed, round(u.radius, 2), len(lab.offered(tag)))
+                if now != last: print(f"   +{f:3}", now, flush=True); last = now
+                if f in (4, 20): print(f"   +{f:3} told to move:", lab.order(tag, MOVE, x=-6))
+                if changed is None and u.unit_type == goal.value: changed = f
+                if changed and f == changed + 2: print("        told to move after the change:", lab.order(tag, MOVE, x=-6), "offered", sorted(lab.names[a] for a in lab.offered(tag)))
+                if moved is None and math.hypot(u.pos.x - x, u.pos.y - y) > 0.3: moved = f
+            print(f"   type changed after {changed} frames, moved after {moved}"); lab.order(tag, STOP); lab.step(4)
+    print("== a sieged Tank: how near", flush=True)
+    for x in (1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 12.0, 14.0, 15.0, 16.0):
+        t, m = lab.scene((U.SIEGETANKSIEGED, 1, 0, 0), (U.MARAUDER, 2, x, 0)); gap = lab.gap(t, m); told, lost = lab.order(t, ATTACK, target=m), 0
+        for _ in range(70): lab.step(); lost = max(lost, sum(lab.fill(m, t)[0] or (0,)))
+        print(f"   edge to edge {gap:5.2f}, middle to middle {gap + lab.unit(t).radius + lab.unit(m).radius:5.2f}: order {told}, lost {lost}", flush=True)
+    print("== its circle: Marines in a line across, theirs and ours", flush=True)
+    row = [(U.MARINE, 2 if i % 2 else 1, 9.0, 0.8 * i) for i in range(1, 6)]
+    t, m, *others = lab.scene((U.SIEGETANKSIEGED, 1, 0, 0), (U.MARAUDER, 2, 9.0, 0), *row); lab.order(t, ATTACK, target=m)
+    for _ in range(80):
+        before = {o: math.hypot(lab.unit(o).pos.x - lab.unit(m).pos.x, lab.unit(o).pos.y - lab.unit(m).pos.y) for o in others if lab.unit(o)}; who = {o: lab.unit(o).alliance for o in before}
+        lab.step(); lost = lab.fill(m, *others)
+        if lost[0] and lost[0][0] > 20: print("   Marauder", lost[0], [(round(before.get(o, -1), 2), "ours" if who.get(o) == 1 else "theirs", l) for o, l in zip(others, lost[1:])]); break
+    lab.fill(t)
+
+
+def lock(lab):
+    for how in ("attack-move", "attack the target", "walk past", "hold", "Lock On ordered, then walk away", "Lock On ordered, then attack another"):
+        c, m, other = lab.scene((U.CYCLONE, 1, -12, 0), (U.ULTRALISK, 2, 0, 0), (U.MARAUDER, 2, 0, 5)); print(f"== {how}", flush=True)
+        if how == "attack-move": print("  ", lab.order(c, ATTACK, x=0))
+        if how == "attack the target": print("  ", lab.order(c, ATTACK, target=m))
+        if how == "walk past": print("  ", lab.order(c, MOVE, x=8, y=-5))
+        if how == "hold": lab.order(c, MOVE, x=-6); lab.step(60); lab.order(c, HOLD)
+        if how.startswith("Lock"): print("  ", lab.order(c, A.LOCKON_LOCKON, target=m))
+        last, total, start, away, ready_again, seen = None, 0.0, None, False, None, []
+        for f in range(420):
+            lab.step(); lost = lab.fill(m, c, other); got = sum(lost[0] or (0,)); total += got; offered = A.LOCKON_LOCKON.value in lab.offered(c)
+            target = lab.unit(m); now = (lab.short(c), [BuffId(b).name for b in target.buff_ids], "offered" if offered else "not offered")
+            if now != last and len(seen) < 24: print(f"   +{f:3} gap {lab.gap(c, m):5.2f}, lost so far {total:6.1f}", now, flush=True); seen.append(f)
+            last = now; locked = any("LOCK" in b.upper() for b in [BuffId(b).name for b in target.buff_ids] + now[0][2])
+            if locked and start is None: start = f, total
+            if start and not locked and ready_again is None: print(f"   ended +{f} after {f - start[0]} frames, {total - start[1]:.0f} damage, gap {lab.gap(c, m):.2f}"); ready_again = f
+            if start and not away and f > start[0] + 20 and how.startswith("Lock"):
+                away = True; print("  ", "then", lab.order(c, MOVE, x=-40) if "walk" in how else lab.order(c, ATTACK, target=other))
+            if ready_again and offered: print(f"   offered again {f - ready_again} frames after the end"); break
+
+
+def mine(lab):
+    for how in ("by itself", "ordered", "not burrowed"):
+        row = [(U.MARINE, 1 if i % 2 else 2, 4.0, 0.7 * i) for i in range(1, 6)]
+        w, m, *others = lab.scene((U.WIDOWMINE, 1, 0, 0), (U.MARAUDER, 2, 14, 0), *row); print(f"== {how}", flush=True)
+        if how != "not burrowed": print("   burrow", lab.order(w, A.BURROWDOWN_WIDOWMINE)); lab.step(80)
+        print("  ", lab.short(w), "offered", sorted(lab.names[a] for a in lab.offered(w)), "cloak", lab.unit(w).cloak)
+        lab.order(m, MOVE, x=4, y=0); last, hits, ready = None, [], None
+        for f in range(800):
+            if how == "ordered" and f == 150: print("   attack ordered:", lab.order(w, A.WIDOWMINEATTACK_WIDOWMINEATTACK, target=m))
+            places = {o: (lab.unit(o).pos.x, lab.unit(o).pos.y, lab.unit(o).alliance) for o in (m, *others) if lab.unit(o)}
+            lab.step(); lost = lab.fill(m, *others, w); offered = A.WIDOWMINEATTACK_WIDOWMINEATTACK.value in lab.offered(w); now = (lab.short(w), offered)
+            if now != last: print(f"   +{f:3}", now, flush=True); last = now
+            if any(l is None or sum(l) > 30 for l in lost[:-1]):
+                worst = max((o for o in places), key=lambda o: sum(lost[(m, *others).index(o)] or (999,)))
+                print(f"   +{f:3} lost", [("ours" if p[2] == 1 else "theirs", round(math.hypot(p[0] - places[worst][0], p[1] - places[worst][1]), 2), lost[(m, *others).index(o)]) for o, p in places.items()]); hits.append(f)
+                others = [o for o in others if lab.unit(o)]
+                if len(hits) == 2 or lab.unit(m) is None: break
+        print("   hits at", hits)
+    w, z = lab.scene((U.WIDOWMINE, 1, 0, 0), (U.ZERGLING, 2, 12, 0)); lab.toggle(w, A.WIDOWMINEATTACK_WIDOWMINEATTACK); lab.order(w, A.BURROWDOWN_WIDOWMINE); lab.step(80)
+    print("== an enemy told to attack the burrowed Mine:", lab.order(z, ATTACK, target=w), "and its spot:", lab.order(z, ATTACK, x=0)); lab.step(120); print("   Mine lost", lab.fill(w), "Zergling", lab.fill(z), lab.short(z))
+
+
+def ghost(lab):
+    ultra, probe = U.ULTRALISK, U.ARCHON
+    for how in ("left alone", "the Ghost is hurt", "the Ghost is told to move", "at a machine"):
+        s, m = lab.scene((U.GHOST, 1, 0, 0), (U.THOR if how == "at a machine" else ultra, 2, 9, 0)); lab.set(s, ENERGY, 200); lab.step(2); before = lab.unit(s).energy
+        print(f"== Snipe, {how}:", lab.order(s, A.EFFECT_GHOSTSNIPE, target=m), flush=True); last = None
+        for f in range(1, 90):
+            if f == 10 and how == "the Ghost is hurt": lab.set(s, LIFE, 60); z = lab.g.run(lab.g.client.debug_create_unit([(U.MARINE, 1, Point2((lab.x - 3, lab.y)), 2)]))
+            if f == 10 and "move" in how: print("   move:", lab.order(s, MOVE, x=-6))
+            lab.step(); u = lab.unit(s); now = (lab.short(s), [BuffId(b).name for b in lab.unit(m).buff_ids])
+            lost = lab.fill(m)[0]
+            if now != last: print(f"   +{f:3}", now, "energy", round(u.energy)); last = now
+            if lost and sum(lost) > 20: print(f"   +{f:3} hit {lost}, energy {before:.0f} -> {u.energy:.0f}")
+    row = [(U.ARCHON, 2, 8.0, 1.1 * i) for i in range(1, 3)] + [(U.SENTRY, 1, 8.0, -0.6 * i) for i in range(1, 5)]
+    s, m, *others = lab.scene((U.GHOST, 1, 0, 0), (U.HIGHTEMPLAR, 2, 8, 0), *row); lab.set(s, ENERGY, 200)
+    for o in (m, *others): lab.set(o, ENERGY, 200)
+    lab.step(2); before = {o: (lab.unit(o).shield, lab.unit(o).energy) for o in (m, *others)}; own = lab.unit(s).energy
+    print("== EMP:", lab.order(s, A.EMP_EMP, x=8), flush=True)
+    for f in range(1, 60):
+        lab.step()
+        if any(lab.unit(o) and lab.unit(o).shield < before[o][0] - 20 for o in (m, *others)):
+            print(f"   +{f} own energy {own:.0f} -> {lab.unit(s).energy:.0f}:", [(U(lab.unit(o).unit_type).name, "ours" if lab.unit(o).alliance == 1 else "theirs", "gap to the middle of the circle", round(math.hypot(lab.unit(o).pos.x - lab.x - 8, lab.unit(o).pos.y - lab.y) - lab.unit(o).radius, 2),
+                  "shield", round(before[o][0]), "->", round(lab.unit(o).shield), "energy", round(before[o][1]), "->", round(lab.unit(o).energy)) for o in (m, *others) if lab.unit(o)]); break
+
+
+def scv(lab):
+    print("== whom attack-moving enemies shoot first: SCV and Marine at the same distance", flush=True)
+    for foe in (U.MARINE, U.ZERGLING, U.ZEALOT, U.STALKER, U.ROACH):
+        count = {"SCV": 0, "Marine": 0}
+        for side in (1.5, -1.5) * 3:
+            s, m, e = lab.scene((U.SCV, 1, 0, side), (U.MARINE, 1, 0, -side), (foe, 2, 9, 0)); lab.order(e, ATTACK, x=0)
+            for _ in range(160):
+                lab.step(); a, b = lab.unit(s), lab.unit(m)
+                if a is None or b is None or a.health < a.health_max or b.health < b.health_max: count["SCV" if a is None or a.health < a.health_max else "Marine"] += 1; break
+        print("  ", foe.name, count, flush=True)
+    for minerals in (False, True):
+        if minerals: lab.debug(debug_pb2.DebugCommand(game_state=debug_pb2.all_resources))
+        lab.step(4)
+        for how in ("hold", "attack-move", "nothing"):
+            s, t = lab.scene((U.SCV, 1, 0, 0), (U.SIEGETANK, 1, 2.5, 0)); lab.set(t, LIFE, 60); p = lab.g.observation.raw_data.player; o = lab.g.observation.player_common; money = o.minerals, o.vespene
+            told = lab.toggle(s, A.EFFECT_REPAIR_SCV)
+            if how == "attack-move": lab.order(s, ATTACK, x=8)
+            if how == "nothing": lab.order(s, STOP)
+            seen = []
+            for _ in range(160):
+                lab.step(); now = lab.short(s)[1]
+                if not seen or seen[-1] != now: seen.append(now)
+            o = lab.g.observation.player_common; print(f"== repair by itself, {how}, resources {money} -> {(o.minerals, o.vespene)}: toggled {told}, Tank 60 -> {lab.unit(t).health:.0f} in 160 frames, orders {seen[:6]}", flush=True)
+
+
+def treat(lab, healer, ability, friends, energy):
+    """Ordered by hand, with auto-cast off: from near, from far, on one that is not hurt, and while told to move."""
+    print("auto-cast switched off:", end=" ")
+    for friend, x, life, how in friends:
+        h, f = lab.scene((healer, 1, 0, 0), (friend, 1, x, 0)); told = lab.toggle(h, ability)
+        if energy: lab.set(h, ENERGY, 100)
+        lab.order(h, STOP); full = lab.unit(f).health_max; lab.set(f, LIFE, full * life); lab.step(30)
+        o = lab.g.observation.player_common; idle, e, money = lab.unit(f).health, lab.unit(h).energy, (o.minerals, o.vespene)
+        print(f"{told}, {friend.name} at gap {lab.gap(h, f):.1f}: {full * life:.0f} -> {idle:.0f} of {full:.0f} in 30 frames without an order; order {how}:", lab.order(h, ability, target=f), "offered", ability.value in lab.offered(h), flush=True)
+        first, last, seen = None, None, []
+        for t in range(1, 241):
+            if how == "then move" and t == 40: print("   move", lab.order(h, MOVE, x=-8))
+            lab.step(); u = lab.unit(f); now = lab.short(h)
+            if now not in seen: seen.append(now); print(f"   +{t:3} {now}, gap {lab.gap(h, f):.2f}, health {u.health:.0f}, energy {lab.unit(h).energy:.0f}")
+            if u.health > idle + .5 and first is None: first = t, u.health
+            if first and (last is None or u.health > last[1] + .01): last = t, u.health, lab.unit(h).energy
+            if u.health >= full: break
+        o = lab.g.observation.player_common
+        if first and last and last[0] > first[0]: print(f"   {(last[1] - first[1]) / (last[0] - first[0]) * 16:.2f} health in 16 frames, began +{first[0]}, ended +{last[0]}, energy {e:.0f} -> {last[2]:.0f} for {last[1] - idle:.0f} health, resources {money} -> {(o.minerals, o.vespene)}", flush=True)
+
+
+def repair(lab):
+    lab.debug(debug_pb2.DebugCommand(game_state=debug_pb2.all_resources)); lab.step(4)
+    treat(lab, U.SCV, A.EFFECT_REPAIR_SCV, [(U.SIEGETANK, 2.5, .3, "stay"), (U.HELLION, 7, .3, "stay"), (U.SCV, 2, .3, "stay"), (U.MARINE, 2, .3, "stay"), (U.THOR, 3, .3, "then move"), (U.MEDIVAC, 2, .5, "stay")], False)
+
+
+def heal(lab):
+    treat(lab, U.MEDIVAC, A.MEDIVACHEAL_HEAL, [(U.MARINE, 2, .3, "stay"), (U.MARAUDER, 3, .2, "stay"), (U.MARAUDER, 9, .2, "stay"), (U.MARINE, 2, 1, "not hurt"), (U.MARINE, 9, 1, "not hurt, far"), (U.HELLION, 2, .3, "stay"), (U.MARAUDER, 3, .2, "then move")], True)
+    for how in ("nothing", "hold", "move", "attack-move"):  # with auto-cast on
+        h, f = lab.scene((U.MEDIVAC, 1, 0, 0), (U.MARAUDER, 1, 3, 0)); lab.order(h, STOP); lab.set(f, LIFE, 30)
+        told = {"nothing": lambda: None, "hold": lambda: lab.order(h, HOLD), "move": lambda: lab.order(h, MOVE, x=6), "attack-move": lambda: lab.order(h, ATTACK, x=6)}[how]()
+        lab.step(60); print(f"== by itself, {how} {told}: Marauder 30 -> {lab.unit(f).health:.0f} in 60 frames", lab.short(h), flush=True)
+
+
+def boost(lab):
+    m, = lab.scene((U.MEDIVAC, 1, -10, 0)); lab.order(m, MOVE, x=30); lab.step(24); last, f0, ended = None, lab.g.frame, None
+    def pace(): a = lab.unit(m).pos; x, y = a.x, a.y; lab.step(4); b = lab.unit(m).pos; return math.hypot(b.x - x, b.y - y) * 4
+    print("== boost: speed before", round(pace(), 2), "order", lab.order(m, A.EFFECT_MEDIVACIGNITEAFTERBURNERS)); used = lab.g.frame
+    for t in range(120):
+        lab.order(m, MOVE, x=(12 if t // 8 % 2 else -12)) if t % 8 == 0 else None
+        p = pace(); now = lab.short(m)[2], A.EFFECT_MEDIVACIGNITEAFTERBURNERS.value in lab.offered(m)
+        if now != last: print(f"   +{lab.g.frame - used}: buffs {now[0]}, offered {now[1]}, speed {p:.2f}", flush=True); last = now
+        elif t < 12: print(f"   +{lab.g.frame - used}: speed {p:.2f}")
+        if now[1] and t > 5: break
+
+
+def cargo(lab):
+    load, drop = A.LOAD_MEDIVAC, A.UNLOADALLAT_MEDIVAC
+    inside = lambda m: [(U(p.unit_type).name, round(p.health)) for p in lab.unit(m).passengers]
+    for how, x in (("stands", 1), ("stands", 6), ("shoots", 2), ("walks away", 3)):
+        m, u, foe = lab.scene((U.MEDIVAC, 1, 0, 0), (U.MARAUDER, 1, x, 0), (U.ULTRALISK, 2, x + 7.5, 0)); lab.set(u, LIFE, 60)
+        if how == "shoots": lab.order(u, ATTACK, target=foe); lab.step(20)
+        if how == "walks away": lab.order(u, MOVE, x=x + 5)
+        print(f"== pick up a Marauder that {how}, gap {lab.gap(m, u):.1f}: order {lab.order(m, load, target=u)}", flush=True)
+        for t in range(1, 200):
+            if how == "shoots" and lab.unit(u): cooldown = lab.unit(u).weapon_cooldown; lab.order(u, ATTACK, target=foe) if t % 4 == 0 else None
+            before = lab.unit(u); g = lab.gap(m, u) if before else None; lab.step(); lab.fill(foe)
+            if lab.unit(u) is None: print(f"   inside after {t} frames, gap before {g:.2f}, cooldown before {before.weapon_cooldown:.1f}, passengers {inside(m)}, cargo {lab.unit(m).cargo_space_taken}/{lab.unit(m).cargo_space_max}, died {u in lab.g.dead}, offered {drop.value in lab.offered(m)}"); break
+        else: print("   never got in"); continue
+        o = lab.unit(m).pos; print("   drop:", lab.order(m, drop, x=o.x - lab.x, y=o.y - lab.y))
+        for t in range(1, 120):
+            lab.step(); d = lab.unit(u)
+            if d: print(f"   out after {t} frames, health {d.health:.0f}, cooldown {d.weapon_cooldown:.1f}, load offered {load.value in lab.offered(m)}, same tag"); break
+        else: print("   not out:", lab.short(m), inside(m))
+        lab.order(u, ATTACK, target=foe); t0 = lab.g.frame
+        for _ in range(40):
+            lab.step()
+            if lab.unit(u) and lab.unit(u).weapon_cooldown > 1: print(f"   shot {lab.g.frame - t0} frames after the drop, gap to the target {lab.gap(u, foe):.1f}"); break
+    print("== weapon right after a shot: how much of the cooldown is left when dropped", flush=True)
+    m, u, foe = lab.scene((U.MEDIVAC, 1, 0, 0), (U.MARAUDER, 1, 1, 0), (U.ULTRALISK, 2, 8, 0)); lab.order(u, ATTACK, target=foe)
+    for _ in range(80):
+        lab.step(); lab.fill(foe, u)
+        if lab.unit(u).weapon_cooldown > 5: break
+    shot = lab.g.frame; print("   cooldown", round(lab.unit(u).weapon_cooldown, 1)); lab.order(m, load, target=u); out = None
+    for _ in range(100):
+        lab.step(); d = lab.unit(u)
+        if d is None and out is None: out = lab.g.frame; p = lab.unit(m).pos; lab.order(m, drop, x=p.x - lab.x, y=p.y - lab.y); print(f"   in {out - shot} frames after the shot")
+        elif d is not None and out: print(f"   out {lab.g.frame - shot} frames after the shot, cooldown {d.weapon_cooldown:.1f}"); break
+    print("== several, and by a spot far away", flush=True)
+    m, *us = lab.scene((U.MEDIVAC, 1, 0, 0), *[(U.MARINE, 1, 1 + i, 1) for i in range(4)])
+    for u in us:
+        lab.order(m, load, target=u)
+        for t in range(100):
+            lab.step()
+            if lab.unit(u) is None: break
+        print(f"   Marine in after {t + 1}", end="")
+    print("\n  ", inside(m)); lab.order(m, drop, x=5); began = lab.g.frame; seen = []
+    for _ in range(300):
+        lab.step(); seen += [(lab.g.frame - began, round(math.hypot(lab.unit(m).pos.x - lab.x - 5, lab.unit(m).pos.y - lab.y), 1)) for u in us if lab.unit(u) and sum(1 for w in us if lab.unit(w)) > len(seen)][:1]
+        if len(seen) == 4: break
+    print("   out after (frames, how far the Medivac was from the spot)", seen)
+    print("== the Medivac dies with units inside", flush=True)
+    m, u, w = lab.scene((U.MEDIVAC, 1, 0, 0), (U.MARINE, 1, 1, 0), (U.MARAUDER, 1, 2, 0)); tags = {m: "Medivac", u: "Marine", w: "Marauder"}
+    for x in (u, w):
+        lab.order(m, load, target=x); lab.step(60)
+    print("   inside", inside(m)); lab.g.run(lab.g.client.debug_kill_unit([m])); told = []
+    for t in range(1, 60): lab.step(); told += [(t, tags.get(d, d)) for d in lab.g.dead]
+    print("   the game told of the deaths of", told, "still listed", [tags[x] for x in tags if lab.unit(x)])
+
+
+if __name__ == "__main__":
+    lab = Lab()
+    for part in sys.argv[1:]:
+        print(f"######## {part}", flush=True); globals()[part](lab)
+    lab.g.close()
