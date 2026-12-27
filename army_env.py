@@ -119,7 +119,10 @@ class ArmyEnv(gym.Env):
         self.kind = str(rng.choice(list(self.fights)))
         self.fight, self.place = self.fights[self.kind], self.places[rng.integers(len(self.places))]
         self.side = int(rng.integers(1, 3))
-        self.game.stage(self.fight.ours, self.fight.theirs, self.place, self.side, int(rng.integers(2**31)))
+        self.game.stage(
+            self.fight.ours, self.fight.theirs, self.place, self.side, int(rng.integers(2**31)),
+            upgrades=self.fight.upgrades,
+        )
         self.view.reset()
         self.enemy.reset()
         self.sight = Sight(list(self.game.theirs.values())) if self.fog else None

@@ -22,7 +22,7 @@ OUT = "runs/tests/army-fights"
 MAPS = ("LeyLinesAIE_v3", "PersephoneAIE_v4", "PylonAIE_v4", "TorchesAIE_v4", "MagannathaAIE_v2", "UltraloveAIE_v2")
 HELD_OUT_MAPS = {"MagannathaAIE_v2", "UltraloveAIE_v2"}  # never trained on
 SCRIPTS = ("attack-move", "focus-fire")
-RULES = ("kiting",)  # in lessons.py. They know only what a model knows
+RULES = ("kiting", "kiting-stim")  # in lessons.py. They know only what a model knows
 KINDS = ("open", "choke", "ramp", "base")  # of places
 PLACES = 4  # on each map of each kind
 
@@ -33,15 +33,17 @@ class Fight:
     theirs: dict[str, int]
     enemy_race: str
     held_out: bool = False  # never trained on
+    upgrades: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())  # ours and theirs, by the names in upgrades.py
 
 
-def _name(army: dict[str, int]) -> str:
-    return " + ".join(f"{count} {unit}" for unit, count in army.items())
+def _name(army: dict[str, int], upgrades: tuple[str, ...]) -> str:
+    units = " + ".join(f"{count} {unit}" for unit, count in army.items())
+    return f"{units} [{' & '.join(sorted(upgrades))}]" if upgrades else units
 
 
 def _named(*fights: Fight) -> dict[str, Fight]:
-    """Fights by their armies, so that no two fights ever have the same name."""
-    return {f"{_name(f.ours)} vs {_name(f.theirs)}": f for f in fights}
+    """Fights by their armies and upgrades, so that no two fights ever have the same name."""
+    return {f"{_name(f.ours, f.upgrades[0])} vs {_name(f.theirs, f.upgrades[1])}": f for f in fights}
 
 
 def _mirrored(held_out: bool = False, **army: int) -> Fight:
@@ -56,7 +58,7 @@ FIRST = _named(  # for the first training
     Fight(TEN, {"Zergling": 25}, "Zerg"),
     Fight(TEN, {"Zealot": 4, "Stalker": 1}, "Protoss"),
 )
-FIGHTS = FIRST | _named(
+PLAIN = FIRST | _named(  # without upgrades
     _mirrored(Marine=10),
     _mirrored(Marine=20),
     _mirrored(Marine=10, Marauder=5),
@@ -70,14 +72,27 @@ FIGHTS = FIRST | _named(
     Fight(BIO, {"Baneling": 7, "Zergling": 18}, "Zerg", held_out=True),
     Fight(BIO, {"Adept": 7, "Stalker": 3}, "Protoss", held_out=True),
 )
+STIM, SHELLS = ("Stimpack", "Combat Shield"), ("Stimpack", "Combat Shield", "Concussive Shells")
+UPGRADED = _named(
+    # Hopeless without using Stimpack. Sized on 48 fights each on Pylon, one of the maps they are tested on
+    Fight(MARINES, {"Zergling": 40}, "Zerg", upgrades=(STIM, ("Zergling speed",))),
+    Fight(MARINES, {"Zealot": 8}, "Protoss", upgrades=(STIM, ("Charge",))),
+    Fight(BIO, {"Roach": 10, "Zergling": 22}, "Zerg", upgrades=(SHELLS, ("Zergling speed",))),
+    # Can be won without it, so that using it always is not simply right
+    Fight(TEN, {"Zergling": 20}, "Zerg", upgrades=(("Stimpack",), ())),
+    Fight({"Marine": 10, "Marauder": 5}, {"Marine": 10, "Marauder": 5}, "Terran", upgrades=(SHELLS, SHELLS)),
+    Fight(BIO, {"Zealot": 8, "Stalker": 3}, "Protoss", held_out=True, upgrades=(SHELLS, ("Charge",))),
+)
+FIGHTS = PLAIN | UPGRADED
 
 
 # What a policy has to play to be compared with others: fights and kinds of places, on all maps, both sides. When any of
 # it changes, or how a fight is staged, give the set a new name and play every policy again
 SETS = {
-    "v1": ([name for name in FIGHTS if name not in FIRST], KINDS[:3]),
+    "v1": ([name for name in PLAIN if name not in FIRST], KINDS[:3]),
     "first-training": (list(FIRST), KINDS[:3]),
-    "base-v1": ([name for name in FIGHTS if name not in FIRST], KINDS[3:]),
+    "base-v1": ([name for name in PLAIN if name not in FIRST], KINDS[3:]),
+    "upgrades-v1": (list(UPGRADED), KINDS[:3]),
 }
 
 
@@ -111,10 +126,12 @@ def play(options):
                     continue
                 for kind in options.fights:
                     fight = FIGHTS[kind]
+                    ours, theirs = (sorted(side) for side in fight.upgrades)
+                    upgrades = {"ours_upgrades": ours, "theirs_upgrades": theirs} if ours or theirs else {}
                     for repeat in range(options.repeat):
                         seed = options.seed + 1000 * repeat + number
                         for side in (1, 2):
-                            game.stage(fight.ours, fight.theirs, place, side, seed, fight.enemy_race)
+                            game.stage(fight.ours, fight.theirs, place, side, seed, fight.enemy_race, fight.upgrades)
                             start = game.frame
                             result = game.fight(policy, enemy)
                             print(json.dumps({
@@ -131,7 +148,7 @@ def play(options):
                                 "fight": kind, "set": set_of(kind, place.kind) if standard and repeat == 0 else None,
                                 "replay": replay, "start_frame": start,
                                 "end_frame": game.frame,
-                                **result, **snapshot, **fog,
+                                **result, **snapshot, **fog, **upgrades,
                             }), flush=True)
             if replay:
                 game.save_replay(Path("/out") / replay)
@@ -177,7 +194,8 @@ def main():
                         ", or the zip of a model in runs/")
     parser.add_argument("--opponent", choices=SCRIPTS, default="attack-move", help="commands the enemies")
     parser.add_argument("--maps", nargs="+", choices=MAPS, default=MAPS)
-    parser.add_argument("--fights", nargs="+", choices=FIGHTS, default=list(FIGHTS), metavar="FIGHT")
+    parser.add_argument("--fights", nargs="+", choices=FIGHTS, default=list(PLAIN), metavar="FIGHT",
+                        help="by default all without upgrades")
     parser.add_argument("--places", type=int, default=PLACES, help="places on each map of each kind")
     parser.add_argument("--kinds", nargs="+", choices=KINDS, default=KINDS, help="of places. In a base, one army has "
                         "buildings around it: ours on side 1, the enemy's on side 2")
