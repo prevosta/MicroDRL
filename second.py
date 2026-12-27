@@ -126,6 +126,12 @@ def ports():
     return Portconfig(server_ports=PORTS[0], player_ports=[PORTS[1]])
 
 
+async def end(game):
+    """End this StarCraft II. SC2Process.__aexit__ would end all that we have started, so our own game too."""
+    await game._close_connection()
+    game._clean(verbose=False)
+
+
 class BotPlayer:
     """A bot, the program that it plays in, and the relay between them."""
 
@@ -216,7 +222,7 @@ class BotPlayer:
         if self.server:
             await self.server.cleanup()
         if self.game:
-            await self.game.__aexit__(None, None, None)
+            await end(self.game)
         self.game = self.server = self.program = self.guard = None
         self.stopped.clear()
 
@@ -287,7 +293,7 @@ class ModelPlayer(battle.Game):
 
     async def close(self):
         if self.process:
-            await self.process.__aexit__(None, None, None)
+            await end(self.process)
             self.process = None
 
 

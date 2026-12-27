@@ -34,75 +34,19 @@ FILES = ("red_team.py", "second.py", "ladder_test.py", "army_test.py", "battle.p
 
 def probe(options):
     """Play the fights with one bot. Runs in the container."""
-    import asyncio
-
     import battle
     from army_test import FIGHTS
-    from battlefield import Ground, without_bases
-    from s2clientprotocol import sc2api_pb2
-    from sc2 import maps
-    from sc2.bot_ai import BotAI
-    from sc2.client import Client
-    from sc2.data import Race
-    from sc2.paths import Paths
-    from sc2.player import Bot
-    from sc2.sc2process import SC2Process
     from second import JOINING, BotPlayer
 
     log = Path("/tmp/log")
-
-    class Game(battle.Game):
-        """Like battle.Game, but the enemy is a bot with a game of its own."""
-
-        second = None
-
-        @property
-        def relay(self):
-            return self.second and self.second.relay
-
-        def run(self, work):
-            return super().run(self.second.watch(work) if self.second else work)
-
-        async def _start(self, map_file: Path, enemy_race: str, ai, seed: int):
-            self.map = Paths.MAPS / f"{map_file.stem}_empty.SC2Map"
-            self.map.write_bytes(without_bases(map_file))
-            self.process, self.second = SC2Process(), BotPlayer(Path("/bot.zip"), log=log)
-            self.controller, _ = await asyncio.gather(self.process.__aenter__(), self.second.start())
-            self.client = Client(self.controller._ws)
-            players = [Bot(Race.Terran, BotAI()), Bot(Race[enemy_race], BotAI())]
-            made = await self.controller.create_game(maps.get(self.map.stem), players, realtime=False, random_seed=seed)
-            if made.create_game.HasField("error"):
-                raise RuntimeError(f"create_game failed: {made.create_game}")
-            await asyncio.gather(self.client.join_game(race=Race.Terran, portconfig=self.second.ports()),
-                                 self.second.join(enemy_race))
-            await self.client.debug_show_map()
-            self.ai, self.upgrades = None, battle.NO_UPGRADES
-            data = await self.client._execute(data=sc2api_pb2.RequestData(unit_type_id=True))
-            self.unit_data = data.data.units
-            self.types = battle.UnitTypes(self.unit_data)
-            await self.client.step(2)
-            await self._observe()
-            names = ((self.types.name[u.unit_type], u.pos) for u in self.units)
-            self.resources = [
-                ("geyser" if "Geyser" in name else "mineral", pos.x, pos.y)
-                for name, pos in names if "Geyser" in name or "MineralField" in name
-            ]
-            self.start_raw = (await self.client.get_game_info())._proto.start_raw
-            self.ground = Ground.of_game(self.start_raw)
-
-        def close(self):
-            if self.second:
-                self.loop.run_until_complete(self.second.close())
-            super().close()
-
     battle.PATIENCE = JOINING + 60
     # A bot joins as one race, but can be given units of others
     for race, units in [(race, [race]) for race in options.races] if not options.join else [(options.join, options.races)]:
-        game, began = Game(), time.time()
+        game, bot, began = battle.Game(), BotPlayer(Path("/bot.zip"), log=log), time.time()
         try:
-            game.start(Path(f"/maps/{options.map}.SC2Map"), race, seed=options.seed)
+            game.start(Path(f"/maps/{options.map}.SC2Map"), race, seed=options.seed, second=bot)
             battle.PATIENCE = 60
-            say(event="joined", race=race, wanted=game.relay.wanted, seconds=time.time() - began)
+            say(event="joined", race=race, wanted=bot.relay.wanted, seconds=time.time() - began)
             policy = battle.SCRIPTS["attack-move"](game.types)
             for number, place in enumerate(game.places(options.places)):
                 if place.kind not in options.kinds:
@@ -112,9 +56,8 @@ def probe(options):
                     for side in (1, 2):
                         began = time.time()
                         game.stage(fight.ours, fight.theirs, place, side, number, fight.enemy_race, fight.upgrades)
-                        game.relay.reset()
                         started, tags = game.frame, set(game.theirs)
-                        result, relay = game.fight(policy), game.relay
+                        result, relay = game.fight(policy), bot.relay
                         say(event="fight", race=race, fight=kind, place=place.name, side=side, **result,
                             seconds=time.time() - began, units=len(tags), commanded=len(tags & relay.commanded),
                             others=len(relay.commanded - tags), seen=relay.seen, seen_first=relay.seen_first,
@@ -122,11 +65,11 @@ def probe(options):
                             first=None if relay.first is None else relay.first - started,
                             last=None if relay.last is None else relay.last - started,
                             orders=dict(relay.orders.most_common(6)))
-            say(event="end", race=race, asked=dict(game.relay.asked), sent=dict(game.relay.sent),
-                says=game.relay.says[:12], refused=dict(game.relay.refused), memory=memory(), processes=processes())
+            say(event="end", race=race, asked=dict(bot.relay.asked), sent=dict(bot.relay.sent),
+                says=bot.relay.says[:12], refused=dict(bot.relay.refused), memory=memory(), processes=processes())
         except Exception as error:
             say(event="problem", race=race, text=f"{type(error).__name__}: {error}", seconds=time.time() - began,
-                wanted=getattr(getattr(game, "relay", None), "wanted", None), asked=dict(game.relay.asked) if game.relay else None,
+                wanted=bot.relay and bot.relay.wanted, asked=bot.relay and dict(bot.relay.asked),
                 log=log.read_text(errors="replace")[-2500:] if log.exists() else "")
         finally:
             game.close()
