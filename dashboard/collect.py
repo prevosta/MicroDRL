@@ -72,6 +72,7 @@ SETS = {"v1": "version 1", "first-training": "first training", "base-v1": "at a 
 PROGRESS = "progress-"  # how the sets begin that every model plays from the same starts, with replays, as progress-v1
 # What a worker counts when it dies, on both sides, instead of its price: it also mines. Only the trade uses it
 WORKER, WORKER_PRICE, WORKERS = 100, 50, ("SCV", "Probe", "Drone")
+FEWEST_GROUPS = 10  # of fights, for a range from how much the groups differ. From fewer it would be a guess
 WINDOW = 200  # training fights in each win rate of a curve
 POINTS = 100  # of a curve
 AGAINST = " against "  # in a training's name of a fight, before the script of the enemy if it is not the usual one
@@ -141,6 +142,8 @@ def in_progress_set(record: dict) -> bool:
 def _named_set(record: dict) -> str:
     if record["test"] == "micro-arena":
         return "micro arena"
+    if in_progress_set(record):
+        return record["set"]
     number, kind = record["place"].split()
     if any(upgrades(record)):
         return "with upgrades" if record["set"] else "other with upgrades"
@@ -226,7 +229,7 @@ def trade(record: dict) -> float:
 
 
 def average(records: list[dict], values: list[float]) -> tuple[float, float | None, float | None]:
-    """The mean of one value for each record, and its likely range.
+    """The mean of one value for each record, and its likely range, or None where too few places were played for one.
 
     Fights at the same place from the same side go alike, so they are counted as one group and not as so many fights.
     """
@@ -234,7 +237,7 @@ def average(records: list[dict], values: list[float]) -> tuple[float, float | No
     groups = defaultdict(float)
     for record, value in zip(records, values, strict=True):
         groups[record["map"], record["place"], record["round"], record["side"]] += value - mean
-    if len(groups) < 2:
+    if len(groups) < FEWEST_GROUPS:
         return mean, None, None
     width = 1.96 * math.sqrt(sum(off ** 2 for off in groups.values()) * len(groups) / (len(groups) - 1)) / len(values)
     return mean, mean - width, mean + width
@@ -306,17 +309,20 @@ def matchups(records: list[dict]) -> list[dict]:
 
 
 def progress(records: list[dict], runs: list[dict]) -> tuple[list[dict], list[dict]]:
-    """One row for each policy on each progress set, and one for each of its fights, with where to watch it.
+    """One row for each policy on version 1 and on each progress set, and one for each of its fights on a progress set,
+    with where to watch it.
 
     Both next to the model before: the nearest one that the policy's training goes back to and that played the set in
     the same way. Changes are only over the starts that both played.
     """
     starts = {run["run"]: run["start"] for run in runs}
     played = defaultdict(dict)
-    for record in filter(in_progress_set, records):
+    for record in records:
+        if not in_progress_set(record) and fight_set(record) != "version 1":
+            continue
         # Without a seed there is no telling which fights are the same
         start = setting(record), record["seed"] if record["seed"] is not None else record["game"]
-        played[record["set"], record["opponent"], record["policy"]][start] = record
+        played[fight_set(record), record["opponent"], record["policy"]][start] = record
 
     def before(fights, opponent, policy):
         path, *how = policy.split("+")
@@ -332,20 +338,19 @@ def progress(records: list[dict], runs: list[dict]) -> tuple[list[dict], list[di
         theirs = played.get((fights, opponent, previous), {})
         shared = [start for start in ours if start in theirs]
         everything = list(ours.values())
-        most = max(len(other) for (*same, _), other in played.items() if same == [fights, opponent])
+        most = VERSION_1_SETTINGS if fights == "version 1" else max(
+            len(other) for (*same, _), other in played.items() if same == [fights, opponent])
         row = {"set": fights, "policy": policy, "opponent": opponent, "previous": previous, "played": len(ours),
-               "complete": "yes" if len(ours) == most else "no", "shared": len(shared),
+               "complete": "yes" if len({setting for setting, _ in ours}) == most else "no", "shared": len(shared),
                "time_up": sum(r["end"] == "time" for r in everything), "last": max(r["at"] for r in everything)}
         for name, value in (("win_rate", lambda r: float(r["won"])), ("trade", trade)):
             mean, low, high = average(everything, [value(r) for r in everything])
-            if name == "win_rate":
-                low, high = likely(mean, len(everything))
             change = average([ours[start] for start in shared], [value(ours[s]) - value(theirs[s]) for s in shared]
                              ) if shared else (None, None, None)
             row |= {name: mean, f"{name}_low": low, f"{name}_high": high}
             row |= dict(zip((f"{name}_change", f"{name}_change_low", f"{name}_change_high"), change))
         rows.append(row)
-        for start, r in ours.items():
+        for start, r in ours.items() if fights != "version 1" else ():
             old = theirs.get(start)
             destroyed, lost, _ = losses(r)
             each.append({

@@ -301,10 +301,10 @@ def test_trade_is_for_each_100_of_ours_and_a_worker_counts_double():
 
 
 def test_fights_at_the_same_place_are_one_group():
-    places = [army_fight(f"{n} open") for n in (1, 2) for _ in range(50)]
-    mean, low, high = collect.average(places, [0] * 50 + [1] * 50)
-    assert mean == 0.5 and low < 0 and high > 1
-    assert collect.average(places[:50], [1] * 50) == (1, None, None)
+    places = [army_fight(f"{n} open") for n in range(10) for _ in range(50)]
+    mean, low, high = collect.average(places, [0] * 250 + [1] * 250)
+    assert mean == 0.5 and high - low > 0.6  # as wide as from 10 fights
+    assert collect.average(places[:450], [1] * 450) == (1, None, None)
 
 
 RUNS = [{"run": "army/a", "start": None}, {"run": "army/b", "start": "army/a"}, {"run": "army/c", "start": "army/b"}]
@@ -316,7 +316,9 @@ def test_progress_goes_back_to_the_nearest_model_that_played():
                            start_frame=100 * n, ours_value_left=value, won=value > 0) for n, value in enumerate(left, 1)]
     tests = fights("army/a+fog", 0, 200, 400) + fights("army/c+fog", 200, 200) + fights("army/c", 0) + fights("kiting+fog", 0)
     rows, each = collect.progress(tests + [army_fight(policy="army/b+fog", set="v1")], RUNS)
-    rows = {r["policy"]: r for r in rows}
+    assert [(r["policy"], r["complete"]) for r in rows if r["set"] == "version 1"] == [("army/b+fog", "no")]
+    assert {r["set"] for r in each} == {"progress-v1"}
+    rows = {r["policy"]: r for r in rows if r["set"] == "progress-v1"}
     assert rows.keys() == {"army/a+fog", "army/c+fog", "army/c", "kiting+fog"}
     assert {p: r["previous"] for p, r in rows.items() if r["previous"]} == {"army/c+fog": "army/a+fog"}
     c = rows["army/c+fog"]
@@ -331,4 +333,5 @@ def test_the_progress_set_does_not_replace_the_same_fight_of_another_set(tmp_pat
     write(tmp_path, "\n".join(map(json.dumps, lines)) + "\n")
     records, _ = read_records(tmp_path)
     assert [r["set"] for r in records] == ["v1", "progress-v1"]
+    assert [collect.fight_set(r | {"ours_upgrades": ["Stimpack"]}) for r in records] == ["with upgrades", "progress-v1"]
     assert records[1]["replay"] == (tmp_path / "micro-arena/a.SC2Replay").resolve().as_posix()
