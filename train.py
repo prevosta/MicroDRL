@@ -93,11 +93,14 @@ def learn(options):
         model.ent_coef = options.entropy
         if not options.resume:
             model.decisions = 0
-        if options.copy and not options.resume:
+        if (options.copy or options.teach) and not options.resume:
             from lessons import give_lessons
 
-            report = give_lessons(model, options.copy, options.lesson_fights, options.lessons, options.seed,
-                                  tuple(options.copy_fights or ()), options.copy_weight, options.copy_epochs)
+            rule, only, weight = options.copy, tuple(options.copy_fights or ()), options.copy_weight
+            if options.teach:
+                rule, only, weight = zip(*((name, fights, float(count)) for name, count, *fights in options.teach))
+            report = give_lessons(model, rule, options.lesson_fights, options.lessons, options.seed, only, weight,
+                                  options.copy_epochs, options.keep_share)
             (out / "lessons.json").write_text(json.dumps(report, indent=2))
         if model.decisions < options.decisions:
             progress = _progress(out, options, seats)
@@ -116,6 +119,22 @@ def learn(options):
         (out / "end.json").write_text(json.dumps({"at": now(), "decisions": decisions, "reason": reason}))
         print(f"Ended after {decisions:,} decisions: {reason}", flush=True)
         games.close()
+
+
+def _check_teaching(parser, options):
+    if options.copy or not options.start:
+        parser.error("--teach corrects a model of --from, and takes the place of --copy")
+    if min(map(len, options.teach)) < 3:
+        parser.error("--teach needs a rule, a weight and at least one fight")
+    for name, count, *fights in options.teach:
+        if name not in ("aim", "between", "approach", "kiting", "kiting-stim"):
+            parser.error(f"--teach: unknown rule {name}")
+        if not count.replace(".", "", 1).isdigit() or not float(count):
+            parser.error(f"--teach {name}: {count} is no weight")
+        if not set(fights) <= set(options.fights):
+            parser.error(f"--teach {name}: its fights must be among --fights")
+    if not 0 < options.keep_share <= 1:
+        parser.error("--keep-share is above 0 and at most 1")
 
 
 def rate_at(decisions: int, options) -> float:
@@ -221,11 +240,17 @@ def main():
                         "see in a real game, in training and in its tests")
     parser.add_argument("--own-part", type=float, help="share of the reward for damage that is for what a unit did "
                         "itself, from 0 to 1. The rest is for the whole army. Default: 0.5")
-    parser.add_argument("--copy", choices=["kiting", "aim", "kiting-stim"], help="first teach a policy to play like this rule. With "
+    parser.add_argument("--copy", choices=["kiting", "aim", "kiting-stim"],
+                        help="first teach a policy to play like this rule. With "
                         "--decisions 0 it learns nothing else. aim: only which enemy to shoot, for a model of --from")
     parser.add_argument("--copy-fights", nargs="+", choices=FIGHTS, metavar="FIGHT",
                         help="the rule teaches the model of --from only in these fights. In the others it learns to "
                         "stay as it is")
+    parser.add_argument("--teach", nargs="+", action="append", metavar=("RULE WEIGHT FIGHT", "FIGHT"),
+                        help="instead of --copy, once for each rule: aim, between, approach, kiting or kiting-stim, "
+                        "how much its decisions count, and the fights in which it teaches the model of --from")
+    parser.add_argument("--keep-share", type=float, default=1, help="share of the decisions that only keep the model "
+                        "as it was which a lesson uses. They count more for it. Less than 1 saves memory")
     parser.add_argument("--mark-weakest", action="store_true", help="the network also gets a mark on the weakest enemy "
                         "in range. A model of --from without it gets it, and first plays as before")
     parser.add_argument("--copy-weight", type=float, default=1, help="how much a decision of the rule counts in the "
@@ -260,6 +285,8 @@ def main():
         parser.error("--fights is needed")
     if bool(options.copy and options.start) != bool(options.copy_fights):
         parser.error("--copy-fights says where the rule teaches a model that --from names. All three go together")
+    if options.teach:
+        _check_teaching(parser, options)
     if options.copy == "aim" and not options.start:
         parser.error("--copy aim says nothing about moving, so it can only correct a model of --from")
     if not set(options.copy_fights or ()) <= set(options.fights):
@@ -278,7 +305,8 @@ def main():
             "commit": git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain")),
             "seed": options.seed, "decisions_planned": options.decisions, "fights": options.fights,
             "maps": options.maps, "fog": options.fog, "own_part": options.own_part,
-            "copy": options.copy, "copy_fights": options.copy_fights,
+            "copy": options.copy, "copy_fights": options.copy_fights, "teach": options.teach,
+            "keep_share": options.keep_share,
             "mark_weakest": options.mark_weakest, "copy_weight": options.copy_weight,
             "copy_epochs": options.copy_epochs,
             "opponent": "attack-move",
@@ -301,12 +329,14 @@ def main():
     command += [options.name, "--inside"]
     for option in (
         "decisions", "games", "threads", "seed", "snapshots", "rate", "entropy", "own_part", "lessons", "lesson_fights",
-        "copy_weight", "copy_epochs",
+        "copy_weight", "copy_epochs", "keep_share",
     ):
         command += [f"--{option.replace('_', '-')}", str(getattr(options, option))]
     command += ["--fall-from", str(options.fall_from)] if options.fall_from is not None else []
     command += ["--fights", *options.fights] + ["--resume"] * options.resume + ["--fog"] * options.fog
     command += ["--copy", options.copy] if options.copy else []
+    for teaching in options.teach or []:
+        command += ["--teach", *teaching]
     command += ["--mark-weakest"] if options.mark_weakest else []
     command += ["--copy-fights", *options.copy_fights] if options.copy_fights else []
     command += ["--from", "/from.zip"] if options.start else []
