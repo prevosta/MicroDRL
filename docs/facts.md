@@ -39,6 +39,8 @@ Read from the script inside `Tier1MicroAIArena_v6`. All 30 rounds were seen in t
 - We get units of our own race; the opponent's race decides the setups.
 - One point per round, for whoever kills the other army. When the time runs out, the defender gets the point.
 - The timer is 60 game seconds, 960 frames, and starts again whenever a unit kills an enemy.
+- In odd rounds player 2 attacks, in even rounds player 1.
+- **There is no fog.** The script turns it off at the start (`VisEnable(c_visTypeFog, false)`), also in v3 and in `Tier2MicroAIArena_v1`. Checked in v6 on 2026-12-27, one game as Terran against Terran: in each of the 10 rounds the bot had the whole enemy army in its first observation, 27 to 30 away, and all 6,848 sightings of enemies had `display_type` 1. So fights with a revealed map are like the arena, and fights with a hidden map are like real maps.
 
 | Rounds | Against Protoss | Against Terran (same army) | Against Zerg |
 |---|---|---|---|
@@ -361,7 +363,7 @@ A sieging Tank fired its first shot 78 frames after the order, with a target in 
 - **Range 7 to begin.** Ordered from farther away, the Cyclone walks up and locks at about 6.9. Ordering it again every 4 frames on the way costs nothing.
 - **It locks on by itself** when it is ready and an enemy is near: standing, holding its position, moving or attack-moving. It did not when ordered to attack a target.
 - **Two Cyclones can lock on to the same target,** and both do damage: 300 in 100 frames.
-- **With a hidden map, as on the ladder, losing sight ends it too.** A Cyclone alone sees about 10.6 far (edge to edge), so it lost the lock there and not at 15 (4 of 4 tries). With an Overseer of ours above the target the lock went on (1 try). See "What our staged fights show or allow".
+- **With a hidden map, as on real maps, losing sight ends it too.** A Cyclone alone sees about 10.6 far (edge to edge), so it lost the lock there and not at 15 (4 of 4 tries). With an Overseer of ours above the target the lock went on (1 try). See "What our staged fights show or allow".
 - **Not checked:** a target that cloaks without burrowing, or gets into a Medivac.
 - Until 2026-12-27 the table said 229 frames and 400 damage, so the input "active" ended too early. No model has been trained with it.
 
@@ -421,7 +423,7 @@ By [remembered_enemy.py](../.scratch/army-fights/research/remembered_enemy.py) (
 - **`step-back`** walks to the empty place at once and stays there, with or without the switch.
 - **If the view forgot an enemy as soon as we see its place empty** (tried in the simulation only), both models with the switch would go straight to the place. It must not forget burrowed or cloaked enemies, which are still there. And it changes the inputs of old fights, so it would have to be measured.
 - **`--advance` acts by the mission,** unit by unit (`GO_TO_THE_ENEMY` in `missions.py`). *Attack and raid:* the unit goes to the place when it knows of no enemy; in a raid because workers and buildings do not come to us. *Defend and retreat:* the switch says nothing and the model decides; who defends would give up his line, and who retreats is not to look for a fight. Measured by Curriculum with `careful`: going gains 29.8 in trade against an enemy who waits, and costs 6.3 against one who comes. All fights so far have the mission "attack", so older results with the switch stay valid.
-- **The packed ladder bot always does it,** as the ladder hides enemies; `army_test.py` only with `--advance`. *Open:* the bot's mission is "attack" in every round of the micro arena, also in those that it defends and wins by waiting.
+- **The packed ladder bot always does it,** for real maps, which hide enemies; `army_test.py` only with `--advance`. In the micro arena it hardly matters, as there is no fog: in one game it acted in 3% of the decisions, all in observations without any enemy. The bot's mission is "attack" in every round there, also in those that it defends and wins by waiting. A rule for those rounds was considered and left out for the same reason.
 - **Decided on 2026-12-27** (Orchestrator, with Curriculum): the inputs stay as they are if Curriculum's check of `--advance` against enemies that come to us shows no harm. If it does, or if units often stand before an empty place in the usual fights, forgetting is built as a switch, off by default, and `steady` and `careful` are measured before and after on the same starts, before the lesson.
 - **Result: not built for this lesson.** The limit, set before the count: at least 10% of the usual fights against an enemy that comes, in which half or more of our living units stand before an empty place for 2 seconds or longer in all. Curriculum counted 1 of 72 fights with `steady`, 1 of 72 with `careful` and 0 of 72 with `careful` and `--advance`. *Not shown by this:* the enemies in these fights never slip away on purpose, as real ones do, so it may matter later in real games or against models.
 - *To respect when it is built:* an enemy that has just stepped out of sight is still near, and its last place is at the edge of what we see. So a place should only count as empty when it is well inside our sight.
@@ -438,6 +440,8 @@ By [mirror_fight.py](../.scratch/army-fights/research/mirror_fight.py), table by
 - **Such fights do not repeat exactly,** unlike those with one player. The same 72 fights played twice with the same code had no result in common (units left and length), and our seat won 37 and 42 of them. Why is not known. So the same starts do not make two players comparable fight by fight: it takes as many fights as with different starts, and "identical to before" cannot be a check.
 
 ## What our staged fights show or allow that a ladder game does not (2026-12-27)
+
+"Ladder" here means a game on a real map. The micro arena has no fog, so what the table says about a revealed map does not apply there.
 
 The first four rows are measured by [real_fog.py](../.scratch/army-fights/research/real_fog.py), with a second player and the map hidden and revealed, output in `runs/army/units/real_fog.txt`. The others follow from our code and from what is written above. The most harmful come first, by my judgement.
 
