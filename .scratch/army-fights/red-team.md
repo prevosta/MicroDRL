@@ -25,6 +25,8 @@ plays all fights of a race. Our army attack-moves without Stimpack.
 | angler | no, from reading its code | does nothing unless both sides have a Pylon, and uses fixed places of the arena map. Not run | |
 | Nani-Z | no, from reading its code | brings a library for Python 3.11 only, our image has 3.12. Commands only Zerglings and Roaches. Not run | |
 
+**In all fights below, the bots saw our whole army all the time, so they were stronger than on the ladder.**
+
 Fights that our attack-moving army won. **These are too few to say how strong a bot is**; they only show that the bots fight:
 
 | Enemies | sharpy, joined as that race | sharpy-micro-T, joined as Terran | a_move_bot |
@@ -48,8 +50,9 @@ The first column is sharpy-micro-T, which can join as any race (a first, shorter
 
 - **Nothing limits the fights.** Staging, places, upgrades for both armies and many fights in one game work as before.
 - **One sharpy serves all races.** sharpy-micro-T joined as Terran gave orders to all Protoss and Zerg units too.
-- **The bot has no fog.** It sees all our units from the first frame, probably because we reveal the map for ourselves (not
-  tested without). Every record must say so.
+- **The bot has no fog.** It sees all our units from the first frame, because one revealed map counts for both players (measured by
+  Inputs, `docs/facts.md`, "What our staged fights show or allow that a ladder game does not"). So bots are stronger here than on the
+  ladder, and every result against one must say so, until the map can be hidden during the fight.
 - **A bot that ends or stops answering is a problem, never our win.** Both were tried with small bots of our own: reported
   after 0.8 s and after 60 s.
 - **Not tried:** Ley Lines and other maps, spell casters, Medivacs, Siege Tanks and other units, more than 40 enemies, and a
@@ -62,13 +65,14 @@ The first column is sharpy-micro-T, which can join as any race (a first, shorter
 2. **`Game.start` takes a second player** (built and played on 2026-12-27). `opponent(name)` in `second.py` makes it: `BotPlayer`
    for a bot, `ModelPlayer` for a frozen model of ours. sharpy played on two maps after each other in one container, and
    `army/steady` played 24 mirror fights on two maps, in which both players had the same units with the same health.
-3. **The container.** `army_test.py` shows its container the project. With a bot it must not: only the files that are needed,
-   the maps, our model and the bot's zip, in a place that the bot's user cannot read, as `red_team.py` does. No network, no
-   new privileges. The records come out through the program's output, as no folder may be writable for the bot.
+3. **The container** (built, not yet played): `army_test.py --opponent bot-NAME` mounts only our Python files, in `/root`, where the
+   bot's user cannot look, and not the project folder. The results folder is there too, so the bot cannot write into it. No
+   network, no new privileges.
 4. **`Relay` stays between the bot and the game:** no cheats, no leaving, our ports, and no chat, because our maps turn chat
    messages into upgrades.
-5. **The record** gets `"opponent": "bot-sharpy-micro-T"` and `"opponent_fog": false`. A fight with a problem counts for
-   nobody and is shown.
+5. **The record** gets `"opponent": "bot-sharpy-micro-T"`, `"opponent_fog": false` and `opponent_file`, the start of the
+   file's hash. A fight with a problem counts for nobody, is shown apart, and the test goes on in a new game. It stops after 3
+   problems, or later when more than 5% of the fights had one.
 6. **Fights:** all of `army_test.py` with Terran, Protoss or Zerg enemies can be started. Before the first table, count for
    each kind of unit whether sharpy gives it orders and uses its spells, as only 6 kinds have been tried.
 7. **Cost:** 100 fights of this size take about 4 to 9 minutes in one container. 2 GB, and more with our model in it, so no
@@ -98,14 +102,18 @@ they lose when the enemy is no longer a script?
   - 16 Marine [Combat Shield & Stimpack] vs 40 Zergling [Zergling speed]
 - **Where:** all six maps, one open place, one choke and one ramp on each, from both sides, seed 0. That is 36 of each fight, 216
   for each policy, always from the same starts.
-- **Who plays our army:** `army/steady+fog`, `army/careful+fog`, `kiting-stim+fog` and `attack-move`.
+- **Who plays our army:** `army/steady+fog`, `army/careful+fog`, `kiting-stim+fog` and `attack-move`. Added on the same day, still before
+  the first fight: both models also with `--advance`, as without it they stand still while they know of no enemy.
+- **The map:** hidden for both sides against sharpy (`--hidden-map`, always on for this set against a bot; the opponent is then
+  called `bot-sharpy-micro-T+hidden-map`). So sharpy sees only what its units see, as on the ladder. Against the script the map stays
+  revealed, and our own `attack-move` is told where all enemies are in both.
 - **Against:** `bot-sharpy-micro-T`, and the same starts against `attack-move`.
 - **What counts:** the trade (value destroyed minus value lost) for each 100 of our army, and the share of fights won, both over
   all 216. Next to them each kind of fight. By chance alone a
   share moves by up to about 7 points, so a difference under about 10 points between two policies decides nothing. Single
   fights (36) only show differences of about 25 points.
-- **Not equal:** sharpy sees all our units, our models only what their units could see.
-- **Cost:** about 15 minutes for each policy against sharpy, 3 against the script: about 75 minutes in all, one container.
+- **Cost:** about 15 minutes for each policy against sharpy, 3 against the script: about 110 minutes for the six policies, one container.
+- **Shown apart:** fights in which the time was up and nobody was hurt. They do not tell how well a policy fights.
 - **Stop** if more than 5% of the first 50 fights have a problem.
 
 ## Part 2: our AI in the micro arena against the seven

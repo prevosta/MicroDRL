@@ -265,6 +265,9 @@ class Game:
     """One StarCraft II program. Plays fights one after the other on one map until `start` is called again."""
 
     inside = frozenset()  # tags of our units in a Medivac
+    hidden_map = False
+    second = None
+    tells_units = True  # as a second player: its `units`, and in `dead` the tags of those that died since we last looked
 
     def __init__(self):
         self.loop = asyncio.new_event_loop()
@@ -280,6 +283,7 @@ class Game:
 
     def start(
         self, map_file: Path, enemy_race: str = "Terran", ai: str | None = None, seed: int = 0, second=None,
+        hidden_map: bool = False,
     ):
         """ai: the difficulty of a computer player that commands the enemies. None if we command them.
         second: a player with a StarCraft II of its own that commands them instead, always as good as the first. It has
@@ -294,9 +298,17 @@ class Game:
         step(frames): step and observe. The game goes on only when both players step
         close()
 
-        all async except `ports`. A program that steps by itself does nothing in `act` and `step`."""
+        all async except `ports`. A program that steps by itself does nothing in `act` and `step`.
+        hidden_map: each player gets only what its units see, as in a ladder game: Tanks and locks reach no farther. It
+        takes a second player that `tells_units`. `theirs` still has all enemies, for the results, so only a
+        ModelPolicy with fog plays fairly: scripts are given everything."""
         if ai and second:
             raise ValueError("Either a computer player or a second player commands the enemies")
+        if hidden_map and not getattr(second, "tells_units", False):
+            raise ValueError("With a hidden map only a second player that tells its units can say where the enemies are")
+        self.hidden_map = hidden_map
+        if second:
+            second.hidden_map = hidden_map
         self.run(self._start(map_file, enemy_race, ai, seed, second))
 
     def places(self, each: int) -> list[Place]:
@@ -368,6 +380,16 @@ class Game:
         self.start_raw = (await self.client.get_game_info())._proto.start_raw
         self.ground = Ground.of_game(self.start_raw)
         self.halls = None
+        if self.hidden_map:
+            await self.client.debug_show_map()  # hides it again. What we have read so far does not change
+            await self._advance(4)
+            await self._observe()
+
+    def _sides(self) -> tuple[list, list]:
+        """All units and buildings of ours and of the enemy. With a hidden map each side tells its own."""
+        if self.hidden_map and self.second:
+            return tuple([u for u in player.units if u.alliance == SELF] for player in (self, self.second))
+        return tuple([u for u in self.units if u.alliance == side] for side in (SELF, ENEMY))
 
     async def _advance(self, frames: int):
         """Let the game go on. With a second player it waits until both have asked."""
@@ -398,7 +420,7 @@ class Game:
         self, ours: Army, theirs: Army, place: Place, side: int, seed: int, enemy_race: str, upgrades: Upgrades,
     ):
         await self._observe()
-        while old := [u for u in self.units if u.alliance in (SELF, ENEMY)]:
+        while old := sum(self._sides(), []):
             await self.client.debug_kill_unit([u.tag for u in old])
             # Zerg buildings leave Broodlings behind, a moment later
             await self._advance(30 if any(u.unit_type in self.types.structures for u in old) else 4)
@@ -424,8 +446,7 @@ class Game:
             await self._advance(2)
             await self._observe()
             self.ours, self.theirs = (
-                {u.tag: u for u in self.units if u.alliance == a and u.unit_type not in self.types.structures}
-                for a in (SELF, ENEMY)
+                {u.tag: u for u in side if u.unit_type not in self.types.structures} for side in self._sides()
             )
             if self.armies() == (ours, theirs):
                 break
@@ -465,7 +486,7 @@ class Game:
         await self._advance(4)
         await self._observe()
         wanted = {(BASES[race][role], *spot) for role, spot in place.buildings}
-        built = {(self.types.name[u.unit_type], u.pos.x, u.pos.y) for u in self.units if u.alliance in (SELF, ENEMY)}
+        built = {(self.types.name[u.unit_type], u.pos.x, u.pos.y) for u in sum(self._sides(), [])}
         if built != wanted:
             raise RuntimeError(f"The base of {place.name} is not as planned: {sorted(built ^ wanted)}")
 
@@ -493,10 +514,12 @@ class Game:
     async def _look(self):
         """What the fight is like now."""
         await self._observe()
-        now = {u.tag: u for u in self.units}
+        now, dead = {u.tag: u for u in self.units}, self.dead
+        if self.hidden_map and self.second:
+            now, dead = now | {u.tag: u for u in self._sides()[1]}, dead | self.second.dead
         # Only a death event counts as dead: a unit can also just be out of sight
         self.ours, self.theirs = (
-            {tag: now.get(tag, u) for tag, u in side.items() if tag not in self.dead}
+            {tag: now.get(tag, u) for tag, u in side.items() if tag not in dead}
             for side in (self.ours, self.theirs)
         )
         self._look_inside()

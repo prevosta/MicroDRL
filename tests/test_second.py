@@ -63,3 +63,40 @@ def test_opponents_are_made_from_their_names():
     assert isinstance(bot, BotPlayer) and script is None and bot.bot == folder / "sharpy-micro-T/sharpy-micro-T.zip"
     with pytest.raises(ValueError):
         opponent("steady", folder)
+
+
+def test_with_a_hidden_map_each_side_tells_its_own_units():
+    """Ours does not know enemy 3, which lives, and is not told that enemy 2 died."""
+    game, second = battle.Game(), ModelPlayer("kiting")
+    game.second, game.hidden_map, second.hidden_map = second, True, True
+    game.units, second.units = [unit(1, 1)], [unit(3, 1), unit(1, 4)]
+    assert [[u.tag for u in side] for side in game._sides()] == [[1], [3]]
+    game.ours, game.theirs = {1: unit(1, 1)}, {2: unit(2, 1), 3: unit(3, 1)}
+    for u in game.units:
+        u.passengers = []
+
+    async def observe():
+        game.dead, second.dead = set(), {2}
+
+    game._observe = observe
+    asyncio.run(game._look())
+    assert list(game.ours) == [1] and list(game.theirs) == [3]
+    game.loop.close()
+
+
+def test_with_a_hidden_map_a_player_need_not_see_the_other():
+    player = a_player([unit(2, 1)])
+    with pytest.raises(RuntimeError):
+        asyncio.run(player.begin(staged()))
+    player.hidden_map = True
+    asyncio.run(player.begin(staged()))
+    assert list(player.ours) == [2] and list(player.theirs) == [1]
+
+
+def test_only_a_second_player_that_tells_its_units_can_hide_the_map():
+    game = battle.Game()
+    assert BotPlayer.tells_units and ModelPlayer.tells_units
+    for second in (None, object()):
+        with pytest.raises(ValueError):
+            game.start(Path("map"), second=second, hidden_map=True)
+    game.loop.close()

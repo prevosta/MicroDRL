@@ -1,4 +1,5 @@
 """Staging fights between armies, and the scripts that command them, without the game."""
+import json
 import math
 from types import SimpleNamespace
 
@@ -296,3 +297,109 @@ def test_an_enemy_that_waits():
     assert script([unit(11, 40, 10, health=5)], [unit(1, 10, 10)])  # somebody shot from far away
     script.reset()
     assert script([unit(11, 40, 10, health=5)], [unit(1, 10, 10)]) == []  # another fight
+
+
+def test_a_fight_in_which_nobody_was_hurt_is_counted_apart():
+    armies = {"ours": {"Marine": 2}, "theirs": {"Zergling": 4}, "ours_value": 100}
+    waited = armies | {"ours_left": {"Marine": 2}, "theirs_left": {"Zergling": 4}, "won": False, "end": "time",
+                       "destroyed": 0, "lost": 0}
+    won = armies | {"ours_left": {"Marine": 1}, "theirs_left": {}, "won": True, "end": "kills", "destroyed": 100, "lost": 50}
+    assert army_test.nobody_hurt(waited) and not army_test.nobody_hurt(won)
+    assert not army_test.nobody_hurt(waited | {"theirs_left": {"Zergling": 3}})
+    everything, fought, apart = army_test.summary([waited, won]).splitlines()
+    assert "1 of 2 won" in everything and "trade +25" in everything
+    assert "1 of 1 won" in fought and "trade +50" in fought and apart.endswith(": 1")
+    assert "none" in army_test.summary([waited]).splitlines()[1]
+
+
+def test_opponents_that_join_have_a_file():
+    folder = army_test.Path("/x")
+    assert army_test.opponent_file("focus-fire") is None
+    assert army_test.opponent_file("model-steady", folder) == folder / "steady/model.zip"
+    assert army_test.opponent_file("bot-sharpy-micro-T", folder) == folder / "sharpy-micro-T/sharpy-micro-T.zip"
+    assert army_test.opponent_file("bot-kiss").parts[-5:-2] == ("runs", "ladder", "opponents")
+
+
+def test_the_set_against_sharpy_stays_as_it_was_written_down():
+    fights, kinds = army_test.SETS["sharpy-v1"]
+    assert len(fights) == 6 and set(fights) <= set(army_test.FIGHTS) and kinds == ("open", "choke", "ramp")
+    assert len(fights) * len(kinds) * len(army_test.MAPS) * 2 * army_test.SHARPY_PLACES == 216
+    assert army_test.set_of("16 Marine vs 5 Zealot + 3 Stalker", "open") == "v1"
+
+
+def play(monkeypatch, capsys, fails, opponent="bot-x", hidden_map=False):
+    """The records of 8 fights without a game. fails: the numbers of those in which the second player stops."""
+    import second
+
+    count, games = iter(range(100)), []
+
+    class Game:
+        types = SimpleNamespace(army_value=lambda army: 100, value={"Marine": 50})
+        frame, closed = 8, False
+
+        def __init__(self):
+            games.append(self)
+
+        def start(self, *args, **more):
+            pass
+
+        def places(self, each):
+            return [SimpleNamespace(kind="open", name=f"{n} open") for n in range(4)]
+
+        def stage(self, *args):
+            pass
+
+        def fight(self, policy, enemy):
+            if next(count) in fails:
+                raise second.BotStopped("the bot ended")
+            return {"ours_left": {}, "theirs_left": {"Marine": 1}, "won": False, "end": "kills", "frames": 9}
+
+        def close(self):
+            self.closed = True
+
+    monkeypatch.setattr(battle, "Game", Game)
+    monkeypatch.setattr(second, "opponent", lambda name, folder: ("player", None))
+    monkeypatch.setattr(army_test, "opponent_file", lambda name, folder=None: army_test.Path(__file__))
+    options = SimpleNamespace(
+        opponent=opponent, decisions=None, fog=False, places=1, seed=0, replays=False, model=None, policy="attack-move", draw=False, advance=False, hidden_map=hidden_map,
+        maps=["PylonAIE_v4"], kinds=["open"], fights=["10 Marine vs 10 Marine"], repeat=1, name="n", commit="c", set=None,
+        progress=False)
+    error = None
+    try:
+        army_test.play(options)
+    except RuntimeError as caught:
+        error = caught
+    assert all(game.closed for game in games)
+    return [json.loads(line) for line in capsys.readouterr().out.splitlines()], games, error
+
+
+def test_a_bot_that_stops_has_not_lost(monkeypatch, capsys):
+    records, games, error = play(monkeypatch, capsys, fails={2})
+    assert len(records) == 8 and len(games) == 2 and error is None
+    assert [r["problem"] for r in records if r["problem"]] == ["BotStopped: the bot ended"] and records[2]["won"] is None
+    assert records[0].keys() - records[2].keys() == {"start_frame", "end_frame"}
+    assert all(r["opponent_fog"] is False for r in records)
+
+
+def test_too_many_problems_end_the_test(monkeypatch, capsys):
+    records, _, error = play(monkeypatch, capsys, fails={0, 1, 2, 3})
+    assert len(records) == 3 and "3 of 3" in str(error)
+
+
+def test_fights_with_a_hidden_map_have_another_opponent_in_the_results(monkeypatch, capsys):
+    records, _, _ = play(monkeypatch, capsys, fails=set(), hidden_map=True)
+    assert {(r["opponent"], r["opponent_fog"], r["hidden_map"]) for r in records} == {("bot-x+hidden-map", True, True)}
+
+
+@pytest.mark.parametrize("arguments, says", [
+    (["--hidden-map"], "only against"),
+    (["--hidden-map", "--opponent", "bot-x", "--policy", "kiting"], "needs --fog"),
+    (["--set", "sharpy-v1", "--opponent", "bot-x", "--policy", "kiting"], "needs --fog"),
+])
+def test_a_hidden_map_needs_a_second_player_and_a_policy_that_is_not_told(monkeypatch, capsys, tmp_path, arguments, says):
+    (tmp_path / "x").mkdir()
+    (tmp_path / "x/x.zip").touch()
+    monkeypatch.setattr("sys.argv", ["army_test.py", "--opponents", str(tmp_path), *arguments])
+    with pytest.raises(SystemExit):
+        army_test.main()
+    assert says in capsys.readouterr().err

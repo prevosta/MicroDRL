@@ -65,3 +65,10 @@ def test_a_hidden_enemy_is_the_same_as_one_missing_from_the_data():
     assert value(inputs, "enemies1.x") == 0.8
     # It dies, but we did not see that
     assert value(observe(kept, [other], 8, dead=[11]), "enemies1.unseen") == 0.1
+
+
+def test_a_game_that_hides_enemies_itself_is_believed():
+    """Whatever the rule says: near but not shown is hidden, far but shown is not."""
+    near, far = enemy(11, ZERGLING, 21, 30, display_type=raw_pb2.Hidden), enemy(12, ZERGLING, 60, 30)
+    away, mission = hidden([near, far], sight=Sight([near], hidden_map=True))
+    assert away == {11} and mission.place == (60, 30)

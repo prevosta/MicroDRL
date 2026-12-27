@@ -40,6 +40,30 @@ and a new kind of enemy at once we could not tell which of them made a model wor
 - **Stop** if it gets worse on the fixed tests.
 - **The user sees its plan first,** with a stop rule and the time it takes, however short it is.
 
+## Proposal: an enemy that uses its abilities (for the user, together with step 2)
+
+Status: proposal by Inputs, 2026-12-27. Nothing built.
+
+**Why:** our enemies use hardly any abilities, only what the game casts by itself and Stimpack in one script. So the inputs for dangers are hardly trained, and
+fights against armies with casters are easier than on the ladder. Our side of the game cannot do it for them: it does not see which abilities they are offered.
+
+**How:** a script as a second player, in the way `ModelPlayer` joins. It is told the abilities, orders and cooldowns of its own units. It uses simple
+rules by hand, like those that Curriculum writes for our units.
+
+**Which first,** by how much a policy could learn from it and how simple the rule is. The order is a judgement, not measured:
+
+| | Ability | Why | What our policy would have to learn |
+|---|---|---|---|
+| 1 | Corrosive Bile (Ravager) | Costs nothing, comes every 7 seconds, and its sign shows 50 frames before it hits. The simplest rule: throw it at the nearest group | Step out of a danger that it sees |
+| 2 | Siege (Siege Tank) | Our own rule for it exists, so it only has to be used for the other side | Close in fast or stay out of range, not stand at 13 |
+| 3 | Psionic Storm (High Templar) | The most harmful to groups of Marines: a Marauder that stayed lost 84 health, one that left after a second 52 | Spread out, leave at once |
+| 4 | Cloak (Dark Templar) | We have never met one. It is an enemy that we cannot shoot | Run, or keep a detector near. Needs a detector in our army first |
+
+**Test before any training:** each as an opponent of our best model in sized fights, next to the same fights without the ability. If the model loses clearly
+more than a rule that steps out, there is something to learn. Only then would a lesson be proposed.
+
+**Cost:** two StarCraft II for a game, so about 2.3 GB and half as many games at once. Enough for tests. For a training it has to be weighed.
+
 ## Naming and plugging in opponents (agreed between Inputs, Curriculum and Viewer on 2026-12-27)
 
 - **Name:** a script keeps its name. Others get a prefix: `model-steady` for `runs/army/steady/model.zip`, `bot-NAME` for a downloaded bot. No colon or

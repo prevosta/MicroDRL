@@ -7,6 +7,7 @@ import numpy as np
 from missions import Mission, attack_the_enemy
 
 SELF, ENEMY = 1, 4  # raw_pb2.Alliance
+VISIBLE = 1  # raw_pb2.DisplayType
 MARGIN = 0.6  # units see this much farther than their sight range
 CLIFF = 1.4  # ground that is this much higher than a unit cannot be seen by it, unless it flies
 
@@ -14,8 +15,10 @@ CLIFF = 1.4  # ground that is this much higher than a unit cannot be seen by it,
 class Sight:
     """What our side sees, and what the commander knows from it. One for each fight."""
 
-    def __init__(self, theirs: list):
-        """theirs: the enemy army where it starts, which we are told once."""
+    def __init__(self, theirs: list, hidden_map: bool = False):
+        """theirs: the enemy army where it starts, which we are told once. hidden_map: the game itself hides enemies, so
+        what it shows is what we see."""
+        self.hidden_map = hidden_map
         self.mission = attack_the_enemy(theirs)
         self.buildings = set()  # those we have seen, which stay known
 
@@ -24,7 +27,8 @@ class Sight:
 
         The mission is to attack where the visible enemies are, or else where we last knew some."""
         ours, enemies = ([u for u in units if u.alliance == side] for side in (SELF, ENEMY))
-        seen = visible(ours, enemies, kinds, terrain)
+        seen = (np.array([u.display_type == VISIBLE for u in enemies], dtype=bool) if self.hidden_map
+                else visible(ours, enemies, kinds, terrain))
         self.buildings |= {u.tag for u, s in zip(enemies, seen) if s and kinds[u.unit_type].building}
         army = [u for u, s in zip(enemies, seen) if s and not kinds[u.unit_type].building]
         if army:
