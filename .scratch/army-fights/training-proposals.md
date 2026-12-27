@@ -1392,6 +1392,8 @@ Each needs Inputs' work first and a rule by hand that shows a gain of at least 1
 | SCVs with Siege Tanks or Thors | the policy chooses whom to repair |
 | SCVs with Marines against Zerglings | defending workers |
 
+*Added for goal 2, the micro arena,* as a cheap addition after the ones above, which decide the order (goal 1): Hellions + SCVs, Hellions + Reapers, and Marines + 2 Marauders + Hellions, each against the same army, and the last one also against Zealots + Stalkers; and Marauders against Queens + Zerglings. They are played on real maps and with other sizes than the arena's 15 setups (`docs/facts.md`), so that the arena stays a fair test. Marines + Marauders against Banelings + Zerglings stays out of all lessons. The lots for what is kept out are drawn among the nine of the table only.
+
 Each against two enemy armies of different races, sized as in step A. Two of the nine are kept out of all lessons, drawn by lot before the first is sized. As each unit decides for itself, a mix may work without lessons; that is measured first. What is new in a mix is who stands in front, and no rule of ours knows that. If the model loses there, a rule for it comes first.
 
 ### Order and time
