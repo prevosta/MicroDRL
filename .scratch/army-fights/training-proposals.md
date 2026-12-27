@@ -1418,6 +1418,18 @@ Written on 2026-12-27, while the tests of `army/careful` were running and before
     **The guess of point 11 is wrong for Reapers.** It foresaw a gap against Hellbats, Adepts and Roaches, and none against Marines. Only Hellbats came out so. Marines and Zealots are where the gap is, and against Adepts the model is far better than the rule. So "step back from whom you outrange" is not the one lesson that is missing. *What holds in all four units so far:* which enemy it is matters more than which unit of ours, the rule is much better in some fights and much worse in others, and no single range or type explains which.
     Also, `step-back` is not the better rule everywhere: for Reapers against Adepts, Roaches and Stalkers it is `kiting`. By trade, choosing the rule for each fight on Ley Lines names the same one as the other three maps in 27 of the 31 fights of the four units.
 
+14. *Siege Tanks came out,* unsieged, 90 starts in each of 7 fights, three maps: `army/steady` wins 18%, `step-back` 62% (-44, -50 to -38), trade -36 against +5 (-40, -46 to -35). **They fall short,** in every fight with ranges below 0: Marines -67, Hydralisks -62, Roaches -53, Hellbats -47 (kept out), Zerglings -31, Marauders -26, Zealots -22 (kept out). The guess of point 11 is right for them, but the melee enemies fall in too.
+
+**Step A, first part, in one table** (wins; trade for each 100 of ours):
+
+| Unit | steady | step-back | Difference | Falls short |
+|---|---|---|---|---|
+| Ghost | 11%; -53 | 59%; -5 | -48 (-55 to -41); -48 (-54 to -42) | yes |
+| Siege Tank, unsieged | 18%; -36 | 62%; +5 | -44 (-50 to -38); -40 (-46 to -35) | yes |
+| Marauder | 41%; -2 | 65%; +17 | -24 (-30 to -18); -19 (-24 to -14) | yes |
+| Reaper | 42%; -21 | 53%; -3 | -11 (-17 to -6); -18 (-22 to -14) | yes |
+| Hellion | 65%; +16 | 62%; +13 | +2 (-2 to 7); +3 (-2 to 8) | no |
+
 **The lots,** drawn before any fight with seed 20261228, two enemies of different races for each unit. They stay out of all lessons and of choosing the share above:
 
 | Unit | Kept out | May be taught |
