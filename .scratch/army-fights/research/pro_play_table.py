@@ -76,11 +76,11 @@ def targets(shots):
 
 def steps(shots):
     def foe(r):
-        if "moves" not in r or r["near_building"] or r["sieged"] or r["until_next"] > 2 * r["period"]:
-            return None  # a unit that waited much longer than its reload was not in one exchange of shots
+        if "moves" not in r or r["near_building"] or r["sieged"]:
+            return None
         return r["kind"], "melee" if r["near_range"] < 1 else "shorter range" if r["near_range"] < r["range"] - 0.5 else "same or longer range"
-    head = ["share of the reload moving", "first move after (s)", "back (range units)", "next shot / reload"]
-    gets = [lambda r: r["moves"], lambda r: r["first_move"], lambda r: r["back"], lambda r: r["until_next"] / r["period"]]
+    head = ["share of the reload moving", "first move after (s)", "back (range units)", "shoots again within 2 reloads", "wait / reload, if so"]
+    gets = [lambda r: r["moves"], lambda r: r["first_move"], lambda r: r["back"], lambda r: r.get("soon"), lambda r: r.get("wait")]
     show("After a shot, by nearest enemy", ["unit", "nearest enemy"] + head, [[*k] + [value(g, f) for f in gets] for k, g in grouped(shots, foe)])
 
     def apart(r):
@@ -103,12 +103,12 @@ def main():
         targets(every["shot"])
         steps(every["shot"])
         went = [("goes back (range units)", lambda r: r["went"]), ("healthy units beside it", lambda r: r["mates_went"]),
-                ("lives 2 s", lambda r: r["lives_2s"]), ("lives to the end", lambda r: r["lives"]),
+                ("in a Medivac after 2 s", lambda r: r["carried"]), ("lives 2 s", lambda r: r["lives_2s"]), ("lives to the end", lambda r: r["lives"]),
                 ("shoots again after 2 s, of those alive then", lambda r: r["shot_again"] if r["lives_2s"] else None)]
         show("Hurt units, in the 2 s after falling below a share of health", ["unit", "share"] + [n for n, _ in went],
              [[*k] + [value(g, f) for _, f in went] for k, g in sorted(grouped(every["hurt"], lambda r: (r["kind"], r["share"]), 15), key=lambda p: p[0])])
-        show("Stimpack", ["unit", "health before", "distance to the nearest enemy"],
-             [[k, value(g, lambda r: r["health"]), value(g, lambda r: r["gap"])] for k, g in grouped(every["stim"], lambda r: r["kind"])])
+        show("Stimpack", ["unit", "health before", "nearest enemy within 6", "within 10", "within 14"],
+             [[k, value(g, lambda r: r["health"]), *(value(g, lambda r, far=far: r["gap"] is not None and r["gap"] <= far) for far in (6, 10, 14))] for k, g in grouped(every["stim"], lambda r: r["kind"])])
         show("How the infantry stands, once a second", ["enemy splash near", "to the next unit (centres)", "others within 2.2"],
              [[k, value(g, lambda r: r["next"]), value(g, lambda r: r["in_blast"])] for k, g in grouped(every["stand"], lambda r: ", ".join(r["splash"]) or "none")])
         behind = lambda name: value(every["stand"], lambda r: float(np.mean(r[name])) if name in r else None)

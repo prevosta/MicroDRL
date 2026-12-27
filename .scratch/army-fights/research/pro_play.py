@@ -17,7 +17,7 @@ NAMES = {"SiegeTankSieged": "SiegeTank", "HellionTank": "Hellbat", "VikingFighte
          "LurkerMP": "Lurker", "LurkerMPBurrowed": "Lurker", "QueenBurrowed": "Queen", "HydraliskBurrowed": "Hydralisk"}
 WORKERS = {"SCV", "Drone", "Probe", "MULE"}
 COPIES = {"Broodling", "Larva", "Egg", "Overlord", "Overseer", "OverlordTransport", "Changeling", "Interceptor", "LocustMP", "AutoTurret", "KD8Charge",
-          "AdeptPhaseShift", "Observer", "ChangelingMarine", "ChangelingMarineShield"}  # no real targets, or not part of an army
+          "AdeptPhaseShift", "Observer", "OverseerSiegeMode", "ObserverSiegeMode", "ChangelingMarine", "ChangelingMarineShield"}  # no real targets, or not part of an army
 SPLASH = {"Baneling", "Colossus", "HighTemplar", "Disruptor", "SiegeTank", "Archon", "Ravager", "Lurker", "Hellbat", "WidowMine"}
 SHOOTERS = {"Marine", "Marauder", "Reaper", "Ghost", "Hellion", "Hellbat", "Cyclone", "SiegeTank", "Thor"}
 
@@ -26,6 +26,7 @@ class Game:
     def __init__(self, path: Path):
         data = np.load(path)
         self.name, self.rows, self.player = path.stem, data["rows"], int(data["player"])
+        self.inside = {(int(w), int(f), int(u)) for w, f, _, u in data["inside"]} if "inside" in data else set()  # in a Medivac or Bunker: no row, but alive
         kinds = {int(k): v for k, v in json.loads(str(data["types"])).items()}
         self.kind = {k: NAMES.get(v["name"], v["name"]) for k, v in kinds.items()}
         self.raw = {k: v["name"] for k, v in kinds.items()}
@@ -61,8 +62,6 @@ def measure(game: Game, say):
         for n, (_, ours, _) in enumerate(moments):
             for row in ours:
                 tracks[int(row[U])].append((n, row))
-        lives = {int(row[U]): n for n, (_, _, theirs) in enumerate(moments) for row in theirs}
-        fighting = []
         near = {}
         for n, (frame, ours, theirs) in enumerate(moments):
             real = np.array([game.kind[int(t)] not in COPIES for t in theirs[:, TYPE]], bool) if len(theirs) else np.zeros(0, bool)
@@ -83,7 +82,7 @@ def measure(game: Game, say):
         stand(game, window, moments, near, say)
 
 
-def fought(row, n) -> float:
+def fought(row) -> float:
     return row[HP] + row[SH]
 
 
@@ -95,19 +94,21 @@ def shots(game, window, moments, near, unit, kind, track, say):
             fired.append(m)
     at = dict(track)
     for index, n in enumerate(fired):
-        row, (frame, _, theirs), between = at[n], moments[n], near[n].get(unit)
+        row, frame = at[n], moments[n][0]
+        theirs, between = moments[n - 1][2], near[n - 1].get(unit)  # before the shot: an enemy that it killed is not there afterwards
         if between is None:
             continue
+        aimed = row[ENGAGED] or at[n - 1][ENGAGED]
         sieged = game.raw[int(row[TYPE])] == "SiegeTankSieged"
         reach = 13.0 if sieged else game.range[int(row[TYPE])]
-        target = next((i for i, e in enumerate(theirs) if e[U] == row[ENGAGED]), None)
+        target = next((i for i, e in enumerate(theirs) if aimed and e[U] == aimed), None)
         ground = np.array([not e[FLY] or game.air[int(row[TYPE])] > 0 for e in theirs], bool)
         inside = np.flatnonzero((between <= reach + 0.7) & ground & (theirs[:, CLOAK] != 1))
         record = {"what": "shot", "game": game.name, "window": window, "kind": kind, "sieged": sieged, "stim": bool(row[STIM]), "frame": frame, "unit": unit}
         nearest = int(np.argmin(np.where(ground, between, 99)))
         foe = theirs[nearest]
         record |= {"near": game.kind[int(foe[TYPE])], "near_gap": round(float(between[nearest]), 2), "near_range": game.range[int(foe[TYPE])],
-                   "near_building": int(foe[TYPE]) in game.building, "range": reach, "health": round(float(fought(row, n) / (row[HPMAX] + row[SHMAX])), 2)}
+                   "near_building": int(foe[TYPE]) in game.building, "range": reach, "health": round(float(fought(row) / (row[HPMAX] + row[SHMAX])), 2)}
         if target is not None and target in inside:
             life = theirs[:, HP] + theirs[:, SH]
             record |= {"target": game.kind[int(theirs[target, TYPE])], "in_range": dict(collections.Counter(game.kind[int(theirs[i, TYPE])] for i in inside)),
@@ -117,26 +118,27 @@ def shots(game, window, moments, near, unit, kind, track, say):
                        "chance_nearest": float(np.mean(between[inside] <= between[inside].min() + 0.3)),
                        "chance_dearest": float(np.mean([game.cost[int(theirs[i, TYPE])] >= max(game.cost[int(theirs[j, TYPE])] for j in inside) for i in inside])),
                        "ordered": bool(row[ORDERED] == theirs[target, U] and row[ORDERED])}
+        steps, k = [row], n + 1
+        while k in at and steps[-1][CD] > 0 and k - 1 not in fired[index + 1:index + 2]:  # the whole reload, whether the unit shoots again soon or not
+            steps.append(at[k])
+            k += 1
+        period = game.period[int(row[TYPE])] / (1.5 if row[STIM] else 1)
+        if steps[-1][CD] <= 0 or k - 1 in fired[index + 1:index + 2]:  # not when the unit died or was picked up before
+            path = np.array([[s[X], s[Y]] for s in steps])
+            pace = np.hypot(*np.diff(path, axis=0).T)
+            away = np.hypot(*(path - [foe[X], foe[Y]]).T)
+            record |= {"moves": round(float(np.mean(pace > 0.15)), 2), "moved": round(float(pace.sum()), 2),
+                       "back": round(float(away[-1] - away[0]), 2),  # from where the nearest enemy stood when it shot
+                       "first_move": next((round(k * EVERY / SECOND, 2) for k, p in enumerate(pace) if p > 0.15), None)}
         after = fired[index + 1] if index + 1 < len(fired) else None
-        if after is not None:
-            steps = [at.get(k) for k in range(n, after + 1)]
-            gone = next((i for i, e in enumerate(moments[after][2]) if e[U] == foe[U]), None)
-            if all(s is not None for s in steps):
-                path = np.array([[s[X], s[Y]] for s in steps])
-                pace = np.hypot(*np.diff(path, axis=0).T) if len(path) > 1 else np.zeros(1)
-                ready = next((k for k, s in enumerate(steps[1:], 1) if s[CD] <= 0), len(steps) - 1)
-                away = path - [foe[X], foe[Y]]
-                away = np.hypot(*away.T)
-                period = game.period[int(row[TYPE])] / (1.5 if row[STIM] else 1)
-                record |= {"until_next": round((after - n) * EVERY / SECOND, 2), "period": round(period / SECOND, 2),
-                           "moves": round(float(np.mean(pace[:ready] > 0.15)), 2), "moved": round(float(pace[:ready].sum()), 2),
-                           "back": round(float(away[ready] - away[0]), 2),  # from where the nearest enemy stood when it shot
-                           "first_move": next((round(k * EVERY / SECOND, 2) for k, p in enumerate(pace[:ready]) if p > 0.15), None)}
-                if target is not None:
-                    was = int(theirs[target, U])
-                    later = at[after][ENGAGED]
-                    alive = any(e[U] == was for e in moments[after][2])
-                    record |= {"target_lives": alive, "same_target": bool(later == was)}
+        wait = (after - n) * EVERY if after is not None else None
+        if wait is not None or n + 2 * period / EVERY < len(moments):
+            record["soon"] = wait is not None and wait <= 2 * period + EVERY
+        if record.get("soon"):
+            record["wait"] = round(wait / period, 2)
+            if target is not None:
+                was = int(theirs[target, U])
+                record |= {"target_lives": any(e[U] == was for e in moments[after - 1][2]), "same_target": bool((at[after][ENGAGED] or at[after - 1][ENGAGED]) == was)}
         say(record)
 
 
@@ -162,8 +164,10 @@ def hurt(game, window, moments, near, unit, kind, track, say):
             went = lambda a, b: float(np.hypot(*(b[[X, Y]] - foe)) - np.hypot(*(a[[X, Y]] - foe)))
             friends = [went(r, then[u]) for u, r in mates.items() if u in then]
             end = then.get(unit)
+            carried = (window, moments[m + 11][0], unit) in game.inside
+            alive = lambda k: any(i >= k for i, _ in track) or (window, moments[k][0], unit) in game.inside
             say({"what": "hurt", "game": game.name, "window": window, "kind": kind, "share": share, "gap": round(float(between.min()), 2),
-                 "lives_2s": end is not None, "lives": track[-1][0] == last, "went": round(went(now, end), 2) if end is not None else None,
+                 "lives_2s": alive(m + 11), "carried": carried, "lives": alive(last), "went": round(went(now, end), 2) if end is not None else None,
                  "mates": len(friends), "mates_went": round(float(np.median(friends)), 2) if friends else None,
                  "shots_2s": sum(1 for a, b in zip(sorted(ahead), sorted(ahead)[1:]) if ahead[b][CD] > ahead[a][CD] + 1), "size": len(ours),
                  "shot_again": any(b[CD] > a[CD] + 1 for (i, a), (j, b) in zip(track, track[1:]) if i > m + 11)})

@@ -2,9 +2,9 @@
 
     python pro_record.py OUT JOBS.json     JOBS: [{"name", "pack" and "file" or "replay", "map" or null, "player", "windows": [[start, end], ..]}]
 
-One .npz for each job: `rows` (a line for each unit and moment, see COLUMNS), `effects` (window, frame, effect, x, y, radius) and
-`types` (JSON: what the game says of each kind of unit). The watched player's units have orders and cooldowns, the others do not. A job whose file
-is there already is left out, so a stopped run can go on."""
+One .npz for each job: `rows` (a line for each unit and moment, see COLUMNS), `effects` (window, frame, effect, x, y, radius),
+`inside` (window, frame, Medivac or Bunker, unit in it) and `types` (JSON: what the game says of each kind of unit). The watched player's units have orders and cooldowns, the others do not. A job whose file
+is there already is left out, so a stopped run can go on; a file named `stop` in OUT ends the run before the next game."""
 import asyncio
 import json
 import sys
@@ -48,7 +48,7 @@ async def record(controller, job, out):
     types = {t.unit_id: {"name": t.name, "minerals": t.mineral_cost, "gas": t.vespene_cost, "food": t.food_required, "speed": t.movement_speed, "armor": t.armor,
                          "building": 8 in t.attributes, "attributes": list(t.attributes), "weapons": [
                              {"at": w.type, "range": w.range, "damage": w.damage, "hits": w.attacks, "period": w.speed} for w in t.weapons]} for t in kinds if t.name}
-    numbers, rows, effects, frame, over = {0: 0}, [], [], 0, False
+    numbers, rows, effects, inside, frame, over = {0: 0}, [], [], [], 0, False
     number = lambda tag: numbers.setdefault(tag, len(numbers))
     for window, (start, end) in enumerate(job["windows"]):
         while not over and frame <= end:
@@ -61,11 +61,13 @@ async def record(controller, job, out):
             raw = answer.observation.raw_data
             rows += [line(window, frame, u, number) for u in raw.units if u.owner in (1, 2) and u.build_progress == 1 and u.unit_type in types
                      and (not types[u.unit_type]["building"] or types[u.unit_type]["weapons"])]
+            inside += [(window, frame, number(u.tag), number(p.tag)) for u in raw.units for p in u.passengers]
             effects += [(window, frame, e.effect_id, p.x, p.y, e.radius) for e in raw.effects for p in e.pos]
             await ask(step=sc_pb.RequestStep(count=EVERY))
             frame += EVERY
     part = out.with_suffix(".part.npz")  # so that a run stopped here leaves no broken file behind
-    np.savez_compressed(part, rows=np.array(rows, np.float32), effects=np.array(effects, np.float32), types=json.dumps(types), player=job["player"],
+    np.savez_compressed(part, rows=np.array(rows, np.float32), effects=np.array(effects, np.float32),
+                        inside=np.array(inside, np.float32).reshape(-1, 4), types=json.dumps(types), player=job["player"],
                         windows=np.array(job["windows"]))
     part.rename(out)
 
@@ -76,6 +78,8 @@ async def main():
         file = out / f"{job['name']}.npz"
         if file.exists():
             continue
+        if (out / "stop").exists():
+            return print("stopped before", job["name"], flush=True)
         began = time.time()
         async with SC2Process() as controller:  # a new game for each, so that memory does not grow
             try:
