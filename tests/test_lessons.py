@@ -7,11 +7,12 @@ import torch
 import army_env
 import train
 from lessons import (
-    AS_IT_WAS, RULES, aim, fights_of, give_lessons, kite, kite_with_stim, returns_of, teach_actions, teach_values,
+    AS_IT_WAS, RULES, aim, fights_of, give_lessons, kite, kite_with_stim, returns_of, step_back, teach_actions,
+    teach_values,
 )
 from policy import PossibleActions
 from seats import SeatRows, make_policy
-from view import ATTACK_ENEMY, BLOCKS, INPUTS, N_ACTIONS, N_INPUTS, USE
+from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_ACTIONS, N_INPUTS, STEPS, USE
 
 
 def test_returns_end_with_the_fight():
@@ -243,3 +244,40 @@ def test_when_the_rule_uses_stimpack():
     allowed[:4, USE] = True
     assert (kite_with_stim(inputs, allowed) == USE).tolist() == [True, False, False, False, False]
     assert kite_with_stim(inputs, allowed)[1:].tolist() == kite(inputs, allowed)[1:]
+
+
+def one_unit(cooldown, period, reach_of_unit, gap, reach):
+    """The inputs of a unit with one enemy to its east. Cooldown and period in game frames, the rest in cells."""
+    inputs, allowed = np.zeros((1, N_INPUTS)), np.ones((1, N_ACTIONS), dtype=bool)
+    for name, value in (("cooldown", cooldown / 20), ("period", period / 20), ("range", reach_of_unit / 10)):
+        inputs[0, INPUTS.index(f"unit.{name}")] = value
+    for name, value in (("present", 1), ("x", gap / 10), ("distance", gap / 10), ("health", 0.5), ("reach", reach / 10)):
+        inputs[0, INPUTS.index(f"enemies1.{name}")] = value
+    allowed[0, ATTACK_ENEMY + 1 : ATTACK_ENEMY + 8] = False
+    return inputs, allowed
+
+
+@pytest.mark.parametrize("cooldown, period, range_, gap, reach, steps", [
+    (25, 40, 5, 1, 0, True),  # a Hellion early in its long reload, where kiting stands still
+    (39, 40, 5, 1, 0, False),  # its shot is not out yet
+    (0, 40, 5, 1, 0, False),  # loaded
+    (25, 40, 7, 5, 4, True),  # an enemy that shoots, but less far
+    (25, 40, 5, 5, 6, False),  # one that shoots farther: stepping back only helps him
+    (25, 40, 5, 5, 5, False),  # one that shoots as far
+    (25, 40, 7, 6.5, 4, False),  # too far away to matter
+])
+def test_stepping_back_fits_any_unit(cooldown, period, range_, gap, reach, steps):
+    seen = one_unit(cooldown, period, range_, gap, reach)
+    action = step_back(*seen)[0]
+    assert (STEPS <= action < ATTACK_ENEMY) == steps
+    if steps:
+        west = action
+        seen[1][0, west] = False  # a wall there
+        assert step_back(*seen)[0] != west
+        seen[1][0, STEPS : STEPS + 8] = False  # walls all around
+        assert step_back(*seen)[0] == ATTACK_ENEMY
+
+
+def test_melee_units_attack_whom_they_touch_and_never_step_back():
+    assert RULES["melee"](*one_unit(10, 24, 0.1, 0.05, 0.1)) == ATTACK_ENEMY
+    assert RULES["melee"](*one_unit(10, 24, 0.1, 1, 0.1)) == ATTACK_MOVE

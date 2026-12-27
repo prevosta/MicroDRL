@@ -9,6 +9,8 @@ from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_INPUTS, STEPS, USE
 
 RATE, BATCH, EPOCHS = 1e-3, 1024, 10
 VALUE_EPOCHS = 2  # a fight has one end, so there is less to learn from, and more would only learn it by heart
+OUT = 0.8  # share of its period that a unit steps back in. Before that its shot is not out yet
+THREAT = 2.0  # how far beyond its reach an enemy makes a unit step back
 STIM_REACH = 1.0  # how far beyond its range an enemy may be when a unit uses Stimpack
 HELD_BACK = 0.1  # share of the decisions that only measure how well it learned
 AS_IT_WAS = -2  # what a rule says to teach what the model did before the lessons
@@ -30,6 +32,33 @@ def kite(inputs, allowed, rng=None):
         in_range = np.flatnonzero(can[ATTACK_ENEMY : ATTACK_ENEMY + 8] & (gap <= row[INPUTS.index("unit.range")]))
         actions.append(ATTACK_ENEMY + min(in_range, key=lambda k: health[k]) if len(in_range) else ATTACK_MOVE)
     return actions
+
+
+def step_back(inputs, allowed, share=OUT):
+    """Shoot the weakest enemy in range, and between shots step away from the enemies that reach less far. Like `kite`, for
+    any unit: that one fits a Marine, as it only steps away from melee enemies, and only in the last 11 frames."""
+    actions = attack_near(inputs, allowed)
+    enemies = inputs[:, BLOCKS["enemies"]].reshape(len(inputs), 8, -1)
+    there, x, y, gap, reach = (enemies[:, :, k] for k in (0, 3, 4, 5, 9))
+    unit = {name: inputs[:, INPUTS.index(f"unit.{name}")] for name in ("cooldown", "period", "range")}
+    threats = (there > 0) & (reach < unit["range"][:, None] - 0.05) & (gap < reach + THREAT / 10)
+    between = (unit["cooldown"] > 0) & (unit["cooldown"] < share * unit["period"])
+    for i in np.flatnonzero(between & threats.any(axis=1)):
+        at = np.stack([x[i], y[i]])[:, threats[i]]
+        away = -(at / np.maximum((at**2).sum(axis=0), 1e-6)).sum(axis=1)
+        can = allowed[i, STEPS : STEPS + 8]
+        if can.any():
+            actions[i] = STEPS + np.where(can, DIRECTIONS @ away, -np.inf).argmax()
+    return actions
+
+
+def attack_near(inputs, allowed):
+    """Attack the weakest enemy in range, otherwise attack-move, and never step back. For units that have to touch their
+    enemy, as SCVs do."""
+    enemies = inputs[:, BLOCKS["enemies"]].reshape(len(inputs), 8, -1)
+    can = allowed[:, ATTACK_ENEMY : ATTACK_ENEMY + 8] & (enemies[:, :, 5] <= inputs[:, [INPUTS.index("unit.range")]])
+    weakest = np.where(can, enemies[:, :, 6], np.inf).argmin(axis=1)
+    return np.where(can.any(axis=1), ATTACK_ENEMY + weakest, ATTACK_MOVE)
 
 
 def aim(inputs, allowed):
@@ -92,7 +121,7 @@ def _only(say, inputs, allowed):
 
 
 RULES = {"kiting": kite, "aim": aim, "between": between, "approach": approach, "stim": stim, "no-stim": no_stim,
-         "kiting-stim": kite_with_stim}
+         "kiting-stim": kite_with_stim, "step-back": step_back, "melee": attack_near}
 STAY = "stay"  # in the place of a rule: the model as it was teaches, so that a fight can be held with more weight
 
 

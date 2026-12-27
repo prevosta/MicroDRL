@@ -1315,8 +1315,12 @@ Written on 2026-12-27, while the tests of `army/careful` were running and before
 1. *Enemies.* Three of each race, melee and ranged: Marines, Marauders, Hellbats; Zealots, Stalkers, Adepts; Zerglings, Roaches, Hydralisks. SCVs get enemies that fit: Marines, SCVs, Zealots, Probes, Zerglings, Drones. No upgrades on either side.
 2. *Sizes* on Ley Lines, 24 starts for each size and rule. The side with more units changes its number, as one more or less matters least there. Taken: the size where the better rule wins nearest to 62%, if it is within 40 to 85%. The rest are left out. About 35 minutes.
 3. *Measure* on Persephone, Pylon and Torches, 96 same starts each: the best model, `kiting`, the new rule, and attack-move for SCVs and Hellbats. Hidden enemies, most likely actions. About 60 minutes.
-4. *A unit falls short* if the model wins at least 10 points less than its best rule over all its fights together, 95% range below 0. The best rule is the one that wins most over all fights of that unit, so there is one teacher for each. A unit that does not fall short gets no lessons.
+4. *A unit falls short* if the model wins at least 10 points less than its best rule over all its fights together, 95% range below 0. The best rule is the one that wins most over all fights of that unit *in the sizing on Ley Lines*, so there is one teacher for each. It is not chosen on the fights that show the gap: that would make it look too large. A unit that does not fall short gets no lessons.
 5. *A rule is good enough as a teacher* if it beats the model by that. Where it does not and all lose, no lesson helps, and the unit waits for its ability or for PPO.
+
+6. *Time.* 87 fights × 96 starts × 3 players are about 25,000 fights: 70 minutes at the rate of the rule in three containers, more with the model. If sizing took more than 40 minutes, or the first ten minutes show that all of it would pass two hours, it is split in two parts by unit: Marauder, Reaper, Hellion, Ghost, Siege Tank first, the others later. Never by result.
+7. *Before it:* Inputs checks the damage, range and period of these weapons with real hits. Fights that end by time are counted, as walls and passages are not measured for the size of Thors and Tanks.
+8. *Cyclones are left out of step A.* The game casts their Lock On by itself, and the inputs then show a loaded weapon that does not shoot. They come back with their ability in step C. As enemies in section 17 they used it too, probably. So "Cyclones punish Stimpack" may be about Lock On and not about the hits of a weapon, which the model does see. That does not change the limits there, but what a miss would mean.
 
 **The lots,** drawn before any fight with seed 20261228, two enemies of different races for each unit. They stay out of all lessons and of choosing the share above:
 
@@ -1355,9 +1359,24 @@ If a kept-out fight can not be sized, the next in the row takes its place. A uni
 
 Small losses could add up over many steps. So each model is also compared with *the one that step B started from*: the full test may lose at most 3 points in all. If it loses more, the order stops and we think again.
 
+*If the base is `army/steady`,* which hardly uses Stimpack, the fights that need it (12% won) have nothing to lose, so that limit is dropped, and they are not in the lessons. The fights that punish it stay, as `army/steady` wins them, and a new unit's lessons must not teach it to use Stimpack there. Stimpack then stays a separate model, and joining the two is a step of its own.
+
 ### Step C: abilities, one at a time, about 90 minutes each
 
-Each needs Inputs' work first and a rule by hand that shows a gain of at least 10 points without training, as with Stimpack. Without such a rule there is no lesson. *By what I expect to gain, a guess:* Siege Tank's siege mode, Widow Mine's burrow, Snipe and EMP, Lock On, the grenade, the Thor's mode, repair. As with Stimpack, a fight where using it is wrong is looked for *before* the lessons, as its lack was the mistake in section 15.
+Each needs Inputs' work first and a rule by hand that shows a gain of at least 10 points without training, as with Stimpack. Without such a rule there is no lesson. *By what I expect to gain, a guess:* the Reaper's grenade first, as its inputs exist already; then the Siege Tank's siege mode and Lock On, the Widow Mine's burrow, Snipe and EMP, repair, and the Thor's mode last, which only matters against air. As with Stimpack, a fight where using it is wrong is looked for *before* the lessons, as its lack was the mistake in section 15.
+
+**Repair, healing and Medivacs are learned too,** by the user's decision of 2026-12-27, which replaces decision 2 of 2025-12-25 (automatic). For these the rule by hand must win at least 10 points more than *the automatic version* (auto-cast repair or healing), not more than nothing. If it does not, the automatic version stays, and we say so. One at a time, in this order:
+
+| Skill | The rule to try | A fight where it may be wrong, looked for before the lessons |
+|---|---|---|
+| Healing (Medivac) | the most hurt ally in reach that is shot at and can still be saved, otherwise the most hurt; stay behind the front | many enemies on one unit: it dies anyway, and the energy is gone |
+| Repair (SCV) | the most hurt machine in reach whose life is worth more than the SCV's, from the side away from the enemy | enemies with splash, or Zerglings: SCVs die, or should fight themselves |
+| Boost (Medivac) | to reach a hurt unit that is out of reach, or to leave when shot at | used at the start, it is missing when it counts |
+| Pick up and drop | lift a unit that is nearly dead and shot at, carry it out of the enemies' reach, drop it when its weapon is ready | enemies that shoot at air, as Stalkers or Marines: the Medivac dies with its load; and units that lose more shots than they save |
+
+- Each is measured in the mix that needs it, as Medivacs have no weapon and are never alone: Marines + Marauders + Medivacs for the first, third and fourth, SCVs + Siege Tanks for repair.
+- *A unit inside a Medivac* decides nothing, and must count neither as lost nor as saved until it is out. Whether the fights and the reward do that is checked before any lesson.
+- Picking up is the hardest: it only pays after several decisions in a row. If the rule gains and the lessons do not pass it on, that is where PPO would come back.
 
 ### Step D: mixed compositions, first measure, then lessons, about 2 hours in two steps
 
@@ -1368,10 +1387,12 @@ Each needs Inputs' work first and a rule by hand that shows a gain of at least 1
 | Hellbats, Thors | slow, short and long range together |
 | Marines, Marauders, Ghosts | with Stimpack |
 | Marines, landed Vikings | after an air fight |
-| SCVs with Siege Tanks or Thors | repair by itself (auto-cast), only if it works in our fights |
+| Marines, Marauders, Medivacs | healing, later pick up and drop. The first mix to be tried |
+| Medivacs with Siege Tanks or Thors | pick up and drop of expensive units, if they can be carried |
+| SCVs with Siege Tanks or Thors | the policy chooses whom to repair |
 | SCVs with Marines against Zerglings | defending workers |
 
-Each against two enemy armies of different races, sized as in step A. Two of the seven are kept out of all lessons, drawn by lot before the first is sized. As each unit decides for itself, a mix may work without lessons; that is measured first. What is new in a mix is who stands in front, and no rule of ours knows that. If the model loses there, a rule for it comes first.
+Each against two enemy armies of different races, sized as in step A. Two of the nine are kept out of all lessons, drawn by lot before the first is sized. As each unit decides for itself, a mix may work without lessons; that is measured first. What is new in a mix is who stands in front, and no rule of ours knows that. If the model loses there, a rule for it comes first.
 
 ### Order and time
 
@@ -1381,6 +1402,7 @@ Each against two enemy armies of different races, sized as in step A. Two of the
 | B: lessons for two units, as often as needed, at most four times | 90 min each | A |
 | D: measure the mixes of units that work today | 60 min | B |
 | C: one ability at a time | 90 min each | Inputs, and a rule that gains |
-| D again, with sieged Tanks and repair | 60 min each | C |
+| C and D: healing, repair, boost, pick up and drop, each with its mix | 60 min for the rule, 90 for the lessons, each | Inputs, and a rule that beats the automatic version |
+| D again, with sieged Tanks | 60 min each | C |
 
 Each step that takes less than two hours may start by itself, one at a time, told to Orchestrator before. The first decision is after step A: if the model already plays most units as well as our rules do, step B is short, and abilities and mixes come sooner.
