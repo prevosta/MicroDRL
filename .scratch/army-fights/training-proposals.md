@@ -1110,3 +1110,10 @@ A loss is judged by the measured difference, as in section 14.
 
 - *An enemy that uses Stimpack, in the lessons:* a real opponent will, but the lessons play against `attack-move` only, and that is a change of its own. It is the next one to think about if the reported fight stays far below the rule.
 - *Other abilities and enemy upgrades.* One thing at a time.
+
+## 16. Why do our models lose to Hellions? No training
+
+Written on 2026-12-27, before the measurement. 10 Marines with Stimpack against 7 Hellions: `army/marksman` wins 29%, the kiting rule about 60%. `army/steady` plays the same 288 starts as it is, and with one part of its play given to the rule, as in section 13 (`research/adept_probe.py`): `aim`, `between`, `approach`, `in-range`, and the rule in everything. The rule in it never uses Stimpack.
+
+- *First:* is the rule still better than `army/steady`, with a range above 0? If not, there is nothing to explain any more.
+- *A part is a cause* if it gains at least 5 points with a range above 0. With four parts tried, one that only just does is called likely.
