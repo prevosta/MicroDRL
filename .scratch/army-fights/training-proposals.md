@@ -745,7 +745,7 @@ Two possible causes: the lessons are too few or too weak on these shots, or the 
 `army/aimed` with one part of its play replaced at a time (Inputs' probe), 288 fights each, hidden enemies: as it is; every loaded shot at the weakest; the same, and a loaded unit with an enemy in range always shoots. In the two equal fights, 20 Marines on both sides, and 7 Adepts + 3 Stalkers.
 
 - It tells whether aim closes the gap to the rule with 20 Marines (51 against 71%).
-- It tests the likely cause with Adepts (47 against 76%): held fire. Against Zealots and Stalkers `army/sixth` moves or waits in 36% of its loaded decisions, where the rule shoots. Not measured with Adepts yet.
+- It tests a guess about the Adepts (47 against 76%): held fire. *Measured since, and not the cause that was guessed: see the results in step 1.* Against Zealots and Stalkers `army/sixth` moves or waits in 36% of its loaded decisions, where the rule shoots. Not measured with Adepts yet.
 - The Adept fight then steers our choices and no longer counts as unseen. Its replacement: 14 Marines + 4 Marauders against 8 Adepts + 4 Stalkers, if the rule wins 55 to 85% of it; otherwise the numbers are changed before any model plays it.
 - *Goes on* only if better aim gains at least 5 points over the two equal fights together, with a 95% range above 0.
 
@@ -794,6 +794,8 @@ Only the last reaches 85% in both. The network works the mark out from the input
         --lessons 3 --lesson-fights 180 --decisions 0 --snapshots 0 --fog --own-part 0 --rate 1e-4 --entropy 0.001 --fights (the four of `army/aimed`)
 
 *In a bot:* one that plays `army/marksman` must ship this `policy.py`; an older one can not load the model. A built bot has to be tried before `army/marksman` goes into any.
+
+*Reported, no limit, added before any result of `army/marksman`:* 12 Marines + 4 Marauders against 7 Adepts + 3 Stalkers, 288 starts, played by `army/marksman` and `army/aimed`.
 
 *The kiting rule plays too,* added before any result of `army/marksman`: the equal fights on the same starts as `army/marksman` and `army/aimed`, 1,152 of each kind. The 68% of the rule come from other fights. `army/marksman` is called better than the rule only if the 95% range of the difference is above 0. This is reported, and is no limit.
 
