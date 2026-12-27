@@ -16,6 +16,8 @@ import time
 from collections import Counter
 from pathlib import Path
 
+from army_test import KINDS
+
 ROOT = Path(__file__).resolve().parent
 BOTS = {  # the races whose units each can command
     "sharpy-micro-T": ("Terran", "Protoss", "Zerg"), "sharpy-micro-P": ("Protoss",), "sharpy-micro-Z": ("Zerg",),
@@ -32,7 +34,8 @@ INSIDE = "/root/ours"  # only root can look into /root
 FILES = ("red_team.py", "ladder_test.py", "army_test.py", "battle.py", "battlefield.py", "abilities.py", "upgrades.py",
          "results.py")
 PORT, FIRST_GAME_PORT = 5000, 5100
-JOINING = 180  # seconds of real time a bot may take to get ready
+PORTS = [FIRST_GAME_PORT + 2, FIRST_GAME_PORT + 3], [FIRST_GAME_PORT + 4, FIRST_GAME_PORT + 5]  # as aiarena's bots do
+JOINING = 60  # seconds of real time a bot may take to get ready
 # All that a bot needs to play. Not cheats, and nothing that ends or changes the game
 ALLOWED = {"join_game", "game_info", "observation", "data", "query", "step", "action", "ping", "available_maps"}
 
@@ -50,7 +53,9 @@ class Relay:
     def __init__(self, game, race: str):
         self.game, self.race = game, race  # game: the websocket of the bot's game
         self.joined = asyncio.Event()
-        self.refused = Counter()
+        self.wanted = None  # the ports that the bot wanted
+        self.sent, self.says = Counter(), []  # kinds of actions, and what it wants to write in the chat
+        self.asked, self.refused = Counter(), Counter()  # kinds of requests, in the whole game
         self.reset()
 
     def reset(self):
@@ -73,6 +78,7 @@ class Relay:
                 break
             request = sc2api_pb2.Request.FromString(message.data)
             kind = request.WhichOneof("request")
+            self.asked[kind] += 1
             if kind in ("quit", "leave_game"):
                 break
             if kind not in ALLOWED:
@@ -86,7 +92,14 @@ class Relay:
                 await bot.send_bytes(answer.SerializeToString())
                 continue
             if kind == "join_game":
-                request.join_game.race = common_pb2.Race.Value(self.race)
+                join = request.join_game
+                self.wanted = str(join.server_ports) + str(join.client_ports)
+                join.race = common_pb2.Race.Value(self.race)
+                # Both players must name the same ports, and not every bot works them out as the others do
+                server, client = PORTS
+                join.server_ports.game_port, join.server_ports.base_port = server
+                del join.client_ports[:]
+                join.client_ports.add(game_port=client[0], base_port=client[1])
             elif kind == "action":
                 self._action(request.action, frame)
             elif kind == "step":
@@ -108,9 +121,14 @@ class Relay:
     def _action(self, action, frame: int):
         # Our map changes upgrades when somebody writes in the chat
         kept = [a for a in action.actions if not a.HasField("action_chat")]
+        self.says += [a.action_chat.message for a in action.actions if a.HasField("action_chat")]
         self.refused["chat"] += len(action.actions) - len(kept)
         del action.actions[:]
         action.actions.extend(kept)
+        for a in action.actions:
+            # Whatever a bot sends, so that no kind of order goes unnoticed
+            for part, value in a.ListFields():
+                self.sent[f"{part.name}.{'+'.join(f.name for f, _ in value.ListFields())}"] += 1
         for a in kept:
             order = a.action_raw.unit_command
             if order.unit_tags:
@@ -182,9 +200,8 @@ def probe(options):
                     "--OpponentId", "test", cwd=folder, stdout=output, stderr=output, user=AIARENA_USER,
                     group=AIARENA_USER, extra_groups=[], env={"PATH": os.environ["PATH"], "LANG": "C.UTF-8", "HOME": "/"},
                 )
-            p = FIRST_GAME_PORT
             join = asyncio.ensure_future(self.client.join_game(
-                race=Race.Terran, portconfig=Portconfig(server_ports=[p + 2, p + 3], player_ports=[[p + 4, p + 5]])
+                race=Race.Terran, portconfig=Portconfig(server_ports=PORTS[0], player_ports=[PORTS[1]])
             ))
             died = asyncio.ensure_future(self.starting.wait())
             await asyncio.wait([join, died], timeout=JOINING, return_when=asyncio.FIRST_COMPLETED)
@@ -227,9 +244,11 @@ def probe(options):
         try:
             game.start(Path(f"/maps/{options.map}.SC2Map"), race, seed=options.seed)
             battle.PATIENCE = 60
-            say(event="joined", race=race, seconds=time.time() - began)
+            say(event="joined", race=race, wanted=game.relay.wanted, seconds=time.time() - began)
             policy = battle.SCRIPTS["attack-move"](game.types)
             for number, place in enumerate(game.places(options.places)):
+                if place.kind not in options.kinds:
+                    continue
                 for kind in [name for unit_race in units for name in PROBE[unit_race]]:
                     fight = FIGHTS[kind]
                     for side in (1, 2):
@@ -245,9 +264,11 @@ def probe(options):
                             first=None if relay.first is None else relay.first - started,
                             last=None if relay.last is None else relay.last - started,
                             orders=dict(relay.orders.most_common(6)))
-            say(event="end", race=race, refused=dict(game.relay.refused), memory=memory(), processes=processes())
+            say(event="end", race=race, asked=dict(game.relay.asked), sent=dict(game.relay.sent),
+                says=game.relay.says[:12], refused=dict(game.relay.refused), memory=memory(), processes=processes())
         except Exception as error:
             say(event="problem", race=race, text=f"{type(error).__name__}: {error}", seconds=time.time() - began,
+                wanted=getattr(getattr(game, "relay", None), "wanted", None), asked=dict(game.relay.asked) if hasattr(game, "relay") else None,
                 log=log.read_text(errors="replace")[-2500:] if log.exists() else "")
         finally:
             game.close()
@@ -285,6 +306,8 @@ def main():
     parser.add_argument("--join", choices=PROBE, help="join one game as this race, for the fights of all races")
     parser.add_argument("--map", default="PylonAIE_v4")
     parser.add_argument("--places", type=int, default=1, help="of each kind")
+    parser.add_argument("--kinds", nargs="+", choices=KINDS, default=KINDS, help="of places")
+    parser.add_argument("--memory", default="3500m", help="the most that the container may use")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--opponents", type=Path, default=ROOT / "runs/ladder/opponents")
     parser.add_argument("--map-folder", type=Path, default=ROOT / "maps")
@@ -295,7 +318,7 @@ def main():
         probe(options)
         return
     for bot in options.bots:
-        command = ["docker", "run", "--rm", "--init", "--name", "microdrl-red-team", "--network", "none", "--memory", "5g",
+        command = ["docker", "run", "--rm", "--init", "--name", "microdrl-red-team", "--network", "none", "--memory", options.memory,
                    "--security-opt", "no-new-privileges"]
         files = {ROOT / name: f"{INSIDE}/{name}" for name in FILES}
         files[options.opponents / bot / f"{bot}.zip"] = "/bot.zip"
@@ -305,7 +328,7 @@ def main():
                 sys.exit(f"No file {file}")
             command += ["-v", f"{file.resolve()}:{target}:ro"]
         command += ["-w", INSIDE, options.image, "python", "-B", "red_team.py", bot, "--inside", "--map", options.map]
-        command += ["--places", str(options.places), "--seed", str(options.seed)]
+        command += ["--places", str(options.places), "--seed", str(options.seed), "--kinds", *options.kinds]
         command += ["--races", *(options.races or BOTS.get(bot, PROBE))]
         command += ["--join", options.join] if options.join else []
         with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, encoding="utf8") as container:
