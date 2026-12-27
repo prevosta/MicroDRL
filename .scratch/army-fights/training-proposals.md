@@ -1401,6 +1401,23 @@ Written on 2026-12-27, while the tests of `army/careful` were running and before
 
     **Both fall short,** in wins and in trade. The guess of point 11 holds for all enemies that shoot less far. *It does not explain Ghosts against Zerglings.* Those are melee, and the model is still behind.
 
+13. *Reapers came out* (90 starts in each of 9 fights, three maps): `army/steady` wins 42%, `step-back` 53% (-11, -17 to -6), trade -21 against -3 (-18, -22 to -14). **They fall short.**
+
+    | Enemy, its range | steady | kiting | step-back | steady less step-back |
+    |---|---|---|---|---|
+    | Hellbat, 2 | 0% | 0% | 48% | -48 (-58 to -38) |
+    | Zealot, melee | 21% | 0% | 66% | -44 (-56 to -33) |
+    | Marine, 5 (kept out) | 9% | 46% | 51% | -42 (-53 to -30) |
+    | Marauder, 6 | 67% | 63% | 77% | -10 (-22 to 1) |
+    | Zergling, melee | 52% | 0% | 57% | -4 (-18 to 9) |
+    | Stalker, 6 (kept out) | 39% | 58% | 41% | -2 (-16 to 12) |
+    | Hydralisk, 5 | 60% | 56% | 60% | 0 (-13 to 13) |
+    | Roach, 4 | 59% | 68% | 54% | +4 (-9 to 19) |
+    | Adept, 4 | 69% | 66% | 26% | +43 (30 to 56) |
+
+    **The guess of point 11 is wrong for Reapers.** It foresaw a gap against Hellbats, Adepts and Roaches, and none against Marines. Only Hellbats came out so. Marines and Zealots are where the gap is, and against Adepts the model is far better than the rule. So "step back from whom you outrange" is not the one lesson that is missing. *What holds in all four units so far:* which enemy it is matters more than which unit of ours, the rule is much better in some fights and much worse in others, and no single range or type explains which.
+    Also, `step-back` is not the better rule everywhere: for Reapers against Adepts, Roaches and Stalkers it is `kiting`. By trade, choosing the rule for each fight on Ley Lines names the same one as the other three maps in 27 of the 31 fights of the four units.
+
 **The lots,** drawn before any fight with seed 20261228, two enemies of different races for each unit. They stay out of all lessons and of choosing the share above:
 
 | Unit | Kept out | May be taught |
