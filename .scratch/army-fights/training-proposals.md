@@ -1278,3 +1278,109 @@ A loss is judged by the measured difference; the range is reported. *Reported, n
 *If the first limit is missed and the taught fights are good,* it again learned enemies by heart. Then more examples are not the way, and the next idea is to let the model learn from who won, with and without Stimpack.
 
 *Time:* 45 minutes for step 0, 10 for the lessons, 80 for the tests, so about 2 hours 15 minutes together, over the 2 hours that may start without asking. Step 0 is a measurement of its own and can be done separately.
+
+## 18. The Terran ground units: each alone, then mixed
+
+Written on 2026-12-27, while the tests of `army/careful` were running and before any result of them. Asked for by the user: each Terran ground unit by itself against diverse enemies, then mixed compositions; SCVs and landed Vikings too. Nothing of it has been run. What each unit needs in the code is in `terran-units.md` (Inputs).
+
+### What we start from
+
+- **One policy for all units, throughout.** It sees what a unit can do (health, range, speed, period, damage of each hit), not its name (ADR 0004). So part of what it learned with Marines may carry over. That is measured first, and lessons are given only where it falls short.
+- **"The best model"** is `army/careful` if it meets all its limits, otherwise `army/steady`. It is settled before step A starts.
+- **Marines** are covered by sections 11 to 17.
+
+### The units and their teachers
+
+| Unit | Fights today with | Teacher now | What no rule of ours does |
+|---|---|---|---|
+| Marauder | weapon, Stimpack | `kiting`, `stim` | aim by its bonus against armored |
+| Reaper | weapon | step back (new) | grenade |
+| Hellion | weapon | step back (new) | line up its flame |
+| Hellbat | weapon, almost melee | aim, and attack-move | hit several at once |
+| Ghost | weapon | step back (new) | Snipe, EMP, cloak |
+| Cyclone | weapon | step back (new) | Lock On |
+| Siege Tank | weapon, not sieged | step back (new) | siege and leave it |
+| Thor | weapon | aim | its other mode |
+| Viking, landed | weapon | step back (new) | take off and land |
+| SCV | melee weapon | melee (new) | repair |
+| Widow Mine | nothing | none | burrow and hit: needs its ability first |
+
+*The new rules, in `lessons.py`, beside the old ones so that old results stay comparable:*
+
+- `step-back`: `kiting` with two changes. It steps back from any enemy that reaches less far than the unit, not only from melee ones. And it does so once the shot is out, for a share of the unit's period, not for the last 11 frames: that number fits a Marine, a Hellion stands still for most of its reload with it. The share is chosen on Ley Lines for all units together, not for each.
+- `melee`: for SCVs, and tried for Hellbats. Attack the weakest enemy that is close, otherwise attack-move, never step back. Kiting does not fit a unit that has to touch its enemy. Whether it is better than attack-move is measured; if not, SCVs have no teacher and stay as they are.
+
+### Step A: measure, no training. About 95 minutes, three containers
+
+1. *Enemies.* Three of each race, melee and ranged: Marines, Marauders, Hellbats; Zealots, Stalkers, Adepts; Zerglings, Roaches, Hydralisks. SCVs get enemies that fit: Marines, SCVs, Zealots, Probes, Zerglings, Drones. No upgrades on either side.
+2. *Sizes* on Ley Lines, 24 starts for each size and rule. The side with more units changes its number, as one more or less matters least there. Taken: the size where the better rule wins nearest to 62%, if it is within 40 to 85%. The rest are left out. About 35 minutes.
+3. *Measure* on Persephone, Pylon and Torches, 96 same starts each: the best model, `kiting`, the new rule, and attack-move for SCVs and Hellbats. Hidden enemies, most likely actions. About 60 minutes.
+4. *A unit falls short* if the model wins at least 10 points less than its best rule over all its fights together, 95% range below 0. The best rule is the one that wins most over all fights of that unit, so there is one teacher for each. A unit that does not fall short gets no lessons.
+5. *A rule is good enough as a teacher* if it beats the model by that. Where it does not and all lose, no lesson helps, and the unit waits for its ability or for PPO.
+
+**The lots,** drawn before any fight with seed 20261228, two enemies of different races for each unit. They stay out of all lessons and of choosing the share above:
+
+| Unit | Kept out | May be taught |
+|---|---|---|
+| Marauder | Zealot, Roach | Stalker, Marauder, Hydralisk, Zergling, Adept, Hellbat, Marine |
+| Reaper | Marine, Stalker | Hellbat, Hydralisk, Roach, Zealot, Marauder, Adept, Zergling |
+| Hellion | Adept, Marine | Marauder, Stalker, Hydralisk, Roach, Hellbat, Zealot, Zergling |
+| Hellbat | Hydralisk, Marauder | Zealot, Marine, Stalker, Zergling, Hellbat, Roach, Adept |
+| Ghost | Hellbat, Zealot | Hydralisk, Marine, Stalker, Adept, Marauder, Roach, Zergling |
+| Cyclone | Marauder, Adept | Roach, Zergling, Hydralisk, Marine, Zealot, Hellbat, Stalker |
+| Siege Tank | Zealot, Hellbat | Stalker, Marine, Roach, Hydralisk, Marauder, Zergling, Adept |
+| Thor | Hydralisk, Stalker | Zergling, Hellbat, Roach, Adept, Zealot, Marauder, Marine |
+| Viking | Marine, Zealot | Marauder, Zergling, Hellbat, Hydralisk, Roach, Adept, Stalker |
+| SCV | Zealot, Zergling | Probe, SCV, Drone, Marine |
+
+If a kept-out fight can not be sized, the next in the row takes its place. A unit is taught only if its lessons still have at least one enemy of each race, one melee and one ranged.
+
+### Step B: lessons, two units at a time, about 90 minutes each
+
+- *Order:* the units that fall short most first. Two that share a teacher go together, so that a miss can be told apart by unit and not by rule.
+- *Fights:* at most 14 kinds, for the memory: up to four of each new unit, and six that stay as they are: 10 Marines, 10 Marines + 5 Marauders, Adepts + Stalkers, Zealots with Charge, Hellions and Ghosts. Of each unit learned before, one fight replaces one of these in turn. 4 lessons of 180 fights, 25% of the decisions that stay.
+- *Starts from* the last model that met its limits. A model that misses one is not built upon.
+- *Stop:* below 85% as taught on held-back fights for either unit, no tests. Below 3 GB free, the lessons stop. One attempt for each pair; a second is a new plan.
+
+*Limits, against the model it came from,* same starts:
+
+| | Fights | Limit |
+|---|---|---|
+| Each new unit, the fights taught, together | 576 | gains at least half of what its rule was ahead in step A, range above 0 |
+| Each new unit, the two kept out, together | 576 | range of the gain above 0 |
+| The full test, set v1 | 1,728 | loses at most 2 points |
+| The Stimpack fights that need it, together | 864 | loses at most 5 points |
+| The fights that punish Stimpack, together | 864 | loses at most 5 points |
+| Every unit learned before, its two kept-out fights | 288 each unit | loses at most 5 points together |
+
+Small losses could add up over many steps. So each model is also compared with *the one that step B started from*: the full test may lose at most 3 points in all. If it loses more, the order stops and we think again.
+
+### Step C: abilities, one at a time, about 90 minutes each
+
+Each needs Inputs' work first and a rule by hand that shows a gain of at least 10 points without training, as with Stimpack. Without such a rule there is no lesson. *By what I expect to gain, a guess:* Siege Tank's siege mode, Widow Mine's burrow, Snipe and EMP, Lock On, the grenade, the Thor's mode, repair. As with Stimpack, a fight where using it is wrong is looked for *before* the lessons, as its lack was the mistake in section 15.
+
+### Step D: mixed compositions, first measure, then lessons, about 2 hours in two steps
+
+| Army | Why |
+|---|---|
+| Marines, Marauders, Siege Tanks | the most common one |
+| Hellions, Cyclones | fast, both shoot and step back |
+| Hellbats, Thors | slow, short and long range together |
+| Marines, Marauders, Ghosts | with Stimpack |
+| Marines, landed Vikings | after an air fight |
+| SCVs with Siege Tanks or Thors | repair by itself (auto-cast), only if it works in our fights |
+| SCVs with Marines against Zerglings | defending workers |
+
+Each against two enemy armies of different races, sized as in step A. Two of the seven are kept out of all lessons, drawn by lot before the first is sized. As each unit decides for itself, a mix may work without lessons; that is measured first. What is new in a mix is who stands in front, and no rule of ours knows that. If the model loses there, a rule for it comes first.
+
+### Order and time
+
+| Step | About | Needs |
+|---|---|---|
+| A: new rules, tests of the code, measurement | 95 min | `army/careful` reported |
+| B: lessons for two units, as often as needed, at most four times | 90 min each | A |
+| D: measure the mixes of units that work today | 60 min | B |
+| C: one ability at a time | 90 min each | Inputs, and a rule that gains |
+| D again, with sieged Tanks and repair | 60 min each | C |
+
+Each step that takes less than two hours may start by itself, one at a time, told to Orchestrator before. The first decision is after step A: if the model already plays most units as well as our rules do, step B is short, and abilities and mixes come sooner.
