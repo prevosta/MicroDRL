@@ -375,6 +375,8 @@ An SCV walks to its target by itself. Marines are refused.
 
 Twice a match ended as a defeat for both sides, in fights that began at frames 523,944 and 524,074, so probably at 2^19 = 524,288. Fights had gone on normally until then. `army_test.py` and the lessons change maps long before; a script that plays about 700 fights or more on one map should start it again earlier, for example at 450,000. After such an end, starting on the same process can fail with "Cannot write to closing transport"; a new `Game` works.
 
+**A replay that is too big breaks the connection to the game** (2026-12-27). Saving one of 524,074 frames worked, 4.1 MB. Saving others failed with "Connection already closed", among them one of only 395,286 frames, in which a model gave the orders. The library accepts 4 MiB in one message, which is probably the reason; it was not tested by itself. The results are not lost, but the game must be started anew. `units_alone.py` now loads the map again after 150,000 frames.
+
 ## Orders to enemies that are hidden are refused (measured on 2026-12-27)
 
 We command both armies from one player. An enemy that is cloaked and that none of our units detects shows up without health, detection range and new positions, and the game refuses orders to it (result 2, "NotSupported"). With a Raven of ours next to it, the same Observer moved. So staged enemies cannot have Observers, Dark Templar or cloaked Ghosts that move, until a second player commands them.
