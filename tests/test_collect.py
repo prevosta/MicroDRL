@@ -265,7 +265,7 @@ def test_fights_with_upgrades_are_apart():
     both = ours | {"theirs_upgrades": ["Combat Shield", "Stimpack"]}
     assert len({collect.setting(r) for r in (plain, ours, both)}) == 3
     assert [collect.fight_set(r) for r in (plain, ours, both)] == ["version 1", "with upgrades", "with upgrades"]
-    assert collect.fight_set(ours | {"set": None, "theirs": {"Zergling": 20}}) == "with upgrades"
+    assert collect.fight_set(ours | {"set": None, "theirs": {"Zergling": 20}}) == "other with upgrades"
     rows = {(r["ours_upgrades"], r["theirs_upgrades"]): r for r in matchups([plain, ours, both])}
     assert len(rows) == 3
     assert {key: r["mirrored"] for key, r in rows.items()} == {
