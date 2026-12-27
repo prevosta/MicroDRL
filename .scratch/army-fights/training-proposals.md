@@ -864,3 +864,13 @@ The fights and the sight differ between the two, so a difference shows that the 
 - "No measurable signal" is therefore no reason against PPO, neither from `army/aimed` nor from elsewhere. What was concluded from it above is taken back.
 - PPO makes hundreds of such steps, and a small part that always points the same way can add up. That is one explanation. A mistake in the measure is another, and was not looked for.
 - What stands without it: `army/seventh` gained nothing in 4 million decisions, lost skill in larger equal fights, and lost its aim.
+
+## 13. Why did the Adept fight not gain? No training
+
+Written on 2026-12-26, before the measurement. 12 Marines + 4 Marauders against 7 Adepts + 3 Stalkers: `army/marksman` wins 51%, no more than `army/aimed`. The kiting rule won 76%, but on other starts.
+
+`research/adept_probe.py` plays the same 288 starts five times: `army/marksman` as it is, the rule, and `army/marksman` with one part of its play given to the rule. The parts are the target of a loaded unit with an enemy in range, what a unit does while it reloads with an enemy in range, and what a unit does with nobody in range. Each decision belongs to exactly one part. About 30 minutes, one container.
+
+- *First:* is the rule still better on the same starts, with a 95% range above 0? If not, there is no gap to explain, and we stop.
+- *A part is a cause* if the rule's play there gains at least 5 points with a 95% range above 0. With three parts tried, one that only just does is called likely, not shown.
+- *The aim did not carry over* if fewer than 85% of the loaded shots go at the weakest there. In the fights it was taught in it was 95%.
