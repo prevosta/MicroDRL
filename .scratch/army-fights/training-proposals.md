@@ -1655,6 +1655,8 @@ A part becomes a teacher if it gains at least 5 for each 100 of ours, range abov
 - *The rules of now use none of them.* Shields: the time to kill counts health and shields together, which is right for all weapons of ours but EMP. The Ghost's rule will need them apart. Splash: the score takes an enemy's damage as if it hit one of us. If "damage" gains anything in the first measurement, a version that multiplies it by the allies standing near is tried next, against Tanks, Colossi, Archons and Ultralisks. Minimum range: for sieged Tanks, with their rule.
 - *In lessons* the new inputs start without effect but may be learned, as all others. No lesson is made to teach them. That they change nothing where they are not needed is what the limits check: the full test, the Stimpack fights and the units learned before. If a model from the new inputs misses one of these, the same lessons are given once more without them, to know the reason, before anything else is changed.
 
+*Added on 2026-12-27, before any of these fights, from the study of 26 professional games (`research/pro-play.md`):* Marauders with mixed enemies are shown apart, against Immortals + Stalkers and against Roaches + Zerglings. The players' Marauders shoot the most expensive enemy in range in 50% of the cases (32 to 57, by chance 37%), those of `army/steady` in 20% (by chance 39%). It says what to look at, not what wins.
+
 ### 6. The reward for PPO, for later
 
 PPO stays paused. Today's reward counts shares of health, an enemy's in full and ours by half, and winning on top. The proposal:
