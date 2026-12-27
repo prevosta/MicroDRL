@@ -94,6 +94,24 @@ So against a lure "keep" is a trap. The rule can give "move to place" there as a
    - *Why the trade does not decide against who stays away* (the numbers of the 487 fights were known when this was written): who stands gets 0 there by definition. The models that wander off meet him in about 30% of the fights, and gain by it against 8 Zealots, who are
      weaker, and lose by it against 20 Marines. A comparison of the trade would reward leaving the place where the enemy happens to be weak.
    - *If it passes,* the packed bot gets it for "defend". If it misses one condition, it does not, and the lesson has to teach it.
+   **Results of 2026-12-27** (`runs/army/defend/first-look.txt` and `decision.txt`; trade for each 100 of our army, 95% range):
+
+   *First look, told to defend, without the switch* (36 starts for each fight and enemy). While nobody is known, `careful` and `steady` take steps in nearly all decisions. Against who
+   stays away, 64 to 66% of the units are outside the area in the first 15 seconds and 88 to 92% later, against 32 to 37% and 63 to 72% when told to attack.
+
+   *The decision,* `careful` with the switch and without it, 216 same starts for each enemy:
+
+   | Enemy | Trade with | Trade without | Difference | Held with | Held without | Met with | Met without |
+   |---|---|---|---|---|---|---|---|
+   | Comes | 40.6 | 36.6 | +4.0 (-0.1 to 8.0) | 88% | 86% | all | all |
+   | Stays away | 0 | 8.4 | -8.4 (-11.9 to -4.8) | 100% | 90% | 0% | 32% |
+
+   **Both conditions are met, so the packed bot gets the switch for "defend".** Against who comes it is not worse than allowed, but no gain is shown, as the range just includes 0. Against who
+   stays away the trade is the price of obeying: all of it comes from 8 Zealots (-18.5), whom the wandering model sometimes met and beat. Against 20 Marines it is +1.8 (-1.8 to 5.4).
+
+   *Seen by the way, and not planned, so only a guess to test:* the word "defend" itself may make the models fight worse once the enemy is there. Against 8 Zealots who come,
+   both trade about 5 less when told to defend than when told to attack (`careful` -5.6, -10.8 to -0.3; `steady` -4.9, -8.7 to -1.0; 36 starts each), and the switch does not mend it. Against 20 Marines
+   nothing is shown. No model has learned with that input. A cheap test: the switch holds the unit, but the model goes on seeing "attack".
 3. **Is the rule right?** Against `step-back` with "attack" in the same fights, 432 starts for each enemy. The rule speaks only while no enemy is known. *Good enough to teach:* against who comes, "defend" is better than "attack" with the rule that goes, range
    above 0, or the mission would make no difference (Curriculum measured 5.6 with `step-back`, 2.5 to 8.7). Compared with `step-back` that stands, its trade is at most 5 worse (lower end of the range).
    432 starts tell it to about 3 on each side, so an equally good rule passes nearly always, and with a limit of 3 it would fail half the time. If it misses, it is changed once and measured on new seeds.

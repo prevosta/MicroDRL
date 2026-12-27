@@ -114,12 +114,15 @@ class LadderBot(BotAI):
         return self.view.orders(with_attack_moves(self.choose(inputs, allowed), [u.unit_type for u in ours], allowed))
 
     def choose(self, inputs: np.ndarray, allowed: np.ndarray) -> np.ndarray:
-        """The model's action for each unit, but without a known enemy it goes to the place of its attack, as models then stand
-        still or wander. The micro arena has no fog, so this is for real maps.
+        """The model's action for each unit, but without a known enemy it goes to the place of its attack, or stands in the
+        area that it defends, as models then stand still or wander. The micro arena has no fog, so this is for real maps.
         inputs: [unit, input], allowed: [unit, action], both as View makes them."""
         rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
-        place = skills.advance(inputs, allowed)
-        return np.where(place >= 0, place, self.model.predict(rows, deterministic=True)[0])
+        actions = self.model.predict(rows, deterministic=True)[0]
+        for rule in (skills.advance, skills.hold):
+            said = rule(inputs, allowed)
+            actions = np.where(said >= 0, said, actions)
+        return actions
 
 
 if __name__ == "__main__":

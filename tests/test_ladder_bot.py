@@ -9,7 +9,7 @@ import pytest
 import battle
 from build_zip import FILES, ROOT
 from ladder_bot import ROUND, LadderBot, Rounds, with_attack_moves
-from view import ATTACK_MOVE, ATTACK_PLACE, INPUTS, N_ACTIONS, N_INPUTS
+from view import ATTACK_MOVE, ATTACK_PLACE, INPUTS, KEEP, MOVE_PLACE, N_ACTIONS, N_INPUTS, STEPS
 
 MARINE, HELLION = 48, 53
 
@@ -67,13 +67,18 @@ def test_an_old_model_gets_only_the_inputs_that_it_knows(known):
     assert seen[0][0, :known].tolist() == list(range(known)) and (seen[0][:, known:] == 1).all()
 
 
-@pytest.mark.parametrize("kind, enemies, chosen", [
-    ("attack", 0, ATTACK_PLACE), ("defend", 0, 0), ("attack", 1, 0),
+MODEL = MOVE_PLACE  # what the model always says here
+
+
+@pytest.mark.parametrize("kind, way, enemies, chosen", [
+    ("attack", 1, 0, ATTACK_PLACE), ("attack", 1, 1, MODEL), ("defend", 0, 0, KEEP), ("defend", 0, 1, MODEL), ("retreat", 1, 0, MODEL),
+    ("defend", 1, 0, STEPS + 2),  # back to the north
 ])
-def test_without_a_known_enemy_the_bot_goes_to_the_place_of_its_attack(kind, enemies, chosen):
-    model = SimpleNamespace(predict=lambda rows, deterministic: (np.zeros(len(rows), int), None))
+def test_without_a_known_enemy_the_bot_does_what_its_mission_says(kind, way, enemies, chosen):
+    model = SimpleNamespace(predict=lambda rows, deterministic: (np.full(len(rows), MODEL), None))
     inputs = np.zeros((1, N_INPUTS))
     inputs[0, INPUTS.index(f"mission.{kind}")], inputs[0, INPUTS.index("enemies1.present")] = 1, enemies
+    inputs[0, INPUTS.index("mission.way")], inputs[0, INPUTS.index("mission.path_y")] = way, 1
     bot = SimpleNamespace(model=model, known=N_INPUTS)
     assert LadderBot.choose(bot, inputs, np.ones((1, N_ACTIONS), bool)).tolist() == [chosen]
 
