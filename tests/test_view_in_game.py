@@ -1,4 +1,5 @@
 """The table of abilities and the inputs, checked against the real game."""
+import math
 import time
 from pathlib import Path
 
@@ -52,7 +53,7 @@ class Scene:
             for kind, ours, x in units
         ]
         for tag, (kind, _, _) in zip(self.units, units):
-            if kind != U.SIEGETANKSIEGED:  # it stands anyway, and the game refuses
+            if kind not in (U.SIEGETANKSIEGED, U.WIDOWMINEBURROWED):  # it stands anyway, and the game refuses
                 self.order(tag, AbilityId.HOLDPOSITION_HOLD.value)
         self.debug(debug_pb2.DebugCommand(unit_value=debug_pb2.DebugSetUnitValue(
             unit_value=debug_pb2.DebugSetUnitValue.Energy, value=200, unit_tag=self.units[0])))
@@ -153,31 +154,59 @@ def test_pick_up_and_drop(game):
     game.stage({"Medivac": 1, "Marine": 2}, {"Marine": 1}, game.places(1)[0], 1, 0)
     view, foe = View(game.unit_data, game.start_raw), next(iter(game.theirs))
     game.run(game.client.debug_kill_unit([foe]))
-    own, take = USE + 2 * AIMS, USE + 2 * AIMS + 1 + ENEMIES
+    own = [USE + 2 * AIMS]
+    take = range(own[0] + 1 + ENEMIES, own[0] + AIMS)
 
     def look():
         us = sorted(game.outside.values(), key=lambda u: u.unit_type != U.MEDIVAC.value)
         inputs, allowed = game.run(view.observe(game.client, game.observation, us, [Mission("attack", (90, 90), 1)] * len(us)))
         return len(us), inputs, allowed
 
-    def until(done, action):
+    def until(done, actions):
         for _ in range(60):
             n, _, allowed = look()
             if done():
                 return
-            game.step(view.orders([action if allowed[0, action] else KEEP] + [KEEP] * (n - 1)))
+            action = next((a for a in actions if allowed[0, a]), KEEP)
+            game.step(view.orders([action] + [KEEP] * (n - 1)))
         raise AssertionError((game.inside, len(game.ours)))
 
     until(lambda: len(game.inside) == 2, take)
     n, inputs, allowed = look()
     print("Inside:", len(game.inside), "alive:", game.armies(), "cargo", inputs[0, INPUTS.index("unit.cargo")])
-    assert n == 1 and len(game.ours) == 3 and allowed[0, own] and inputs[0, INPUTS.index("unit.cargo")] == 0.25
+    assert n == 1 and len(game.ours) == 3 and allowed[0, own[0]] and inputs[0, INPUTS.index("unit.cargo")] == 0.25
+    assert [inputs[0, INPUTS.index(f"allies{k}.{name}")] for k in (1, 2, 3) for name in ("inside", "health_share")] == [1, 1, 1, 1, 0, 0]
     until(lambda: not game.inside, own)
     assert len(game.outside) == 3 and game.armies()[0] == {"Medivac": 1, "Marine": 2}
     until(lambda: len(game.inside) == 1, take)
     game.run(game.client.debug_kill_unit([t for t, u in game.ours.items() if u.unit_type == U.MEDIVAC.value]))
     game.step([])
     assert game.armies()[0] == {"Marine": 1} and not game.inside
+
+
+def test_snipe_and_emp(game):
+    snipe, emp = TABLE["Snipe"], TABLE["EMP"]
+    for ability, target, action in ((snipe, U.ULTRALISK, USE + 1), (emp, U.ARCHON, USE + AIMS + 1)):
+        scene = Scene(game, (U.GHOST, True, 0), (target, False, 8))
+        view, foe = View(game.unit_data, game.start_raw), scene.unit(1)
+        _, allowed = game.run(view.observe(
+            game.client, game.observation, [scene.unit(0)], [attack_the_enemy([foe])]))
+        assert allowed[0, action]
+        order = view.orders([action])[0]
+        energy, before, drops = scene.unit(0).energy, (foe.health, foe.shield), []
+        if ability is snipe:
+            scene.order(scene.units[0], order.ability_id, target=order.target_unit_tag)
+        else:
+            scene.order(scene.units[0], order.ability_id, x=8)
+        for _ in range(45):
+            scene.step()
+            now = scene.unit(1).health, scene.unit(1).shield
+            drops.append((round(before[0] - now[0]), round(before[1] - now[1])))
+            before = now
+        spent = energy - scene.unit(0).energy
+        print(ability.name, "energy", round(spent, 1), "largest losses at once", max(drops), max(d[1] for d in drops))
+        assert abs(spent - ability.energy) < 3
+        assert max(drops)[0] == ability.damage if ability is snipe else max(d[1] for d in drops) == ability.shields
 
 
 def test_boost(game):
@@ -280,6 +309,7 @@ def at_random(inputs, allowed, rng):
     ({"Marine": 30, "Marauder": 10}, {"Zergling": 40, "Roach": 8}),
     ({"SiegeTank": 4, "Marine": 8}, {"Roach": 12}), ({"Cyclone": 5}, {"Roach": 10}),
     ({"Marine": 10, "Medivac": 2}, {"Zergling": 14}), ({"SiegeTank": 3, "SCV": 6}, {"Roach": 8}),
+    ({"WidowMine": 5, "Marine": 6}, {"Roach": 8}), ({"Ghost": 5}, {"Zealot": 5, "Immortal": 1}),
 ])
 def test_allowed_actions_are_accepted(game, kinds):
     times, results = play(game, *kinds, 150, at_random)
@@ -288,6 +318,20 @@ def test_allowed_actions_are_accepted(game, kinds):
           "first ten observe", np.median(times[:10], axis=0)[0].round(2), "slowest", times[:, 0].max().round(1),
           "refused", refused, "of", len(results), {r for r in results if r != 1})
     assert refused <= 0.02 * len(results)
+
+
+def test_a_detector_goes_with_its_army(game):
+    """Else it would stay where it began, as the game refuses to let it attack-move."""
+    game.stage({"Marine": 1}, {"Zealot": 3, "Overseer": 1}, game.places(1)[0], 1, 0)
+    enemy, apart = battle.AttackMove(game.types), []
+    while not game.over and len(apart) < 40:
+        them = list(game.theirs.values())
+        game.step(enemy(them, list(game.ours.values())))
+        at = {game.types.name[u.unit_type]: (u.pos.x, u.pos.y) for u in game.theirs.values()}
+        if len(at) == 2:
+            apart.append(round(math.dist(*at.values()), 1))
+    print("Overseer from a Zealot:", apart)  # it is slower than they are
+    assert max(apart) < 8 and len(apart) > 10
 
 
 def test_the_inputs_and_actions_are_enough_to_kite(game):
@@ -308,14 +352,14 @@ def test_every_ability_of_our_units_has_a_row(game):
     data = game.run(game.client._execute(data=sc2api_pb2.RequestData(ability_id=True))).data.abilities
     names = {a.ability_id: a.friendly_name for a in data}
     missing = {}
-    for name in {name for fight in army_test.FIGHTS.values() for name in fight.ours} | {"SiegeTank", "SiegeTankSieged", "Cyclone", "Medivac"}:
+    for name in {name for fight in army_test.FIGHTS.values() for name in fight.ours} | {"SiegeTank", "SiegeTankSieged", "Cyclone", "Medivac", "WidowMine", "WidowMineBurrowed", "Ghost"}:
         kind = U(game.types.number[name])
         scene = Scene(game, (kind, True, 0))
         query = query_pb2.RequestQuery(abilities=[query_pb2.RequestQueryAvailableAbilities(unit_tag=scene.units[0])])
         offered = {a.ability_id for a in game.run(game.client._execute(query=query)).query.abilities[0].abilities}
         rows = {a.order for a in abilities.of(kind.value)}
         assert rows <= offered, name
-        missing |= {(name, i): names[i] for i in offered - rows - abilities.PLAIN}
+        missing |= {(name, i): names[i] for i in offered - rows - abilities.PLAIN - abilities.LEFT_OUT}
     assert not missing
 
 

@@ -81,6 +81,26 @@ ABILITIES = (
         "Cargo", (U.MEDIVAC.value,), A.LOAD_MEDIVAC.value, aims=frozenset({"self", "ally"}), range=1, comes=True,
         drops=A.UNLOADALLAT_MEDIVAC.value,
     ),
+    Ability(
+        "Burrow", (U.WIDOWMINE.value,), A.BURROWDOWN_WIDOWMINE.value, aims=frozenset({"self"}), range=5, radius=1.75, damage=125,
+        shields=35, duration=28, hurts_friends=True, changes_form=True,
+    ),
+    Ability(
+        "Unburrow", (U.WIDOWMINEBURROWED.value,), A.BURROWUP_WIDOWMINE.value, aims=frozenset({"self"}), duration=12,
+        changes_form=True,
+    ),
+    Ability(  # the game also uses it by itself. Others in the circle lose 40
+        "Sentinel Missile", (U.WIDOWMINEBURROWED.value,), A.WIDOWMINEATTACK_WIDOWMINEATTACK.value, aims=frozenset({"enemy"}),
+        range=5, radius=1.75, damage=125, shields=35, cooldown=640, hurts_friends=True,
+    ),
+    Ability(  # 33 frames long, and it ends without cost when the Ghost is hurt
+        "Snipe", (U.GHOST.value,), A.EFFECT_GHOSTSNIPE.value, aims=frozenset({"enemy"}), range=10, damage=130, energy=50,
+        delay=33, duration=33, works_on=frozenset({Biological}), buff=BuffId.CHANNELSNIPECOMBAT.value,
+    ),
+    Ability(  # no `damage`: rows with it and a radius show on enemies. It also takes 100 energy
+        "EMP", (U.GHOST.value,), A.EMP_EMP.value, aims=frozenset({"spot"}), range=10, radius=1.5, shields=100, energy=75,
+        hurts_friends=True,
+    ),
     Ability(  # the cooldown starts when the lock ends, so this is the longest time between two
         "Lock On", (U.CYCLONE.value,), A.LOCKON_LOCKON.value, aims=frozenset({"enemy"}), range=7, damage=400, cooldown=293,
         duration=229, buff=BuffId.LOCKON.value, on_target=True,
@@ -123,6 +143,10 @@ PLAIN = {
         "SMART", "STOP_STOP", "HOLDPOSITION_HOLD", "MOVE_MOVE", "PATROL_PATROL", "SCAN_MOVE", "ATTACK_ATTACK",
         "ATTACK", "STOP", "HOLDPOSITION", "PATROL", "MOVE",
     )
+}
+# Known, but not offered to a policy yet
+LEFT_OUT = {
+    A[name].value for name in ("BEHAVIOR_HOLDFIREON_GHOST", "BEHAVIOR_HOLDFIREOFF_GHOST", "BEHAVIOR_CLOAKON_GHOST")
 }
 
 

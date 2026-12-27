@@ -333,7 +333,7 @@ A sieging Tank fired its first shot 78 frames after the order, with a target in 
 
 **Lock On** (Cyclone, one try each, an Ultralisk as target): attack-moving, the Cyclone locked on by itself at a gap of 7. Ordered to attack a target, it used its weapon and did not lock on. With the order, it locked on at 6.9. Walking away, the lock ended when the target was 15.1 away, after 63 frames and 80 damage. It was offered again 64 frames after the end.
 
-**Widow Mine**: attacks by itself, 23 frames after a target comes near, and hits 14 frames later. It is no longer offered its attack after it fired; how long that lasts was not seen. Units do not attack a burrowed Mine that they cannot see.
+**Widow Mine**: attacks by itself, 23 frames after a target comes near, and hits 14 frames later. It can fire again 640 frames after it began to. It does 125 to its target and 40 to all others, our own too, whose edge is within about 1.75 of the target's middle (hurt at 1.17, spared at 1.94). Units do not attack a burrowed Mine that they cannot see.
 
 **Ghost**: Snipe costs 50 energy and does 130 after 33 frames. It ends without cost when the Ghost is hurt, but not when it is told to move: the move waits. It is refused on machines. EMP costs 75, takes 100 from shields and energy, 8 frames after the order at a distance of 8. It hits our own units too, those whose edge is within about 1.5.
 
@@ -360,3 +360,9 @@ An SCV walks to its target by itself. Marines are refused.
 ## A match ends by itself after about 524,000 frames (seen by Curriculum on 2026-12-27)
 
 Twice a match ended as a defeat for both sides, in fights that began at frames 523,944 and 524,074, so probably at 2^19 = 524,288. Fights had gone on normally until then. `army_test.py` and the lessons change maps long before; a script that plays about 700 fights or more on one map should start it again earlier, for example at 450,000. After such an end, starting on the same process can fail with "Cannot write to closing transport"; a new `Game` works.
+
+## Orders to enemies that are hidden are refused (measured on 2026-12-27)
+
+We command both armies from one player. An enemy that is cloaked and that none of our units detects shows up without health, detection range and new positions, and the game refuses orders to it (result 2, "NotSupported"). With a Raven of ours next to it, the same Observer moved. So staged enemies cannot have Observers, Dark Templar or cloaked Ghosts that move, until a second player commands them.
+
+For fights with Mines, the fair detector is an **Overseer** (detects within 11, not cloaked, can be shot), next to any enemy army. The scripts keep it above its army, as the game also refuses to let units without a weapon attack-move.
