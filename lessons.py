@@ -4,6 +4,7 @@ import copy
 import numpy as np
 import torch
 
+import trade
 from terrain import DIRECTIONS
 from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_INPUTS, STEPS, USE
 
@@ -34,10 +35,10 @@ def kite(inputs, allowed, rng=None):
     return actions
 
 
-def step_back(inputs, allowed, share=OUT):
-    """Shoot the weakest enemy in range, and between shots step away from the enemies that reach less far. Like `kite`, for
+def step_back(inputs, allowed, share=OUT, shoot=None):
+    """Shoot the weakest enemy in range, or whom `shoot` says, and between shots step away from the enemies that reach less far. Like `kite`, for
     any unit: that one fits a Marine, as it only steps away from melee enemies, and only in the last 11 frames."""
-    actions = attack_near(inputs, allowed)
+    actions = (shoot or attack_near)(inputs, allowed)
     enemies = inputs[:, BLOCKS["enemies"]].reshape(len(inputs), 8, -1)
     there, x, y, gap, reach = (enemies[:, :, k] for k in (0, 3, 4, 5, 9))
     unit = {name: inputs[:, INPUTS.index(f"unit.{name}")] for name in ("cooldown", "period", "range")}
@@ -50,6 +51,12 @@ def step_back(inputs, allowed, share=OUT):
         if can.any():
             actions[i] = STEPS + np.where(can, DIRECTIONS @ away, -np.inf).argmax()
     return actions
+
+
+def trade_well(inputs, allowed):
+    """Step back like `step_back`, but shoot whom it pays most to kill, and leave when the next hits would kill."""
+    leave = trade.pull_back(inputs, allowed)
+    return np.where(leave >= 0, leave, step_back(inputs, allowed, shoot=trade.shoot_best))
 
 
 def attack_near(inputs, allowed):
@@ -121,7 +128,7 @@ def _only(say, inputs, allowed):
 
 
 RULES = {"kiting": kite, "aim": aim, "between": between, "approach": approach, "stim": stim, "no-stim": no_stim,
-         "kiting-stim": kite_with_stim, "step-back": step_back, "melee": attack_near}
+         "kiting-stim": kite_with_stim, "step-back": step_back, "melee": attack_near, "trade": trade_well}
 STAY = "stay"  # in the place of a rule: the model as it was teaches, so that a fight can be held with more weight
 
 

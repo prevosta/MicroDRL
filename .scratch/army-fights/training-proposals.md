@@ -1381,6 +1381,8 @@ If a kept-out fight can not be sized, the next in the row takes its place. A uni
 - *Starts from* the last model that met its limits. A model that misses one is not built upon.
 - *Stop:* below 85% as taught on held-back fights for either unit, no tests. Below 3 GB free, the lessons stop. One attempt for each pair; a second is a new plan.
 
+*From which model:* by the rule in "What we start from" it is `army/steady`, as `army/careful` missed a limit. Starting from `army/careful` all the same is asked of the user, as it would be against that rule and after the results. Both are possible: the lessons, the units and their limits are the same. From `army/careful`, the limit on the fights that need Stimpack counts, and the two Cyclone fights are reported beside the ones that punish it. From `army/steady`, that limit is dropped, see below. Which units fall short was measured with `army/steady`; if we start from `army/careful`, it first plays the units to be taught, about 15 minutes, as its starting numbers.
+
 *Limits, against the model it came from,* same starts:
 
 | | Fights | Limit |
@@ -1492,6 +1494,7 @@ Old tests recounted, set v1, 1,728 same starts, enemy attack-moves (`research/sa
 | Too low for enemy workers | with no fighter able to hit us near, workers in reach are left alone in more than 10% of the decisions | a higher one, if it costs no more than above |
 | A lost SCV hides a good fight | a won fight with a plain trade above 0 has one below 0 with the number in more than 10% of them | the score for ours is looked at, not the rule |
 
+- *Known from the rule itself, before any fight:* with 100 for a worker and 5 seconds, a Marine shoots a Probe before an equally near enemy Marine; with 50 it is the other way around. So the first sign is likely to show, and the longer an enemy is thought to go on, the later it does.
 - *If ours and theirs need different numbers, that is allowed.* A reason exists: ours are in the fight on purpose and most often come back to work or repair, theirs mostly mine and are the aim of a raid. One number for both is only the simplest start.
 - *Plain fights,* without workers, do not depend on it.
 - What comes out goes to Orchestrator, who tells the user, before the number is changed. About 40 minutes, with the measurement of point 5.
