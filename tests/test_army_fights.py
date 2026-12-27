@@ -361,7 +361,7 @@ def play(monkeypatch, capsys, fails, opponent="bot-x"):
     monkeypatch.setattr(second, "opponent", lambda name, folder: ("player", None))
     monkeypatch.setattr(army_test, "opponent_file", lambda name, folder=None: army_test.Path(__file__))
     options = SimpleNamespace(
-        opponent=opponent, decisions=None, fog=False, places=1, seed=0, replays=False, model=None, policy="attack-move", draw=False,
+        opponent=opponent, decisions=None, fog=False, places=1, seed=0, replays=False, model=None, policy="attack-move", draw=False, advance=False,
         maps=["PylonAIE_v4"], kinds=["open"], fights=["10 Marine vs 10 Marine"], repeat=1, name="n", commit="c", set=None,
         progress=False)
     error = None
