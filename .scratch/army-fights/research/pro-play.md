@@ -99,7 +99,7 @@ How far a unit went back in the 2 seconds after it fell below 35% of its health,
 
 No kind of unit clearly leaves more than its healthy neighbours. The distance is known only for units that lived for 2 seconds, which most did not. That makes hurt units look better at leaving than they are, and still nothing shows. Cyclones have too few cases to say. About 4% of the Marines were in a Medivac 2 seconds later.
 
-`army/careful`, whose lesson is to pull hurt units out, shows no clear difference at 35% either: Marines 0.85 (-0.26 to 2.05) against 0.60 (0.11 to 1.20).
+Our models show no clear difference at 35% either, for example `army/steady`'s Marines: 0.72 (0.12 to 1.47) against 0.59 (0.12 to 1.18). None of them was taught to pull hurt units out.
 
 ## Stimpack, spread, and what stands behind
 
