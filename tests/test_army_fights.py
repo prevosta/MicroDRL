@@ -403,3 +403,10 @@ def test_a_hidden_map_needs_a_second_player_and_a_policy_that_is_not_told(monkey
     with pytest.raises(SystemExit):
         army_test.main()
     assert says in capsys.readouterr().err
+
+
+def test_fights_of_one_unit_alone_are_those_that_were_measured():
+    alone = army_test.ALONE
+    assert len(alone) == 38 and sum(fight.held_out for fight in alone.values()) == 10
+    assert all(len(fight.ours) == len(fight.theirs) == 1 for fight in alone.values())
+    assert alone["4 SiegeTank vs 8 Hydralisk"].enemy_race == "Zerg" and alone["12 Reaper vs 7 Stalker"].held_out

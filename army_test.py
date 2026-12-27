@@ -115,7 +115,26 @@ RESTRAINT = _named(
     Fight({"Marine": 18}, {"Cyclone": 5}, "Terran", held_out=True, upgrades=(("Stimpack",), ())),
     Fight({"Marine": 14}, {"Hydralisk": 7}, "Zerg", held_out=True, upgrades=(("Stimpack",), ())),
 )
-FIGHTS = PLAIN | FRESH | HARD | UPGRADED | RESTRAINT
+# One kind of unit alone against one kind of enemy, without upgrades: training-proposals.md, section 18. Sized on Ley Lines so that the better of
+# two rules wins about 62%. For each unit: the enemies, how many of both, and those that lots keep out of all lessons
+_ALONE = {
+    "Marauder": ({"Marine": (8, 21), "Marauder": (8, 8), "HellionTank": (8, 9), "Zealot": (8, 8), "Adept": (6, 8), "Zergling": (8, 31),
+                  "Roach": (8, 13)}, ("Zealot", "Roach")),
+    "Reaper": ({"Marine": (12, 16), "Marauder": (17, 10), "HellionTank": (9, 12), "Zealot": (9, 12), "Stalker": (12, 7), "Adept": (18, 10),
+                "Zergling": (12, 48), "Roach": (21, 12), "Hydralisk": (13, 8)}, ("Marine", "Stalker")),
+    "Hellion": ({"Marine": (10, 16), "Marauder": (15, 8), "HellionTank": (7, 10), "Zealot": (6, 10), "Stalker": (13, 6), "Adept": (10, 8),
+                 "Roach": (19, 10), "Hydralisk": (10, 7)}, ("Adept", "Marine")),
+    "Ghost": ({"Marine": (6, 22), "HellionTank": (6, 13), "Zealot": (6, 12), "Adept": (6, 12), "Zergling": (6, 40), "Roach": (6, 6),
+               "Hydralisk": (6, 12)}, ("HellionTank", "Zealot")),
+    "SiegeTank": ({"Marine": (4, 20), "Marauder": (4, 7), "HellionTank": (4, 9), "Zealot": (4, 7), "Zergling": (4, 26), "Roach": (4, 10),
+                   "Hydralisk": (4, 8)}, ("Zealot", "HellionTank")),
+}
+_RACES = {"Zealot": "Protoss", "Stalker": "Protoss", "Adept": "Protoss", "Zergling": "Zerg", "Roach": "Zerg", "Hydralisk": "Zerg"}
+ALONE = _named(*(
+    Fight({unit: ours}, {enemy: theirs}, _RACES.get(enemy, "Terran"), held_out=enemy in kept_out)
+    for unit, (enemies, kept_out) in _ALONE.items() for enemy, (ours, theirs) in enemies.items()
+))
+FIGHTS = PLAIN | FRESH | HARD | UPGRADED | RESTRAINT | ALONE
 AGAINST = " against "
 
 # What every model plays from the same starts, once from each side, so that videos can show how our play changes. One
