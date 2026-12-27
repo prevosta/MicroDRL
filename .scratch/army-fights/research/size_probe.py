@@ -1,6 +1,6 @@
 """How hard are fights that no test has yet? Only the kiting rule plays them, 48 of each, on two maps of the trainings.
 
-    python size_probe.py     in the container, from /app
+    python size_probe.py [--first]     in the container, from /app. --first: the first sizes tried, most too hard
 
 A fight tells players apart best when the rule wins about 50 to 80% of it. No model plays here, so none is favoured.
 """
@@ -12,13 +12,21 @@ import battle  # noqa: E402
 from policy import ModelPolicy  # noqa: E402
 
 MARINES, BIO = {"Marine": 16}, {"Marine": 12, "Marauder": 4}
-SIZES = (
+FIRST_TRY = (
     (MARINES, {"Zergling": 40}, "Zerg"), (MARINES, {"Zergling": 46}, "Zerg"),
     (MARINES, {"Roach": 6, "Zergling": 18}, "Zerg"), (MARINES, {"Roach": 7, "Zergling": 22}, "Zerg"),
     (BIO, {"Roach": 8, "Zergling": 19}, "Zerg"), (BIO, {"Roach": 9, "Zergling": 22}, "Zerg"),
     (BIO, {"Baneling": 9, "Zergling": 24}, "Zerg"), (BIO, {"Baneling": 11, "Zergling": 30}, "Zerg"),
     ({"Marine": 14, "Marauder": 4}, {"Adept": 8, "Stalker": 4}, "Protoss"),
     ({"Marine": 24}, {"Marine": 24}, "Terran"),
+)
+SIZES = FIRST_TRY if "--first" in sys.argv else (
+    (MARINES, {"Zergling": 37}, "Zerg"), (MARINES, {"Zergling": 38}, "Zerg"),
+    (MARINES, {"Roach": 5, "Zergling": 17}, "Zerg"), (MARINES, {"Roach": 6, "Zergling": 15}, "Zerg"),
+    (BIO, {"Roach": 7, "Zergling": 18}, "Zerg"), (BIO, {"Roach": 8, "Zergling": 17}, "Zerg"),
+    (BIO, {"Baneling": 8, "Zergling": 21}, "Zerg"), (BIO, {"Baneling": 9, "Zergling": 21}, "Zerg"),
+    ({"Marine": 14, "Marauder": 4}, {"Adept": 8, "Stalker": 3}, "Protoss"),
+    ({"Marine": 14, "Marauder": 4}, {"Adept": 7, "Stalker": 4}, "Protoss"),
 )
 
 
