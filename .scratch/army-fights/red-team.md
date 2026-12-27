@@ -102,21 +102,22 @@ they lose when the enemy is no longer a script?
   - 16 Marine [Combat Shield & Stimpack] vs 40 Zergling [Zergling speed]
 - **Where:** all six maps, one open place, one choke and one ramp on each, from both sides, seed 0. That is 36 of each fight, 216
   for each policy, always from the same starts.
-- **Who plays our army:** `army/steady+fog`, `army/careful+fog`, `kiting-stim+fog` and `attack-move`. Added on the same day, still before
-  the first fight: both models also with `--advance`, as without it they stand still while they know of no enemy.
+- **Who plays our army,** decided with Orchestrator before the first fight: `attack-move`, `kiting-stim+fog+advance`,
+  `army/steady+fog`, `army/steady+fog+advance` and `army/careful+fog+advance`. The rule gets `--advance` because without it its units stand
+  still while they know of no enemy, which would make it an unfair teacher to compare with.
 - **The map:** hidden for both sides against sharpy (`--hidden-map`, always on for this set against a bot; the opponent is then
   called `bot-sharpy-micro-T+hidden-map`). So sharpy sees only what its units see, as on the ladder. Against the script the map stays
   revealed, and our own `attack-move` is told where all enemies are in both.
 - **Against:** `bot-sharpy-micro-T`, and the same starts against `attack-move`.
 - **What counts:** the trade (value destroyed minus value lost) for each 100 of our army, and the share of fights won, both over
-  all 216. Next to them each kind of fight. Counted as
-  independent samples, two policies at 216 fights each differ by up to 9.4 points of fights won by chance alone (95%). A true
-  difference of 13.5 points is found four times out of five. So this answers whether a model is much better than attack-moving
-  or than the rule, not whether `careful` is a little better than `steady`: 432 fights each would find 9.5 points, 864 each 6.7.
-  Single kinds of fights (36) only show differences of about 23 points. With six policies, one of the 15 comparisons can look
-  real by chance, so a difference just over the limit is only a hint.
+  all 216. Next to them each kind of fight.
+- **Differences below 13 points of fights won are no findings.** As independent samples, two policies at 216 fights each differ by up to
+  9.4 points by chance alone (95%), and a true difference of 13.5 is found four times out of five. With five policies there are ten
+  comparisons, so one could look real by chance. This answers whether a model is much better than attack-moving or than
+  the rule, not whether `careful` is a little better than `steady`: 864 fights each would find 6.7 points. Single kinds of fights
+  (36) only show differences of more than 23 points.
 - **Cost:** a model needed about 7.6 seconds a fight against sharpy (6 fights, with other containers running), attack-moving about 4.
-  So about 30 minutes for each model or rule and 16 for attack-moving: about 2 hours 45 minutes for the six policies against sharpy, one
+  So about 30 minutes for each model or rule and 16 for attack-moving: about 2 hours 20 minutes for the five policies against sharpy, one
   container, in parts of one policy each. Against the script about 3 minutes for each.
 - **Not fight by fight:** with a second player, the same fight does not repeat (Inputs: 72 fights played twice, none the same, 37 and
   42 won). So two policies are compared as if their starts were different, by the shares over all 216.
