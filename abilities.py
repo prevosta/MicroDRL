@@ -22,6 +22,7 @@ class Ability:
     radius: float = 0.0
     damage: float = 0.0  # all of it, to a unit that stays, without the bonus
     light: float = 0.0  # the bonus against light units
+    shields: float = 0.0  # that it takes only from shields. Apart, as `damage` shows on the enemies that have the ability
     health: float = 0.0  # what it costs
     energy: float = 0.0
     cooldown: int = 0
@@ -59,6 +60,27 @@ ABILITIES = (
         damage=60, cooldown=112, delay=50, effect=EffectId.RAVAGERCORROSIVEBILECP.value, hurts_friends=True,
     ),
 )
+
+# How near an enemy may be, from edge to edge, for weapons that cannot hit what stands next to them. The game does not tell;
+# measured on 2026-12-27: a sieged Tank refuses at 1.56 and shoots at 2.06
+NEAREST = {U.SIEGETANKSIEGED.value: 2.0}
+
+# How far around its target a weapon hurts others, from its middle to their edge, and if that includes friends. The game does
+# not tell; measured on 2026-12-27 (docs/facts.md). Hellions, Hellbats and Lurkers hit along a line or in a cone, which a
+# radius cannot say, so they are left out
+SPLASH = {
+    U.SIEGETANKSIEGED.value: (1.25, True), U.ULTRALISK.value: (2.0, False), U.ARCHON.value: (1.0, False),
+    U.COLOSSUS.value: (1.4, False),
+}
+
+# Orders to change form. The type changes long before the unit is ready (a sieging Tank after 11 of 68 frames), its order stays
+CHANGES = {
+    A[name].value for name in (
+        "SIEGEMODE_SIEGEMODE", "UNSIEGE_UNSIEGE", "MORPH_VIKINGFIGHTERMODE", "MORPH_VIKINGASSAULTMODE",
+        "BURROWDOWN_WIDOWMINE", "BURROWUP_WIDOWMINE", "MORPH_THORHIGHIMPACTMODE", "MORPH_THOREXPLOSIVEMODE",
+        "MORPH_HELLBAT", "MORPH_HELLION",
+    )
+}
 
 # What the game offers our units besides: orders that the actions already cover, or that have nothing to do with fighting
 PLAIN = {

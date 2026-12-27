@@ -101,6 +101,20 @@ def test_baneling(game):
     assert lost[1:] == pytest.approx([ability.damage + ability.light, ability.damage, 0], abs=1)  # Infestors heal
 
 
+def test_a_tank_changes_form(game):
+    """It has its new type long before it can shoot; the input says so until it can."""
+    scene = Scene(game, (U.SIEGETANK, True, 0), (U.MARAUDER, False, 12))
+    view, seen = View(game.unit_data, game.start_raw), {}
+    scene.order(scene.units[0], AbilityId.SIEGEMODE_SIEGEMODE.value)
+    for frame in range(1, 81):
+        scene.step()
+        tank, foe = scene.unit(0), scene.unit(1)
+        inputs, _ = game.run(view.observe(game.client, game.observation, [tank], [attack_the_enemy([foe])]))
+        seen[frame] = tank.unit_type, inputs[0, INPUTS.index("unit.changing")]
+    print("Siege Tank: type and changing by frame", seen)
+    assert seen[5] == (U.SIEGETANK.value, 1) and seen[40] == (U.SIEGETANKSIEGED.value, 1) and seen[80][1] == 0
+
+
 def play(game, ours, theirs, decisions, act, place=None, side=1):
     """A fight in which `act` picks the actions. The time to observe, to give orders, and to step, by decision."""
     game.stage(ours, theirs, place or game.places(1)[0], side, 0)

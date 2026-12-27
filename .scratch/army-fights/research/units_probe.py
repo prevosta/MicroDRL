@@ -1,5 +1,5 @@
 """What the Terran ground units do in the game, next to what the inputs say: weapons, forms, Lock On, Mine and Ghost, SCV.
-Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE weapons|forms|lock|mine|ghost|scv|repair|heal|boost|cargo [more ...]
+Run in the microdrl image with the repository on /app and the maps on /maps: python -B FILE weapons|reach|walk|splash|forms|lock|mine|ghost|scv|repair|heal|boost|cargo [more ...]
 
 Units are filled up again after every frame, so that nobody dies and each hit is seen by itself. See terran-units.md, "Probes"."""
 import sys; sys.path[:0] = ["/app"]
@@ -39,7 +39,7 @@ class Lab:
             self.g.run(self.g.client.debug_create_unit([(kind, 1, Point2((self.x + x, self.y + y)), player)])); self.step(3)
             tags.append(next(u.tag for u in self.g.units if u.tag not in before and u.unit_type == kind.value))
             self.order(tags[-1], HOLD)
-        self.step(4); return tags
+        self.step(4); self.was = {}; return tags
 
     def order(self, tag, ability, x=None, y=0.0, target=None):
         o = raw_pb2.ActionRawUnitCommand(unit_tags=[tag], ability_id=ability.value)
@@ -55,14 +55,15 @@ class Lab:
         return {x.ability_id for x in self.ask(query=q).query.abilities[0].abilities}
 
     def fill(self, *tags):
-        """Fills them up and returns what each had lost."""
+        """What each lost since the frame before, as (health, shields). Fills up those below 70%, which shows a frame later."""
         lost = []
         for tag in tags:
             u = self.unit(tag)
             if u is None: lost.append(None); continue
-            lost.append((round(u.health_max - u.health, 1), round(u.shield_max - u.shield, 1)))
-            if u.health < u.health_max: self.set(tag, LIFE, u.health_max)
-            if u.shield < u.shield_max: self.set(tag, SHIELDS, u.shield_max)
+            a, b = self.was.get(tag, (u.health_max, u.shield_max)); self.was[tag] = u.health, u.shield
+            lost.append((round(max(a - u.health, 0), 1), round(max(b - u.shield, 0), 1)))
+            if u.health < .7 * u.health_max: self.set(tag, LIFE, u.health_max)
+            if u.shield < .7 * u.shield_max: self.set(tag, SHIELDS, u.shield_max)
         return lost
 
     def gap(self, a, b):
@@ -104,6 +105,57 @@ def weapons(lab):
             got = sorted(g[1] for g in groups[1:-1] or groups); middle = got[len(got) // 2] if got else 0
             print(f"   {what:16} view: {damage:5.1f} every {period:5.1f} from {reach:4.1f} | game: {middle:5.1f} every {every:5.1f}, first shots at {[s[1] for s in shots[:2]]}, cooldown {shots[0][2] if shots else None}, all {[round(g[1], 1) for g in groups[:6]]}"
                   + ("" if abs(middle - damage) < 1.1 and abs(every - period) < 2 else "   <-- DIFFERS") + f" {told if told != [1] else ''}", flush=True)
+
+
+def reach(lab):
+    """From how far each unit begins to shoot when it walks up to a target that stands."""
+    for kind in OURS:
+        for target, what in TARGETS:
+            damage, far, _ = hit(lab.kinds[kind.value], lab.kinds[target.value], 0, 0, target in (U.PHOENIX, U.MEDIVAC))
+            if not damage or not lab.kinds[kind.value].speed or what.startswith("armoured"): continue
+            a, b = lab.scene((kind, 1, -far - 5, 0), (target, 2, 0, 0)); lab.order(b, HOLD); lab.order(a, ATTACK, target=b)
+            for _ in range(700):  # a Thor needs a long way round some things that others pass
+                gap = lab.gap(a, b); lab.step(); lab.fill(a, b)
+                if lab.unit(a).weapon_cooldown > 0: print(f"{kind.name:14} {what:14} view {far:4.1f}, first shot at {gap:5.2f}", flush=True); break
+            else: print(f"{kind.name:14} {what:14} view {far:4.1f}, no shot, now at {lab.gap(a, b):.2f} {lab.short(a)}", flush=True)
+
+
+def walk(lab):
+    """Whether large units get from one end of our places to the other, where fights are staged."""
+    size = lambda t: lab.data[t.value].name
+    for place in lab.g.places(8):
+        if place.kind == "base": continue
+        (ax, ay), (bx, by) = place.ends; told = []
+        for kind in (U.MARINE, U.SIEGETANK, U.THOR):
+            t, = lab.scene((kind, 1, ax - lab.x, ay - lab.y)); u = lab.unit(t); began = math.hypot(u.pos.x - ax, u.pos.y - ay)
+            lab.order(t, MOVE, x=bx - lab.x, y=by - lab.y); far = math.hypot(bx - ax, by - ay); still, before = 0, (u.pos.x, u.pos.y)
+            for f in range(8, 1200, 8):
+                lab.step(8); u = lab.unit(t); left = math.hypot(u.pos.x - bx, u.pos.y - by)
+                still = still + 1 if math.hypot(u.pos.x - before[0], u.pos.y - before[1]) < .1 else 0; before = u.pos.x, u.pos.y
+                if left < 1.5 or still > 5: break
+            told.append(f"{size(kind)} {'arrived' if left < 1.5 else f'STUCK {left:.1f} of {far:.1f} before the end'} in {f} (put {began:.1f} off)")
+        print(place.name, "|", "; ".join(told), flush=True)
+
+
+def splash(lab):
+    """Who else is hurt: Marines of both sides around an Infestor that is shot at (it has no weapon, so only the shooter hurts our Marine). Distances from edge to edge, along the shot and across it."""
+    shooters = [(U.HELLION, 4), (U.HELLIONTANK, 1.5), (U.SIEGETANK, 6), (U.SIEGETANKSIEGED, 9), (U.THOR, 6), (U.ULTRALISK, .8), (U.ARCHON, 2), (U.COLOSSUS, 6), (U.IMMORTAL, 5), (U.LURKERMPBURROWED, 6)]
+    for kind, far in shooters:
+        hurt = {"theirs": [], "ours": []}; spared = {"theirs": [], "ours": []}
+        for dx, dy in ((0, .8), (0, 1.3), (0, 1.8), (0, 2.4), (0, 3), (.9, 0), (1.5, 0), (2.5, 0), (3.5, 0), (4.5, 0), (-1, .6), (1, 1)):
+            for side in (2, 1):
+                r = lab.kinds[kind.value]; s, m, o = lab.scene((kind, 1, 0, 0), (U.INFESTOR, 2, far + 1.5, 0), (U.MARINE, side, far + 1.5 + dx, dy)); lab.order(o, HOLD)
+                lab.order(s, ATTACK, target=m); who = "ours" if side == 1 else "theirs"
+                for _ in range(110):
+                    a, b = lab.unit(m), lab.unit(o); at = round(a.pos.x and b.pos.x - a.pos.x, 1), round(b.pos.y - a.pos.y, 1); lab.step(); first, other = lab.fill(m, o)[:2]
+                    if first is None or first[0] > 6.5:  # our Marine's own shots at it do 6
+                        lab.step(2); other = max(other or (99,), lab.fill(o)[0] or (99,)); break
+                else: continue
+                # a Marine that stands next to its foe may be hurt by its own fight: only losses at the moment of the shot count
+                (hurt if other[0] > 6.5 else spared)[who].append((*at, other[0]) if other[0] > 6.5 else at)
+        print(f"{kind.name}: hurt {hurt}\n    spared {spared}", flush=True)
+    for kind in (U.PHOTONCANNON, U.OBSERVER, U.OVERSEER, U.RAVEN, U.MISSILETURRET, U.MARINE):
+        t, = lab.scene((kind, 2, 0, 0)); print(f"{kind.name} of the enemy: detect_range {lab.unit(t).detect_range}", flush=True)
 
 
 def forms(lab):
@@ -324,13 +376,20 @@ def cargo(lab):
         lab.step(); seen += [(lab.g.frame - began, round(math.hypot(lab.unit(m).pos.x - lab.x - 5, lab.unit(m).pos.y - lab.y), 1)) for u in us if lab.unit(u) and sum(1 for w in us if lab.unit(w)) > len(seen)][:1]
         if len(seen) == 4: break
     print("   out after (frames, how far the Medivac was from the spot)", seen)
-    print("== the Medivac dies with units inside", flush=True)
-    m, u, w = lab.scene((U.MEDIVAC, 1, 0, 0), (U.MARINE, 1, 1, 0), (U.MARAUDER, 1, 2, 0)); tags = {m: "Medivac", u: "Marine", w: "Marauder"}
-    for x in (u, w):
-        lab.order(m, load, target=x); lab.step(60)
-    print("   inside", inside(m)); lab.g.run(lab.g.client.debug_kill_unit([m])); told = []
-    for t in range(1, 60): lab.step(); told += [(t, tags.get(d, d)) for d in lab.g.dead]
-    print("   the game told of the deaths of", told, "still listed", [tags[x] for x in tags if lab.unit(x)])
+    for how in ("shot down", "removed by a debug command"):
+        m, u, w, foe = lab.scene((U.MEDIVAC, 1, 0, 0), (U.MARINE, 1, 1, 0), (U.MARAUDER, 1, 2, 0), (U.VIKINGFIGHTER, 2, 7, 5)); tags = {m: "Medivac", u: "Marine", w: "Marauder"}
+        for x in (u, w):
+            lab.order(m, load, target=x)
+            for _ in range(90):
+                lab.step(); lab.fill(m)
+                if lab.unit(x) is None: break
+        print(f"== the Medivac is {how} with {inside(m)} inside", flush=True); told, gone = [], None
+        if how == "shot down": lab.set(m, LIFE, 5); print("  ", lab.order(foe, ATTACK, target=m))
+        else: lab.g.run(lab.g.client.debug_kill_unit([m]))
+        for t in range(1, 160):
+            lab.step(); told += [(t, tags[d]) for d in lab.g.dead if d in tags]
+            if gone is None and lab.unit(m) is None: gone = t
+        print(f"   Medivac gone after {gone}; the game told of the deaths of {told}; still listed {[tags[x] for x in tags if lab.unit(x)]}", flush=True)
 
 
 if __name__ == "__main__":

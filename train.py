@@ -58,8 +58,9 @@ def learn(options):
 
     from army_env import ArmyEnv
     from parallel_games import ParallelGames
-    from policy import PossibleActions, add_marks
+    from policy import PossibleActions, take_over
     from seats import SeatRows, make_policy
+    from view import N_INPUTS
 
     def stop(*_):
         raise KeyboardInterrupt
@@ -87,12 +88,16 @@ def learn(options):
         network = {"net_arch": NETWORK, "features_extractor_kwargs": marks}
         start = out / "model.zip" if options.resume else Path("/from.zip") if options.start else None
         if start:
-            model = PPO.load(start, env=rows, device="cpu")
-            model.rollout_buffer.rows = rows
-            if options.mark_weakest and not model.policy.features_extractor.mark_weakest:
-                old = model.policy
+            old = PPO.load(start, device="cpu")
+            sees = old.policy.features_extractor
+            if sees.inputs == N_INPUTS and sees.mark_weakest >= options.mark_weakest:
+                model = PPO.load(start, env=rows, device="cpu")
+                model.rollout_buffer.rows = rows
+            else:  # it knows less than a model of today
+                marks["mark_weakest"] = sees.mark_weakest or options.mark_weakest
                 model = make_policy(rows, PossibleActions, policy_kwargs=network, seed=options.seed, **SETTINGS)
-                add_marks(model.policy, old)
+                take_over(model.policy, old.policy)
+                model.decisions = old.decisions
             model.set_random_seed(options.seed + done)
         else:
             model = make_policy(rows, PossibleActions, policy_kwargs=network, seed=options.seed, **SETTINGS)

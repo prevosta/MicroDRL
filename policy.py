@@ -39,12 +39,18 @@ def weakest_in_range(inputs: torch.Tensor, possible: torch.Tensor) -> torch.Tens
     return (can & (health == health.min(dim=1, keepdim=True).values)).to(inputs.dtype)
 
 
-def add_marks(policy: ActorCriticPolicy, old: ActorCriticPolicy):
-    """Makes a policy with marks play exactly like an old one without: the marks count nothing until it learns."""
-    weights = old.state_dict()
+def take_over(policy: ActorCriticPolicy, old: ActorCriticPolicy):
+    """Makes a policy play like an old one that has fewer inputs, or no marks: what is new counts nothing until it learns.
+
+    New inputs are always the last ones, but the marks come after them."""
+    weights, known = old.state_dict(), old.features_extractor.inputs
+    added = policy.features_extractor.inputs - known
     for name, own in policy.state_dict().items():
-        if own.shape != weights[name].shape:
-            weights[name] = torch.cat([weights[name], own.new_zeros(len(own), ENEMIES)], dim=1)
+        had = weights[name]
+        if own.shape != had.shape:
+            marks = own.shape[1] - had.shape[1] - added
+            weights[name] = torch.cat(
+                [had[:, :known], own.new_zeros(len(own), added), had[:, known:], own.new_zeros(len(own), marks)], dim=1)
     policy.load_state_dict(weights)
 
 
@@ -78,6 +84,8 @@ class ModelPolicy:
         torch.set_num_threads(1)  # More are not faster for so few units, and would slow a training next to it
         self.game = game
         self.model = Rule(RULES[path]) if path in RULES else PPO.load(path, device="cpu")
+        # A model from before some inputs were added gets only those that it knows: they are the first ones
+        self.known = N_INPUTS if path in RULES else self.model.policy.features_extractor.inputs
         self.view, self.fog = View(game.unit_data, game.start_raw), fog
         self.draw = draw
 
@@ -94,5 +102,5 @@ class ModelPolicy:
         inputs, allowed = self.game.run(
             self.view.observe(self.game.client, self.game.observation, ours, missions, time_left, hidden)
         )
-        rows = np.concatenate([inputs, allowed], axis=1).astype(np.float32)
+        rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
         return self.view.orders(self.model.predict(rows, deterministic=not self.draw)[0])

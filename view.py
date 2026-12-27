@@ -1,4 +1,4 @@
-"""What each of our units sees and can do: 379 inputs and 61 actions, the same in training, in tests and in the bot.
+"""What each of our units sees and can do: 428 inputs and 61 actions, the same in training, in tests and in the bot.
 
 The meaning of every input and action is in .scratch/army-fights/inputs-and-actions.md. Everything here works on raw units,
 and for all of our units at once.
@@ -61,14 +61,20 @@ LAYOUT = {
     ),
     "buildings": BUILDINGS * ("present", "cost", "x", "y", "distance", "health", "our_hit"),
     "dangers": DANGERS * ("present", "x", "y", "distance", "radius", "damage", "hits_in", "gone_in"),
+    # More about the same units and slots. Models from before have only the first inputs, so new ones go to the very end
+    "more unit": ("nearest", "splash", "hurts_friends", "cloaked", "changing", "cargo"),
+    "more enemies": ENEMIES * ("shields", "energy", "splash", "detects"),
+    "more allies": ALLIES * ("lost", "inside"),
+    "more abilities": SLOTS * ("shields",),
 }
 SLOTS_OF = {"abilities": SLOTS, "enemies": ENEMIES, "allies": ALLIES, "buildings": BUILDINGS, "dangers": DANGERS}
 BLOCKS, INPUTS = {}, []  # where each block of inputs is, and the names of all inputs
 for _block, _names in LAYOUT.items():
     BLOCKS[_block] = slice(len(INPUTS), len(INPUTS) + len(_names))
-    _each = len(_names) // SLOTS_OF.get(_block, 1)
+    _about = _block.removeprefix("more ")
+    _each = len(_names) // SLOTS_OF.get(_about, 1)
     INPUTS += [
-        f"{_block}{i // _each + 1}.{name}" if _block in SLOTS_OF else f"{_block}.{name}"
+        f"{_about}{i // _each + 1}.{name}" if _about in SLOTS_OF else f"{_about}.{name}"
         for i, name in enumerate(_names)
     ]
 N_INPUTS = len(INPUTS)
@@ -252,6 +258,8 @@ class View:
         inputs[:, BLOCKS["buildings"]] = self._building_slots(allowed)
         inputs[:, BLOCKS["dangers"]] = self._danger_slots(self._dangers(raw, frame))
         inputs[:, BLOCKS["abilities"]] = self._ability_slots(allowed, offered, frame)
+        for block, values in self._more().items():
+            inputs[:, BLOCKS[block]] = values
 
         armed = np.array([bool(k.weapons) for k in self.us.kinds])
         allowed[:, ATTACK_MOVE] = armed & (len(self.them) > 0)
@@ -365,8 +373,9 @@ class View:
         self.ways = np.where(straight <= radius, 0, np.maximum(length - radius, 0))
 
         self.steps = np.minimum(STEP, np.maximum(walls - 0.25, 0))
-        allowed[:, STEPS:ATTACK_ENEMY] = walls >= NEAR_WALL
-        allowed[:, MOVE_PLACE] = straight >= 1
+        walks = us.speed > 0  # not in every form
+        allowed[:, STEPS:ATTACK_ENEMY] = (walls >= NEAR_WALL) & walks[:, None]
+        allowed[:, MOVE_PLACE] = (straight >= 1) & walks
         kinds = [[m.kind == kind for kind in KINDS] for m in self.missions]
         return (
             np.column_stack([walls / LOOK, slopes / 5, width / LOOK, choke / LOOK, choke_at / AHEAD]),
@@ -397,6 +406,7 @@ class View:
         out = np.zeros((n, ENEMIES, 23))
         self.enemy_slots = np.full((n, ENEMIES), -1)
         self.enemy_edges = np.full((n, ENEMIES), np.inf)
+        self.enemy_visible = np.zeros((n, ENEMIES), dtype=bool)
         positions, self.positions = self.positions, dict(zip(them.tags, them.at))
         if not len(them):
             return out.reshape(n, -1)
@@ -434,10 +444,16 @@ class View:
             self._area_slots(slots, frame),
         ], axis=2)
         hidden = np.array([u.cloak == raw_pb2.Cloaked for u in them.units]) | (unseen > 0)
-        allowed[:, ATTACK_ENEMY : ATTACK_ENEMY + k] = (ours[i, slots, 0] > 0) & ~hidden[slots]
-        self.enemy_visible = np.zeros((n, ENEMIES), dtype=bool)
+        allowed[:, ATTACK_ENEMY : ATTACK_ENEMY + k] = (
+            (ours[i, slots, 0] > 0) & ~hidden[slots] & self._reached(edge[i, slots], ours[i, slots, 1]))
         self.enemy_visible[:, :k] = ~hidden[slots]
         return out.reshape(n, -1)
+
+    def _reached(self, edges: np.ndarray, reach: np.ndarray) -> np.ndarray:
+        """If each unit can get its weapon on the units in its slots: a unit that cannot walk only on those in range, and
+        some not on those that are too near. [unit, slot]"""
+        nearest = np.array([abilities.NEAREST.get(k.type, -math.inf) for k in self.us.kinds])
+        return ((self.us.speed > 0)[:, None] | (edges <= reach)) & (edges >= nearest[:, None])
 
     def _hits(self, attackers: Side, targets: Side) -> np.ndarray:
         """`hit` for all pairs: [attacker, target, (damage, range, period)]."""
@@ -505,12 +521,12 @@ class View:
         edge = np.hypot(offset[..., 0], offset[..., 1]) - us.radius[:, None] - walls.radius
         slots, i = edge.argsort(axis=1, kind="stable")[:, :k], np.arange(n)[:, None]
         self.building_slots[:, :k] = slots
-        ours = self._hits(us, walls)[..., 0][i, slots]
+        ours, reach, _ = self._hits(us, walls)[i, slots].transpose(2, 0, 1)
         out[:, :k] = np.stack([
             np.ones((n, k)), walls.cost[slots] / 500, offset[i, slots, 0] / 10, offset[i, slots, 1] / 10,
             edge[i, slots] / 10, walls.life[slots] / 1000, ours / 30,
         ], axis=2)
-        allowed[:, ATTACK_BUILDING : ATTACK_BUILDING + k] = ours > 0
+        allowed[:, ATTACK_BUILDING : ATTACK_BUILDING + k] = (ours > 0) & self._reached(edge[i, slots], reach)
         return out.reshape(n, -1)
 
     def _danger_slots(self, dangers: list[Danger]) -> np.ndarray:
@@ -566,6 +582,37 @@ class View:
                     allowed[i, first + 1 + ENEMIES : first + AIMS] = near
         self.ready_before = ready_now
         return out.reshape(len(us), -1)
+
+    def _more(self) -> dict[str, np.ndarray]:
+        """What was added later about our units and those in their slots."""
+        us, them, n = self.us, self.them, len(self.us)
+        own = [
+            (
+                abilities.NEAREST.get(u.unit_type, 0) / 10, *self._splash(u),
+                u.is_burrowed or u.cloak not in (raw_pb2.CloakedUnknown, raw_pb2.NotCloaked),
+                any(o.ability_id in abilities.CHANGES for o in u.orders), u.cargo_space_taken / max(u.cargo_space_max, 1),
+            )
+            for u in us.units
+        ]
+        theirs = [(u.shield / 100, u.energy / 100, self._splash(u)[0], u.detect_range / 10) for u in them.units]
+        allies = [(sum(l for _, l in self.losses[tag]) / 30, 0) for tag in us.tags]  # nobody can be inside yet
+        shields = [[a.shields / 100 for a in k.abilities] + [0] * (SLOTS - len(k.abilities)) for k in us.kinds]
+        return {
+            "more unit": np.array(own, float), "more enemies": self._of_slots(self.enemy_slots, theirs, 4).reshape(n, -1),
+            "more allies": self._of_slots(self.ally_slots, allies, 2).reshape(n, -1), "more abilities": np.array(shields, float),
+        }
+
+    @staticmethod
+    def _splash(unit) -> tuple[float, bool]:
+        """How far around its target a unit's weapon hurts others, and if that includes its friends."""
+        radius, friends = abilities.SPLASH.get(unit.unit_type, (0.0, False))
+        return radius / 3, friends
+
+    @staticmethod
+    def _of_slots(slots: np.ndarray, about: list[tuple], each: int) -> np.ndarray:
+        """The values of the unit in each slot, 0 in empty ones: [unit, slot, value]."""
+        table = np.array([*about, (0.0,) * each], float)  # an empty slot is -1, so the last row
+        return table[slots]
 
     @staticmethod
     def _near(edges: np.ndarray, slots: np.ndarray, side: Side, radius: float, spot: bool, reach: float) -> np.ndarray:
