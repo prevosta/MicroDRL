@@ -171,6 +171,11 @@ def _gaps(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return b[None] - a[:, None]
 
 
+def changes_form(unit) -> bool:
+    """If one of our units is between two forms."""
+    return any(o.ability_id in abilities.CHANGES for o in unit.orders)
+
+
 class View:
     """One for each game. Call `reset` before each fight, then `observe` and `orders` in turn."""
 
@@ -261,9 +266,13 @@ class View:
         for block, values in self._more().items():
             inputs[:, BLOCKS[block]] = values
 
-        armed = np.array([bool(k.weapons) for k in self.us.kinds])
+        # What cannot walk shoots by itself, and the game refuses to let it attack a place
+        armed = np.array([bool(k.weapons) for k in self.us.kinds]) & (self.us.speed > 0)
         allowed[:, ATTACK_MOVE] = armed & (len(self.them) > 0)
         allowed[:, ATTACK_PLACE] = armed
+        for i, u in enumerate(ours):
+            if changes_form(u):  # orders would wait until it is over, or turn it around
+                allowed[i, KEEP + 1 :] = False
         self.frame = frame
         return np.clip(inputs, -3, 3, out=inputs), allowed
 
@@ -556,13 +565,17 @@ class View:
         for i, (u, kind) in enumerate(zip(us.units, us.kinds)):
             for slot, a in enumerate(kind.abilities):
                 key = u.tag, a.name
-                ready, active = a.order in offered.get(u.tag, ()), a.buff is not None and a.buff in u.buff_ids
+                ready = a.order in offered.get(u.tag, ())
                 if ready:
                     ready_now.add(key)
                     self.used.pop(key, None)
                 elif key in self.ready_before:
                     self.used[key] = frame
                 since = frame - self.used[key] if key in self.used else a.cooldown
+                if a.on_target:  # the game does not tell whose it is, but only this unit's own can follow its own use
+                    active = since < a.duration and any(a.buff in e.buff_ids for e in self.them.units)
+                else:
+                    active = a.buff is not None and a.buff in u.buff_ids
                 out[i, slot] = (
                     ready, active, max(1 - since / a.cooldown, 0) if a.cooldown else 0, a.health / 30, a.energy / 100,
                     a.range / 10, a.radius / 3, a.damage / 30, a.heals, a.speeds_up, a.changes_form,
@@ -590,7 +603,7 @@ class View:
             (
                 abilities.NEAREST.get(u.unit_type, 0) / 10, *self._splash(u),
                 u.is_burrowed or u.cloak not in (raw_pb2.CloakedUnknown, raw_pb2.NotCloaked),
-                any(o.ability_id in abilities.CHANGES for o in u.orders), u.cargo_space_taken / max(u.cargo_space_max, 1),
+                changes_form(u), u.cargo_space_taken / max(u.cargo_space_max, 1),
             )
             for u in us.units
         ]

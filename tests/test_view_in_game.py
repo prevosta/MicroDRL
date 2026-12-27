@@ -51,8 +51,9 @@ class Scene:
             ).tag
             for kind, ours, x in units
         ]
-        for tag in self.units:
-            self.order(tag, AbilityId.HOLDPOSITION_HOLD.value)
+        for tag, (kind, _, _) in zip(self.units, units):
+            if kind != U.SIEGETANKSIEGED:  # it stands anyway, and the game refuses
+                self.order(tag, AbilityId.HOLDPOSITION_HOLD.value)
         self.debug(debug_pb2.DebugCommand(unit_value=debug_pb2.DebugSetUnitValue(
             unit_value=debug_pb2.DebugSetUnitValue.Energy, value=200, unit_tag=self.units[0])))
         self.step(4)
@@ -113,6 +114,37 @@ def test_a_tank_changes_form(game):
         seen[frame] = tank.unit_type, inputs[0, INPUTS.index("unit.changing")]
     print("Siege Tank: type and changing by frame", seen)
     assert seen[5] == (U.SIEGETANK.value, 1) and seen[40] == (U.SIEGETANKSIEGED.value, 1) and seen[80][1] == 0
+    changed = max(frame for frame, (_, changing) in seen.items() if changing)
+    assert abs(changed - TABLE["Siege"].duration) <= 2
+
+
+def test_lock_on(game):
+    """The lock shows on its target. The Cyclone walks up first: one that stands locks on by itself."""
+    lock, scene = TABLE["Lock On"], Scene(game, (U.CYCLONE, True, 0), (U.ULTRALISK, False, 14))
+    view = View(game.unit_data, game.start_raw)
+
+    def look():
+        us, them = [scene.unit(0)], [scene.unit(1)]
+        return game.run(view.observe(game.client, game.observation, us, [attack_the_enemy(them)]))
+
+    _, allowed = look()
+    assert allowed[0, USE] == 0 and not allowed[0, USE + 1]  # too far
+    scene.order(scene.units[0], AbilityId.MOVE_MOVE.value, x=14)
+    for _ in range(100):
+        scene.step()
+        _, allowed = look()
+        if allowed[0, USE + 1]:
+            break
+    assert allowed[0, USE + 1]
+    scene.order(scene.units[0], view.orders([USE + 1])[0].ability_id, target=scene.units[1])
+    active = []
+    for frame in range(1, 60):
+        scene.step()
+        if frame % 4 == 0:
+            inputs, allowed = look()
+            active.append((frame, bool(inputs[0, INPUTS.index("abilities1.active")]), bool(allowed[0, USE + 1])))
+    print("Lock On: frame, active, allowed", active)
+    assert any(a for _, a, _ in active) and not any(a and can for _, a, can in active)
 
 
 def play(game, ours, theirs, decisions, act, place=None, side=1):
@@ -147,6 +179,7 @@ def at_random(inputs, allowed, rng):
 @pytest.mark.parametrize("kinds", [
     ({"Marine": 10}, {"Zergling": 20}), ({"Marine": 10, "Marauder": 10}, {"Zealot": 8, "Stalker": 6}),
     ({"Marine": 30, "Marauder": 10}, {"Zergling": 40, "Roach": 8}),
+    ({"SiegeTank": 4, "Marine": 8}, {"Roach": 12}), ({"Cyclone": 5}, {"Roach": 10}),
 ])
 def test_allowed_actions_are_accepted(game, kinds):
     times, results = play(game, *kinds, 150, at_random)
@@ -175,7 +208,7 @@ def test_every_ability_of_our_units_has_a_row(game):
     data = game.run(game.client._execute(data=sc2api_pb2.RequestData(ability_id=True))).data.abilities
     names = {a.ability_id: a.friendly_name for a in data}
     missing = {}
-    for name in {name for fight in army_test.FIGHTS.values() for name in fight.ours}:
+    for name in {name for fight in army_test.FIGHTS.values() for name in fight.ours} | {"SiegeTank", "SiegeTankSieged", "Cyclone"}:
         kind = U(game.types.number[name])
         scene = Scene(game, (kind, True, 0))
         query = query_pb2.RequestQuery(abilities=[query_pb2.RequestQueryAvailableAbilities(unit_tag=scene.units[0])])
