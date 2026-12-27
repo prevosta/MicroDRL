@@ -101,6 +101,17 @@ the earlier probes, of which most ran for 1 to 3 minutes.
 
 So about 40 minutes for probes 1 to 5, and 20 for 7 to 9. What they measure goes to `docs/facts.md` and into tests in `tests/test_view_in_game.py`, as for the present rows.
 
+**All probes but 6 ran on 2026-12-27**; the numbers are in [facts](../../docs/facts.md). What they mean for building:
+
+- "Changing form" follows the unit's order, as the type changes long before the unit is ready.
+- The inputs show splash for the sieged Tank, Ultralisk, Archon and Colossus.
+- Fights with SCVs need minerals and gas, or nothing is repaired.
+- An SCV or Medivac told to move stops repairing or healing, so the policy has to leave it at its work.
+- Pickup does not make a weapon ready sooner. It saves a hurt unit, and the weapon loads on inside.
+- All passengers die with their Medivac, and the game reports it, so losses are counted right.
+- A Cyclone locks on by itself when it attack-moves, not when told to attack one target.
+- Still open: how long a Mine needs to be ready again, how a Mine's circle hurts friends, whether a Cyclone keeps its lock when it is told to attack another, and a Thor's splash in the air.
+
 ## Who changes what, agreed with Curriculum on 2026-12-27
 
 - **Inputs:** `abilities.py`, `view.py`, `upgrades.py`, `battle.py`, `sight.py`, the credit for damage in `army_env.py`, their tests, `docs/facts.md`.

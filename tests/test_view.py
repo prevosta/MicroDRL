@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from s2clientprotocol import data_pb2, raw_pb2
+from sc2.ids.ability_id import AbilityId
 
 import abilities
 import view
@@ -240,6 +241,23 @@ def test_what_was_added_later(monkeypatch):
     assert (value(inputs, "unit.nearest"), value(inputs, "unit.splash"), value(inputs, "unit.hurts_friends")) == (0.2, 0.5, 1)
     assert value(inputs, "unit.nearest", 1) == 0 and value(inputs, "unit.cloaked", 1) == 1 and value(inputs, "unit.cloaked") == 0
     assert value(inputs, "allies1.lost") == 0.5 and value(inputs, "allies2.lost") == 0
+
+
+def test_a_unit_changes_form_as_long_as_it_has_the_order():
+    siege = [{"ability_id": AbilityId.SIEGEMODE_SIEGEMODE.value}]
+    walk = [{"ability_id": AbilityId.MOVE_MOVE.value}]
+    ours = [unit(1, SIEGED, 20, 30, orders=siege), unit(2, SIEGED, 24, 30, orders=walk), unit(3, SIEGED, 28, 30)]
+    inputs, _ = look(seeing(), ours)
+    assert [float(inputs[i, INPUTS.index("unit.changing")]) for i in range(3)] == [1, 0, 0]
+
+
+def test_more_units_with_an_ability_than_before_and_no_enemy_in_sight():
+    v = seeing()
+    throw = {tag: {GRENADE.order} for tag in (1, 2, 3)}
+    look(v, [unit(1, REAPER, 20, 30)], [enemy(11, ZERGLING, 23, 30)], offered=throw)
+    v.reset()
+    _, allowed = look(v, [unit(tag, REAPER, 20 + tag, 30) for tag in (1, 2, 3)], offered=throw)
+    assert not allowed[:, USE + 1 : USE + 1 + view.ENEMIES].any()
 
 
 def test_orders_are_not_repeated():

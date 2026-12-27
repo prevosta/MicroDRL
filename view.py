@@ -195,7 +195,6 @@ class View:
         self.used = {}  # the frame at which an ability went on cooldown, by tag and name
         self.ready_before = set()  # tag and name
         self.last = {}  # the last attack-move of each unit: action and frame
-        self.changing = {}  # units that were told to change their form: the type they had, by tag
 
     def way(self) -> np.ndarray:
         """How far each unit has to walk to the edge of its mission's area, from the last observation."""
@@ -250,7 +249,6 @@ class View:
         allowed[:, KEEP] = True
 
         self._remember_losses(raw, frame)
-        self.changing = {u.tag: self.changing[u.tag] for u in ours if self.changing.get(u.tag) == u.unit_type}
         targets = [u.orders[0].target_unit_tag if u.orders else 0 for u in ours]
         inputs[:, BLOCKS["unit"]] = self._unit(frame)
         inputs[:, BLOCKS["terrain"]], inputs[:, BLOCKS["mission"]] = self._ground(allowed, time_left)
@@ -408,6 +406,7 @@ class View:
         out = np.zeros((n, ENEMIES, 23))
         self.enemy_slots = np.full((n, ENEMIES), -1)
         self.enemy_edges = np.full((n, ENEMIES), np.inf)
+        self.enemy_visible = np.zeros((n, ENEMIES), dtype=bool)
         positions, self.positions = self.positions, dict(zip(them.tags, them.at))
         if not len(them):
             return out.reshape(n, -1)
@@ -447,7 +446,6 @@ class View:
         hidden = np.array([u.cloak == raw_pb2.Cloaked for u in them.units]) | (unseen > 0)
         allowed[:, ATTACK_ENEMY : ATTACK_ENEMY + k] = (
             (ours[i, slots, 0] > 0) & ~hidden[slots] & self._reached(edge[i, slots], ours[i, slots, 1]))
-        self.enemy_visible = np.zeros((n, ENEMIES), dtype=bool)
         self.enemy_visible[:, :k] = ~hidden[slots]
         return out.reshape(n, -1)
 
@@ -592,7 +590,7 @@ class View:
             (
                 abilities.NEAREST.get(u.unit_type, 0) / 10, *self._splash(u),
                 u.is_burrowed or u.cloak not in (raw_pb2.CloakedUnknown, raw_pb2.NotCloaked),
-                u.tag in self.changing, u.cargo_space_taken / max(u.cargo_space_max, 1),
+                any(o.ability_id in abilities.CHANGES for o in u.orders), u.cargo_space_taken / max(u.cargo_space_max, 1),
             )
             for u in us.units
         ]
@@ -674,8 +672,6 @@ class View:
         if slot >= len(own):
             return None
         a, tag = own[slot], self.us.tags[i]
-        if a.changes_form:
-            self.changing[tag] = self.us.kinds[i].type
         if aim == 0:
             at, target = self.us.at[i], tag
             if "self" in a.aims:
