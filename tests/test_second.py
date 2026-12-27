@@ -43,6 +43,17 @@ def test_a_fight_that_looks_different_to_the_two_players_is_an_error(units, fram
         asyncio.run(a_player(units, frame).begin(staged()))
 
 
+def test_a_new_map_gets_a_new_policy():
+    player = a_player([unit(1, 4), unit(2, 1)])
+
+    async def leave():
+        pass
+
+    player.client = SimpleNamespace(leave=leave)
+    asyncio.run(player.leave())
+    assert player.policy is None and not player.ours
+
+
 def test_opponents_are_made_from_their_names():
     folder = Path("/opponents")
     assert opponent("focus-fire", folder) == (None, battle.SCRIPTS["focus-fire"])

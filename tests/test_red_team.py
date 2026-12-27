@@ -90,10 +90,25 @@ def test_a_bot_that_ends_is_noticed_while_we_wait_for_the_game(tmp_path):
     async def play():
         player = BotPlayer(tmp_path / "bot.zip")
         assert await player.watch(asyncio.sleep(0, "before it runs")) == "before it runs"
-        player.program = await asyncio.create_subprocess_exec(sys.executable, "-c", "import time; time.sleep(0.3); exit(7)")
+        player.follow(await asyncio.create_subprocess_exec(sys.executable, "-c", "import time; time.sleep(0.3); exit(7)"))
         assert await player.watch(asyncio.sleep(0, "while it runs")) == "while it runs"
         with pytest.raises(BotStopped, match="code 7"):
             await player.watch(asyncio.sleep(30))
+
+    asyncio.run(play())
+
+
+def test_a_bot_may_end_between_two_maps(tmp_path):
+    async def play():
+        player = BotPlayer(tmp_path / "bot.zip")
+        player.follow(await asyncio.create_subprocess_exec(sys.executable, "-c", "import time; time.sleep(30)"))
+
+        async def next_map():
+            await player.leave()
+            await asyncio.sleep(0.1)
+            return "the next map"
+
+        assert await player.watch(next_map()) == "the next map"
 
     asyncio.run(play())
 

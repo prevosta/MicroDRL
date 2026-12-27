@@ -4,7 +4,8 @@
 network, and what it asks the game goes through `Relay`. `ModelPlayer` is a frozen model of ours. It gets a game of its own
 because only a unit's owner is told its orders, its cooldown and its abilities.
 
-battle.Game calls them: `start` and `join` for each game, `begin` for each staged fight, and then `act` and `step`. `opponent`
+battle.Game calls them: `start` once, `join` for each map and `leave` before the next one, `begin` for each staged fight,
+and then `act` and `step`. `opponent`
 makes one from its name.
 """
 import asyncio
@@ -126,14 +127,15 @@ def ports():
 
 
 class BotPlayer:
-    """A bot, the program that it plays in, and the relay between them. For one game."""
+    """A bot, the program that it plays in, and the relay between them."""
 
     ports = staticmethod(ports)
 
     def __init__(self, bot: Path, folder: Path = Path("/tmp/bot"), log: Path = Path("/tmp/log")):
         """bot: its zip. folder: where it gets unpacked. log: what it prints."""
         self.bot, self.folder, self.log = bot, folder, log
-        self.game = self.server = self.program = self.relay = None
+        self.game = self.server = self.program = self.guard = self.relay = None
+        self.stopped = asyncio.Event()  # its program ended while it should play
 
     async def start(self):
         """Start its StarCraft II. This can be done while ours starts."""
@@ -147,6 +149,8 @@ class BotPlayer:
         from aiohttp import web
         from ladder_test import AIARENA_USER, unpack
 
+        if self.game is None:  # after an earlier map
+            await self.start()
         self.relay = Relay(self.controller._ws, race)
         app = web.Application()
         app.router.add_get("/sc2api", self.relay.serve)
@@ -156,12 +160,13 @@ class BotPlayer:
         shutil.rmtree(self.folder, ignore_errors=True)  # of an earlier game, in which the bot may have written
         self.folder.mkdir()
         with open(self.log, "a") as output:
-            self.program = await asyncio.create_subprocess_exec(
+            program = await asyncio.create_subprocess_exec(
                 *unpack(self.bot, self.folder), "--GamePort", str(PORT), "--StartPort", str(FIRST_GAME_PORT),
                 "--LadderServer", "127.0.0.1", "--OpponentId", "test", cwd=self.folder, stdout=output, stderr=output,
                 user=AIARENA_USER, group=AIARENA_USER, extra_groups=[],
                 env={"PATH": os.environ["PATH"], "LANG": "C.UTF-8", "HOME": "/"},
             )
+        self.follow(program)
         try:
             await asyncio.wait_for(self.watch(self.relay.joined.wait()), JOINING)
         except asyncio.TimeoutError as error:
@@ -177,27 +182,43 @@ class BotPlayer:
     async def step(self, frames: int):
         """The bot steps by itself. The game waits for the slower of us two."""
 
+    def follow(self, program):
+        """Notice when the bot's program ends."""
+        async def wait():
+            await program.wait()
+            self.stopped.set()
+
+        self.program, self.guard = program, asyncio.ensure_future(wait())
+
     async def watch(self, work):
         """The result of work, but BotStopped as soon as the bot's program ends: the game would wait for it forever."""
-        tasks = [asyncio.ensure_future(work)]
-        if self.program:
-            tasks.append(asyncio.ensure_future(self.program.wait()))
+        work, stopped = asyncio.ensure_future(work), asyncio.ensure_future(self.stopped.wait())
         try:
-            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            if not tasks[0].done():
+            await asyncio.wait([work, stopped], return_when=asyncio.FIRST_COMPLETED)
+            if not work.done():
                 raise BotStopped(f"the bot ended with code {self.program.returncode}")
-            return await tasks[0]
+            return await work
         finally:
-            for task in tasks:
-                task.cancel()
+            work.cancel()
+            stopped.cancel()
+
+    async def leave(self):
+        """The map is over. Its game goes too, as the answer to the bot's last question could still be on its way."""
+        await self.close()
 
     async def close(self):
+        if self.guard:
+            self.guard.cancel()  # from here on, the program may end
         if self.program and self.program.returncode is None:
             self.program.kill()
+        if self.program:
+            await self.program.wait()
         if self.server:
             await self.server.cleanup()
         if self.game:
             await self.game.__aexit__(None, None, None)
+        self.game = self.server = self.program = self.guard = None
+        self.stopped.clear()
 
 
 class ModelPlayer(battle.Game):
@@ -221,6 +242,11 @@ class ModelPlayer(battle.Game):
         from sc2.data import Race
 
         await self.client.join_game(race=Race[race], portconfig=self.ports())
+
+    async def leave(self):
+        """The map is over. The next one needs a policy of its own, as a policy knows the ground."""
+        await self.client.leave()
+        self.policy, self.ours, self.theirs = None, {}, {}
 
     async def begin(self, game: battle.Game):
         """A new fight is staged, and we both have observed the same frame."""
