@@ -34,7 +34,7 @@ def play(out, maps, each, *players):
 
         def reset(self):
             super().reset()
-            self.far, self.chosen, self.known, self.outside = 0.0, collections.Counter(), [0] * 4, [0] * 4  # for each 15 seconds
+            self.far, self.chosen, self.unknown, self.outside = 0.0, collections.Counter(), [0] * 4, [0] * 4  # for each 15 seconds
 
         def __call__(self, ours, theirs):
             predict, away = self.model.predict, np.array([math.dist((u.pos.x, u.pos.y), self.home.place) for u in ours])
@@ -43,7 +43,7 @@ def play(out, maps, each, *players):
                 actions, state = predict(rows, **options)
                 knows = rows[:, BLOCKS["enemies"]].reshape(len(rows), 8, -1)[:, :, 0].max(axis=1) > 0
                 quarter = min(self.game.frames * 4 // MINUTE, 3)
-                self.known[quarter] += int((~knows).sum()); self.outside[quarter] += int((away[~knows] > self.home.radius).sum())
+                self.unknown[quarter] += int((~knows).sum()); self.outside[quarter] += int((away[~knows] > self.home.radius).sum())
                 for action in np.asarray(actions)[~knows]:
                     self.chosen[next(kind for kind, those in ACTION_KINDS.items() if action in those)] += 1
                 self.far = max(self.far, float(away.max()))
@@ -55,6 +55,9 @@ def play(out, maps, each, *players):
             finally:
                 self.model.predict = predict
 
+    # Goes on where it was stopped
+    key = lambda r: tuple(r[k] for k in ("map", "place", "fight", "side", "enemy", "player"))
+    done = {key(json.loads(line)) for line in open(out)} if Path(out).exists() else set()
     game = battle.Game()
     with open(out, "a", buffering=1) as lines:
         for map_name in maps.split(","):
@@ -74,6 +77,7 @@ def play(out, maps, each, *players):
                     for side in (1, 2):
                         for enemy, script in scripts.items():
                             for player, policy in policies.items():
+                                if (map_name, place.name, kind, side, enemy, player) in done: continue
                                 policy.home = defend(place.ends[side - 1])
                                 game.stage(fight.ours, fight.theirs, place, side, SEED + number, fight.enemy_race, fight.upgrades,
                                            defends=player.endswith("+defend"), limit=MINUTE)
@@ -82,7 +86,7 @@ def play(out, maps, each, *players):
                                 lines.write(json.dumps({
                                     "player": player, "enemy": enemy, "fight": kind, "map": map_name, "place": place.name, "side": side, "seed": SEED + number,
                                     **r, "held": bool(game.ours) and not in_area,  # for all players, also those who are told to attack
-                                    "met": enemy == "attack-move" or script.awake, "far": policy.far, "unknown": policy.known, "outside": policy.outside,
+                                    "met": bool(enemy == "attack-move" or script.awake), "far": policy.far, "unknown": policy.unknown, "outside": policy.outside,
                                     "chosen_unknown": dict(policy.chosen),
                                     "trade": 100 * (trade_value(price, fight.theirs) - trade_value(price, r["theirs_left"])
                                                     - trade_value(price, fight.ours) + trade_value(price, r["ours_left"])) / trade_value(price, fight.ours)}) + "\n")
@@ -99,7 +103,7 @@ def table(*files):
     rows = [json.loads(line) for file in files for line in open(file)]
     start = lambda r: (r["fight"], r["map"], r["place"], r["side"], r["seed"])
     for enemy, kind in ((e, k) for e in ENEMIES for k in NAMES):
-        print(f"\n{kind}, the enemy {ENEMIES[enemy]}: trade for each 100 of ours, won, held, time up, who stayed away was met, farthest from the place; while no enemy is known: units outside in each quarter of the minute, chosen")
+        print(f"\n{kind}, the enemy {ENEMIES[enemy]}: trade for each 100 of ours, won, held, time up, who stayed away was met, farthest from the place; while no enemy is known: units outside in each quarter of the minute, what the model chose (with +advance the switch then overrules it)")
         by = collections.defaultdict(dict)
         for r in rows:
             if (r["enemy"], r["fight"]) == (enemy, kind): by[r["player"]][start(r)] = r
