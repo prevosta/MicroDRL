@@ -4,6 +4,7 @@ Times are in game frames, 16 a second. How each value was checked is in docs/fac
 """
 from dataclasses import dataclass
 
+from s2clientprotocol.data_pb2 import Biological, Mechanical
 from sc2.ids.ability_id import AbilityId as A
 from sc2.ids.buff_id import BuffId
 from sc2.ids.effect_id import EffectId
@@ -33,6 +34,9 @@ class Ability:
     thrown: int | None = None  # the unit type that lies on the ground until it hits
     hurts_friends: bool = False
     heals: bool = False
+    works_on: frozenset[int] = frozenset()  # attributes, of which its target needs one. Empty: any
+    comes: bool = False  # the unit goes to its target by itself, so any distance will do
+    by_itself: bool = False  # the game uses it by itself until that is switched off. It can only be toggled, not set
     speeds_up: bool = False
     changes_form: bool = False  # then range, radius and damage are of the weapon it leads to, and duration is of the change
     on_target: bool = False  # `buff` is on the enemy it was used on, not on the unit
@@ -58,6 +62,14 @@ ABILITIES = (
     Ability(
         "Unsiege", (U.SIEGETANKSIEGED.value,), A.UNSIEGE_UNSIEGE.value, aims=frozenset({"self"}), range=7, damage=15,
         duration=60, changes_form=True,
+    ),
+    Ability(  # auto-cast is off for SCVs that are created, so it must not be toggled
+        "Repair", (U.SCV.value,), A.EFFECT_REPAIR_SCV.value, aims=frozenset({"ally"}), heals=True,
+        works_on=frozenset({Mechanical}), comes=True,
+    ),
+    Ability(
+        "Heal", (U.MEDIVAC.value,), A.MEDIVACHEAL_HEAL.value, aims=frozenset({"ally"}), range=4, heals=True,
+        works_on=frozenset({Biological}), comes=True, by_itself=True,
     ),
     Ability(  # the cooldown starts when the lock ends, so this is the longest time between two
         "Lock On", (U.CYCLONE.value,), A.LOCKON_LOCKON.value, aims=frozenset({"enemy"}), range=7, damage=400, cooldown=293,

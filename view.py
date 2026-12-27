@@ -1,4 +1,4 @@
-"""What each of our units sees and can do: 428 inputs and 61 actions, the same in training, in tests and in the bot.
+"""What each of our units sees and can do: 437 inputs and 61 actions, the same in training, in tests and in the bot.
 
 The meaning of every input and action is in .scratch/army-fights/inputs-and-actions.md. Everything here works on raw units,
 and for all of our units at once.
@@ -25,6 +25,8 @@ MEMORY = 5 * SECOND  # how long an enemy that is out of sight stays known
 RENEW = 16  # game frames after which an attack-move is ordered again
 STEP = 3.0  # how far one move goes
 NEAR_WALL = 0.75  # moves toward a wall that is nearer than this are blocked
+TREAT = 8.0  # how far away hurt allies come first in the slots of a unit that can heal them
+LOCKS = [a for a in abilities.ABILITIES if a.on_target]
 CROWD = 2.0  # enemies this near to each other stand close
 WORKERS = {t.value for t in (UnitTypeId.SCV, UnitTypeId.PROBE, UnitTypeId.DRONE, UnitTypeId.MULE)}
 BUNKER = UnitTypeId.BUNKER.value
@@ -66,12 +68,14 @@ LAYOUT = {
     "more enemies": ENEMIES * ("shields", "energy", "splash", "detects"),
     "more allies": ALLIES * ("lost", "inside"),
     "more abilities": SLOTS * ("shields",),
+    "yet more unit": ("locked",),
+    "yet more enemies": ENEMIES * ("lock_range",),
 }
 SLOTS_OF = {"abilities": SLOTS, "enemies": ENEMIES, "allies": ALLIES, "buildings": BUILDINGS, "dangers": DANGERS}
 BLOCKS, INPUTS = {}, []  # where each block of inputs is, and the names of all inputs
 for _block, _names in LAYOUT.items():
     BLOCKS[_block] = slice(len(INPUTS), len(INPUTS) + len(_names))
-    _about = _block.removeprefix("more ")
+    _about = _block.removeprefix("yet ").removeprefix("more ")
     _each = len(_names) // SLOTS_OF.get(_about, 1)
     INPUTS += [
         f"{_about}{i // _each + 1}.{name}" if _about in SLOTS_OF else f"{_about}.{name}"
@@ -108,6 +112,7 @@ class Kind:
             self.weapons = [data_pb2.Weapon(type=data_pb2.Weapon.Any, damage=6, attacks=4, range=6, speed=0.61)]
         self.area = abilities.area_damage(data.unit_id)
         self.abilities = abilities.of(data.unit_id)[:SLOTS]
+        self.lock_range = max((a.range for a in self.abilities if a.on_target), default=0)
         best = max(self.weapons, key=lambda w: w.damage * w.attacks / w.speed, default=None)
         self.range = best.range if best else 0.0
         self.period = best.speed * SECOND if best else 0.0
@@ -186,6 +191,7 @@ class View:
         self.info = start_raw
         self.terrain = Terrain(Ground.of_game(start_raw))
         self.obstacles = None  # when these change, the ground may
+        self.told = set()  # units whose abilities the game no longer uses by itself. Not to be forgotten: a second time turns it on
         self.reset()
 
     def reset(self):
@@ -222,6 +228,7 @@ class View:
             if self.obstacles is not None:
                 await self._read_ground(client)
             self.obstacles = obstacles
+        await self._stop_auto_cast(client, ours)
         offered = {}
         known = {None, *raw.player.upgrade_ids}
         askers = [u.tag for u in ours if any(a.upgrade in known for a in self.kinds[u.unit_type].abilities)]
@@ -232,6 +239,18 @@ class View:
             answer = (await client._execute(query=query)).query
             offered = {a.unit_tag: {x.ability_id for x in a.abilities} for a in answer.abilities}
         return self.build(raw, observation.game_loop, ours, missions, time_left, offered, hidden)
+
+    async def _stop_auto_cast(self, client, ours: list):
+        """What our units do shall be the policy's choice, so that it can learn what the choice was worth."""
+        new = [u for u in ours if u.tag not in self.told]
+        self.told |= {u.tag for u in new}
+        actions = [
+            sc2api_pb2.Action(action_raw=raw_pb2.ActionRaw(
+                toggle_autocast=raw_pb2.ActionRawToggleAutocast(ability_id=a.order, unit_tags=[u.tag])))
+            for u in new for a in self.kinds[u.unit_type].abilities if a.by_itself
+        ]
+        if actions:
+            await client._execute(action=sc2api_pb2.RequestAction(actions=actions))
 
     async def _read_ground(self, client):
         info = (await client._execute(game_info=sc2api_pb2.RequestGameInfo())).game_info.start_raw
@@ -498,6 +517,10 @@ class View:
         out[..., 0] += bonus[slots] * light[:, None]
         return out
 
+    def _needs(self, ability: abilities.Ability) -> np.ndarray:
+        """Which of our units it can heal."""
+        return (self.us.life < self.us.full) & np.array([bool(ability.works_on & k.attributes) for k in self.us.kinds])
+
     def _ally_slots(self) -> np.ndarray:
         us, n = self.us, len(self.us)
         out = np.zeros((n, ALLIES, 12))
@@ -509,7 +532,13 @@ class View:
         offset = _gaps(us.at, us.at)
         edge = np.hypot(offset[..., 0], offset[..., 1]) - us.radius[:, None] - us.radius
         np.fill_diagonal(edge, np.inf)
-        slots, i = edge.argsort(axis=1, kind="stable")[:, :k], np.arange(n)[:, None]
+        rank = edge.argsort(axis=1, kind="stable")
+        for j, kind in enumerate(us.kinds):
+            for a in kind.abilities:
+                if a.works_on:  # first those it can heal, the most hurt before the others
+                    needs = self._needs(a) & (edge[j] <= TREAT)
+                    rank[j] = np.lexsort((edge[j], np.where(needs, us.life / us.full, 1), ~needs))
+        slots, i = rank[:, :k], np.arange(n)[:, None]
         self.ally_slots[:, :k], self.ally_edges[:, :k] = slots, edge[i, slots]
         level = self.terrain.level(us.at)
         out[:, :k] = np.stack([
@@ -572,7 +601,9 @@ class View:
                 elif key in self.ready_before:
                     self.used[key] = frame
                 since = frame - self.used[key] if key in self.used else a.cooldown
-                if a.on_target:  # the game does not tell whose it is, but only this unit's own can follow its own use
+                if a.comes:  # it goes on until the target is well, another order comes, or energy or money run out
+                    active = bool(u.orders) and u.orders[0].ability_id == a.order
+                elif a.on_target:  # the game does not tell whose it is, but only this unit's own can follow its own use
                     active = since < a.duration and any(a.buff in e.buff_ids for e in self.them.units)
                 else:
                     active = a.buff is not None and a.buff in u.buff_ids
@@ -581,7 +612,7 @@ class View:
                     a.range / 10, a.radius / 3, a.damage / 30, a.heals, a.speeds_up, a.changes_form,
                     a.duration / (10 * SECOND), "self" in a.aims, bool(a.aims & {"enemy", "ally"}), "spot" in a.aims,
                 )
-                if not ready or active:
+                if not ready or active and not a.comes:
                     continue
                 first = USE + slot * AIMS
                 spot = "spot" in a.aims
@@ -591,7 +622,10 @@ class View:
                     near = self._near(self.enemy_edges[i], self.enemy_slots[i], self.them, us.radius[i], spot, a.range)
                     allowed[i, first + 1 : first + 1 + ENEMIES] = near & (spot | self.enemy_visible[i])
                 if spot or "ally" in a.aims:
-                    near = self._near(self.ally_edges[i], self.ally_slots[i], us, us.radius[i], spot, a.range)
+                    reach = math.inf if a.comes else a.range
+                    near = self._near(self.ally_edges[i], self.ally_slots[i], us, us.radius[i], spot, reach)
+                    if a.works_on:
+                        near &= self._needs(a)[self.ally_slots[i]]
                     allowed[i, first + 1 + ENEMIES : first + AIMS] = near
         self.ready_before = ready_now
         return out.reshape(len(us), -1)
@@ -613,6 +647,8 @@ class View:
         return {
             "more unit": np.array(own, float), "more enemies": self._of_slots(self.enemy_slots, theirs, 4).reshape(n, -1),
             "more allies": self._of_slots(self.ally_slots, allies, 2).reshape(n, -1), "more abilities": np.array(shields, float),
+            "yet more unit": np.array([[any(a.buff in u.buff_ids for a in LOCKS)] for u in us.units], float),
+            "yet more enemies": self._of_slots(self.enemy_slots, [(k.lock_range / 10,) for k in them.kinds], 1).reshape(n, -1),
         }
 
     @staticmethod
@@ -696,6 +732,9 @@ class View:
             if k < 0:
                 return None
             at, target = side.at[k], side.tags[k]
+            now = self.us.units[i].orders
+            if a.comes and now and now[0].ability_id == a.order and now[0].target_unit_tag == target:
+                return None
         if "spot" in a.aims:
             return self._at_spot(tag, a.order, at)
         return raw_pb2.ActionRawUnitCommand(unit_tags=[tag], ability_id=a.order, target_unit_tag=target)

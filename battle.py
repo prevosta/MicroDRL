@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 from loguru import logger
-from s2clientprotocol import raw_pb2, sc2api_pb2
+from s2clientprotocol import debug_pb2, raw_pb2, sc2api_pb2
 from sc2 import maps
 from sc2.bot_ai import BotAI
 from sc2.client import Client
@@ -39,6 +39,7 @@ ATTACK_MOVE = AbilityId.ATTACK_ATTACK, None  # toward the nearest enemy, but sho
 FRAMES_PER_SECOND = 16  # the game's unit data counts in these seconds
 
 # Units that cannot kill anything. An army of only these has lost
+PLENTY = 1000  # minerals, before a fight with SCVs of ours
 SUPPORT = {"Medivac", "Observer", "Overlord", "Overseer", "WarpPrism"}
 
 # What the buildings of a base are, by race
@@ -333,6 +334,9 @@ class Game:
             for player, army, end, rng in zip((1, 2), (ours, theirs), ends, rngs)
             for name, spot in spots(army, end, rng)
         ])
+        if "SCV" in ours and self.observation.player_common.minerals < PLENTY:  # repairs cost
+            await self.client._execute(debug=sc2api_pb2.RequestDebug(
+                debug=[debug_pb2.DebugCommand(game_state=debug_pb2.all_resources)]))
         for _ in range(10):
             await self.client.step(2)
             await self._observe()

@@ -8,7 +8,7 @@ armies. SCVs and landed Vikings are in, and the policy learns repair and all tha
 - **Eight of the twelve can be staged and trained with their weapons as the code is:** Marine, Marauder, Reaper, Hellion, Hellbat, Siege Tank
   (not sieged), Thor and landed Viking. So can the SCV and the Ghost, without repair and without their abilities. The **Cyclone** can too, but it
   casts Lock On by itself, so that is not "weapons only". Only the **Widow Mine** cannot: without burrowing it does nothing.
-- **Actions stay 61. Inputs grow once, from 379 to 428** (2026-12-27), together with the enemies' shields. Old models load and get only what they knew. They
+- **Actions stay 61. Inputs grow from 379 to 437** (2026-12-27), before any training used the new ones. Old models load and get only what they knew. They
   also play the old fights identically, if two rules are kept, which are under "What to build".
 - **The weapon values come from the game's own data, and real hits agree** (2026-12-27, [facts](../../docs/facts.md)), but for Cyclones, which use Lock On by themselves.
 
@@ -121,12 +121,12 @@ So about 40 minutes for probes 1 to 5, and 20 for 7 to 9. What they measure goes
 ## Repair, healing and Medivacs
 
 The user decided on 2026-12-27, as passed on by the Orchestrator, that the policy itself learns repair, healing, pickup and drop, and the boost. Before,
-healing and repair were to stay automatic. Nothing of this is built, but the inputs for it are there.
+healing and repair were to stay automatic. Repair and healing were built on 2026-12-27; the boost, pickup and drop are not, but the inputs for them are there.
 
 ### Repair and healing
 
 - **A row each, aimed at an ally.** That kind of aim is there already, one action for each of the four ally slots.
-- **Auto-cast is switched off** for each unit of ours that has such a row, once, when we first see it. Else the game heals too, and the policy cannot learn
+- **Auto-cast is switched off** for Medivacs, once, when we first see them. The game can only toggle it, and that of new SCVs is off already, so theirs is left alone. Else the game heals too, and the policy cannot learn
   what its own choice was worth. Scripts and the enemy keep auto-cast. The order to switch it is of another kind than those that `view.py` gives now, so whoever
   sends orders has to pass it on (`battle.py`, the bot).
 - **The four nearest are not enough.** In a group of ten, the one who is dying is often not among them. *Only for units that heal or repair,* the slots first hold the
