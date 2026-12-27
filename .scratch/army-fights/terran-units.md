@@ -121,7 +121,7 @@ So about 40 minutes for probes 1 to 5, and 20 for 7 to 9. What they measure goes
 ## Repair, healing and Medivacs
 
 The user decided on 2026-12-27, as passed on by the Orchestrator, that the policy itself learns repair, healing, pickup and drop, and the boost. Before,
-healing and repair were to stay automatic. Repair and healing were built on 2026-12-27; the boost, pickup and drop are not, but the inputs for them are there.
+healing and repair were to stay automatic. Repair, healing, the boost, pickup and drop were built on 2026-12-27. No model or rule has played with them yet.
 
 ### Repair and healing
 
@@ -142,12 +142,15 @@ healing and repair were to stay automatic. Repair and healing were built on 2026
 ### Three slots for four abilities
 
 The Orchestrator's guess holds, and it is even simpler: **load and unload share a slot without excluding each other.** Each slot has an action "on itself" and four
-"on an ally". On itself means unload here, on an ally means pick it up. A Medivac with one unit inside can still pick up a second. So: slot 1 heal, 2 cargo,
-3 boost. The row needs a second order for "on itself". Dropping at another spot than below the Medivac is left out at first: it can fly there.
+"on an ally". On itself means unload here, on an ally means pick it up. A Medivac with one unit inside can still pick up a second. As built: slot 1 heal, 2 boost,
+3 cargo. The row needs a second order for "on itself". Dropping at another spot than below the Medivac is left out at first: it can fly there.
 
 ### Units inside
 
-**What would happen today** (from the code; nobody has tried it): the unit leaves the game's list. We only take units out when the game says that they died, so it
+**Built as the table below says, except** "What tells the Medivac": it sees how full its hold is, and that someone is inside, but not who or how
+hurt. A drop lets everyone out below the Medivac.
+
+**Before that** (from the code): the unit leaves the game's list. We only take units out when the game says that they died, so it
 stays in our army as we last saw it. It counts as alive, for army value and for the end of the fight, and is neither lost nor saved in the reward. But the
 inputs show it, to itself and to others, **standing where it was picked up,** and it goes on getting orders there. That is wrong and has to be changed first.
 

@@ -349,7 +349,7 @@ A sieging Tank fired its first shot 78 frames after the order, with a target in 
 
 An SCV walks to its target by itself. Marines are refused.
 
-**Medivac healing**: 9 health in 16 frames, for 1 energy per about 4 health. It flies to a target 7.7 away by itself. Refused on units that are not hurt and on machines. Auto-cast can be switched off. An order to move ends repair and healing at once.
+**Medivac healing**: 9 health in 16 frames, for 1 energy per about 4 health. It flies to a target 7.7 away by itself. Refused on units that are not hurt, on machines, and on a unit that another Medivac already heals ("AlreadyTargeted"). Auto-cast can be switched off. An order to move ends repair and healing at once.
 
 **Boost**: 4.25 instead of 2.5, until 128 frames after the order, offered again 320 after it (both to within 4 frames).
 
