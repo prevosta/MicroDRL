@@ -969,7 +969,7 @@ New code: a rule for each fight, and rules with an opinion on only one part. To 
 
     python train.py steady --from runs/army/marksman/model.zip --lessons 3 --lesson-fights 180 --keep-share 0.4 --decisions 0 --snapshots 0 --fog --own-part 0 --rate 1e-4 --entropy 0.001 \
         --teach aim 10 "10 Marine vs 10 Marine" "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder" "20 Marine vs 20 Marine" "12 Marine + 4 Marauder vs 7 Adept + 3 Stalker" \
-        --teach approach 1 "20 Marine vs 20 Marine" --teach between 1 "12 Marine + 4 Marauder vs 7 Adept + 3 Stalker" --fights (these four, 7 Zealots + 3 Stalkers, 20 Zerglings)
+        --teach approach 1 "20 Marine vs 20 Marine" "10 Marine vs 10 Marine" "10 Marine + 5 Marauder vs 10 Marine + 5 Marauder" --teach between 1 "12 Marine + 4 Marauder vs 7 Adept + 3 Stalker" --fights (these four, 7 Zealots + 3 Stalkers, 20 Zerglings)
 
 *If one fight is harmed in step 0,* `--teach stay 3` with that fight is added: all its decisions that no rule teaches are kept as they were, and count 3 times.
 
@@ -1005,3 +1005,108 @@ Sized with the kiting rule only, 48 fights each on Ley Lines and Pylon (`researc
 
 - *PPO from `army/marksman` with a holding cost:* its condition is met, but the lessons have a measured gain to reach for, in minutes. PPO has none: `army/seventh` lost what the lessons before it had given. It is the choice once we have no rule left that is better at some part.
 - *Teaching to stand between shots everywhere:* loses 10.8 points with 20 Marines.
+
+### Step 0 came out: no harm, and more to gain than planned
+
+288 same starts each, `army/marksman` as it is and with one thing decided by the rule. Nothing learns here.
+
+| The rule with nobody in range | As it is | With the rule | Difference, 95% range |
+|---|---|---|---|
+| 10 Marines on both sides | 77.1% | 92.7% | **+15.6 (10.1 to 21.9)** |
+| 10 Marines + 5 Marauders on both sides | 73.3% | 78.5% | +5.2 (-1.7 to 12.5) |
+| 12 Marines + 4 Marauders against 7 Zealots + 3 Stalkers | 93.8% | 93.8% | 0.0 (-3.8 to 4.2) |
+
+None is harmed, so step 1 may start, and no fight needs to be held with more weight.
+
+| The rule's use of Stimpack, and nothing else | As it is | With it | Difference, 95% range |
+|---|---|---|---|
+| 12 Marines + 4 Marauders against 10 Roaches + 22 Zerglings | 20.1% | 86.1% | +66.0 (59.4 to 72.6) |
+| 16 Marines against 8 Zealots with Charge | 20.8% | 78.8% | +58.0 (50.7 to 64.9) |
+| 16 Marines against 40 Zerglings | 1.4% | 30.9% | +29.5 (22.6 to 36.8) |
+
+So Stimpack is by far the largest gain that we know of, and one short habit gives it. That is for the plan after `army/steady`.
+
+*Changed in step 1, agreed before any lesson:* the rule also teaches the approach in the two equal fights, not only with 20 Marines. Their limit gets stricter with it: instead of losing at most 3 points, they must gain at least 5 on `army/marksman`, half of the 10.4 measured here, with a range above 0. All else stays.
+
+### How `army/steady` ended: better than the rule, one limit missed
+
+Lessons at commit 88bba4f, about 6 minutes, no PPO. As taught on held-back fights: aim 98.8%, approach 99.7%, standing against Adepts 95.8%. The first two minutes ran beside another container; free memory stayed at 3.2 GB or more.
+
+Same starts, most likely actions, hidden enemies, against `army/marksman`:
+
+| | Fights each | `army/steady` | `army/marksman` | Difference, 95% range | Limit |
+|---|---|---|---|---|---|
+| 7 Adepts + 3 Stalkers | 576 | 77.3% | 52.8% | +24.5 (20.1 to 29.0) | at least 10: met |
+| 20 Marines on both sides | 576 | 79.5% | 66.7% | +12.8 (8.5 to 17.2) | at least 5: met |
+| The two unseen fights together | 1,152 | 75.4% | 58.1% | +17.4 (13.7 to 21.1) | above 0: met |
+| The two equal fights together | 2,304 | 78.9% | 76.0% | +2.9 (1.0 to 4.9) | at least 5: **missed** |
+| Full test, the three fights with Zealots | 432 | 98.8% | 95.8% | +3.0 (0.9 to 5.3) | loses at most 5: met |
+| Full test, the four fights won 96 to 100% | 576 | 98.8% | 99.7% | -0.9 (-1.9 to 0.0) | loses at most 3: met |
+
+The unseen ones: 14 Marines + 4 Marauders against 7 Adepts + 4 Stalkers 75.5% (54.9%), 24 Marines on both sides 75.3% (61.3%).
+
+*Why the missed one gained less than step 0 promised* (+10.4) is not known. With 10 Marines the rule's approach gave `army/marksman` 92.7% of 288; `army/steady`, which was taught it, wins 83.3% of 1,152.
+
+**The full goal 1 test, set v1, 1,728 fights each:**
+
+| | `army/steady` | Kiting rule | Difference, 95% range |
+|---|---|---|---|
+| **All** | **90.0%** | **82.3%** | **+7.8 (5.6 to 9.9)** |
+| The four maps of its lessons | 90.3% | 80.9% | +9.4 (6.7 to 11.9) |
+| The two maps it never saw | 89.6% | 85.1% | +4.5 (1.0 to 8.2) |
+
+- By the sentence written before, it is better than the rule in goal 1. It is the first model that is, also on maps that it never saw. `army/marksman` won 84.3%.
+- *Clearly better in single fights:* the three with Zealots (+14 to +25) and 10 Marines + 5 Marauders on both sides (+22). In none is it clearly worse. 20 Marines and Adepts are level with the rule now (-1.4 and +2.1).
+- The enemy only attack-moves in all of this. It says nothing about an opponent who does more.
+
+## 15. The plan after `army/steady`: `army/stim`. Lessons only
+
+Written on 2026-12-26, while `army/steady` was being tested and before any result of it. Nothing of this has been run.
+
+**Why:** the rule's use of Stimpack, and nothing else, takes `army/marksman` from 14.1 to 65.3% in the three fights that need it (section 14). No other gain that we know of is near it. PPO would hardly find it alone: without it these fights are lost.
+
+**From:** `army/steady` if it meets its limits, otherwise `army/marksman`.
+
+*Decided after the results, against this rule,* by the session that directs the work (Orchestrator), on 2026-12-26: `army/steady` missed its limit in the equal fights, and that stays so. `army/stim` starts from it all the same, if the full test shows both of its loss limits met; otherwise from `army/marksman`. The reason given: the rule was to keep us from building on a worse model, and `army/steady` is better than `army/marksman` with a range above 0 in everything judged until then, the unseen fights included. The limits below stay as they were written, now against `army/steady`.
+
+### When not to use it
+
+`army/marksman` hardly ever uses Stimpack, so a lesson that only shows when to use it could teach "always". Three things hold against that:
+
+- *The rule itself is careful:* only with an enemy in range or at most 1 beyond, not while it is active, and with more than twice the health that it costs. All other moments teach not to.
+- *Hellions punish it* (`upgrades.md`, section 6): 10 Marines against 7, the rule wins 61% without and 49% with it. There a rule of its own, `no-stim`, teaches the model to do what it did before, in just the moments where the rule would use it. They count as much as the uses elsewhere.
+- *One example can be learned by heart.* Inputs looks for a second fight that punishes it, with another enemy. It is kept out of all lessons, and tells whether the model knows when, or only "not against Hellions".
+
+### The lessons
+
+| Fight | Who teaches |
+|---|---|
+| 16 Marines against 40 Zerglings with speed, and against 8 Zealots with Charge; 12 Marines + 4 Marauders against 10 Roaches + 22 Zerglings with speed | `stim`, each use counts 10 times |
+| 10 Marines + 5 Marauders on both sides, all with upgrades; 10 Marines with Stimpack against 20 Zerglings | `stim`, the same |
+| 10 Marines with Stimpack against 7 Hellions | `no-stim`, each counts 10 times |
+| 10 Marines, 10 Marines + 5 Marauders, 20 Marines on both sides; 7 Adepts + 3 Stalkers; 7 Zealots + 3 Stalkers | nobody: stay as it is |
+
+4 lessons of 180 fights, as there are eleven kinds of fights, and 25% of the decisions that stay as they were, for the memory. About 10 minutes, alone on the computer. *Stop:* `stim` or `no-stim` below 85% as taught on held-back fights: no tests. Less than 3 GB free: the lessons stop.
+
+### Limits
+
+Against the model it came from, same starts, most likely actions, hidden enemies, 95% range of the difference:
+
+| | Fights each | Limit |
+|---|---|---|
+| The three fights that need Stimpack, together | 864 | gains at least 25 points, half of what was measured, and each of the three has a range above 0 |
+| Unseen: 12 Marines + 4 Marauders against 8 Zealots with Charge + 3 Stalkers | 288 | gains at least 10 points, range above 0 (`army/marksman` 11%, the rule with Stimpack 60%) |
+| 7 Hellions | 576 | loses at most 5 points |
+| The equal fights without upgrades | 576 of each | loses at most 3 points together |
+| The full test, set v1 | 1,728 | loses at most 2 points |
+
+A loss is judged by the measured difference, as in section 14.
+
+*Reported, no limit:* how often each unit uses it, by fight; the two unseen fights that punish it, found by Inputs before any lesson (14 Marines with only Stimpack against 6 Ghosts and against 3 Immortals: the rule wins 63 and 76% without it, 9 and 24% with it, 288 each); the equal fight with upgrades against an enemy that uses Stimpack too (`--opponent attack-move-stim`: `army/marksman` 10%, the rule with it 53%); the gap to the rule with Stimpack.
+
+*Time:* 10 minutes of lessons, about 75 of tests in two containers. The tests of `army/steady` serve as its starting numbers where the starts are the same.
+
+### Not in this step
+
+- *An enemy that uses Stimpack, in the lessons:* a real opponent will, but the lessons play against `attack-move` only, and that is a change of its own. It is the next one to think about if the reported fight stays far below the rule.
+- *Other abilities and enemy upgrades.* One thing at a time.

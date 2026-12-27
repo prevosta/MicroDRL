@@ -6,7 +6,9 @@ import torch
 
 import army_env
 import train
-from lessons import RULES, aim, kite, kite_with_stim, fights_of, give_lessons, returns_of, teach_actions, teach_values
+from lessons import (
+    AS_IT_WAS, RULES, aim, fights_of, give_lessons, kite, kite_with_stim, returns_of, teach_actions, teach_values,
+)
 from policy import PossibleActions
 from seats import SeatRows, make_policy
 from view import ATTACK_ENEMY, BLOCKS, INPUTS, N_ACTIONS, N_INPUTS, USE
@@ -168,6 +170,22 @@ def test_two_rules_teach_their_own_parts_and_fights(monkeypatch):
     first, old = seen[:, 0].astype(int), seen[:, 1] == 1
     right = np.where(old, np.array([0, 1, 2, 0])[first], np.array([0, 2, 2, 1])[first])
     assert (model.predict(seen, deterministic=True)[0] == right).mean() > 0.95
+
+
+def test_a_rule_can_name_the_moments_to_stay_as_it_was(monkeypatch):
+    """In the old fight, 3 is followed by 0. In the new one the same moments teach what the model did before."""
+    monkeypatch.setattr("lessons.BATCH", 64)
+    monkeypatch.setitem(RULES, "made up", lambda inputs, allowed: inputs[:, 0].astype(int))
+    monkeypatch.setitem(RULES, "do", lambda inputs, allowed: np.where(inputs[:, 0] == 3, 0, -1))
+    monkeypatch.setitem(RULES, "do not", lambda inputs, allowed: np.where(inputs[:, 0] == 3, AS_IT_WAS, -1))
+    rows = SeatRows(TwoKinds(), 2)
+    model = make_policy(rows, PossibleActions, n_steps=8, batch_size=8, gamma=0.5, seed=0)
+    give_lessons(model, "made up", fights=400, lessons=1)
+    give_lessons(model, ["do", "do not"], fights=400, lessons=2, keep=0.4, weight=[10, 10], only=[("old",), ("new",)])
+    seen = np.concatenate([rows.reset() for _ in range(100)])
+    seen = seen[seen.any(axis=1) & (seen[:, 0] == 3)]
+    chosen, old = model.predict(seen, deterministic=True)[0], seen[:, 1] == 1
+    assert (chosen[old] == 0).mean() > 0.95 and (chosen[~old] == 3).mean() > 0.95
 
 
 def test_a_fight_can_be_held_with_more_weight(monkeypatch):

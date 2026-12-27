@@ -11,6 +11,7 @@ RATE, BATCH, EPOCHS = 1e-3, 1024, 10
 VALUE_EPOCHS = 2  # a fight has one end, so there is less to learn from, and more would only learn it by heart
 STIM_REACH = 1.0  # how far beyond its range an enemy may be when a unit uses Stimpack
 HELD_BACK = 0.1  # share of the decisions that only measure how well it learned
+AS_IT_WAS = -2  # what a rule says to teach what the model did before the lessons
 
 
 def kite(inputs, allowed, rng=None):
@@ -41,7 +42,14 @@ def aim(inputs, allowed):
 
 
 def kite_with_stim(inputs, allowed):
-    """Kite, but first use Stimpack when an enemy is in range or almost, if the unit has more than twice what it costs."""
+    """Kite, but first use Stimpack as `stim` says."""
+    use = stim(inputs, allowed)
+    return np.where(use == USE, USE, kite(inputs, allowed))
+
+
+def stim(inputs, allowed):
+    """Use Stimpack when an enemy is in range or almost, if the unit has more than twice what it costs. No opinion, -1,
+    on all else, so also none on leaving it."""
     column = {name: inputs[:, INPUTS.index(name)] for name in (
         "unit.range", "unit.health", "abilities1.speeds_up", "abilities1.health", "enemies1.present", "enemies1.distance",
     )}
@@ -49,7 +57,13 @@ def kite_with_stim(inputs, allowed):
         column["enemies1.distance"] * 10 <= column["unit.range"] * 10 + STIM_REACH)
     healthy = column["unit.health"] * 100 > 2 * column["abilities1.health"] * 30
     use = allowed[:, USE] & (column["abilities1.speeds_up"] > 0) & close & healthy  # not allowed while it is active
-    return np.where(use, USE, kite(inputs, allowed))
+    return np.where(use, USE, -1)
+
+
+def no_stim(inputs, allowed):
+    """Where `stim` would use it: do what the model did before the lessons. For fights in which Stimpack costs more than
+    it gives, with a model that hardly uses it."""
+    return np.where(stim(inputs, allowed) == USE, AS_IT_WAS, -1)
 
 
 def _enemy_in_range(inputs, allowed):
@@ -77,7 +91,8 @@ def _only(say, inputs, allowed):
     return actions
 
 
-RULES = {"kiting": kite, "aim": aim, "between": between, "approach": approach, "kiting-stim": kite_with_stim}
+RULES = {"kiting": kite, "aim": aim, "between": between, "approach": approach, "stim": stim, "no-stim": no_stim,
+         "kiting-stim": kite_with_stim}
 STAY = "stay"  # in the place of a rule: the model as it was teaches, so that a fight can be held with more weight
 
 
@@ -119,6 +134,8 @@ def record(
         as_it_was = other(seen) if other else None
         inputs, allowed = seen[:, :N_INPUTS], seen[:, N_INPUTS:] > 0.5
         shown = [np.asarray(rule(inputs, allowed)) if rule else as_it_was for rule in rules]
+        if other:
+            shown = [np.where(says == AS_IT_WAS, as_it_was, says) for says in shown]
         shown.append(as_it_was if other else shown[0])
         actions = np.zeros(rows.num_envs, dtype=int)
         actions[living] = shown[0] if player is None else player(seen)
