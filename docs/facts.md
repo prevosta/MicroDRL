@@ -361,7 +361,8 @@ A sieging Tank fired its first shot 78 frames after the order, with a target in 
 - **Range 7 to begin.** Ordered from farther away, the Cyclone walks up and locks at about 6.9. Ordering it again every 4 frames on the way costs nothing.
 - **It locks on by itself** when it is ready and an enemy is near: standing, holding its position, moving or attack-moving. It did not when ordered to attack a target.
 - **Two Cyclones can lock on to the same target,** and both do damage: 300 in 100 frames.
-- **Not checked:** losing sight of the target, as the whole map is revealed in our games; a target that cloaks without burrowing, or gets into a Medivac.
+- **With a hidden map, as on the ladder, losing sight ends it too.** A Cyclone alone sees about 10.6 far (edge to edge), so it lost the lock there and not at 15 (4 of 4 tries). With an Overseer of ours above the target the lock went on (1 try). See "What our staged fights show or allow".
+- **Not checked:** a target that cloaks without burrowing, or gets into a Medivac.
 - Until 2026-12-27 the table said 229 frames and 400 damage, so the input "active" ended too early. No model has been trained with it.
 
 **Widow Mine**: attacks by itself, 23 frames after a target comes near, and hits 14 frames later. It can fire again 640 frames after it began to. It does 125 to its target and 40 to all others, our own too, whose edge is within about 1.75 of the target's middle (hurt at 1.17, spared at 1.94). Units do not attack a burrowed Mine that they cannot see.
@@ -416,3 +417,21 @@ By [mirror_fight.py](../.scratch/army-fights/research/mirror_fight.py), table by
 - No map, end, army or kind of place is clearly off 50%. The lowest is 10 against 10 Marines with 46.4% (40.7 to 52.0%).
 - All fights ended by kills, so both sides do meet. A fight took about 0.9 s (mean of the first 144), the container 2.3 GB.
 - Not checked: other maps, armies with abilities, and models in place of the rule.
+
+## What our staged fights show or allow that a ladder game does not (2026-12-27)
+
+The first four rows are measured by [real_fog.py](../.scratch/army-fights/research/real_fog.py), with a second player and the map hidden and revealed, output in `runs/army/units/real_fog.txt`. The others follow from our code and from what is written above. The most harmful come first, by my judgement.
+
+| In our fights | On the ladder | What it could spoil |
+|---|---|---|
+| **The map is revealed, so units shoot farther than they see.** A sieged Tank alone hit a target 12.1 away 3 times in 140 frames (2 of 2 tries) | It did not shoot (2 of 2). With an Overseer near the target it did (1 of 1) | Sieged Tanks without anybody in front look too strong. `--fog` hides enemies only from the policy, not from the Tank |
+| **A lock holds until about 15** | It ends at about 10.6, when the Cyclone alone no longer sees its target | A rule or policy learns to step back too far, and loses the lock |
+| **Both players see everything,** also with a second player: one revealed map counts for both | With the map hidden, neither saw the other 42 apart | Bots like sharpy know where we are, so they are stronger than on the ladder |
+| **Cloaked enemies cannot be fought:** the game refuses our orders to them | They come. A Dark Templar of a second player killed a Marine that could not see it | Our policies never met one. They have no detection of their own to learn with |
+| **Scripts know where all our units are,** and come straight to us | An enemy has to search, waits or goes elsewhere | Policies never learned to look for an enemy: see "What our policies do when they know of no enemy" |
+| **Enemies use no abilities,** except those that the game casts by itself, and Stimpack in one script | Storms, biles, sieged Tanks, blinking Stalkers | Our inputs for dangers are hardly trained. Fights against such armies are too easy |
+| **We are told once where the enemy army starts,** also with `--fog` | Nobody tells us | The commander needs a place to send the army. A policy may trust that place too much |
+| **Two fixed armies on an empty map,** fight over after 2,688 frames | Reinforcements, retreats, buildings, a fight that is not worth taking | Policies learn to fight to the end, not when to leave |
+| **Help for our side only:** resources for fights with SCVs, an Armory for Hellions and Hellbats | Both have to be earned | Only the rules on what is available. Repair looks cheaper than it is |
+
+Not a difference: an enemy's cooldowns, orders and upgrades are hidden in both. Not checked: how often a ladder fight has nobody in front of the Tanks, so how much the first row matters there.
