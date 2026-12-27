@@ -27,7 +27,7 @@ LONGEST = 120_000  # game frames in one replay: one above 4 MiB breaks the conne
 SHOWN = [k for k, name in enumerate(INPUTS) if name.startswith("mission.")]
 ENEMY = [name.split(".")[1] for name in INPUTS if name.startswith("enemies1.")]
 GAP, UNSEEN = ENEMY.index("distance"), ENEMY.index("unseen")
-SIGHT = 8.5  # from edge to edge. Marines see 9, and most others 9 to 10
+SIGHT, WELL_INSIDE = 8.5, 7.0  # from edge to edge. Marines see 9. One who just stepped out of sight is at the edge, and not gone
 AT = {name: INPUTS.index(f"mission.{name}") for name in ("path_x", "path_y", "x", "y")}
 
 
@@ -50,8 +50,9 @@ class Watched(ModelPolicy):
             slots = rows[:, BLOCKS["enemies"]].reshape(len(rows), 8, -1)
             there, gap, gone = slots[:, :, 0] > 0, slots[:, :, GAP] * 10, slots[:, :, UNSEEN] > 0
             only = there.any(axis=1) & (gone | ~there).all(axis=1)
-            empty = only & (np.where(there, gap, np.inf).min(axis=1) < SIGHT)
-            self.memory.update({"all": len(rows), "only remembered": int(only.sum()), "place empty": int(empty.sum())})
+            nearest = np.where(there, gap, np.inf).min(axis=1)
+            empty = only & (nearest < WELL_INSIDE)
+            self.memory.update({"all": len(rows), "only remembered": int(only.sum()), "in sight": int((only & (nearest < SIGHT)).sum()), "place empty": int(empty.sum())})
             for action in np.asarray(actions)[empty]:
                 self.at_empty[next(kind for kind, those in ACTION_KINDS.items() if action in those)] += 1
             for row, action in zip(rows[unknown], np.asarray(actions)[unknown]):
