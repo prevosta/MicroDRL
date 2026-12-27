@@ -1529,6 +1529,10 @@ Written on 2026-12-27 at 15:10, before the start. The user's yes of 14:40, passe
 - *If a limit is missed,* the next pair starts from `army/careful` and not from this model, and what went wrong comes first.
 - *Time, a guess:* 10 minutes of lessons alone on the computer, then about 80 minutes of tests in up to three containers.
 
+**The first attempt was cut off by the memory, not by its result** (2026-12-27, 15:29 to 15:36). After three of four lessons less than 3 GB were free, and it stopped as written. These lessons hold more decisions than those of `army/careful` (299,000 after the third, against 205,000), as there are up to 21 Reapers in a fight. As taught after the third: Reapers 87%, Ghosts 91%. `model.zip` in `army/solo-1` is that of three lessons; it is not tested, as the plan was four.
+
+*Repeated as `army/solo-2`,* the same in everything but 4 games at a time instead of 6, which needs about 3 GB less and changes only in which order the fights are played. Nothing was tested in between, so nothing that was seen could have led to the change. If it is cut off as well, there is no third try with these fights: then fewer fights for each lesson are a new plan.
+
 **Does a lesson for two units help the others?** Written on 2026-12-27, before Reapers and Siege Tanks were measured and before any lesson. If the gap is one and the same (point 11 of step A), teaching two units may teach all.
 
 - After the lessons of the first pair, the new model plays *all* usable fights of the five units, and `army/careful` the same starts: 38 fights, 90 starts, about 6,800 fights in all, roughly an hour in two containers. The half for `army/careful` is needed anyway, to know which units it falls short with.
