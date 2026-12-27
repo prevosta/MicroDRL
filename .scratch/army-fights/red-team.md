@@ -113,6 +113,8 @@ they lose when the enemy is no longer a script?
   share moves by up to about 7 points, so a difference under about 10 points between two policies decides nothing. Single
   fights (36) only show differences of about 25 points.
 - **Cost:** about 15 minutes for each policy against sharpy, 3 against the script: about 110 minutes for the six policies, one container.
+- **Not fight by fight:** with a second player, the same fight does not repeat (Inputs: 72 fights played twice, none the same, 37 and
+  42 won). So two policies are compared as if their starts were different, by the shares over all 216.
 - **Shown apart:** fights in which the time was up and nobody was hurt. They do not tell how well a policy fights.
 - **Stop** if more than 5% of the first 50 fights have a problem.
 
