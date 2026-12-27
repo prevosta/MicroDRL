@@ -116,9 +116,19 @@ they lose when the enemy is no longer a script?
   comparisons, so one could look real by chance. This answers whether a model is much better than attack-moving or than
   the rule, not whether `careful` is a little better than `steady`: 864 fights each would find 6.7 points. Single kinds of fights
   (36) only show differences of more than 23 points.
+- **What decides,** written before the first counted fight:
+  - One policy is better than another if it wins at least 13 points more, or if the 99.5% interval of the difference in trade (two
+    independent samples of 216, normal approximation) does not contain 0. 99.5% instead of 95% because of the ten comparisons.
+  - If wins and trade point in opposite directions, neither is called better; both are reported.
+  - Three questions, in this order: is `careful+fog+advance` or `steady+fog+advance` better than `attack-move`? Better than
+    `kiting-stim+fog+advance`? Does `steady` gain from `--advance`? All else, such as single maps and kinds of fights, is only described.
+  - `attack-move` is told where all enemies are and the others are not, so a tie with it is not a defeat of the model's micro.
+  - All 1,080 fights count, also those by time. The same numbers without the fights in which nobody was hurt stand next to them, but do not decide.
+  - No verdict before all 30 parts are played, and no part is played again because of its result. A part that did not finish is put
+    aside whole and played again; the report says how many.
 - **Cost:** a model needed about 7.6 seconds a fight against sharpy (6 fights, with other containers running), attack-moving about 4.
   So about 30 minutes for each model or rule and 16 for attack-moving: about 2 hours 20 minutes for the five policies against sharpy, one
-  container, in parts of one policy each. Against the script about 3 minutes for each.
+  container, in 30 parts of one policy on one map, all policies on a map before the next map. Against the script about 3 minutes for each.
 - **Not fight by fight:** with a second player, the same fight does not repeat (Inputs: 72 fights played twice, none the same, 37 and
   42 won). So two policies are compared as if their starts were different, by the shares over all 216.
 - **Shown apart:** fights in which the time was up and nobody was hurt. They do not tell how well a policy fights.
