@@ -116,8 +116,8 @@ both sides with the same upgrades, 144 fights on six maps, hidden enemies:
 
 So the 96% in section 5 was mostly the enemy leaving his upgrade unused.
 
-**The search:** the rule with and without Stimpack, our army with only that upgrade ([stim_costs_probe.py](research/stim_costs_probe.py)). 14
-fights on Ley Lines, 48 each, then 5 more with sizes in between. The three that looked worst for Stimpack played again on Persephone, Pylon
+**The search:** the rule with and without Stimpack, our army with only that upgrade ([stim_costs_probe.py](research/stim_costs_probe.py)). 17
+fights on Ley Lines, 48 each way, in two rounds; the second had sizes in between. In the first two the enemy had Stimpack too. The three that looked worst for Stimpack played again on Persephone, Pylon
 and Torches, 288 each. The limit, written before the search: at least 10 points fewer wins with it, 95% range below 0.
 
 | Ours | Enemy | Without | With | Difference, in points |
