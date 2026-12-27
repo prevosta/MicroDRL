@@ -14,7 +14,7 @@ import army_test
 import battle
 from lessons import kite
 from missions import Mission, attack_the_enemy
-from view import INPUTS, KEEP, USE, View
+from view import ENEMIES, INPUTS, KEEP, USE, View
 
 pytestmark = pytest.mark.game
 TABLE = {a.name: a for a in abilities.ABILITIES}
@@ -118,6 +118,50 @@ def test_a_tank_changes_form(game):
     assert abs(changed - TABLE["Siege"].duration) <= 2
 
 
+@pytest.mark.parametrize("name, healer, hurt", [("Heal", U.MEDIVAC, U.MARAUDER), ("Repair", U.SCV, U.SIEGETANK)])
+def test_healing_is_our_choice(game, name, healer, hurt):
+    """Nothing is healed by itself, and it is when we say so, from any distance."""
+    scene = Scene(game, (healer, True, 0), (hurt, True, 8), (U.OVERLORD, False, 20))
+    game.run(game.client._execute(debug=sc2api_pb2.RequestDebug(debug=[
+        debug_pb2.DebugCommand(game_state=debug_pb2.all_resources),
+        debug_pb2.DebugCommand(unit_value=debug_pb2.DebugSetUnitValue(
+            unit_value=debug_pb2.DebugSetUnitValue.Life, value=40, unit_tag=scene.units[1]))])))
+    scene.step(2)
+    view, life = View(game.unit_data, game.start_raw), []
+    ally = USE + 1 + ENEMIES
+
+    def look():
+        us, them = [scene.unit(0), scene.unit(1)], [scene.unit(2)]
+        return game.run(view.observe(game.client, game.observation, us, [attack_the_enemy(them)] * 2))
+
+    look()
+    scene.order(scene.units[0], AbilityId.STOP_STOP.value)
+    scene.step(60)
+    life.append(scene.unit(1).health)
+    _, allowed = look()
+    assert allowed[0, ally]
+    scene.order(scene.units[0], view.orders([ally, KEEP])[0].ability_id, target=scene.units[1])
+    scene.step(100)
+    inputs, _ = look()
+    life.append(scene.unit(1).health)
+    print(name, "left alone and told to:", life, "active", inputs[0, INPUTS.index("abilities1.active")])
+    assert life[0] == pytest.approx(40, abs=1) and life[1] > 50 and inputs[0, INPUTS.index("abilities1.active")] == 1
+
+
+def test_an_enemy_cyclone_locks_on_to_us(game):
+    scene = Scene(game, (U.MARAUDER, True, 0), (U.CYCLONE, False, 6))
+    view, seen = View(game.unit_data, game.start_raw), []
+    scene.order(scene.units[1], AbilityId.ATTACK_ATTACK.value, x=0)
+    for _ in range(12):
+        scene.step(4)
+        if scene.unit(0) and scene.unit(1):
+            us, them = [scene.unit(0)], [scene.unit(1)]
+            inputs, _ = game.run(view.observe(game.client, game.observation, us, [attack_the_enemy(them)]))
+            seen.append(float(inputs[0, INPUTS.index("unit.locked")]))
+    print("Locked by an enemy Cyclone:", seen)
+    assert 1 in seen
+
+
 def test_lock_on(game):
     """The lock shows on its target. The Cyclone walks up first: one that stands locks on by itself."""
     lock, scene = TABLE["Lock On"], Scene(game, (U.CYCLONE, True, 0), (U.ULTRALISK, False, 14))
@@ -180,6 +224,7 @@ def at_random(inputs, allowed, rng):
     ({"Marine": 10}, {"Zergling": 20}), ({"Marine": 10, "Marauder": 10}, {"Zealot": 8, "Stalker": 6}),
     ({"Marine": 30, "Marauder": 10}, {"Zergling": 40, "Roach": 8}),
     ({"SiegeTank": 4, "Marine": 8}, {"Roach": 12}), ({"Cyclone": 5}, {"Roach": 10}),
+    ({"Marine": 10, "Medivac": 2}, {"Zergling": 14}), ({"SiegeTank": 3, "SCV": 6}, {"Roach": 8}),
 ])
 def test_allowed_actions_are_accepted(game, kinds):
     times, results = play(game, *kinds, 150, at_random)

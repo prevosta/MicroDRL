@@ -4,7 +4,7 @@ Status: ready-for-agent (approved by the user on 2026-12-25). Built in `view.py`
 `missions.py`
 
 One policy controls every unit of ours, one unit at a time ([the plan](spec.md), decision 3). At each decision, each unit
-gets its own 428 inputs and picks 1 of 61 actions. The design is for battles on real maps. The micro arena uses the
+gets its own 437 inputs and picks 1 of 61 actions. The design is for battles on real maps. The micro arena uses the
 same inputs: flat ground and no buildings are just the simplest case.
 
 Units, buildings and abilities are described by what they do, never by name. So a new unit type, building or ability
@@ -42,7 +42,7 @@ our units an ability that has no row, so none can be forgotten.
 | **Our grenade** (later EMP, or the tank's change of form) | Its slot: ready, range, radius, damage, aimed at a spot. Per enemy, how many others stand close to it | "Slot 1 at enemy 3" throws it at that enemy's position. The most crowded enemy is the best target |
 | **Stepping out of a storm or bile** | A danger slot: direction, distance to its edge (negative when inside), damage, time until it hits | One of the 8 moves. The same slot serves storms, biles and grenades. A Baneling is an enemy slot with area damage and short range |
 
-## Inputs: 428 per unit
+## Inputs: 437 per unit
 
 | Block | Each | Inputs |
 |---|---|---|
@@ -60,6 +60,7 @@ our units an ability that has no row, so none can be forgotten.
 | **Added later: enemy slots** | 8 x 4 | Shields in points, energy, how far around its target it hurts others, how far it detects hidden units |
 | **Added later: ally slots** | 4 x 2 | Health lost in the last second, is inside a Medivac (always 0 until that is built) |
 | **Added later: ability slots** | 3 x 1 | Damage that only shields take |
+| **Added last: Lock On** | 1 + 8 | If an enemy Cyclone has locked on to the unit; for each enemy, from how far it can lock on (0 if it cannot) |
 
 **The rows "added later" stay at the end,** after all 379 inputs from before 2026-12-27, and new ones go after them. So the place of an input never changes. A
 model from before gets only the inputs that it knows, and plays exactly as before. When it goes on learning, it gets the new ones with weight 0.
