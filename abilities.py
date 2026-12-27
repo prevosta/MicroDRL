@@ -34,7 +34,8 @@ class Ability:
     hurts_friends: bool = False
     heals: bool = False
     speeds_up: bool = False
-    changes_form: bool = False
+    changes_form: bool = False  # then range, radius and damage are of the weapon it leads to, and duration is of the change
+    on_target: bool = False  # `buff` is on the enemy it was used on, not on the unit
 
 
 ABILITIES = (
@@ -49,6 +50,18 @@ ABILITIES = (
     Ability(
         "KD8 Charge", (U.REAPER.value,), A.KD8CHARGE_KD8CHARGE.value, aims=frozenset({"spot"}), range=5, radius=2,
         damage=5, cooldown=320, delay=24, thrown=U.KD8CHARGE.value, hurts_friends=True,
+    ),
+    Ability(
+        "Siege", (U.SIEGETANK.value,), A.SIEGEMODE_SIEGEMODE.value, aims=frozenset({"self"}), range=13, radius=1.25, damage=40,
+        duration=68, hurts_friends=True, changes_form=True,
+    ),
+    Ability(
+        "Unsiege", (U.SIEGETANKSIEGED.value,), A.UNSIEGE_UNSIEGE.value, aims=frozenset({"self"}), range=7, damage=15,
+        duration=60, changes_form=True,
+    ),
+    Ability(  # the cooldown starts when the lock ends, so this is the longest time between two
+        "Lock On", (U.CYCLONE.value,), A.LOCKON_LOCKON.value, aims=frozenset({"enemy"}), range=7, damage=400, cooldown=293,
+        duration=229, buff=BuffId.LOCKON.value, on_target=True,
     ),
     Ability("Explosion", (U.BANELING.value, U.BANELINGBURROWED.value), range=0.25, radius=2.2, damage=16, light=19),
     Ability(
@@ -97,5 +110,6 @@ def of(unit_type: int) -> list[Ability]:
 
 
 def area_damage(unit_type: int) -> Ability | None:
-    """The ability of this unit type that hurts everyone in a circle."""
-    return next((a for a in ABILITIES if unit_type in a.users and a.damage and a.radius), None)
+    """The ability of this unit type that hurts everyone in a circle. Not what its weapon does in another form."""
+    return next(
+        (a for a in ABILITIES if unit_type in a.users and a.damage and a.radius and not a.changes_form), None)
