@@ -27,7 +27,8 @@ COME_FOR = 4.0  # cells that a Medivac flies to lift one out
 SAFE = 8.0  # with no enemy nearer than this it lets everyone out
 BOOST, CARGO = USE + AIMS, USE + 2 * AIMS  # the first actions of a Medivac's second and third ability
 AT_RISK = 0.5  # share of its health below which a healer leaves an enemy that can hit it
-FOLLOW = 9.0  # with nobody nearer than this, a unit whose lock holds comes closer. The lock breaks at 15
+FOLLOW = 9.0  # with nobody nearer than this, a unit whose lock holds comes closer. Alone it loses sight of the
+# target, and with it the lock, at about 10.6 in a real game. In our fights, where the map is revealed, only at 15
 
 
 def _allies(inputs, *names):
