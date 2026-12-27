@@ -1756,4 +1756,21 @@ Written on 2026-12-27, before any fight of it. No training. Found by the Viewer'
 - *Is the test itself right?* `attack-move` has to meet the enemy in at least 95% of its fights, and no waiting unit may walk more than 1 before anybody meets. Otherwise the test is repaired first.
 - *A policy passes* if at most 5% of its fights end without meeting, or by time, and at least 90% of its units ever see an enemy, or as many as with `attack-move` if that is less.
 - *The rule is good enough as a teacher* if it passes, and trades against `attack-move` at most 5 worse than `step-back` (lower end of the range). If not, it is changed once and measured again on other seeds. If a model fails and the rule is good enough, a lesson is proposed to the user together with step B.
+- **Results of parts 1 and 2** (2026-12-27, code a369824, 72 same starts each):
+
+  | Against `wait` | Wins | Trade | Nobody met | Units that ever see an enemy |
+  |---|---|---|---|---|
+  | `attack-move`, the control | 24% | -19 | 0% | 99% |
+  | `step-back` | 0% | 0 | 100% | 0% |
+  | `step-back-advance` | 76% | +26 | 0% | 99% |
+  | `steady` | 12% | +8 | 82% | 18% |
+  | `careful` | 12% | +6 | 82% | 18% |
+  | `steady` with the switch | 74% | +34 | 0% | 99% |
+  | `careful` with the switch | 79% | +36 | 0% | 99% |
+  | `steady`, sees the whole map | 81% | +35 | 0% | 99% |
+  | `careful`, sees the whole map | 76% | +33 | 0% | 99% |
+
+  The test is right: the control always meets the enemy, and no waiting unit walked. `steady`, `careful` and `step-back` fail. Both models fight as well with the switch as when they see everything (`careful` +2.8 wins, -5.6 to 11.1), so this step is all that is missing. While they know nobody they only take single steps, on average neither towards the mission nor away from it.
+  Against `attack-move`: `step-back-advance` trades 1.8 less than `step-back` (-10.3 to 6.7), `careful` with the switch 4.2 less than without (-11.3 to 2.4). **By the limit, harmless is not shown.** That was to be expected: with 72 starts the range is about 8 to each side, so even an equal rule would have missed it. My mistake in the plan.
+- *Repeated, written before it was played:* part 2 with the same four players and the same limits, 432 starts each, other seeds (80000). The rule is not changed. Only these fights count, and there is no third try. If the limit is missed again, the switch and the rule are used only where the enemy may wait, and the user sees the cost.
 - *It does not enter step B by itself.* That waits for the user's yes as it was written.

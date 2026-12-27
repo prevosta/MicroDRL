@@ -1,6 +1,6 @@
 """Does a policy go to an enemy that it cannot see? Section 24 of training-proposals.md. Nobody learns. In the microdrl image, from /app:
 
-    python -B FILE OUT MAPS EACH OPPONENT PLAYER...       a player: attack-move, a rule, or NAME for /models/NAME/model.zip. NAME+all sees the
+    python -B FILE [--seed=70000] OUT MAPS EACH OPPONENT PLAYER...       a player: attack-move, a rule, or NAME for /models/NAME/model.zip. NAME+all sees the
                                                     whole map, NAME+advance goes to the mission's place while no enemy is known. EACH places of each kind, once from each side, for each of FIGHTS
 
 Each fight is one line in OUT. A fight is stopped after a minute if none of ours has seen an enemy by then, as nothing changes any more: "never met".
@@ -89,7 +89,9 @@ def play(game, kinds, terrain, policy, enemy) -> dict:
 
 
 if __name__ == "__main__":
-    out, maps, each, opponent, *names = sys.argv[1:]
+    rest = sys.argv[1:]
+    seed = int(rest.pop(0).removeprefix("--seed=")) if rest[0].startswith("--seed=") else 70000
+    out, maps, each, opponent, *names = rest
     game = battle.Game()
     with open(out, "a", buffering=1) as lines:
         for map_name in maps.split(","):
@@ -106,7 +108,7 @@ if __name__ == "__main__":
                     fight = FIGHTS[kind]
                     for side in (1, 2):
                         for name, policy in list(players.items()):
-                            game.stage(fight.ours, fight.theirs, place, side, 70000 + number, fight.enemy_race, fight.upgrades)
+                            game.stage(fight.ours, fight.theirs, place, side, seed + number, fight.enemy_race, fight.upgrades)
                             start = game.frame
                             try:
                                 result = play(game, view.kinds, view.terrain, policy, enemy)
@@ -119,7 +121,7 @@ if __name__ == "__main__":
                                 "chosen": dict(policy.chosen), "towards": policy.towards and float(np.mean(policy.towards)),
                                 "inputs": {INPUTS[k]: round(float(v), 3) for k, v in zip(SHOWN, np.mean(policy.rows, axis=0))}}
                             lines.write(json.dumps({
-                                "player": name, "opponent": opponent, "map": map_name, "place": place.name, "side": side, "seed": 70000 + number,
+                                "player": name, "opponent": opponent, "map": map_name, "place": place.name, "side": side, "seed": seed + number,
                                 "fight": kind, "start_frame": start, "end_frame": game.frame, "ours_value": price(fight.ours),
                                 "theirs_value": price(fight.theirs), "ours_value_left": price(result["ours_left"]),
                                 "theirs_value_left": price(result["theirs_left"]), **result, **seen}) + "\n")
