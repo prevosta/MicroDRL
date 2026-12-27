@@ -19,6 +19,14 @@ FIGHTS = [
     ({"Roach": 6}, ("missile attacks 1",), 12), ({"Adept": 7}, (), 14),
     ({"Thor": 1}, (), 13), ({"Ultralisk": 2}, (), 15), ({"Roach": 6}, (), 12), ({"Ravager": 5}, (), 12),
 ]
+FIRST_ROUND = len(FIGHTS)
+# Round 2, written after the sizes of round 1 were seen: enemies that need 3 hits with 45 health and 2 with 35, most from far
+FIGHTS += [
+    ({"Cyclone": 5}, (), 17), ({"Cyclone": 3}, (), 11), ({"Cyclone": 3, "Marine": 5}, (), 15),
+    ({"Ravager": 4}, ("missile attacks 1",), 11), ({"Roach": 3, "Ravager": 3}, ("missile attacks 1",), 13),
+    ({"Immortal": 2, "Stalker": 2}, (), 14), ({"Ghost": 4, "Marauder": 2}, (), 14), ({"Adept": 10}, (), 19),
+    ({"Immortal": 1, "Adept": 4}, (), 13), ({"Roach": 8}, ("missile attacks 1",), 16),
+]
 LOT_SEED = 20261227
 RULES = ("kiting", "kiting-stim")
 
@@ -79,7 +87,7 @@ def size(player: Player, number: int):
 if __name__ == "__main__":
     what, *rest = sys.argv[1:]
     if what == "lots":
-        for number in np.random.default_rng(LOT_SEED).permutation(len(FIGHTS)):
+        for number in np.random.default_rng(LOT_SEED).permutation(FIRST_ROUND):
             print(number, name_of(number))
         sys.exit()
     player = Player(rest[0])

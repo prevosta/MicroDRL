@@ -1192,6 +1192,27 @@ About 45 minutes in two containers. An enemy counts only if the scripts and the 
 - *The lots,* drawn before the first fight with seed 20261227: Archon, Hellbat, Viking, Thor, Adept, Ultralisk, Hydralisk, Brood Lord, Roach, Ravager, Marauder, Cyclone, Roach with upgrade, Stalker. The first two in this order that punish, and the first that pays, stay out of all lessons.
 - *Time:* up to 80 minutes in two containers, not 45, as more numbers are tried.
 
+**Round 1, the sizes on Ley Lines,** 24 starts each. Won by the rule without and with Stimpack, in percent, by the number of Marines:
+
+| Enemy | | Taken |
+|---|---|---|
+| 4 Cyclones | 13: 12, 8. 14: 46, 38. 15: 96, 58 | 14 |
+| 7 Adepts | 12: 17, 17. 13: 71, 62. 14: 100, 100 | 13 |
+| 2 Archons | 12: 29, 38. 13: 79, 79. 14: 92, 100 | 13 |
+| 6 Roaches, one attack upgrade | 12: 17, 29. 13: 79, 79. 14: 100, 100 | 13 |
+| 7 Hydralisks | 13: 0, 33. 14: 25, 62. 15: 54, 88 | 14 |
+| 6 landed Vikings | 14: 0, 8. 15: 17, 46. 16: 58, 88 | 15 |
+
+Not usable by the 40 to 85%: Stalkers, Marauders, Roaches, Ravagers and the Thor (Stimpack helps against all of them, for Roaches from 12 to 92%), Hellbats (always won), Ultralisks (never). Brood Lords cannot be staged, because of their Broodlings.
+
+*The likely reason does not hold alone:* one hit fewer also kills against Hydralisks, Stalkers, Marauders and Vikings, and there Stimpack helps.
+
+*Written after these sizes and before any measurement:*
+
+- All six taken are measured, and also 15 Marines against 4 Cyclones, which the 85% left out though it looks worst of all. What punishes or pays is judged as before.
+- *Round 2, only sizes at first, ten more fights* in which 3 hits become 2, most of them from far: more or fewer Cyclones, Cyclones with Marines, Ravagers with an attack upgrade, these with Roaches, 2 Immortals + 2 Stalkers, 4 Ghosts + 2 Marauders, 10 Adepts, 1 Immortal + 4 Adepts, 8 Roaches with the upgrade. At most three are measured, those that look worst for Stimpack.
+- *The lots stay as drawn,* by the kind of enemy: all fights with Cyclones count as one, and so do all with Roaches or Ravagers, at the place of the Roach. Fights with Ghosts or Immortals in them cannot be kept out, as both are taught. Two fights kept out are of two kinds.
+
 ### Which model counts as best where, until one is best in both
 
 | Units | Enemy | Best model | Why |
