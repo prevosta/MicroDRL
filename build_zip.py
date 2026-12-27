@@ -31,7 +31,7 @@ import run
 from view import N_ACTIONS, N_INPUTS
 bot = run.LadderBot(Path("/tmp/bot/model.zip"))
 assert bot.known <= N_INPUTS and bot.model.action_space.n == N_ACTIONS, "the model has other inputs or actions than view.py"
-print(f"knows {bot.known} of {N_INPUTS} inputs, action", *bot.choose(np.ones((1, N_INPUTS)), np.ones((1, N_ACTIONS))))
+print(f"knows {bot.known} of {N_INPUTS} inputs, action", *bot.choose(np.ones((1, N_INPUTS)), np.ones((1, N_ACTIONS), bool)))
 """
 
 

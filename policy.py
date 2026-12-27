@@ -82,8 +82,8 @@ class ModelPolicy:
     def __init__(self, game: battle.Game, path, fog: bool = False, draw: bool = False, advance: bool = False):
         """path: a model's file or a rule's name. fog: keep enemies from it that its units could not see in a real game.
         draw: choose actions by their probability, as in training, instead of the most likely one.
-        advance: units attack-move to the place of the mission while no enemy is known, whatever the model says. An enemy out
-        of sight that the view still remembers is known."""
+        advance: units whose mission is to attack or raid attack-move to its place while no enemy is known, whatever the model
+        says. An enemy out of sight that the view still remembers is known."""
         torch.set_num_threads(1)  # More are not faster for so few units, and would slow a training next to it
         self.game = game
         self.model = Rule(RULES[path]) if path in RULES else PPO.load(path, device="cpu")

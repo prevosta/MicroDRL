@@ -1,7 +1,7 @@
 """The bot for the micro arena on aiarena: a trained model commands our army, round after round.
 
 build_zip.py packs this file as run.py, next to model.zip. It gets no help from battle.py's Game, which only knows fights
-that it staged itself: the arena starts and ends the rounds, and the game's own fog hides enemies.
+that it staged itself: the arena starts and ends the rounds. It has no fog, so every enemy is known from the start.
 """
 import os
 from pathlib import Path
@@ -23,6 +23,7 @@ from stable_baselines3 import PPO
 import attack_move
 import battle
 import policy  # noqa: F401, the model's file refers to it
+import skills
 from missions import Mission, attack_the_enemy
 from view import ATTACK_MOVE, ATTACK_PLACE, ENEMY, SELF, THROWN, View
 
@@ -113,9 +114,12 @@ class LadderBot(BotAI):
         return self.view.orders(with_attack_moves(self.choose(inputs, allowed), [u.unit_type for u in ours], allowed))
 
     def choose(self, inputs: np.ndarray, allowed: np.ndarray) -> np.ndarray:
-        """The model's action for each unit. inputs: [unit, input], allowed: [unit, action], both as View makes them."""
+        """The model's action for each unit, but without a known enemy it goes to the place of its attack, as models then stand
+        still or wander. The micro arena has no fog, so this is for real maps.
+        inputs: [unit, input], allowed: [unit, action], both as View makes them."""
         rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
-        return self.model.predict(rows, deterministic=True)[0]
+        place = skills.advance(inputs, allowed)
+        return np.where(place >= 0, place, self.model.predict(rows, deterministic=True)[0])
 
 
 if __name__ == "__main__":
