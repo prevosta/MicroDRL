@@ -27,6 +27,7 @@ SINGLE = [(M(10), M(10)), (M(16), {"Zealot": 8})]
 WORKERS = [(M(12), {"Probe": 8, "Zealot": 4}), (M(12), {"Drone": 8, "Zergling": 12}), (M(12), {"SCV": 8, "Marine": 6}),
            ({"SCV": 8, "Marine": 6}, {"Zergling": 16}), ({"SCV": 8, "Marine": 6}, {"Zealot": 4})]
 COUNTS = (50, 75, 100, 150)
+LONGEST = 450_000  # game frames on one map. At 2**19 the game ends itself, as a defeat for both sides
 
 
 def rule(pull=False, **options):
@@ -50,10 +51,17 @@ def play(out, maps, fights, rules: dict, each: int, seed: int):
             for map_name in maps:
                 game.start(Path(f"/maps/{map_name}.SC2Map"))
                 enemy, players = battle.AttackMove(game.types), {name: ModelPolicy(game, name, fog=True) for name in rules}
-                replay, value = f"{Path(out).stem}-{map_name}.SC2Replay", game.types.army_value
+                part, value = 1, game.types.army_value
+                replay = f"{Path(out).stem}-{map_name}-{part}.SC2Replay"
                 for number, (ours, theirs) in enumerate(fights):
                     won = {name: [] for name in rules}
                     for n, place in enumerate(p for p in game.places(each) if p.kind != "base"):
+                        if game.frame > LONGEST:
+                            if kept:
+                                game.save_replay(Path(out).with_name(replay), kept)
+                            part, replay = part + 1, f"{Path(out).stem}-{map_name}-{part + 1}.SC2Replay"
+                            game.start(Path(f"/maps/{map_name}.SC2Map"))
+                            enemy, players = battle.AttackMove(game.types), {name: ModelPolicy(game, name, fog=True) for name in rules}
                         for side in (1, 2):
                             for name, player in players.items():
                                 game.stage(ours, theirs, place, side, seed + n, "Terran")

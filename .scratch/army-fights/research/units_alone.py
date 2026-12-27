@@ -27,6 +27,7 @@ UNITS = {
 COST = {"Marine": 50, "Marauder": 125, "HellionTank": 100, "SCV": 50, "Zealot": 100, "Stalker": 175, "Adept": 125, "Probe": 50, "Zergling": 25,
         "Roach": 100, "Hydralisk": 150, "Drone": 50, "Reaper": 100, "Hellion": 100, "Ghost": 275, "SiegeTank": 275, "Thor": 500, "VikingAssault": 225}
 FIGHTS = [(unit, enemy) for unit in UNITS for enemy in (WORKERS if unit == "SCV" else POOL)]
+LONGEST = 450_000  # game frames on one map. At 2**19 = 524,288 the game ends itself, as a defeat for both sides
 SHARES = (0.5, 0.95)  # beside lessons.OUT
 
 
@@ -60,6 +61,16 @@ class Player:
         self.game.start(Path(f"/maps/{map_name}.SC2Map"))
         self.enemy, self.players = self.battle.AttackMove(self.game.types), {}
 
+    def again(self, map_name: str):
+        """After the game broke: a new one, as the old one may not start another map."""
+        self.replay = None
+        try:
+            self.game.close()
+        except Exception as error:
+            print("closing:", repr(error)[:100], flush=True)
+        self.game = self.battle.Game()
+        self.start(map_name)
+
     def by(self, name: str):
         if name not in self.players:
             self.players[name] = (self.battle.AttackMove(self.game.types) if name == "attack-move"
@@ -71,6 +82,8 @@ class Player:
         unit, enemy = FIGHTS[number]
         won = {name: [] for name in players}
         for n, place in enumerate(p for p in self.game.places(each) if p.kind != "base"):
+            if self.game.frame > LONGEST:
+                self.start(self.map)
             for side in (1, 2):
                 for name in players:
                     self.game.stage({unit: ours}, {enemy: theirs}, place, side, seed + n, RACES[enemy])
@@ -136,8 +149,8 @@ if __name__ == "__main__":
                         print(number, player.play(number, *sizes, ["step-back", *(f"step-back {s}" for s in SHARES)], 4, 500), flush=True)
                 else:
                     print(map_name, number, player.play(number, *sizes, ("model", *rules_of(unit)), 5, 60000), flush=True)
-            except RuntimeError as error:
-                print(json.dumps({"number": number, "stopped": str(error)[:200]}), flush=True)
-                player.start(map_name)
+            except Exception as error:
+                print(json.dumps({"number": number, "stopped": repr(error)[:200]}), flush=True)
+                player.again(map_name)
     player.save()
     player.game.close()
