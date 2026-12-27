@@ -1447,7 +1447,7 @@ All fights are sized as in step A. As each unit decides for itself, a mix may wo
 Two steps that the user approved for the plan on 2026-12-27 (passed on by Inputs; details in `self-play.md`). Nothing to do before their turn.
 
 1. *After the Siege Tank's forms:* a frozen model commands the enemy, in tests only, as one more name after "against". Inputs makes the inputs work from the enemy's side, the name in `army_test.py` is ours. It shows how our models do against an opponent who steps back and aims.
-2. *After the single units and the first mixes:* frozen older models as opponents in about a quarter of the fights of a training, scripts in the rest. The quarter is a first guess. Judged by the fixed tests, not by wins against ourselves. In lessons only the teacher's opponent changes; in PPO it is a training of its own, with the reward of section 19, and that needs the user's yes.
+2. *After the single units and the first mixes:* frozen older models as opponents in about a quarter of the fights of a training, scripts in the rest. The quarter is a first guess. Judged by the fixed tests, not by wins against ourselves. In lessons only the teacher's opponent changes; in PPO it is a training of its own, with the reward of section 19, and that needs the user's yes. The plan of either goes to the user first, with its stop rule and time, whatever its length.
 
 ### Order and time
 
