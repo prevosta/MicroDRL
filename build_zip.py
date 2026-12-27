@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 # Only these are packed, never .env. The bot itself becomes run.py, which aiarena starts
 FILES = {name: name for name in (
     "ladder.py", "policy.py", "view.py", "sight.py", "terrain.py", "missions.py", "lessons.py", "battle.py",
-    "battlefield.py", "abilities.py", "upgrades.py", "attack_move.py", "skills.py", "trade.py",
+    "battlefield.py", "abilities.py", "upgrades.py", "attack_move.py", "skills.py", "trade.py", "offers.py",
     "seats.py",  # the model's file refers to it
 )} | {"ladder_bot.py": "run.py"}
 LIMIT = 50e6  # bytes that aiarena allows
@@ -31,7 +31,7 @@ import run
 from view import N_ACTIONS, N_INPUTS
 bot = run.LadderBot(Path("/tmp/bot/model.zip"))
 assert bot.known <= N_INPUTS and bot.model.action_space.n == N_ACTIONS, "the model has other inputs or actions than view.py"
-print(f"knows {bot.known} of {N_INPUTS} inputs, action", *bot.choose(np.ones((1, N_INPUTS)), np.ones((1, N_ACTIONS), bool)))
+print(f"knows {bot.known} of {N_INPUTS} inputs, abilities {list(bot.abilities)}, action", *bot.choose(np.ones((1, N_INPUTS)), np.ones((1, N_ACTIONS), bool)))
 """
 
 

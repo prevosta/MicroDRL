@@ -22,6 +22,7 @@ from stable_baselines3 import PPO
 
 import attack_move
 import battle
+import offers
 import policy  # noqa: F401, the model's file refers to it
 import skills
 from missions import Mission, attack_the_enemy
@@ -77,12 +78,14 @@ class LadderBot(BotAI):
         self.model = PPO.load(model, device="cpu")
         # A model from before some inputs were added gets only those that it knows: they are the first ones
         self.known = self.model.policy.features_extractor.inputs
+        self.abilities = offers.of(self.model, model)
         self.view = self.rounds = None
 
     async def on_start(self):
         self.client.game_step = battle.GAME_STEP
         data = await self.client._execute(data=sc2api_pb2.RequestData(unit_type_id=True))
         self.view = View(data.data.units, self.game_info._proto.start_raw)
+        self.view.left = frozenset(offers.NAMES) - set(self.abilities)
         self.rounds = Rounds(self.view.terrain.walkable)
 
     async def on_step(self, iteration: int):
@@ -120,7 +123,8 @@ class LadderBot(BotAI):
         area that it defends, as models then stand still or wander. The micro arena has no fog, so this is for real maps.
         inputs: [unit, input], allowed: [unit, action], both as View makes them. told: the inputs with the mission that the units
         have, if the model is shown another."""
-        rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
+        offered = offers.limit(inputs, allowed.copy(), self.abilities)
+        rows = np.concatenate([inputs[:, : self.known], offered], axis=1).astype(np.float32)
         actions = self.model.predict(rows, deterministic=True)[0]
         for rule in (skills.advance, skills.hold):
             said = rule(inputs if told is None else told, allowed)

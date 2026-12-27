@@ -9,7 +9,9 @@ import pytest
 import battle
 from build_zip import FILES, ROOT
 from ladder_bot import ROUND, LadderBot, Rounds, with_attack_moves
-from view import ATTACK_MOVE, ATTACK_PLACE, INPUTS, KEEP, MOVE_PLACE, N_ACTIONS, N_INPUTS, STEPS
+from offers import STIMPACK
+from test_offers import a_unit_with
+from view import AIMS, ATTACK_MOVE, ATTACK_PLACE, INPUTS, KEEP, MOVE_PLACE, N_ACTIONS, N_INPUTS, STEPS, USE
 
 MARINE, HELLION = 48, 53
 
@@ -61,10 +63,10 @@ def test_an_old_model_gets_only_the_inputs_that_it_knows(known):
             seen.append(rows)
             return np.zeros(len(rows), int), None
 
-    bot = SimpleNamespace(model=Model(), known=known)
+    bot = SimpleNamespace(model=Model(), known=known, abilities=())
     LadderBot.choose(bot, np.arange(2 * N_INPUTS).reshape(2, N_INPUTS), np.ones((2, N_ACTIONS), bool))
     assert seen[0].shape == (2, known + N_ACTIONS)
-    assert seen[0][0, :known].tolist() == list(range(known)) and (seen[0][:, known:] == 1).all()
+    assert seen[0][0, :known].tolist() == list(range(known)) and (seen[0][:, known : known + USE] == 1).all()
 
 
 MODEL = MOVE_PLACE  # what the model always says here
@@ -79,8 +81,17 @@ def test_without_a_known_enemy_the_bot_does_what_its_mission_says(kind, way, ene
     inputs = np.zeros((1, N_INPUTS))
     inputs[0, INPUTS.index(f"mission.{kind}")], inputs[0, INPUTS.index("enemies1.present")] = 1, enemies
     inputs[0, INPUTS.index("mission.way")], inputs[0, INPUTS.index("mission.path_y")] = way, 1
-    bot = SimpleNamespace(model=model, known=N_INPUTS)
+    bot = SimpleNamespace(model=model, known=N_INPUTS, abilities=())
     assert LadderBot.choose(bot, inputs, np.ones((1, N_ACTIONS), bool)).tolist() == [chosen]
+
+
+def test_the_bot_offers_the_model_only_what_it_was_taught():
+    seen = []
+    model = SimpleNamespace(predict=lambda rows, deterministic: (seen.append(rows), (np.zeros(len(rows), int), None))[1])
+    inputs, allowed = a_unit_with("Stimpack (Marine)", "To Hellbat")
+    LadderBot.choose(SimpleNamespace(model=model, known=N_INPUTS, abilities=STIMPACK), inputs, allowed)
+    flags = seen[0][0, N_INPUTS + USE :].reshape(-1, AIMS)
+    assert flags[0].all() and not flags[1:].any() and allowed[0].all()
 
 
 def test_the_zip_has_every_file_that_its_files_import():

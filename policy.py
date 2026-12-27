@@ -6,6 +6,7 @@ from stable_baselines3.common.policies import ActorCriticPolicy
 from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 
 import battle
+import offers
 import skills
 from lessons import RULES
 from missions import attack_the_enemy
@@ -93,6 +94,8 @@ class ModelPolicy:
         # A model from before some inputs were added gets only those that it knows: they are the first ones
         self.known = N_INPUTS if path in RULES else self.model.policy.features_extractor.inputs
         self.view, self.fog = View(game.unit_data, game.start_raw), fog
+        self.abilities = offers.NAMES if path in RULES else offers.of(self.model, path)  # a model gets only those that it was taught
+        self.view.left = frozenset(offers.NAMES) - set(self.abilities)
         self.draw, self.hold = draw, hold
         self.missing = [skills.advance] * advance + [skills.hold] * hold  # rules for when no enemy is known
 
@@ -113,7 +116,8 @@ class ModelPolicy:
         inputs, allowed = await self.view.observe(
             self.game.client, self.game.observation, ours, [shown] * len(ours), self.game.time_left, hidden
         )
-        rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
+        offered = offers.limit(inputs, allowed.copy(), self.abilities)
+        rows = np.concatenate([inputs[:, : self.known], offered], axis=1).astype(np.float32)
         actions = self.model.predict(rows, deterministic=not self.draw)[0]
         if shown != told:
             inputs = self.view.with_missions(inputs, [told] * len(ours))
