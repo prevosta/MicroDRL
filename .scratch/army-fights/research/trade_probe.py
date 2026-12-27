@@ -85,9 +85,8 @@ if __name__ == "__main__":
             "weakest": lessons.step_back, "value": rule(danger=False), "danger": rule(value=False, goes_on=s), "both": rule(goes_on=s),
             "both, pulled back": rule(pull=True, goes_on=s)}, 5, 60000)
     elif what == "size":
-        for more in (-4, -2, 0, 2, 4):
-            play(out, LEY, [(ours | {"Marine": ours["Marine"] + more}, theirs) for ours, theirs in WORKERS],
-                 {"weakest": lessons.step_back, "both 50": rule(worker=50)}, 4, 500)
+        play(out, LEY, [(ours | {"Marine": ours["Marine"] + more}, theirs) for ours, theirs in WORKERS for more in (-4, -2, 0, 2, 4)],
+             {"weakest": lessons.step_back, "both 50": rule(worker=50)}, 4, 500)
     else:
         s, marines = float(rest[0]), map(int, rest[1].split(","))
         fights = [(ours | {"Marine": n}, theirs) for n, (ours, theirs) in zip(marines, WORKERS)]
