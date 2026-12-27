@@ -801,6 +801,32 @@ Only the last reaches 85% in both. The network works the mark out from the input
 
 If its last lesson stays below 85% where the rule teaches, it is not tested. That number asks for the same slot as the rule's, so ties count against it.
 
+### How `army/marksman` ended: all limits met
+
+Lessons at commit 3365f7d, 5 minutes. The rule's target was picked in 90.8, 93.4 and 95.1% of the held-back shots after each lesson. No PPO.
+
+Most likely actions, hidden enemies, the same starts for all:
+
+| | Fights each | `army/marksman` | `army/aimed` | Gain, 95% range | Limit |
+|---|---|---|---|---|---|
+| The two equal Terran fights together | 2,304 | 76.0% | 67.7% | +8.3 (6.0 to 10.7) | at least 4.4, range above 0: **met** |
+| 20 Marines on both sides, never taught | 576 | 66.7% | 51.6% | +15.1 (10.2 to 20.1) | at least 9, range above 0: **met** |
+| 12 Marines, 4 Marauders against 7 Zealots, 3 Stalkers | 288 | 95% | | | at least 88%: **met** |
+| 20 Zerglings | 288 | 97% | | | at least 90%: **met** |
+| 7 Adepts + 3 Stalkers, reported | 288 | 51.4% | 51.0% | +0.3 (-6.6 to 7.3) | none |
+
+Against the kiting rule, 1,152 starts of each:
+
+| | `army/marksman` | Kiting rule | Difference, 95% range |
+|---|---|---|---|
+| 10 Marines | 80.6% | 78.5% | +2.1 (-3.8 to 7.6) |
+| 10 Marines + 5 Marauders | 71.4% | 58.8% | +12.7 (6.7 to 18.4) |
+| Together | 76.0% | 68.6% | +7.4 (2.4 to 12.1) |
+
+- `army/marksman` is the best model so far, and the first that is shown to be better than the rule in equal fights. That comes from the fight with Marauders; with Marines alone the two are level.
+- The aim reached a larger fight that was never taught, but the Adept fight did not gain, where perfect aim gave `army/aimed` 8 points (1 to 15). Whether the aim did not carry over to it is not measured.
+- The ranges count fights at the same place and side as one group (`research/same_starts.py`). For two models they came out at 2 to 3 points each way, for a model against the rule at about 5.
+
 ### Getting above the rule, not only level with it
 
 Perfect aim gave `army/sixth` 70% and `army/seventh` 69%, the rule wins 68%. So step 1 alone is expected to be about level. Beyond it: replace one habit at a time in Inputs' probe, for example hurt units stepping back, or not wasting shots on an enemy that others already kill. 288 fights of each kind show a gain of about 6 points in minutes. What wins is taught, what does not is dropped. Each such habit gets its own plan.
