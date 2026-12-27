@@ -1,19 +1,29 @@
-"""When to use an ability, as rules by hand that know only the inputs of a unit: sieging and Lock On.
+"""When to use an ability, as rules by hand that know only the inputs of a unit: sieging, Lock On, healing and
+repair.
 
 Like `lessons.stim`, each has an opinion only about its own ability, and says -1 on all else. See
-.scratch/army-fights/training-proposals.md, section 20."""
+.scratch/army-fights/training-proposals.md, sections 20 and 21."""
 import numpy as np
 
 import trade
-from trade import _allies, _enemies, _unit
-from view import ATTACK_ENEMY, ATTACK_MOVE, ENEMIES, INPUTS, KEEP, USE
+from trade import _enemies, _unit
+from terrain import DIRECTIONS
+from view import ALLIES, ATTACK_ENEMY, ATTACK_MOVE, ENEMIES, INPUTS, KEEP, STEPS, TREAT, USE
 
 TOO_NEAR = 4.0  # cells. With an enemy nearer than this it is too late to siege
 GONE = 2.0  # how far beyond its range the enemies must be before a Tank stops sieging. Else it would go back and forth
 IN_FRONT = 0.5  # how much nearer to the enemy an ally must be to stand in front
 FRINGE = 0.5  # share of the damage that reaches those next to the target
 CLEAR = 2.0  # how far beyond an enemy's reach a unit stays while its lock holds
+BEHIND = 3.0  # cells that a unit without a patient stays behind the middle of its group, seen from the enemy
+CLOSE_BY = 4.0  # a patient within this needs no walk
+FAR, LOST = 0.6, 0.3  # what a patient counts who needs a walk, or who dies before it helps
+AT_RISK = 0.5  # share of its health below which a healer leaves an enemy that can hit it
 FOLLOW = 9.0  # with nobody nearer than this, a unit whose lock holds comes closer. The lock breaks at 15
+
+
+def _allies(inputs, *names):
+    return [inputs[:, [INPUTS.index(f"allies{k + 1}.{name}") for k in range(ALLIES)]] for name in names]
 
 
 def _ability(inputs, name, scale=1.0):
@@ -94,3 +104,53 @@ def lock_on(inputs, allowed):
     far = np.where(there > 0, gap, np.inf).min(axis=1) > FOLLOW
     wait = np.where(far & allowed[:, ATTACK_MOVE], ATTACK_MOVE, KEEP)
     return np.where(holds, np.where(away >= 0, away, wait), actions)
+
+
+def heal(inputs, allowed):
+    """For Medivacs: treat the ally within 8 with the most value to save, first those that are being shot at and can still be
+    saved. Leave when hurt and in an enemy's reach. Otherwise stay behind the middle of the group."""
+    healers = _heals(inputs) & (_unit(inputs, "range")[:, 0] <= 0)
+    there, gap, its_hit, reach = _enemies(inputs, "present", "distance", "its_hit", "reach")
+    threats = (there > 0) & (its_hit > 0) & (gap < reach + 1) & (inputs[:, [INPUTS.index("unit.health_share")]] < AT_RISK)
+    leave = trade.step_away(inputs, allowed, threats)
+    patient = _patient(inputs, allowed, least=0)
+    actions = np.where(leave >= 0, leave, np.where(patient >= 0, patient, _stay_behind(inputs, allowed)))
+    return np.where(healers, actions, -1)
+
+
+def repair(inputs, allowed):
+    """For SCVs beside other units: repair the machine within 8 with the most value to save, if it is worth more than an SCV.
+    Otherwise step away from enemies that come near, and stay behind the middle of the group. SCVs among themselves fight."""
+    others = inputs[:, INPUTS.index("armies.group_cost")] * 1000 > inputs[:, INPUTS.index("armies.group_units")] * 20 * 50 + 1
+    workers = _heals(inputs) & (inputs[:, INPUTS.index("unit.worker")] > 0) & others
+    there, gap, its_hit, reach = _enemies(inputs, "present", "distance", "its_hit", "reach")
+    leave = trade.step_away(inputs, allowed, (there > 0) & (its_hit > 0) & (gap < reach + CLEAR))
+    patient = _patient(inputs, allowed, least=trade.WORKER)
+    actions = np.where(patient >= 0, patient, np.where(leave >= 0, leave, _stay_behind(inputs, allowed)))
+    return np.where(workers, actions, -1)
+
+
+def _heals(inputs):
+    return _ability(inputs, "heals") > 0
+
+
+def _patient(inputs, allowed, least):
+    """The action that treats the best ally among those that cost more than this, -1 without any."""
+    there, x, y, share, health, cost, lost = _allies(inputs, "present", "x", "y", "health_share", "health", "cost", "lost")
+    distance = 10 * np.hypot(x, y)
+    first = USE + 1 + ENEMIES
+    can = allowed[:, first : first + ALLIES] & (there > 0) & (distance <= TREAT + 1) & (cost * 500 > least)
+    lost, health = lost * 30, health * 100  # in the last second
+    gains = cost * (1 - share) * np.where(lost > 0, 2, 1) * np.where(lost >= health, LOST, 1) * np.where(distance > CLOSE_BY, FAR, 1)
+    return np.where(can.any(axis=1), first + np.where(can, gains, -1).argmax(axis=1), -1)
+
+
+def _stay_behind(inputs, allowed):
+    """A step to the spot behind the middle of the group, or keep when it is near."""
+    group, enemy = (10 * inputs[:, [INPUTS.index(f"armies.{army}_x"), INPUTS.index(f"armies.{army}_y")]] for army in ("group", "theirs"))
+    seen = inputs[:, [INPUTS.index("armies.theirs_units")]] > 0
+    back = group - enemy
+    spot = group + seen * BEHIND * back / np.maximum(np.hypot(*back.T), 0.1)[:, None]
+    can = allowed[:, STEPS : STEPS + 8]
+    step = np.where(can, spot @ DIRECTIONS.T, -np.inf).argmax(axis=1)
+    return np.where((np.hypot(*spot.T) > 2) & can.any(axis=1), STEPS + step, KEEP)

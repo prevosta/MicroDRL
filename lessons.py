@@ -134,7 +134,9 @@ def _only(say, inputs, allowed):
 RULES = {"kiting": kite, "aim": aim, "between": between, "approach": approach, "stim": stim, "no-stim": no_stim,
          "kiting-stim": kite_with_stim, "step-back": step_back, "melee": attack_near, "trade": trade_well,
          "siege": skills.siege, "lock-on": skills.lock_on, "step-back-siege": step_back_with(skills.siege),
-         "step-back-lock": step_back_with(skills.lock_on)}
+         "step-back-lock": step_back_with(skills.lock_on),
+         "heal": skills.heal, "repair": skills.repair, "step-back-heal": step_back_with(skills.heal),
+         "step-back-repair": step_back_with(skills.repair)}
 STAY = "stay"  # in the place of a rule: the model as it was teaches, so that a fight can be held with more weight
 
 

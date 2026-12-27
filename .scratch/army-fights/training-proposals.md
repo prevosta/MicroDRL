@@ -1588,3 +1588,21 @@ Marines and Siege Tanks first, as professionals play that most. 13 fights, `rese
 - *Where it is wrong.* Two fights are there for it: 13 Zealots arrive before a Tank is ready, and 4 Tanks alone have nobody in front. For Cyclones, many cheap Marines. A fight in which the rule loses at least 5 points or trades 5 worse, range below 0, is taught as "do not", with the model as it was or a rule that says no. If there is none, one is looked for before any lesson. That was the mistake of section 15.
 - *The kept-out fights* are reported and decide nothing.
 - *If a rule gains nothing,* replays and the number of uses show why, and it may be changed once, then measured again with other starts (seed 70000). After that it waits.
+
+## 21. Step C: healing and repair, first by rules
+
+Written on 2026-12-27, before either rule played a fight. No training. After section 20.
+
+### The rules
+
+- **`heal`,** for Medivacs. *Whom:* the hurt ally within 8 with the most value to save, its price times the share of health that it misses. It counts twice while it is being shot at, 0.3 if it loses as much in a second as it has left, and 0.6 if the Medivac has to fly to it. *Leave* when the Medivac has less than half its health and an enemy could hit it. *Otherwise* stay 3 cells behind the middle of the group, seen from the enemy.
+- **`repair`,** for SCVs beside other units. The same choice, but only machines that count more than the 100 of an SCV. Without a patient an SCV steps away from enemies that come near and stays behind the middle. SCVs among themselves fight as before.
+
+The numbers 2, 0.3, 0.6 and 3 are first guesses. *What the rules cannot know:* whom a Medivac heals already, so two may choose the same one.
+
+### The measurement
+
+- *Against the automatic version,* as in section 18, not against none: all other units play `step-back`, the Medivacs attack-move and heal by themselves as the game does, and SCVs repair by auto-cast while they attack-move. Our own Medivacs no longer do that once a rule or model plays, so the measurement has to give it back to them. This is said wherever such numbers are shown.
+- *Fights,* sized as in section 20. Healing: 12 Marines + 3 Marauders + 2 Medivacs against Roaches, against Marines + Marauders, against Zealots + Stalkers; kept out, against Zerglings + Banelings. Repair: 4 Siege Tanks + 6 Marines + 6 SCVs against Marines, against Roaches; kept out, against Zerglings.
+- *Where it may be wrong:* healing against 5 Immortals, which kill before it helps, and Zerglings, among which SCVs die.
+- 24 starts each for the sizes, then 90 on three other maps. *Limits as in section 20:* at least 10 points more wins or 10 better trade than the automatic version, range above 0, the other not worse. If it does not gain, **the automatic version stays, and we say so.** Then our bot has to switch it on again, which is a question for Inputs.

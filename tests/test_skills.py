@@ -1,11 +1,11 @@
-"""When a Tank sieges and a Cyclone locks on, by the rules of skills.py. Without the game, with the inputs as view.py makes them."""
+"""When a Tank sieges, a Cyclone locks on, a Medivac heals and an SCV repairs, by the rules of skills.py. Without the game, with the inputs as view.py makes them."""
 import pytest
 from sc2.ids.ability_id import AbilityId
 
 from lessons import RULES
-from skills import lock_on, siege
-from test_view import CYCLONE, MARINE, SIEGED, TANK, ZERGLING, abilities, enemy, look, seeing, unit
-from view import ATTACK_ENEMY, ATTACK_MOVE, KEEP, STEPS, USE
+from skills import heal, lock_on, repair, siege
+from test_view import CYCLONE, MARINE, MEDIVAC, SCV, SIEGED, TANK, ZERGLING, abilities, enemy, look, seeing, unit
+from view import ATTACK_ENEMY, ATTACK_MOVE, ENEMIES, KEEP, STEPS, USE
 
 SIEGE, UNSIEGE, LOCK = AbilityId.SIEGEMODE_SIEGEMODE.value, AbilityId.UNSIEGE_UNSIEGE.value, abilities.of(CYCLONE)[0]
 
@@ -81,3 +81,59 @@ def test_while_the_lock_holds_a_cyclone_keeps_its_distance(x, does):
     cyclone(enemy(11, ZERGLING, 24, 30), v=v)
     action = cyclone(enemy(11, ZERGLING, x, 30, buff_ids=[LOCK.buff]), frame=8, v=v)
     assert action == {"leaves": STEPS + 4, "waits": KEEP, "follows": ATTACK_MOVE}[does]
+
+
+EAST, WEST, FIRST_ALLY = STEPS, STEPS + 4, USE + 1 + ENEMIES
+
+
+def treats(rule, healer, allies, *enemies, v=None, before=None, **more):
+    """What a healer at x = 20 does, and whom it treats. allies: also as they were one second before."""
+    v, offered = v or seeing(), {1: {abilities.of(healer)[0].order}}
+    ours = [unit(1, healer, 20, 30, **more)]
+    if before:
+        look(v, ours + before, enemies, offered=offered)
+    action = rule(*look(v, ours + allies, enemies, frame=8 if before else 0, offered=offered))[0]
+    if FIRST_ALLY <= action < FIRST_ALLY + 4:
+        return v.orders([action] + [KEEP] * len(allies))[0].target_unit_tag
+    return action
+
+
+def test_a_medivac_heals_where_most_value_is_saved():
+    a, b = unit(11, MARINE, 22, 30, health=30), unit(12, MARINE, 23, 30, health=15)
+    assert treats(heal, MEDIVAC, [a, b]) == 12
+    assert treats(heal, MEDIVAC, [a, unit(12, MARINE, 27.5, 30, health=25)]) == 11  # the walk is not worth it
+
+
+def test_a_medivac_first_heals_who_is_shot_at_unless_it_is_too_late():
+    hurt, calm = unit(11, MARINE, 22, 30, health=25), unit(12, MARINE, 23, 30, health=20)
+    assert treats(heal, MEDIVAC, [hurt, calm]) == 12
+    assert treats(heal, MEDIVAC, [hurt, calm], before=[unit(11, MARINE, 22, 30, health=31), calm]) == 11
+    dying = unit(11, MARINE, 22, 30, health=8)
+    assert treats(heal, MEDIVAC, [dying, calm], before=[unit(11, MARINE, 22, 30, health=20), calm]) == 12
+
+
+def test_a_medivac_without_a_patient_stays_behind():
+    foe = enemy(21, MARINE, 40, 30)
+    assert treats(heal, MEDIVAC, [unit(11, MARINE, 34, 30)], foe) == EAST
+    assert treats(heal, MEDIVAC, [unit(11, MARINE, 12, 30)], foe) == WEST
+    assert treats(heal, MEDIVAC, [unit(11, MARINE, 26, 30)], foe) == KEEP
+
+
+def test_a_hurt_medivac_leaves():
+    foe, patient = enemy(21, MARINE, 24, 30), unit(11, MARINE, 22, 30, health=15)
+    assert treats(heal, MEDIVAC, [patient], foe) == 11
+    assert treats(heal, MEDIVAC, [patient], foe, health=15) == WEST
+
+
+def test_an_scv_repairs_machines_and_stays_out_of_reach():
+    marine, tank = unit(11, MARINE, 24, 30, health=10), unit(12, TANK, 23, 30, health=30)
+    assert treats(repair, SCV, [marine, tank]) == 12
+    assert treats(repair, SCV, [marine, unit(12, TANK, 23, 30)], enemy(21, ZERGLING, 21.5, 30)) == WEST
+    assert treats(repair, SCV, [unit(12, SCV, 21, 30, health=10)]) == -1  # alone among themselves they fight
+
+
+def test_healers_have_no_opinion_about_others_and_never_attack():
+    seen = look(seeing(), [unit(1, MEDIVAC, 20, 30), unit(2, MARINE, 22, 30)], [enemy(21, ZERGLING, 25, 30)])
+    assert heal(*seen)[1] == repair(*seen)[0] == repair(*seen)[1] == -1
+    actions = RULES["step-back-heal"](*seen)
+    assert seen[1][0, actions[0]] and actions[1] == ATTACK_ENEMY
