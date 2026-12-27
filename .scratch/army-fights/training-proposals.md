@@ -1559,3 +1559,32 @@ It needs a new value network, as the old one learned to foresee the old reward.
 ### Order
 
 Step A as planned, then the trade rule (point 5), then step B with the better teachers. The code for points 2 and 3 is an hour of work without the game, to be shared with Inputs.
+
+## 20. Step C: sieging and Lock On, first by rules
+
+Written on 2026-12-27, before either rule played a fight. No training. It starts when step A has measured its first five units and leaves a place; the trade measurement of section 19 stays next in line for the other one.
+
+### The rules
+
+In `skills.py`. Each speaks only about its own ability, so that lessons can teach that part alone, as with `stim`. For the measurement they are combined with `step-back`, which does all the rest.
+
+- **`siege`.** *Siege* when the nearest enemy that a Tank can hit is within 13 but not within 4, and somebody of ours stands in front: one of the four nearest allies, or the middle of the group, is nearer to that enemy than the Tank. *Leave it* when no enemy stands between 2, its nearest, and 15: all are gone, or too near to be hit. The 2 cells above its range keep it from going back and forth, as each change costs about 4 seconds. While it changes it only waits. *A sieged Tank shoots* where the hit and its splash destroy the most value, less what the splash costs our own; if nothing pays, it does what the game does by itself.
+- **`lock-on`.** *Lock on* to the enemy within 7 that is worth most: its price and what it would still destroy of ours, as in section 19. *While the lock holds*, step away from any enemy that has the unit in its reach or nearly, stand still otherwise, and come closer when nobody is within 9, as the lock breaks at 15.
+
+*What the rules cannot know:* which enemy the lock is on, as no input says so, so two Cyclones may choose the same one, and one may walk away from its target; allies beyond the nearest four, so a Tank may hit one of its own; and how long an enemy will still need to arrive is not looked at, only how near he is. The input of the lock's damage ends at 90 of its 400, so the rule does not use it.
+
+### The measurement
+
+Marines and Siege Tanks first, as professionals play that most. 13 fights, `research/skills_measure.py list`. Kept out of all lessons, as in the lots of step D: Zerglings + Banelings against Marines + Tanks, Zerglings + Queens against Hellions + Cyclones.
+
+1. *Players.* For Tanks: `step-back` without sieging, with `siege`, and with `siege` without the need for somebody in front. For Cyclones: `step-back`, and with `lock-on`. **The game casts Lock On by itself when a Cyclone attack-moves,** so this compares our rule with the automatic version, not with none. That is what decides if there is something to teach.
+2. *Sizes* on Ley Lines, 24 starts each. The enemy army is scaled until our players win nearest to half on average, usable within 25 to 75%. Not by the better one, as in step A: here a loss has to show as well as a gain.
+3. *Measure* on Persephone, Pylon and Torches, 90 same starts each. Hidden enemies. About 70 minutes in all in one container, a guess.
+
+### What decides, written before
+
+- *A rule becomes a teacher* if over its fights together, without the kept-out ones, it wins at least 10 points more or trades at least 10 better for each 100 of ours than `step-back` alone, 95% range above 0. The other of the two must not be worse with its range below 0.
+- *With or without somebody in front:* the version with the better trade on Ley Lines is the one that is judged on the other maps. The other is only reported.
+- *Where it is wrong.* Two fights are there for it: 13 Zealots arrive before a Tank is ready, and 4 Tanks alone have nobody in front. For Cyclones, many cheap Marines. A fight in which the rule loses at least 5 points or trades 5 worse, range below 0, is taught as "do not", with the model as it was or a rule that says no. If there is none, one is looked for before any lesson. That was the mistake of section 15.
+- *The kept-out fights* are reported and decide nothing.
+- *If a rule gains nothing,* replays and the number of uses show why, and it may be changed once, then measured again with other starts (seed 70000). After that it waits.
