@@ -156,3 +156,19 @@ Written before the test: step 0 of section 12 of the [training proposals](../tra
 shot at the weakest, and the same with a loaded unit that always shoots when an enemy is in range. 288 fights each way, same starts as
 above. The plan goes on only if better aim gains at least 5 points over the two equal fights together, with the 95% range above 0.
 20 Marines on both sides, and 12 Marines + 4 Marauders against 7 Adepts + 3 Stalkers, are played too and have no limit.
+
+### The result
+
+**The limit is met: +8.7 points over the two equal fights together (+4.4 to +13.0 of 576).** 288 fights each, in brackets the 95% range of
+the difference from "aimed" as it is, in points.
+
+| | As it is | Always the weakest | The same, and always shooting when loaded |
+|---|---|---|---|
+| 10 Marines | 68% | 78% (+5 to +16) | 78% (+5 to +16) |
+| 10 Marines + 5 Marauders | 62% | 69% (0 to +13) | 69% (0 to +13) |
+| 20 Marines | 47% | 65% (+12 to +24) | 62% (+9 to +22) |
+| 12 Marines + 4 Marauders vs 7 Adepts + 3 Stalkers | 54% | 62% (+1 to +15) | 69% (+8 to +22) |
+
+- **Aim matters most with 20 Marines,** a fight it was never taught.
+- **Held fire is not the main cause against Adepts:** it moves or waits in 2.3% of its loaded decisions there. Always shooting gains 6.9
+  points on top of the aim (-0.1 to +14.0), which is not shown to be more than chance. In the equal fights it adds nothing.
