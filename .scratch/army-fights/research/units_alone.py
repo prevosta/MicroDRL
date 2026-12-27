@@ -89,11 +89,13 @@ class Player:
                                   else self.ModelPolicy(self.game, self.model if name == "model" else name, fog=True))
         return self.players[name]
 
-    def play(self, number: int, ours: int, theirs: int, players, each: int, seed: int) -> dict:
-        """The share that each player wins, on the same starts."""
+    def play(self, number: int, ours: int, theirs: int, players, each: int, seed: int, hopeless: int = 0) -> dict:
+        """The share that each player wins, on the same starts. hopeless: stop after this many starts if the best player won none or all."""
         unit, enemy = FIGHTS[number]
         won = {name: [] for name in players}
         for n, place in enumerate(p for p in self.game.places(each) if p.kind != "base"):
+            if hopeless and 2 * n == hopeless and max(map(sum, won.values())) in (0, hopeless):
+                break
             if self.game.frame > LONGEST:
                 self.start(self.map)
             for side in (1, 2):
@@ -121,7 +123,7 @@ def size(player: Player, number: int):
     grow_ours = ours >= theirs
     count = min(ours if grow_ours else theirs, MOST)
     while len(tried) < 7 and count not in tried and 1 <= count <= MOST:
-        tried[count] = player.play(number, *((count, theirs) if grow_ours else (ours, count)), rules, each=4, seed=500)
+        tried[count] = player.play(number, *((count, theirs) if grow_ours else (ours, count)), rules, each=4, seed=500, hopeless=8)
         best = max(tried[count].values())
         if 0.5 <= best <= 0.75:
             break

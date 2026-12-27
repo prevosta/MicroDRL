@@ -1360,6 +1360,12 @@ Written on 2026-12-27, while the tests of `army/careful` were running and before
 9. *Unit by unit* (added on 2026-12-27 after sizing Marauders and Hellions, before any measurement). Each unit is measured as soon as its sizes are known. All five are measured before any lesson, as the order of the pairs depends on all of them.
    `step-back` is measured with its share of 0.8, although the share is chosen for all units together only when all sizes are known. If another share is chosen, `step-back` alone plays the same starts again with it, and only those fights count for the rule. What was measured does not enter the choice of the share.
 
+10. *The second part* (Hellbats, Thors, landed Vikings, SCVs), written on 2026-12-27 when all sizes of the first five units were known, before any fight of the second.
+   - *What sizing cost:* 45 fights, 146 sizes tried, 3.2 for each. 38 fights are usable.
+   - *A better first guess does not exist in these numbers.* Starting from armies of equal value misses the fair size by a typical factor of 1.46. Guessing one unit from the other four: by the enemy 1.47, by the sizes of the same unit found so far 1.41, by both 1.42. A fair size is about the pair, not about either side. So sizing still starts from equal value.
+   - *What does save time:* a size is dropped after 8 of its 24 starts if the best rule won none or all of them. Counted over the 146 sizes, this would have stopped 65, none of them wrongly (between 40 and 85% in the end), and saved 27% of the playing time.
+   - Nothing else changes: the size is still chosen from those played in full, by the same limits.
+
 **The lots,** drawn before any fight with seed 20261228, two enemies of different races for each unit. They stay out of all lessons and of choosing the share above:
 
 | Unit | Kept out | May be taught |
