@@ -59,10 +59,9 @@ The first column is sharpy-micro-T, which can join as any race (a first, shorter
 
 1. **Name:** `--opponent bot-sharpy-micro-T`, written as "FIGHT against bot-sharpy-micro-T", as agreed in `self-play.md`. Only
    this one: P and Z are the same program, a_move_bot is our own `attack-move`, and the others do not work.
-2. **`Game.start` takes the opponent.** The second player must be there when the game is created. An opponent has two parts:
-   how it joins (nothing for a script), and what gives its orders (nothing for a bot). Inputs splits `Game._start` into
-   joining and reading data. The code that joins is `Game._start` in `probe()` of `red_team.py`, and moves to a module that
-   `red_team.py` and `army_test.py` both use.
+2. **`Game.start` takes a second player** (built and played on 2026-12-27). `opponent(name)` in `second.py` makes it: `BotPlayer`
+   for a bot, `ModelPlayer` for a frozen model of ours. sharpy played on two maps after each other in one container, and
+   `army/steady` played 24 mirror fights on two maps, in which both players had the same units with the same health.
 3. **The container.** `army_test.py` shows its container the project. With a bot it must not: only the files that are needed,
    the maps, our model and the bot's zip, in a place that the bot's user cannot read, as `red_team.py` does. No network, no
    new privileges. The records come out through the program's output, as no folder may be writable for the bot.
@@ -76,6 +75,14 @@ The first column is sharpy-micro-T, which can join as any race (a first, shorter
    second container next to a training without asking.
 
 Only for tests: a training against it would be about 8 times slower than against a script, before any learning.
+
+### First finding with a second player: `army/steady` waits for the enemy
+
+With fog, `army/steady` does not go to an enemy that it cannot see (2026-12-27). Against itself, 18 of 24 fights ended without a
+single loss when the time was up: all 12 on Pylon, 6 of 12 on Ley Lines. In a traced fight, both armies moved to a place and stayed
+there about 20 apart, with no enemy in sight. The model on our usual side did the same as the second player, so it is not
+caused by how the second player joins. Every script comes to us, so no test before could show it. Against an enemy that waits too, such fights end by time and count as not won.
+Not known: whether `careful` does the same, and what in the training causes it. A mirror fight says little until then.
 
 ### The first real test, fixed on 2026-12-27 before any of it was played
 
@@ -93,7 +100,8 @@ they lose when the enemy is no longer a script?
   for each policy, always from the same starts.
 - **Who plays our army:** `army/steady+fog`, `army/careful+fog`, `kiting-stim+fog` and `attack-move`.
 - **Against:** `bot-sharpy-micro-T`, and the same starts against `attack-move`.
-- **What counts:** the share of fights won over all 216. Next to it each fight, and the army value left. By chance alone a
+- **What counts:** the trade (value destroyed minus value lost) for each 100 of our army, and the share of fights won, both over
+  all 216. Next to them each kind of fight. By chance alone a
   share moves by up to about 7 points, so a difference under about 10 points between two policies decides nothing. Single
   fights (36) only show differences of about 25 points.
 - **Not equal:** sharpy sees all our units, our models only what their units could see.
