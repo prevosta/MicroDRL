@@ -1445,6 +1445,23 @@ Old tests recounted, set v1, 1,728 same starts, enemy attack-moves (`research/sa
 - **Decided by the user on 2026-12-27: 100.** It replaces what they set in the Reaper work, a Reaper at 3 workers, by which a worker was worth 33. One worker now pays for a whole Reaper. That it holds for both sides is our proposal, which they did not object to.
 - *Repair and defending with SCVs* get more careful by it: an SCV that dies costs 100 too.
 
+**How we would notice that 100 is wrong,** written on 2026-12-27 before any result, as the user wants it calibrated if it feels unbalanced, SCVs above all. The target rule of point 5 plays with 50, 75, 100 and 150, same starts, everything else equal.
+
+- *Fights:* workers beside fighters, on either side. Enemy: 8 Probes + 4 Zealots, 8 Drones + 12 Zerglings, 8 SCVs + 6 Marines, against Marines. Ours: SCVs + Marines against Zerglings and against Zealots. Sized with 50, by the better of the rules, as in step A. 144 starts on Ley Lines, then 288 on the other maps.
+- *Judged by* wins and the trade in plain prices, never by the trade with the number under test, as each number would look best by its own measure.
+- *Plain prices always lean toward 50,* since a fight does not show the mining that a dead worker no longer does. So the question is not which number wins, but what a higher one costs in the fight.
+
+| Sign | What we would see, against 50 | Then |
+|---|---|---|
+| Too high for enemy workers | wins fall by more than 2 points or the plain trade by more than 3 for each 100 of ours, range below 0, and the first targets are workers while fighters shoot | the highest number below that does not |
+| Too high for our SCVs | the same in the fights with our SCVs, or SCVs pulled back while the fight is lost | the same, for ours alone |
+| Too low for enemy workers | with no fighter able to hit us near, workers in reach are left alone in more than 10% of the decisions | a higher one, if it costs no more than above |
+| A lost SCV hides a good fight | a won fight with a plain trade above 0 has one below 0 with the number in more than 10% of them | the score for ours is looked at, not the rule |
+
+- *If ours and theirs need different numbers, that is allowed.* A reason exists: ours are in the fight on purpose and most often come back to work or repair, theirs mostly mine and are the aim of a raid. One number for both is only the simplest start.
+- *Plain fights,* without workers, do not depend on it.
+- What comes out goes to Orchestrator, who tells the user, before the number is changed. About 40 minutes, with the measurement of point 5.
+
 ### 4. Step A
 
 Reports trade beside wins, see section 18. The script records what was left of both armies.
