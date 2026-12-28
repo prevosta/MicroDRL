@@ -2536,6 +2536,8 @@ The other two maps give the same within 2 points, so one is enough. **If one of 
 - *First a trial of one lesson,* thrown away: siege is among the orders taught, and the memory computed from its number of decisions leaves at least 3 GB free at the end of the full one. Otherwise Reapers go back to a quarter, and the plan says so.
 - *Stop rule:* below 3 GB free, or after 75 minutes. One attempt.
 
+**Result of the trial** (13:52 to 13:53, 45 fights, commit 0669dd2): 772 siege orders shown. 38,352 decisions kept, so about 1.09 million in the full lesson; `army/solo-8` had 0.92 million. Lowest free memory 7.3 GB. From the trial to the full lesson `army/solo-8` went from 5.7 to 3.4 GB, 2.6 KB for each decision more, so about 4.5 GB are left this time. Both conditions are met, and Reapers keep all of their decisions. The lesson, `army/solo-9`, started at 13:55.
+
 **The limits** are those of `army/solo-8`, in its order, with these changes:
 
 | | Against | Starts | Limit |
