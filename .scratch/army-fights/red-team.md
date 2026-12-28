@@ -494,3 +494,17 @@ Written on 2026-12-28, before any fight of it was played. It starts when Curricu
 - **Ranges:** 95%, paired by start, fixed now. They are reported and decide nothing.
 - **No verdict before all 12 parts are played, and no second look.** A part that breaks off is set aside unread and played again whole.
 - *Not tested here:* Siege Tanks, which this lesson is about. Our armies in sharpy-v1 are Marines and Marauders only.
+
+### Result of `army/solo-9`: both limits are met, and no difference to `solo-7` found
+
+Played on 2026-12-28 from 16:38 to 17:32, code 72249ea, all 12 parts whole at the first try, the same starts, none with a problem. Lowest free memory 3.9 GB.
+
+| | Starts | Before | `army/solo-9` | Wins, difference | Trade, difference | Limit -5 and -5 |
+|---|---|---|---|---|---|---|
+| **Against `army/solo-7`** | 432 | 228 = 52.8%, +8.9 | 240 = 55.6%, +10.7 | +2.8 (-2.1 to 7.6) | +1.8 (-1.1 to 4.8) | met |
+| **Against `army/careful`** | 216 | 117 = 54.2%, +8.5 | 128 = 59.3%, +12.1 | +5.1 (-1.5 to 11.7) | +3.6 (-0.5 to 7.8) | met |
+
+- **Not shown to be better either:** all four ranges include 0.
+- *The two halves differ:* on the seeds 0 to 2 it won 9.3 points more than `army/solo-7`, on the new ones 3.7 less. From the first half to the second `army/solo-7` rose from 50.0% to 55.6% and `army/solo-9` fell from 59.3% to 51.9%. `careful` played only the first half, where `army/solo-9` did best, so the +5.1 may flatter.
+- *No single fight or map* has a range that leaves 0 out. The two weak fights stay weak: 29 of 72 against 5 Zealots + 3 Stalkers, 7 of 72 against 40 fast Zerglings.
+- *Not tested:* Siege Tanks, as our armies here have none.
