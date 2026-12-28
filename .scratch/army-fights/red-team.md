@@ -413,6 +413,11 @@ Against Terran 71% (`careful` 71%), Protoss 70% (68%), Zerg 70% (53%). Defended 
 - **Where most is still lost:** the 8 rounds with Hellions, 33 of 80 won. The model does not command the Hellions.
 - The limits named above hold here too: 30 fixed fights, 10 tries each.
 
+### The plan: the same rounds with `army/solo-7`
+
+Written on 2026-12-28 before any round. The same 300 rounds, units and parts as for `solo-6`. Compared with `solo-6`, and with `careful` as information, with
+the same unpaired ranges as above. The part that its lesson was about is *only Marauders* (40 tries: `solo-6` 23, `careful` 22). It decides nothing.
+
 ### How it is built
 
 1. **`ladder_bot.py`**, a python-sc2 bot that plays `ModelPolicy`'s part in a game that it did not start. `ModelPolicy`
