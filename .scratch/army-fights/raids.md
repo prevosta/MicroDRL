@@ -300,6 +300,58 @@ Played by Inputs on 2026-12-28, 432 raids for each player, none left out, commit
 1. *The guard* for the bot: *retreat*, once and for good, when the defenders that were seen are worth more than the raiders that live. It is built (`go_back`, `TurnBack`).
 2. *A lesson in raiding* now has a teacher that gains and does not run into bad raids: the rule together with the order. It was only reported here, so it needs new seeds and limits written before: against what turning at first sight reaches on the same starts, not a fixed -10 (Orchestrator, 2026-12-28).
 
+## A raid lesson from army/solo-9, plan for Orchestrator to read
+
+Written on 2026-12-28 at 18:35. **Not agreed with the user, nothing of it built or played.** How the lesson code would have to change, and what it costs, comes from Inputs, who read the code and measured the speed on the day's records.
+
+**In short:** it can be done, but the lesson code can not stage raids today, and it is the largest piece of building since raids themselves. The first step costs no building and may end it.
+
+### What is to be learned, and what not
+
+- **Taught: what to do at the minerals.** The model kills 1.6 workers for each raid, the rule 5.5.
+- **Not taught: when to leave.** That is the order from above. A raider that is told to retreat walks (`go_back`).
+- **Not taught: the walk there.** It stays with the switch `reach_the_raid`. The walk is the easy part and the switch does it well, 0% never got there. Teaching it would take a large part of the few decisions that raids may have, and it would teach *walk past defenders,* which is wrong in every other fight. So the teacher has no opinion until a worker is in range or a defender can hit, and the switch stays on in tests and in the bot.
+
+### Step 1: is the teacher ahead, on new starts? About 30 minutes, nothing to build
+
+`army/solo-9` with the switch and the order at share 1, the rule with the same order, and a third player that turns back at the first defender it sees and never goes in. Pylon, Ley Lines and Torches, seeds 5000 and 5001, 48 starts for each raid, the six and the two, sizes as they are.
+
+| Result | What follows |
+|---|---|
+| Over the six the rule is at least 20 ahead of `army/solo-9`, range above 0, also without the raid in which it is farthest ahead; **and in the two it is at most 10 worse than the player that turns at first sight on the same starts** | Step 2 |
+| Anything else | No raid lesson |
+
+*The second limit is new* (Orchestrator, 2026-12-28): not a fixed -10, which nobody can reach from the near starts, but what turning at first sight reaches.
+
+### Step 2: what has to be built, by Inputs
+
+| Where | What |
+|---|---|
+| `army_env.py` | a raid beside the ordinary fight: its scene, the mission that can change to *retreat*, its time of 60 seconds, the bases of each map |
+| `lessons.py` | a number of battles for each kind, as raids are slow and would get few; the teacher with `go_back`; the old model sees *attack* instead of *raid*, as in tests, where it holds itself; raids left out of the lesson about values |
+| `train.py` | names of raids beside those of fights, and how many games play them; more memory for the container |
+
+*Then a probe of 5 minutes:* two ordinary games and one raid game, for the two numbers that could only be computed: how many decisions in a second they make together, and the lowest free memory. **Below 3 GB, or more than 75 minutes for the lesson, and it is not played like this.**
+
+### Step 3: the lesson
+
+- **One raid game beside two ordinary ones,** as a raid needs a second StarCraft II. That is about 400 raids in 30 to 45 minutes, computed.
+- **Raids are at most 20% of the weight, however many decisions they have.** In the Reaper work they were 30% of the battles and 70% of the decisions, and that cost the other skills. Counted in the trial, and the weight set by it.
+- *Memory is the tight place:* a raid game takes 1.0 to 1.2 GB more. With the 1.2 million decisions of `army/solo-9` about 2.8 to 3.0 GB would be left, too little; with 0.8 million about 3.9. So Reapers and Ghosts can not all be kept in full as last time, or raids are fewer. **That is the largest risk:** full decisions are what I think saved the Ghosts.
+- *Taught:* the four raids with Reapers and Hellions. *Kept out:* the two with Marines, and the two better left alone.
+- **Other bases than in the test.** The measurements used the first 4 bases of Pylon, Ley Lines and Torches, on which lessons play too. So the lesson takes the bases after these, or the test would play what was taught.
+- *From `army/solo-9`,* 8 lessons, all its 45 fights stay in. A trial first; below 3 GB or after 75 minutes it stops; one attempt.
+
+### What the new model has to meet
+
+*First* the quick check of Ghosts and Reapers. *Then* raids: at least half of the rule's lead over `army/solo-9` in the four taught ones, range above 0; the two kept-out ones with Marines at most 10 worse; the two better left alone at most 10 worse than turning at first sight. *Then* every row of the healing plan ([training-proposals.md](training-proposals.md), section 21) against `army/solo-9`: siege, against siege, Cyclones, Ghosts, Reapers, v1, 20 Marines, Marauders, Stimpack, Hellions, and sharpy last.
+
+### Is it worth it?
+
+- **The bot can have most of it without a lesson:** the rule commands the units on a raid, the order calls them back. That is +37 over the six, today, and needs no training and no memory. Raiders are a few units with a mission of their own, so the policy would command all others as now.
+- *Against that:* the user wants one policy for all units, and a rule does not get better. If raids are to be learned in the end, the building has to be done some time.
+- **My advice: step 1 with `army/solo-9`, and if the rule is ahead, the bot raids by the rule for now.** Mixed armies first, as they are in every game. Step 2 when a lesson in something else needs raids anyway, or the rule turns out too weak against real opponents.
+
 ## What it does not show
 
 - *Real opponents defend differently.* They pull workers to fight, have walls, and see a raid coming on the minimap.
