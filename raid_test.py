@@ -45,9 +45,11 @@ class Raid:
         text = lambda army: " + ".join(f"{n} {kind}" for kind, n in army.items()) or "nobody"
         return f"{text(self.ours)} raid {text(self.theirs)}, help {text(self.help)}"
 
-    def sized(self, factor: float) -> "Raid":
-        """With more or fewer defenders. The static ones stay, and of the others at least one of each kind."""
-        return Raid(self.ours, {k: n if k in STATIC else max(1, round(n * factor)) for k, n in self.theirs.items()},
+    def sized(self, factor: float, raiders: int | None = None) -> "Raid":
+        """With more or fewer defenders. The static ones stay, and of the others at least one of each kind. raiders: how many instead
+        of the usual number."""
+        ours = self.ours if raiders is None else dict.fromkeys(self.ours, raiders)
+        return Raid(ours, {k: n if k in STATIC else max(1, round(n * factor)) for k, n in self.theirs.items()},
                     {k: max(1, round(n * factor)) for k, n in self.help.items()}, self.race, self.better_not)
 
 
@@ -101,14 +103,14 @@ def play(options):
             for seed in range(options.seed, options.seed + options.repeat):
                 for number, base in enumerate(bases[map_name]):
                     for kind, factor in ((kind, factor) for kind in options.raids for factor in options.factor):
-                        raid = RAIDS[kind].sized(factor)
+                        raid = RAIDS[kind].sized(factor, options.raiders)
                         for way, jumps, start in starts_of(raid, base, number, seed):
                             if game.frame > LONGEST_OF_TWO:
                                 save_replay()
                                 begin(map_name)
                             record = {
                                 "test": "raids", "commit": options.commit, "policy": options.policy_name, "mission": options.mission,
-                                "raid": kind, "name": raid.name, "factor": factor, "better_not": raid.better_not,
+                                "raid": kind, "name": raid.name, "factor": factor, "raiders": sum(raid.ours.values()), "better_not": raid.better_not,
                                 "workers_run": not options.workers_stay, "map": map_name, "base": base.place.name, "way": way,
                                 "jump": jumps, "seed": seed, "replay": replay,
                             }
@@ -138,7 +140,7 @@ def table(records: list[dict]) -> str:
     for name, some in groups.items():
         values = [r["net_value"] for r in some]
         middle, about = mean(values), 1.96 * stdev(values) / math.sqrt(len(values)) if len(values) > 1 else math.nan
-        out = mean(sum(r["got_out"].values()) / sum(RAIDS[r["raid"]].ours.values()) for r in some)
+        out = mean(sum(r["got_out"].values()) / r["raiders"] for r in some)
         lines.append(
             f"{name:24} {len(some):6}  {middle:+6.0f} ({middle - about:+.0f} to {middle + about:+.0f})".ljust(60)
             + f"{mean(r['workers_killed'] for r in some):5.1f}  {out:7.0%}  {mean(not r['met_workers'] for r in some):18.0%}"
@@ -160,6 +162,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=1, help="how many seeds, from --seed on")
     parser.add_argument("--seed", type=int, default=0, help="of where everyone starts")
     parser.add_argument("--factor", type=float, nargs="+", default=[1], help="how many of the moving defenders and of the help there are")
+    parser.add_argument("--raiders", type=int, help="how many raiders there are, instead of the number of each raid")
     parser.add_argument("--workers-stay", action="store_true", help="the workers go on mining, whatever happens")
     parser.add_argument("--replays", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--out", type=Path, default=ROOT / OUT)
@@ -199,6 +202,7 @@ def main():
     for option in ("mission", "bases", "repeat", "seed"):
         command += [f"--{option}", str(getattr(options, option))]
     command += ["--factor", *map(str, options.factor)]
+    command += ["--raiders", str(options.raiders)] if options.raiders else []
     command += ["--maps", *options.maps, "--raids", *options.raids, "--replays" if options.replays else "--no-replays"]
     command += ["--model", MODEL] * bool(model) + ["--advance"] * options.advance + ["--reach"] * options.reach + ["--workers-stay"] * options.workers_stay
 

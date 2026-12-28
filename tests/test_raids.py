@@ -167,6 +167,7 @@ def test_starts_near_and_far_and_one_with_a_jump_only_for_reapers():
 def test_the_size_of_the_defence():
     bigger = Raid({"Reaper": 4}, {"Queen": 1, "SpineCrawler": 1}, {"Roach": 4}, "Zerg").sized(1.5)
     assert (bigger.theirs, bigger.help) == ({"Queen": 2, "SpineCrawler": 1}, {"Roach": 6})
+    assert RAIDS["reapers-queen"].sized(1, 7) == Raid({"Reaper": 7}, {"Queen": 1}, {"Zergling": 8}, "Zerg")
     assert RAIDS["reapers-queen"].sized(0.25).theirs == {"Queen": 1}
     assert all(raid.sized(1) == raid for raid in RAIDS.values())
 
@@ -180,7 +181,7 @@ def test_the_table_of_raids():
 
 
 def test_the_table_of_results():
-    line = {"raid": "reapers-nobody", "jump": False, "got_out": {"Reaper": 2}, "workers_killed": 3, "met_workers": True, "factor": 1, "help_came": True}
+    line = {"raid": "reapers-nobody", "jump": False, "got_out": {"Reaper": 2}, "workers_killed": 3, "met_workers": True, "factor": 1, "raiders": 4, "help_came": True}
     text = raid_test.table([line | {"net_value": v} for v in (10, 30)] + [line | {"net_value": 5, "jump": True}])
     assert "+20 (+0 to +40)" in text and "50%" in text and "reapers-nobody, jump" in text
 
