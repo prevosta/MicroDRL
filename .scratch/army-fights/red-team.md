@@ -195,6 +195,34 @@ Written for `army/solo-3` before any result; it missed the stop limit of its les
   more than 5 of trade in about 6. And one that is truly 5 points worse would pass the limit on wins about every second time.
 - No verdict before all 6 parts are played, and none is played again because of its result.
 
+### Result of `army/solo-6`: it meets the limit, and no difference to `careful` was found
+
+Played on 2026-12-28 by the rule above, 216 fights with `--fog --advance`, no problems. `solo-6` on 8f1861c, the code of its own tests; `careful` on
+19b470c (36 fights) and 20880a3 (180). Ranges are 95%.
+
+| | `army/careful` | `army/solo-6` | Difference | Limit |
+|---|---|---|---|---|
+| Fights won | 117 = 54.2% (48 to 61) | 122 = 56.5% (50 to 63) | +2.3 (-7.1 to +11.7) | at least -5: met |
+| Trade | +8.5 (+4.1 to +12.8) | +9.6 (+5.4 to +13.9) | +1.2 (-4.9 to +7.3) | at least -5: met |
+
+| Fight, 36 each | `careful` won, trade | `solo-6` won, trade |
+|---|---|---|
+| 10 Marine + 5 Marauder with upgrades, the same against it | 33, +30 | 33, +28 |
+| 10 Marine + 5 Marauder, the same against it | 26, +16 | 29, +21 |
+| 12 Marine + 4 Marauder vs 7 Roach + 16 Zergling | 23, +9 | 18, +6 |
+| 16 Marine with Stimpack vs 40 Zergling with speed | 2, -20 | 3, -21 |
+| 16 Marine with Stimpack vs 8 Zealot with Charge | 19, +13 | 25, +19 |
+| 16 Marine vs 5 Zealot + 3 Stalker | 14, +4 | 14, +5 |
+
+- **It has kept the old play, and is not shown to be better here.** This set has only Marines and Marauders on our side, so it cannot show what `solo-6`
+  learned about Reapers and Ghosts.
+- **The small lead in wins comes from fewer fights in which nobody was hurt:** 10 against 20. Without them it is 59.2% against 59.7%.
+- No single fight differs clearly. With 36 tries each a difference can be off by 13 to 23 points.
+- **Worth watching:** on the two maps no lesson has, `solo-6` won 37 of 72 and `careful` 44, trade +6 against +15. The range of the difference
+  in wins is -26 to +6, so it can be chance.
+- **The two worst fights go as with `careful`** (next part, same probe). Against 5 Zealots + 3 Stalkers: in all 22 losses all Zealots died, then 10 Marines
+  stood against 3 Stalkers from 5.9 away, 26% of them in range. Against 40 Zerglings: 6.9 killed in the first 3 seconds, `careful` 7.3.
+
 ### How `careful` loses its two worst fights
 
 From the replays of sharpy-v1, without the fights in which nobody was hurt (`research/sharpy_losses.py`). Looked at afterwards: hints for lessons, no
