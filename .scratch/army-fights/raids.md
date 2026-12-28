@@ -100,9 +100,12 @@ Both of the first two have one likely cause. A defender counts only once he is w
 
 **What changes: when a unit leaves,** and nothing else. It leaves when the defenders that it knows of within `far` cells beyond their reach are worth more than `share` of the units of ours beside it. Now `far` is 1 and `share` is 1.
 
-- **Tried:** `far` 1, 3 and 5, each with `share` 1 and 0.6, on Persephone with seeds from 2000 on, 16 starts for each raid, with the final sizes. Six versions, of which the first is the rule as it is.
-- **Chosen:** of those that are not worse than -10 over the two raids better left alone, the one with the highest net value over the six others. If none gets there, the one with the highest net value over all eight, and it is said that it misses.
-- **Then it is fixed** and judged in the measurement, on other maps and seeds. No second change.
+- **Tried:** `far` 1, 3 and 5, each with `share` 1 and 0.6, on Persephone with seeds from 2000 on, with the final sizes. Six versions, of which the first is the rule as it is. All play the same starts.
+- **Starts for each version:** 16 for each of the six raids, and 48 for each of the two better left alone. Judged by the spread in the sizing, chance moves the mean of these two by about 9 points either way with 48 starts, and by 15 with 16. So -10 can still be passed or missed by chance: a version at -5 or -15 is not clearly on its side of the limit, and its range is told with it.
+- **Chosen:** of those that are not worse than -10 over the two raids better left alone, the one with the highest net value over the six others.
+- **If none of the six gets there,** there is no seventh. The one with the highest net value over the six other raids is measured and reported, **but not taught,** and Orchestrator hears what is missing.
+- **Then it is fixed** and judged in the measurement, on other maps and seeds. No second change. **The limit of -10 is judged again there;** having passed it on Persephone counts for nothing.
+- **The first version stays playable** as `raid-old`, and is shown beside the new one in the measurement if a place is free.
 
 *Not changed:* once all workers are dead it does not leave, which cost about 100 of 425 points in two raids that Inputs looked at. The rule has no memory: outside of the area it would turn around and go in again. *Nor for the Bunker,* where it had -62 to -86 at all sizes. If that stays, it is a raid that the rule can not teach.
 

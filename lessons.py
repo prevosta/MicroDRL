@@ -1,5 +1,6 @@
 """Teaches a policy to play like a rule that is written by hand, before it learns from fights by itself."""
 import copy
+from functools import partial
 
 import numpy as np
 import torch
@@ -160,7 +161,9 @@ RULES = {"kiting": kite, "aim": aim, "between": between, "approach": approach, "
          "step-back-ghost": step_back_with(skills.ghost),
          "advance": skills.advance, "step-back-advance": step_back_with(skills.advance),
          "step-back-medivac": step_back_with(skills.boost, skills.carry, skills.heal),
-         "raid": step_back_with(skills.raid),
+         "raid": step_back_with(skills.raid), "raid-old": step_back_with(partial(skills.raid, far=1, share=1)),  # as first written
+         # Tries of when a raider leaves, raids.md. One of them becomes "raid", and the others go
+         **{f"raid-{far}-{share}": step_back_with(partial(skills.raid, far=far, share=share)) for far in (1, 3, 5) for share in (1, 0.6)},
          "tanks-siege": for_tanks(step_back_with(skills.siege)), "tanks-step-back": for_tanks(step_back)}
 STAY = "stay"  # in the place of a rule: the model as it was teaches, so that a fight can be held with more weight
 LIKE = "like"  # the same with another model, the one of `like`: all its decisions are learned from, not only a share

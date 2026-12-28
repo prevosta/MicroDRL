@@ -320,6 +320,15 @@ def test_a_raider_leaves_when_hurt_or_when_too_many_can_hit_it():
     assert raider(two) in (west, STEPS + 5) and ATTACK_ENEMY <= raider(two, allies=[19, 21]) < ATTACK_ENEMY + ENEMIES
 
 
+def test_a_raider_can_leave_before_the_defenders_reach_it():
+    ours, enemies = [unit(1, MARINE, 20, 30)], [enemy(11, MARINE, 28, 30), enemy(12, MARINE, 28, 31), enemy(13, SCV, 24, 30)]
+    seen = look(seeing(), ours, enemies, mission=RAID)
+    assert ATTACK_ENEMY <= raid(*seen)[0] < ATTACK_ENEMY + ENEMIES
+    assert raid(*seen, far=5)[0] == STEPS + 4  # west, away from them
+    one = look(seeing(), ours, [enemy(11, MARINE, 24, 30), enemy(13, SCV, 24, 31)], mission=RAID)
+    assert ATTACK_ENEMY <= raid(*one)[0] < ATTACK_ENEMY + ENEMIES and STEPS <= raid(*one, share=0.6)[0] < STEPS + 8
+
+
 def test_a_raider_steps_past_a_defender_toward_the_workers():
     inputs, allowed = look(seeing(), [unit(1, MARINE, 20, 30), unit(2, MARINE, 18, 30)], [enemy(11, ZERGLING, 20, 28), enemy(12, SCV, 25, 28)], mission=RAID)
     assert ATTACK_ENEMY <= raid(inputs, allowed)[0] < ATTACK_ENEMY + ENEMIES

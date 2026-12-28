@@ -289,21 +289,23 @@ def reach_the_raid(inputs, allowed):
     return np.where(outside & allowed[:, MOVE_PLACE] & ~(in_range | threats).any(axis=1), MOVE_PLACE, -1)
 
 
-def raid(inputs, allowed):
+def raid(inputs, allowed, far=1.0, share=1.0):
     """For units whose mission is a raid: shoot workers, before any defender, and step around defenders while the weapon reloads. Leave
     when hurt, or when the defenders that can hit the unit are worth more than it and its allies beside it. No opinion on others,
-    nor when only defenders are left to shoot. It has no memory, so who left because of the defenders comes back once they are gone."""
+    nor when only defenders are left to shoot. It has no memory, so who left because of the defenders comes back once they are gone.
+
+    far: cells beyond its reach from which on a defender counts. share: of what our units beside it are worth, at which it leaves."""
     there, worker, x, y, gap, health, hit, reach, cost = _enemies(
         inputs, "present", "worker", "x", "y", "distance", "health", "its_hit", "reach", "cost")
     workers, fighters = (there > 0) & (worker > 0), (there > 0) & (worker <= 0) & (hit > 0)
     path = inputs[:, [INPUTS.index("mission.path_x"), INPUTS.index("mission.path_y")]]
-    away = _away_from(x, y, fighters & (gap < reach + CLEAR))
+    away = _away_from(x, y, fighters & (gap < reach + max(far, CLEAR)))
 
     # Leave
     friends, fx, fy, price = _allies(inputs, "present", "x", "y", "cost")
     with_it = _unit(inputs, "cost")[:, 0] + ((friends > 0) * price * 500 * (10 * np.hypot(fx, fy) <= BESIDE)).sum(axis=1)
-    against = (cost * (fighters & (gap < reach + 1))).sum(axis=1)
-    leaves = (_unit(inputs, "health_share")[:, 0] < HURT) | (against > with_it)
+    against = (cost * (fighters & (gap < reach + far))).sum(axis=1)
+    leaves = (_unit(inputs, "health_share")[:, 0] < HURT) | (against > share * with_it)
     out = _step(allowed, np.where(np.any(away, axis=1, keepdims=True), away, -path))
 
     # Shoot the weakest worker in range, else walk to the nearest one, else to the place
