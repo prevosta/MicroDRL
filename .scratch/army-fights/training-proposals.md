@@ -2110,6 +2110,29 @@ Written on 2026-12-27 at 21:58, before either rule played a fight. On the user's
 - *Kept out of the lesson:* one of the four, drawn by lot when the lesson is planned.
 - *Replays:* `runs/army/siege/against-measure-*` and `against-again-*`, one for each fight and map.
 
+**The rule learns when not to siege.** Written on 2026-12-28, before any fight of the changed rule. No training. Orchestrator asked that it is tuned on some fights and judged on others, and decides from what the policy sees, without the name of any enemy.
+
+*Two conditions, each with a general reason:*
+
+- **`many`:** siege only if at least 6 of the 8 nearest enemies can be hit. A sieged Tank gains by hitting several at once, and going there and back costs several shots. In three of the four wrong fights only 4 or 5 enemies were on the ground.
+- **`time`:** do not siege if an enemy that fights under the Tank's least range could be there within 2.5 seconds, by the speed it has or shows. In two of the four wrong fights the enemies were Zealots with Charge or Zerglings with speed.
+
+6 and 2.5 are first guesses. *Players:* never sieging, the rule as it was, `many`, `time`, both.
+
+| Used for | Fights | Known so far |
+|---|---|---|
+| Tuning | 4 Marines + 3 Tanks against 5 Zealots with Charge; 34 fast Zerglings, half from the side; 4 Zealots + 2 Void Rays | wrong |
+| | 26 Marines, half from the side; 13 Zealots; 12 Roaches + 2 Ravagers | gain |
+| Judging | 5 Zealots + 2 Tempests | wrong |
+| | 20 Zerglings + 6 Mutalisks; 32 Zerglings + 11 Banelings; 14 Marines + 4 Siege Tanks | gain |
+| Judging, never played before | 9 Adepts; 4 Zealots + 3 Immortals; 6 Marauders + 5 Hellbats, half from the side. Sized as above | not known |
+
+- *Said openly:* the conditions were thought of after seeing the results of all the known fights, also of those for judging. Only the three new fights are really unseen.
+- *Tuning* on Ley Lines and Persephone, seed 100000, up to 60 starts for each fight and player. Taken: the version with the best trade over the six fights, each counting the same. If the best is not at least 5 better than the rule as it was, the numbers may be changed once (`many` 4 or 8, `time` 1.5 or 3.5).
+- *Judging* on Pylon and Torches, seed 110000, up to 60 starts: the version that was taken, the rule as it was, and never sieging.
+- *It is good enough as a teacher* if over the seven judging fights, each counting the same, it trades better than never sieging and better than the rule as it was, both ranges above 0, and in no fight trades 10 or more worse than never sieging with its range below 0.
+- *If not,* the lesson teaches with the rule as it was where that gains, and with `step-back` where it is wrong.
+
 ## 21. Step C: healing and repair, first by rules
 
 Written on 2026-12-27, before either rule played a fight. No training. After section 20.

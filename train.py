@@ -116,7 +116,7 @@ def learn(options):
             if options.teach:
                 rule, only, weight = zip(*((name, fights, float(count)) for name, count, *fights in options.teach))
             report = give_lessons(model, rule, options.lesson_fights, options.lessons, options.seed, only, weight,
-                                  options.copy_epochs, options.keep_share, _another(options.hold_like))
+                                  options.copy_epochs, options.keep_share, _another(options.hold_like, offers, PPO.load))
             (out / "lessons.json").write_text(json.dumps(report, indent=2))
         if model.decisions < options.decisions:
             model.abilities = sorted({*model.abilities, *(options.new_abilities or ())})
@@ -141,11 +141,11 @@ def learn(options):
         games.close()
 
 
-def _another(hold_like: list[str] | None) -> tuple:
+def _another(hold_like: list[str] | None, offers, load) -> tuple:
     """The model that some fights are held like, and these fights."""
     if not hold_like:
         return None, ()
-    model = PPO.load("/like.zip", device="cpu")
+    model = load("/like.zip", device="cpu")
     model.abilities = offers.of(model, Path("/like.zip"))
     return model, tuple(hold_like[1:])
 

@@ -2,8 +2,10 @@
 second player. training-proposals.md, section 20.
 
     python siege_against.py OUT SEED EACH MAP,MAP... NUMBER:FACTOR...     in the container, from /app. It runs two games
+    --players=NAME,NAME... before OUT: others of OURS than the first two
 
 A replay of each fight on each map is saved next to OUT if /replay-maps is there."""
+import functools
 import json
 import math
 import sys
@@ -31,6 +33,14 @@ FIGHTS = [
     (TANKS, {"Zealot": 5, "Tempest": 2}, "Protoss", (), False),
     (TANKS, {"Zealot": 10}, "Protoss", ("Charge",), False),
     (FEW, {"Zealot": 7}, "Protoss", ("Charge",), False),
+    # From here on for the changed rule: 9 to 12 as in siege_hidden.py, 13 to 15 never seen before it was changed
+    (TANKS, {"Zealot": 13}, "Protoss", (), False),
+    (TANKS, {"Roach": 12, "Ravager": 2}, "Zerg", (), False),
+    (TANKS, {"Zergling": 32, "Baneling": 11}, "Zerg", (), False),
+    (TANKS, {"Marine": 14, "SiegeTank": 4}, "Terran", (), False),
+    (TANKS, {"Adept": 9}, "Protoss", (), False),
+    (TANKS, {"Zealot": 4, "Immortal": 3}, "Protoss", (), False),
+    (TANKS, {"Marauder": 6, "HellionTank": 5}, "Terran", (), True),
 ]
 uses, theirs_now, side_of = 0, None, None
 place_units = battle.spots
@@ -78,9 +88,17 @@ def melee(inputs, allowed):
     return [a if a >= 0 else b for a, b in zip(go, lessons.attack_near(inputs, allowed))]
 
 
-OURS = {"step-back-advance": lessons.step_back_with(skills.advance), "step-back-siege-advance": lessons.step_back_with(skills.siege, skills.advance)}
+def siege_if(**options):
+    return lessons.step_back_with(functools.partial(skills.siege, **options), skills.advance)
+
+
+OURS = {
+    "step-back-advance": lessons.step_back_with(skills.advance), "step-back-siege-advance": siege_if(), "siege many": siege_if(many=6),
+    "siege time": siege_if(time=2.5), "siege many time": siege_if(many=6, time=2.5),
+}
 
 if __name__ == "__main__":
+    names = sys.argv.pop(1)[10:].split(",") if sys.argv[1].startswith("--players=") else list(OURS)[:2]
     out, seed, each, maps, *fights = sys.argv[1:]
     seed = int(seed)
     lessons.RULES.update({name: counted(rule) for name, rule in OURS.items()} | {"melee-advance": melee})
@@ -95,7 +113,7 @@ if __name__ == "__main__":
                 try:
                     game.start(Path(f"/maps/{map_name}.SC2Map"), race, second=ModelPlayer("melee-advance"), hidden_map=True)
                     value = game.types.army_value
-                    players = {name: ModelPolicy(game, name, fog=True) for name in OURS}
+                    players = {name: ModelPolicy(game, name, fog=True) for name in names}
                     for n, place in enumerate(p for p in game.places(int(each)) if p.kind != "base"):
                         for side in (1, 2):
                             us, them = place.ends if side == 1 else place.ends[::-1]

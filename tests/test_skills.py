@@ -34,6 +34,23 @@ def test_when_a_tank_sieges(enemies, allies, sieges):
     assert tank(TANK, enemies, allies) == (USE if sieges else -1)
 
 
+@pytest.mark.parametrize("enemies, options, sieges", [
+    ([31, 31.5, 32], {"many": 3}, True),
+    ([31, 31.5], {"many": 3}, False),
+    ([32], {"time": 2}, True),  # 4.1 a second, about 11 away
+    ([32], {"time": 4}, False),
+])
+def test_a_tank_may_ask_for_more_before_it_sieges(enemies, options, sieges):
+    assert tank(TANK, enemies, [23], **options) == (USE if sieges else -1)
+
+
+def test_an_enemy_seen_running_is_as_fast_as_it_runs():
+    inputs, allowed = look(seeing(), [unit(1, TANK, 20, 30), unit(2, MARINE, 23, 30)], [enemy(11, ZERGLING, 32, 30)], offered={1: {SIEGE}})
+    assert siege(inputs, allowed, time=2)[0] == USE
+    inputs[0, INPUTS.index("enemies1.velocity_x")] = -6.6 / 5
+    assert siege(inputs, allowed, time=2)[0] == -1
+
+
 def test_without_the_need_for_allies_in_front():
     assert tank(TANK, [31], front=False) == USE
 
