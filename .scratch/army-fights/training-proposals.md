@@ -2411,6 +2411,24 @@ Written on 2026-12-28 from 07:13 on. No lesson before it is read. It takes the p
 
 *Time, a guess:* 10 minutes for the trial, 40 to 60 for the lessons, 60 for the two first tests in two containers, about 90 for the others, 50 for sharpy. The lessons need all of the memory; nobody else plays then.
 
+### What cost the Ghosts?
+
+Written on 2026-12-28 at 09:32, after 504 of the 630 Ghost fights were seen and before this check was run. No training, and it does not change the verdict on `army/solo-8`. `research/ghost_loss.py`.
+
+*Seen so far,* 72 starts each, wins of `army/solo-8`, `solo-6` and `solo-7`: Ghosts against Zealots 61, 75, 78%, Hellbats 58, 75, 64%, Zerglings 65, 83, 81%. Against Adepts, Hydralisks, Marines and Roaches all three are level. Reapers against Zealots 32, 50, 46% and Hellbats 51, 60, 60%. So it is lost where short-ranged enemies run at us, and not elsewhere.
+
+*That a quarter of the decisions is too few does not explain it alone:* `army/solo-7` learned from the same quarter and lost nothing with Ghosts (+0.6).
+
+`army/solo-6` plays these fights, and in every decision all models say what they would do. A moment counts as "back" when the weapon reloads and an enemy that reaches less far is near.
+
+| Cause | It is this if |
+|---|---|
+| **A. Ghosts play like Marines.** All decisions of `army/careful` with Marines are taught now, and no input says what kind of unit one is | in "back", `army/solo-8` steps away at least 5 points less often than `army/solo-6`; and where it differs, it does what `army/careful` does in at least half of the cases, clearly more often than `army/solo-7` where that one differs |
+| **B. Too little teaching.** 43 fights instead of 36 share a lesson | `army/solo-8` differs more from `army/solo-6` in all moments and fights alike, also where nothing was lost, and not toward `army/careful` |
+| **C. The Tanks' `step-back` or siege** reached the Ghosts | in "back" it steps away as often or more often |
+
+If none fits, that is said. What follows from A would be a lesson in which units that look alike are held with equal weight; from B, more lesson fights. Neither is planned before Orchestrator has read the result.
+
 ## 21. Step C: healing and repair, first by rules
 
 Written on 2026-12-27, before either rule played a fight. No training. After section 20.
