@@ -112,5 +112,8 @@ for p in (p for p in players if ORDER.search(p) and ORDER.sub("", p) in players)
         after = [r["called_back"]["after"] / 22.4 for r in called if r["called_back"]["after"] is not None]
         then = f"{np.mean([r['called_back']['net_value'] for r in called]):+.0f} / {np.mean([r['net_value'] for r in called]):+.0f}" if called else "-"
         print(f"  {q:24}  {text(over([q], gain)):24} {len(called) / len(mine):6.0%}   {np.median(after) if after else float('nan'):9.1f}   {then:>24}   {out(mine):8.0%} / {out(rows[without, q].values()):.0%}")
+    from_ = lambda player, q, way: np.mean([r["net_value"] for s, r in rows[player, q].items() if s[2] == way])
+    for q in nots:
+        print(f"  {q}, net value with / without: " + ", ".join(f"from the {way} starts {from_(p, q, way):+.0f} / {from_(without, q, way):+.0f}" for way in ("near", "far")))
     print("  " + ("Only a reference, as its time knows when the help comes" if "+back-after-" in p else
                   order_verdict(two, two_gain, six_gain) if "solo-7+reach" in p else "Only reported"))
