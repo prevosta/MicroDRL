@@ -104,6 +104,7 @@ What our side wins when all it does is attack-move (`python ladder_test.py`). Ev
   `army/solo-6` wins 56% of the same 216 fights, trade +10 (2026-12-28): no difference to `careful` found, and it keeps its play with Marines and Marauders.
   `army/solo-7` wins 50%, trade +7: within its limit of 5 points against `careful`, with one fight to spare.
   On 216 new starts both won 120. Over all 432 fights `solo-6` has 56% and `solo-7` 53%, trade +9 each: no difference found.
+  `army/solo-9` wins 56% of the same 432, trade +11 (2026-12-28): within its limits of 5 points, no difference to `solo-7` found.
 - The game's own AI is about as strong as attack-moving, whatever its difficulty. sharpy-micro-T is clearly stronger.
 - Against an attack-moving enemy, 13 of the 30 rounds were never won in 30 tries: rounds 5, 6, 7, 9 and 10 against
   Protoss, and all but 3 and 4 against Zerg. Whether they can be won at all is not known.
