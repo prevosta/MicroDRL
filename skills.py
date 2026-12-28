@@ -289,6 +289,12 @@ def reach_the_raid(inputs, allowed):
     return np.where(outside & allowed[:, MOVE_PLACE] & ~(in_range | threats).any(axis=1), MOVE_PLACE, -1)
 
 
+def go_back(inputs, allowed):
+    """For units that are told to retreat: walk to the place, whatever happens around them. No opinion on others, nor on who is there."""
+    away = (inputs[:, INPUTS.index("mission.retreat")] > 0) & (inputs[:, INPUTS.index("mission.way")] > 0)
+    return np.where(away & allowed[:, MOVE_PLACE], MOVE_PLACE, -1)
+
+
 def raid(inputs, allowed, far=3.0, share=1.0):
     """For units whose mission is a raid: shoot workers, before any defender, and step around defenders while the weapon reloads. Leave
     when hurt, or when the defenders that can hit the unit are worth more than it and its allies beside it. No opinion on others,

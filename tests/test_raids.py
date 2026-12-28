@@ -11,7 +11,7 @@ import policy
 import raid_test
 import raids
 from army_test import FIGHTS
-from missions import Mission
+from missions import Mission, TurnBack
 from raid_test import RAIDS, Raid
 from raids import ALARM, CALM, OUTSIDE, SECOND, THERE, Base, Defence, RaidGame, Start, mineral_line, refuges_around, starts_of
 from battlefield import Ground, Place
@@ -187,6 +187,69 @@ def test_the_table_of_results():
     assert "+20 (+0 to +40)" in text and "50%" in text and "reapers-nobody, jump" in text
 
 
+def test_when_the_raiders_are_called_back():
+    never, late, strong = TurnBack(), TurnBack(after=15), TurnBack(share=1)
+    assert never.why(60, ours=100, theirs=900) is None
+    assert [late.why(seconds, 100, 900) for seconds in (None, 14.9, 15)] == [None, None, "time"]  # None: they saw nobody yet
+    assert [strong.why(60, 400, theirs) for theirs in (400, 401)] == [None, "defenders"]
+    assert TurnBack(15, 1).why(20, 100, 101) == "defenders" and TurnBack(15, 1).why(20, 100, 0) == "time"
+
+
+def commanded(turn_back, ours=((0, 4),) * 4):
+    """A raid by Reapers of 100 each that started at 0, 40. see: what its units see in a frame, and who dies in sight."""
+    game = raid(ours, CAME, CAME, frames=0)
+    game.told, game.home, game.turn_back = Mission("raid", (0.0, 4.0), THERE), Mission("retreat", (0.0, 40.0), raids.HOME), turn_back
+    game.known, game.first_enemy = {}, None
+
+    def see(frame, *enemies, dead=()):
+        game.frame, game.dead = frame, set(dead)
+        game.units = [SimpleNamespace(tag=tag, unit_type=kind, alliance=4, display_type=shown) for tag, kind, shown in enemies]
+        game._command()
+        return game.told.kind
+
+    return game, see
+
+
+def test_they_are_called_back_once_and_for_good():
+    game, see = commanded(TurnBack(after=10))
+    assert see(0) == see(400) == "raid"  # no enemy yet
+    assert see(448, (1, SCV, 1)) == see(448 + 223) == "raid"
+    assert see(448 + 224) == "retreat" and game.told.place == (0, 40)
+    first = game.called
+    assert (first["why"], first["at"], first["ours"], first["theirs"], first["net_value"]) == ("time", 672, 400, 0, 0)
+    assert see(900) == "retreat" and game.called is first
+
+
+def test_a_commander_counts_only_the_defenders_that_were_seen():
+    game, see = commanded(TurnBack(share=1), ours=[(0, 4)])  # a Reaper of 100, Marines of 50
+    assert see(4, (1, SCV, 1), (2, SCV, 1), (3, SCV, 1), (4, HALL, 1)) == "raid"  # who cannot fight is no defender
+    assert see(8, (5, MARINE, 1), (6, MARINE, 1), (7, MARINE, 2)) == "raid"  # as much as the Reaper, and one out of sight
+    assert see(12, (8, MARINE, 1), dead=[5]) == "raid"
+    assert see(16, (9, MARINE, 1)) == "retreat"  # those seen before still count
+    assert game.called["theirs"] == 150
+    assert commanded(TurnBack(share=1), ours=[(0, 4)] * 2)[1](4, (5, BUNKER, 1)) == "retreat"  # 100, and 4 Marines inside
+
+
+def test_a_raid_that_was_called_back_is_over_once_all_are_out():
+    far, near = (0, 4 + OUTSIDE + 1), (0, 4 + OUTSIDE - 1)
+    for ours, over in (([far, near], False), ([far, far], True)):
+        game = raid(ours, CAME, CAME, been_there=False)
+        game.called = {"why": "defenders"}
+        assert game.over == over
+    assert game.result()["called_back"] == {"why": "defenders"} and game.result()["net_value"] == -50
+
+
+def test_the_references_walk_back_at_once_when_they_are_called():
+    game = SimpleNamespace(told=Mission("raid", (0.0, 4.0), 8.0))
+    for name in raids.SCRIPTS:
+        game.told = Mission("raid", (0.0, 4.0), 8.0)
+        script = raids.SCRIPTS[name](game)
+        script.reset()
+        script([unit(1, 0, 5, REAPER)], [])
+        game.told = Mission("retreat", (0.0, 40.0), 3.0)
+        assert told(script([unit(1, 0, 5, REAPER)], [])) == {1: (MOVE, (0, 40))}
+
+
 def test_the_references_go_to_the_place():
     game = SimpleNamespace(told=Mission("attack", (0.0, 4.0), 8.0))
     ours = [unit(1, 0, 30, REAPER), unit(2, 0, 10, REAPER)]
@@ -208,8 +271,12 @@ def test_the_enemy_notices_when_it_first_sees_a_raider():
     assert seen == [None, 8, 8, 8]
 
 
-@pytest.mark.parametrize("reach, shown, does", [(True, "attack", MOVE), (False, "raid", ATTACK)])
-def test_with_reach_a_model_sees_the_mission_to_attack_and_its_units_walk(monkeypatch, reach, shown, does):
+@pytest.mark.parametrize("kind, options, shown, does", [
+    ("raid", {"reach": True}, "attack", MOVE), ("raid", {}, "raid", ATTACK),
+    ("retreat", {"go_back": True, "reach": True}, "retreat", MOVE), ("retreat", {"go_back": True, "hold": True}, "attack", MOVE),
+    ("retreat", {}, "retreat", ATTACK), ("attack", {"go_back": True}, "attack", ATTACK),
+])
+def test_what_a_model_sees_of_its_mission_and_when_its_units_walk(monkeypatch, kind, options, shown, does):
     """The model always says attack-move to the place."""
     saw = []
 
@@ -236,13 +303,13 @@ def test_with_reach_a_model_sees_the_mission_to_attack_and_its_units_walk(monkey
         return row
 
     def predict(rows, **_):
-        saw.extend(kind for kind in ("attack", "raid") if rows[0, INPUTS.index(f"mission.{kind}")])
+        saw.extend(kind for kind in ("attack", "raid", "retreat") if rows[0, INPUTS.index(f"mission.{kind}")])
         return np.array([ATTACK_PLACE]), None
 
     monkeypatch.setattr(policy, "View", View)
-    game = SimpleNamespace(told=Mission("raid", (0.0, 4.0), 8.0), unit_data=None, start_raw=None, client=None, observation=None, time_left=1,
+    game = SimpleNamespace(told=Mission(kind, (0.0, 4.0), 8.0), unit_data=None, start_raw=None, client=None, observation=None, time_left=1,
                            theirs={1: unit(1, 0, 0)})
-    player = policy.ModelPolicy(game, "raid", reach=reach)
+    player = policy.ModelPolicy(game, "raid", **options)
     player.model = SimpleNamespace(predict=predict)
     player.withheld = set()
     assert asyncio.run(player.decide([None], [SimpleNamespace(pos=SimpleNamespace(x=0, y=0), radius=1)])) == [does]

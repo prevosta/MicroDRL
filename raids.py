@@ -13,9 +13,9 @@ from sc2.position import Point2
 import battle
 from army_test import WORKERS, trade_value
 from battlefield import RAMP, Place
-from missions import Mission
+from missions import Mission, TurnBack
 from raid_test import BASES, STATIC, Raid
-from second import ModelPlayer
+from second import VISIBLE, ModelPlayer
 
 SECOND = 22.4  # game frames, at the speed of ladder games
 N_WORKERS = 16
@@ -27,6 +27,7 @@ THERE = 8.0  # cells from the middle of the mineral line in which a raider has b
 OUTSIDE = 20.0  # cells from it, from where on a raider has got out
 REFUGE = 8.0  # cells from the middle of the town hall to where they run
 ARRIVED = 3.0  # cells from there, of the middle of all workers, from which on they choose again
+HOME = 3.0  # cells around where the raiders started, to where they go back when they are called
 SETTLE = 3  # seconds for which the workers mine before the raiders are there
 
 NEAR, FAR = (22.0, 32.0), (36.0, 50.0)  # the way of the raiders to the mineral line. All start farther than OUTSIDE
@@ -240,6 +241,8 @@ class RaidGame(battle.Game):
     died = frozenset()  # tags of all that died in this step
     helped = None  # game frames into the raid at which the help came
     met = False  # whether one of ours ever came near a worker, as near as makes them run
+    turn_back = TurnBack()  # when our units are called back. Set it before a raid
+    called = None  # how it was when they were
     buildings, broken, been_there = {}, {}, False  # buildings of the base by tag, and those that we destroyed
 
     async def _read(self):
@@ -283,6 +286,7 @@ class RaidGame(battle.Game):
         the mineral line, as a player knows where bases are."""
         self.raid, self.base = raid, base
         self.told, self.limit = Mission(mission, base.line, THERE), int(LIMIT * SECOND)
+        self.home, self.called, self.known, self.first_enemy = Mission("retreat", start.spot, HOME), None, {}, None
         self.second.limit, self.second.race = self.limit, raid.race
         self.run(self._stage_raid(raid, base, start, seed))
 
@@ -394,6 +398,29 @@ class RaidGame(battle.Game):
             self.came |= {tag: self.types.name[u.unit_type] for tag, u in came.items()}
             self.second.join_in(came)
         self._watch(self.died)
+        self._command()
+
+    def _command(self):
+        """Call our units back if it is time to. It knows only what they saw, as a player would: no enemy out of their sight, and no
+        help that is still on its way."""
+        in_sight = [u for u in self.units if u.alliance == battle.ENEMY and u.display_type == VISIBLE]
+        if in_sight and self.first_enemy is None:
+            self.first_enemy = self.frames
+        self.known |= {u.tag: self.types.name[u.unit_type] for u in in_sight if self._defends(u)}
+        self.known = {tag: name for tag, name in self.known.items() if tag not in self.dead}
+        if self.called or not self.ours:
+            return
+        ours = self._value(Counter(self.types.name[u.unit_type] for u in self.ours.values()))
+        theirs = Counter(self.known.values())
+        theirs = self._value(theirs + Counter(Marine=MARINES_INSIDE * theirs["Bunker"]))  # nobody sees who is in it
+        why = self.turn_back.why(None if self.first_enemy is None else (self.frames - self.first_enemy) / SECOND, ours, theirs)
+        if why:
+            self.told, self.called = self.home, {"why": why, "at": self.frames, "ours": ours, "theirs": theirs, "net_value": self._net_value(
+                Counter(self.types.name[u.unit_type] for u in self.ours.values()))}
+
+    def _defends(self, unit) -> bool:
+        name = self.types.name[unit.unit_type]
+        return name not in WORKERS and (name in STATIC or bool(self.types.weapons[unit.unit_type]))
 
     def _watch(self, dead: set):
         """Write down what this moment tells about the course of the raid."""
@@ -423,7 +450,7 @@ class RaidGame(battle.Game):
     def _end(self) -> str | None:
         if not self.ours:
             return "dead"
-        if self.been_there and min(self._distances()) > OUTSIDE:
+        if (self.been_there or self.called) and min(self._distances()) > OUTSIDE:
             return "out"
         return "time" if self.frames >= self.limit else None
 
@@ -441,7 +468,7 @@ class RaidGame(battle.Game):
             "got_out": dict(out), "inside_at_end": dict(Counter(map(name, inside))), "been_there": self.been_there, "met_workers": bool(self.met),
             "worker_seconds_idle": round(self.second.idle, 1), "help_came": self.helped is not None,
             "first_seen": None if self.second.seen is None else self.second.seen - self.start_frame, "help_at": self.helped,
-            "end": self._end(), "frames": self.frames, **self.course.result(), "lost_before_help": self.lost_before_help,
+            "called_back": self.called, "end": self._end(), "frames": self.frames, **self.course.result(), "lost_before_help": self.lost_before_help,
             "lost_after_help": sum(self.raid.ours.values()) - len(self.ours) - self.lost_before_help,
         }
 
@@ -470,14 +497,16 @@ class ToThePlace:
         self.game = game
 
     def reset(self):
-        self.decisions = 0
+        self.decisions, self.told = 0, None
 
     def __call__(self, ours: list, theirs: list) -> list:
-        renew = self.decisions % (battle.RENEW // battle.GAME_STEP) == 0
-        self.decisions += 1
+        renew = self.decisions % (battle.RENEW // battle.GAME_STEP) == 0 or self.told != self.game.told
+        self.decisions, self.told = self.decisions + 1, self.game.told
         return [battle._order(u, self._how(u), Point2(self.game.told.place)) for u in ours] if renew else []
 
     def _how(self, unit) -> AbilityId:
+        if self.game.told.kind == "retreat":
+            return AbilityId.MOVE_MOVE
         way = math.dist((unit.pos.x, unit.pos.y), self.game.told.place)
         return AbilityId.MOVE_MOVE if self.walks and way > self.game.told.radius else AbilityId.ATTACK_ATTACK
 
