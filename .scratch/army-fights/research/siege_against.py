@@ -1,7 +1,9 @@
 """Where is siege mode wrong? Enemies from the side, with air units, with a long reach, or upon us at once. Hidden map, against a
 second player. training-proposals.md, section 20.
 
-    python siege_against.py OUT SEED EACH MAP,MAP... NUMBER:FACTOR...     in the container, from /app. It runs two games"""
+    python siege_against.py OUT SEED EACH MAP,MAP... NUMBER:FACTOR...     in the container, from /app. It runs two games
+
+A replay of each fight on each map is saved next to OUT if /replay-maps is there."""
 import json
 import math
 import sys
@@ -89,6 +91,7 @@ if __name__ == "__main__":
             ours, enemy, race, theirs_have, flank = FIGHTS[int(number)]
             theirs_now = theirs = sized(enemy, float(factor))
             for map_name in maps.split(","):
+                replay = f"{Path(out).stem}-{number}-{map_name}.SC2Replay" if Path("/replay-maps").is_dir() else None
                 try:
                     game.start(Path(f"/maps/{map_name}.SC2Map"), race, second=ModelPlayer("melee-advance"), hidden_map=True)
                     value = game.types.army_value
@@ -107,9 +110,14 @@ if __name__ == "__main__":
                                 lines.write(json.dumps({
                                     "number": int(number), "factor": float(factor), "fight": f"{text(ours)} vs {text(theirs)}", "player": name,
                                     "flank": side_of, "upgrades": theirs_have, "map": map_name, "place": place.name, "side": side,
-                                    "seed": seed + n, "uses": uses, "start_frame": start, "end_frame": game.frame,
+                                    "seed": seed + n, "replay": replay, "uses": uses, "start_frame": start, "end_frame": game.frame,
                                     "ours_value": value(ours), "theirs_value": value(theirs), "ours_value_left": value(result["ours_left"]),
                                     "theirs_value_left": value(result["theirs_left"]), **result}) + "\n")
+                    if replay:
+                        try:
+                            game.save_replay(Path(out).with_name(replay), Path("/replay-maps"))
+                        except Exception as error:  # the results are safe
+                            print(f"No replay {replay}: {error}", flush=True)
                     print(map_name, fight, "done", flush=True)
                 except Exception as error:
                     print(json.dumps({"fight": fight, "map": map_name, "stopped": repr(error)[:300]}), flush=True)
