@@ -255,17 +255,17 @@ Played on 2026-12-28 on 72249ea, which plays the same as 8f1861c. The last test 
 
 Written on 2026-12-28, before the first of these fights. Asked for by Orchestrator, as `solo-7` passed so narrowly and on a second try. `solo-7` is adopted,
 and this does not take that back.
-- **It decides only from which model the next lesson starts.** Over all 432 fights of each model, the 216 above and 216 new ones: if `solo-7` wins less
-  than `solo-6` with the 95% range of the difference below 0, or trades less with its range below 0, the next lesson starts from `solo-6`. Otherwise it
-  starts from `solo-7`.
+- **It decides only one thing.** Over all 432 fights of each model, the 216 above and 216 new ones: if `solo-7` wins less than `solo-6` with the 95%
+  range of the difference below 0, or trades less with its range below 0, the next lesson starts from `solo-6`. If not, the start stays open, and
+  Orchestrator chooses it with Curriculum's plan, by how much room is left in v1.
 - **The range:** difference of two independent samples, 1.96 standard errors, as in the tables above.
-- **How it is played:** the same 216 starts with `--fog --advance`, both models on 72249ea, one container, map by map with both models in turn. No verdict
-  before all 12 parts are played, and no part is played again because of its result.
-- **Do the same starts tell something new?** Yes. 14 fights of `solo-7` were played twice because of the stop for memory: none ended the same, and 3 had
-  another winner.
-- **What it can see:** about 7 points of wins or 4.5 of trade. A smaller loss stays unseen, so "starts from `solo-7`" will not mean that it is as good.
+- **How it is played:** the same six fights, maps and places, with new starts: seed 200000, the same for both models. `--fog --advance --hidden-map`,
+  both on 72249ea, one container, map by map with both models in turn. No verdict before all 12 parts are played, and no part is played again because of its result.
+- **What it can see:** about 7 points of wins or 4.5 of trade. A smaller loss stays unseen, so finding none will not mean that `solo-7` is as good.
 - **Known beforehand:** the first half, in which `solo-7` was 6.5 points lower. It counts, so the rule leans towards `solo-6` as far as that was chance.
 - The new halves are also reported by themselves, without a decision.
+- *Changed before the first fight:* 25e39bf had the old starts again, and `solo-7` as the start if no loss is found. Curriculum pointed out the first,
+  Orchestrator decided both. sharpy does not repeat itself, though: of 14 fights that `solo-7` played twice on the same start, none ended the same.
 
 ### How `careful` loses its two worst fights
 
