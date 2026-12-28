@@ -57,3 +57,6 @@ def test_records():
     }
     assert (line["ours_value"], line["theirs_value"], line["ours_value_left"], line["theirs_value_left"]) == (275, 100, 100, 0)
     assert line["won"] and not line["defends"] and line["round"] == 1  # player 2 attacks in the first round
+    rounds.results[0]["sight"] = {"seen_at_start": 4, "start_gap": 30.5}
+    line, = records(game, {"commit": "abc", "policy": "p", "opponent": "o"})
+    assert line["seen_at_start"] == 4 and line["start_gap"] == 30.5

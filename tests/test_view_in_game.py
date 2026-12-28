@@ -16,6 +16,7 @@ import army_test
 import battle
 from lessons import kite
 from missions import Mission, attack_the_enemy
+from policy import ModelPolicy
 from view import AIMS, ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, STEPS, USE, View
 
 pytestmark = pytest.mark.game
@@ -443,6 +444,9 @@ def test_every_ability_of_our_units_has_a_row(game):
     for name in {name for fight in army_test.FIGHTS.values() for name in fight.ours} | {"SiegeTank", "SiegeTankSieged", "Cyclone", "Medivac", "WidowMine", "WidowMineBurrowed", "Ghost"}:
         kind = U(game.types.number[name])
         scene = Scene(game, (kind, True, 0))
+        if name in battle.ARMORY:  # the game offers their change of form only to an army that has one
+            game.run(game.client.debug_create_unit([(U.ARMORY, 1, game._far_from(scene.place), 1)]))
+            scene.step(8)
         query = query_pb2.RequestQuery(abilities=[query_pb2.RequestQueryAvailableAbilities(unit_tag=scene.units[0])])
         offered = {a.ability_id for a in game.run(game.client._execute(query=query)).query.abilities[0].abilities}
         rows = {a.order for a in abilities.of(kind.value)}
@@ -500,3 +504,20 @@ def test_thrown_on_the_ground(game, name, kind):
             assert start - min(life) == pytest.approx(ability.damage, abs=1)
             assert abs(hits[0] - seen[0] - ability.delay) <= 2
             assert abs(max(hits[-1], seen[-1]) - seen[0] - ability.delay - ability.duration) <= 3
+
+
+def test_units_that_defend_are_told_so_and_the_result_says_if_they_did(game):
+    place, seen = game.places(1)[0], []
+    policy = ModelPolicy(game, "step-back", fog=True)
+    predict = policy.model.predict
+    policy.model.predict = lambda rows, **options: seen.append(rows) or predict(rows, **options)
+    for defends in (True, False):
+        seen.clear()
+        game.stage({"Marine": 3}, {"Zealot": 1}, place, 1, 0, defends=defends, limit=200)
+        result = game.fight(policy, battle.SCRIPTS["wait"](game.types))
+        names = "mission.defend", "mission.attack", "mission.way"
+        told = np.concatenate(seen)[:, [INPUTS.index(name) for name in names]]
+        assert (result["end"], result["frames"], result.get("held")) == ("time", 200, True if defends else None)
+        assert (told[:, 0] == defends).all() and (told[:, 1] != defends).all() and (told[:, 2] == 0).all() == defends
+    game.stage({"Marine": 1}, {"Zealot": 1}, place, 1, 0)
+    assert game.defended is None and game.limit == battle.TIME_LIMIT

@@ -4,6 +4,7 @@ import copy
 import numpy as np
 import torch
 
+import offers
 import skills
 import trade
 from terrain import DIRECTIONS
@@ -284,18 +285,23 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
     keep: the share of the decisions that stay as they were which is learned from. They count more, so that all together
     weigh the same. This saves memory.
 
+    Rules get all abilities that the game offers. The pupil gets those that it was taught before, and from the next lesson
+    on also those that a rule has used here. Their names are in model.abilities, which its file keeps.
+
     Several rules can teach, each in its own fights: then rule, only and weight are lists with one entry for each."""
     if isinstance(rule, str):
         rule, only, weight = [rule], [only], [weight]
     some, rng = any(only), np.random.default_rng(seed)
     model.policy.action_dist.distribution = None  # left from its last use, and in the way of a copy
     before = copy.deepcopy(model.policy) if some else None
+    had = offers.of(model)
+    model.abilities = sorted(had)
 
     def as_before(seen):
-        return before.predict(seen, deterministic=True)[0]
+        return before.predict(offers.limit_rows(seen.copy(), had), deterministic=True)[0]
 
     def pupil(seen):
-        return model.predict(seen, deterministic=False)[0]
+        return model.predict(offers.limit_rows(seen.copy(), model.abilities), deterministic=False)[0]
 
     def play(player):
         rules = [None if r == STAY else RULES[r] for r in rule]
@@ -307,12 +313,18 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
         if keep < 1:
             use = (taught > 0) | (rng.random(len(taught)) < keep)
             seen, shown, taught = seen[use], shown[use], taught[use]
+        by_rule = taught > 0
+        uses = offers.used(seen[by_rule, :N_INPUTS], shown[by_rule])
+        model.abilities = sorted({*model.abilities, *uses})
         examples.append((seen, shown, taught))  # in the order of play, so that whole fights are held back
         merged = [np.concatenate(part) for part in zip(*examples)]
+        offers.limit_rows(merged[0], model.abilities)  # as the pupil will see them when it plays
         learned = teach_actions(model.policy, *merged[:2], seed, merged[2], weight, epochs, 1 / keep)
-        report.append({"lesson": number + 1, "won": round(won, 3)} | learned)
+        report.append({"lesson": number + 1, "won": round(won, 3), "abilities": model.abilities,
+                       "uses_shown": uses} | learned)
         print(report[-1], flush=True)
     seen, shown, _, _, returns, won = play(pupil)
-    report.append({"lesson": "value", "won": round(won, 3)} | teach_values(model.policy, seen, shown, returns, seed))
+    report.append({"lesson": "value", "won": round(won, 3)} | teach_values(
+        model.policy, offers.limit_rows(seen, model.abilities), shown, returns, seed))
     print(report[-1], flush=True)
     return report

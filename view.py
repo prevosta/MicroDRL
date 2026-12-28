@@ -184,6 +184,14 @@ def changes_form(unit) -> bool:
     return any(o.ability_id in abilities.CHANGES for o in unit.orders)
 
 
+def about_ability(a: abilities.Ability) -> tuple:
+    """What an ability slot tells that is always the same. offers.py tells abilities apart by it."""
+    return (
+        a.health / 30, a.energy / 100, a.range / 10, a.radius / 3, a.damage / 30, a.heals, a.speeds_up, a.changes_form,
+        a.duration / (10 * SECOND), "self" in a.aims, bool(a.aims & {"enemy", "ally"}), "spot" in a.aims,
+    )
+
+
 class View:
     """One for each game. Call `reset` before each fight, then `observe` and `orders` in turn."""
 
@@ -194,6 +202,7 @@ class View:
         self.info = start_raw
         self.terrain = Terrain(Ground.of_game(start_raw))
         self.obstacles = None  # when these change, the ground may
+        self.left = frozenset()  # names of abilities that the game may go on using by itself, as the policy does not know them
         self.told = set()  # units whose abilities the game no longer uses by itself. Not to be forgotten: a second time turns it on
         self.reset()
 
@@ -250,7 +259,8 @@ class View:
         actions = [
             sc2api_pb2.Action(action_raw=raw_pb2.ActionRaw(
                 toggle_autocast=raw_pb2.ActionRawToggleAutocast(ability_id=a.order, unit_tags=[u.tag])))
-            for u in new for a in self.kinds[u.unit_type].abilities if a.by_itself
+            for u in new for a in self.kinds[u.unit_type].abilities
+            if a.by_itself and a.name not in self.left
         ]
         if actions:
             await client._execute(action=sc2api_pb2.RequestAction(actions=actions))
@@ -382,6 +392,15 @@ class View:
             us.cost / 500, us.worker, us.life / us.full, us.life / 100, us.energy / 100, us.cooldown / 20,
             us.period / 20, us.range / 10, us.speed / 5, us.armor / 5, np.array(lost) / 30, us.flying, orders,
         ])
+
+    def with_missions(self, inputs: np.ndarray, missions: list[Mission]) -> np.ndarray:
+        """The inputs of the last observation, but with what they would say of these missions. Orders still follow the others."""
+        others, ways = self.missions, self.ways
+        self.missions, inputs = missions, inputs.copy()
+        nothing, left = np.zeros((len(inputs), N_ACTIONS), dtype=bool), inputs[0, INPUTS.index("mission.time_left")]
+        inputs[:, BLOCKS["mission"]] = self._ground(nothing, left)[1]
+        self.missions, self.ways = others, ways
+        return inputs
 
     def _ground(self, allowed: np.ndarray, time_left: float) -> tuple[np.ndarray, np.ndarray]:
         us, ground = self.us, self.terrain
@@ -642,9 +661,7 @@ class View:
                 else:
                     active = a.buff is not None and a.buff in u.buff_ids
                 out[i, slot] = (
-                    ready, active, max(1 - since / a.cooldown, 0) if a.cooldown else 0, a.health / 30, a.energy / 100,
-                    a.range / 10, a.radius / 3, a.damage / 30, a.heals, a.speeds_up, a.changes_form,
-                    a.duration / (10 * SECOND), "self" in a.aims, bool(a.aims & {"enemy", "ally"}), "spot" in a.aims,
+                    ready, active, max(1 - since / a.cooldown, 0) if a.cooldown else 0, *about_ability(a),
                 )
                 if not ready or active and not a.comes:
                     continue

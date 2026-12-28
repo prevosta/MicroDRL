@@ -25,7 +25,7 @@ plays all fights of a race. Our army attack-moves without Stimpack.
 | angler | no, from reading its code | does nothing unless both sides have a Pylon, and uses fixed places of the arena map. Not run | |
 | Nani-Z | no, from reading its code | brings a library for Python 3.11 only, our image has 3.12. Commands only Zerglings and Roaches. Not run | |
 
-**In all fights below, the bots saw our whole army all the time, so they were stronger than on the ladder.**
+**In all fights below, the bots saw our whole army all the time, so they were stronger than in a ladder game on a real map.** (The micro arena has no fog, there they see it too.)
 
 Fights that our attack-moving army won. **These are too few to say how strong a bot is**; they only show that the bots fight:
 
@@ -51,8 +51,8 @@ The first column is sharpy-micro-T, which can join as any race (a first, shorter
 - **Nothing limits the fights.** Staging, places, upgrades for both armies and many fights in one game work as before.
 - **One sharpy serves all races.** sharpy-micro-T joined as Terran gave orders to all Protoss and Zerg units too.
 - **The bot has no fog.** It sees all our units from the first frame, because one revealed map counts for both players (measured by
-  Inputs, `docs/facts.md`, "What our staged fights show or allow that a ladder game does not"). So bots are stronger here than on the
-  ladder, and every result against one must say so, until the map can be hidden during the fight.
+  Inputs, `docs/facts.md`, "What our staged fights show or allow that a ladder game does not"). So bots are stronger here than in a
+  ladder game on a real map (not than in the micro arena, which has no fog), and every result against one must say so, until the map can be hidden during the fight.
 - **A bot that ends or stops answering is a problem, never our win.** Both were tried with small bots of our own: reported
   after 0.8 s and after 60 s.
 - **Not tried:** Ley Lines and other maps, spell casters, Medivacs, Siege Tanks and other units, more than 40 enemies, and a
@@ -102,22 +102,33 @@ they lose when the enemy is no longer a script?
   - 16 Marine [Combat Shield & Stimpack] vs 40 Zergling [Zergling speed]
 - **Where:** all six maps, one open place, one choke and one ramp on each, from both sides, seed 0. That is 36 of each fight, 216
   for each policy, always from the same starts.
-- **Who plays our army:** `army/steady+fog`, `army/careful+fog`, `kiting-stim+fog` and `attack-move`. Added on the same day, still before
-  the first fight: both models also with `--advance`, as without it they stand still while they know of no enemy.
+- **Who plays our army,** decided with Orchestrator before the first fight: `attack-move`, `kiting-stim+fog+advance`,
+  `army/steady+fog`, `army/steady+fog+advance` and `army/careful+fog+advance`. The rule gets `--advance` because without it its units stand
+  still while they know of no enemy, which would make it an unfair teacher to compare with.
 - **The map:** hidden for both sides against sharpy (`--hidden-map`, always on for this set against a bot; the opponent is then
-  called `bot-sharpy-micro-T+hidden-map`). So sharpy sees only what its units see, as on the ladder. Against the script the map stays
+  called `bot-sharpy-micro-T+hidden-map`). So sharpy sees only what its units see, as in a ladder game on a real map. Against the script the map stays
   revealed, and our own `attack-move` is told where all enemies are in both.
 - **Against:** `bot-sharpy-micro-T`, and the same starts against `attack-move`.
 - **What counts:** the trade (value destroyed minus value lost) for each 100 of our army, and the share of fights won, both over
-  all 216. Next to them each kind of fight. Counted as
-  independent samples, two policies at 216 fights each differ by up to 9.4 points of fights won by chance alone (95%). A true
-  difference of 13.5 points is found four times out of five. So this answers whether a model is much better than attack-moving
-  or than the rule, not whether `careful` is a little better than `steady`: 432 fights each would find 9.5 points, 864 each 6.7.
-  Single kinds of fights (36) only show differences of about 23 points. With six policies, one of the 15 comparisons can look
-  real by chance, so a difference just over the limit is only a hint.
+  all 216. Next to them each kind of fight.
+- **Differences below 13 points of fights won are no findings.** As independent samples, two policies at 216 fights each differ by up to
+  9.4 points by chance alone (95%), and a true difference of 13.5 is found four times out of five. With five policies there are ten
+  comparisons, so one could look real by chance. This answers whether a model is much better than attack-moving or than
+  the rule, not whether `careful` is a little better than `steady`: 864 fights each would find 6.7 points. Single kinds of fights
+  (36) only show differences of more than 23 points.
+- **What decides,** written before the first counted fight:
+  - One policy is better than another if it wins at least 13 points more, or if the 99.5% interval of the difference in trade (two
+    independent samples of 216, normal approximation) does not contain 0. 99.5% instead of 95% because of the ten comparisons.
+  - If wins and trade point in opposite directions, neither is called better; both are reported.
+  - Three questions, in this order: is `careful+fog+advance` or `steady+fog+advance` better than `attack-move`? Better than
+    `kiting-stim+fog+advance`? Does `steady` gain from `--advance`? All else, such as single maps and kinds of fights, is only described.
+  - `attack-move` is told where all enemies are and the others are not, so a tie with it is not a defeat of the model's micro.
+  - All 1,080 fights count, also those by time. The same numbers without the fights in which nobody was hurt stand next to them, but do not decide.
+  - No verdict before all 30 parts are played, and no part is played again because of its result. A part that did not finish is put
+    aside whole and played again; the report says how many.
 - **Cost:** a model needed about 7.6 seconds a fight against sharpy (6 fights, with other containers running), attack-moving about 4.
-  So about 30 minutes for each model or rule and 16 for attack-moving: about 2 hours 45 minutes for the six policies against sharpy, one
-  container, in parts of one policy each. Against the script about 3 minutes for each.
+  So about 30 minutes for each model or rule and 16 for attack-moving: about 2 hours 20 minutes for the five policies against sharpy, one
+  container, in 30 parts of one policy on one map, all policies on a map before the next map. Against the script about 3 minutes for each.
 - **Not fight by fight:** with a second player, the same fight does not repeat (Inputs: 72 fights played twice, none the same, 37 and
   42 won). So two policies are compared as if their starts were different, by the shares over all 216.
 - **Shown apart:** fights in which the time was up and nobody was hurt. They do not tell how well a policy fights.
@@ -125,8 +136,58 @@ they lose when the enemy is no longer a script?
 
 ## Part 2: our AI in the micro arena against the seven
 
-**Built, but not played yet:** `ladder_bot.py` and `build_zip.py`. `army/steady` and `army/careful` are packed (1.3 MB each),
-and the packed bots load and decide in a container without a network, as aiarena's user. `ladder_test.py` can play them.
+**Played on 2026-12-27, against attack-moving and against sharpy.** `build_zip.py` packs a model with `ladder_bot.py`, and
+`ladder_test.py` plays it in a container without a network. Nothing was uploaded.
+
+### Result against attack-moving: both models win twice as many rounds as attack-moving
+
+10 games for each race and model (seeds 0 to 9), 300 rounds each; attack-moving has 900 rounds from 2026-12-25. No round had a problem or
+ended by time. The arena has no fog: our bot saw the whole enemy army at the start of all 600 rounds.
+
+| Rounds won | attack-moving | `army/steady` | `army/careful` |
+|---|---|---|---|
+| Against Terran | 46% | 69% | 71% |
+| Against Protoss | 32% | 62% | 68% |
+| Against Zerg | 14% | 61% | 53% |
+| **All** | **31%** | **64%** | **64%** |
+| Defended rounds | 25% | 65% | 67% |
+| Attacked rounds | 37% | 63% | 61% |
+| Trade for each 100 of our army | -17 | +22 | +27 |
+
+| By our units | attack-moving | `army/steady` | `army/careful` |
+|---|---|---|---|
+| Only Marines and Marauders (20 of 30 rounds): the model commands all | 32% | 75% | 78% |
+| With Hellions beside them (4 rounds) | 32% | 45% | 42% |
+| Only Hellions, Reapers and SCVs (6 rounds): the bot only attack-moves | 27% | 40% | 32% |
+
+- **Where it comes from:** the gain is in the rounds with Marines and Marauders. Ten of the 13 rounds that attack-moving never won in 30
+  tries were won at least once. The other three have Hellions or Reapers in them: Protoss 7, Zerg 7 and Zerg 8.
+- **What would help most next:** commanding Hellions and Reapers, which are in 10 of the 30 rounds.
+- **Limits:** the ten rounds of a game are always the same armies, so these numbers are about these 30 fights and not about others.
+  Single rounds have only 10 tries. `careful` won all 40 tries of the four rounds with Marauders and Marines against Zealots and Stalkers
+  or against the same army, `steady` 18; this was picked out afterwards, so it is a hint. The six rounds without a model's
+  units should be as good as attack-moving; 40% against 27% is within what chance does now and then.
+
+### Result against sharpy-micro-T: we still lose most rounds
+
+10 games for each model, all Terran against Terran, 100 rounds each; attack-moving has 90 rounds from before. No round had a problem.
+
+| | attack-moving | `army/steady` | `army/careful` |
+|---|---|---|---|
+| Rounds won | 19 of 90 (21%) | 23 of 100 (23%) | 32 of 100 (32%) |
+| Defended / attacked | 24% / 18% | 24% / 22% | 32% / 32% |
+| Only Marines and Marauders | 6 of 36 | 10 of 40 | 18 of 40 |
+| - of these, 5 Marauders and 10 Marines | 0 of 18 | 0 of 20 | 9 of 20 |
+| Trade for each 100 of our army | -36 | -31 | -24 |
+
+- `steady` is not better than attack-moving here, although it wins twice as many rounds against an enemy that attack-moves.
+- `careful` over all rounds: 32% against 21% can be chance. Its lead with Marauders fits what was seen against attack-moving, but the
+  split was looked at afterwards and has few tries. sharpy-v1 has three fights with Marauders and tells more.
+
+### Next: the same rounds with a model that commands Reapers
+
+Only if `army/solo-1` passes its own limits: the same 300 rounds, with its Reapers (and Hellions, if a later lesson teaches them) commanded
+by the model. The numbers above stay the comparison. Look at the 10 rounds with Hellions, Reapers or SCVs apart, decided here in advance.
 
 ### How it is built
 

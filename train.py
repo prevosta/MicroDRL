@@ -57,6 +57,7 @@ def learn(options):
     from stable_baselines3 import PPO
 
     from army_env import ArmyEnv
+    import offers
     from parallel_games import ParallelGames
     from policy import PossibleActions, take_over
     from seats import SeatRows, make_policy
@@ -78,6 +79,8 @@ def learn(options):
     reason = "done"
     model = None
     try:
+        if unknown := set(options.new_abilities or ()) - set(offers.NAMES):
+            raise ValueError(f"no abilities: {sorted(unknown)}. There are {offers.NAMES}")
         # A run that goes on must not repeat its first fights
         done = json.loads((out / "end.json").read_text())["decisions"] if options.resume and (
             out / "end.json").exists() else 0
@@ -102,6 +105,8 @@ def learn(options):
         else:
             model = make_policy(rows, PossibleActions, policy_kwargs=network, seed=options.seed, **SETTINGS)
         model.ent_coef = options.entropy
+        # Only the abilities that a model was taught are offered to it. Lessons add those that their rules use
+        model.abilities = sorted(offers.of(old, start)) if start else []
         if not options.resume:
             model.decisions = 0
         if (options.copy or options.teach) and not options.resume:
@@ -114,6 +119,8 @@ def learn(options):
                                   options.copy_epochs, options.keep_share)
             (out / "lessons.json").write_text(json.dumps(report, indent=2))
         if model.decisions < options.decisions:
+            model.abilities = sorted({*model.abilities, *(options.new_abilities or ())})
+            rows.abilities = model.abilities
             progress = _progress(out, options, seats)
             model.learn(10**12, callback=progress, reset_num_timesteps=not options.resume)
         if options.snapshots:
@@ -128,6 +135,8 @@ def learn(options):
             _save(model, out / "model.zip")
         decisions = model.decisions if model else 0
         (out / "end.json").write_text(json.dumps({"at": now(), "decisions": decisions, "reason": reason}))
+        if model:
+            print("Knows these abilities:", ", ".join(model.abilities) or "none", flush=True)
         print(f"Ended after {decisions:,} decisions: {reason}", flush=True)
         games.close()
 
@@ -277,6 +286,8 @@ def main():
     parser.add_argument("--copy-epochs", type=int, default=10, help="how often each lesson is gone through")
     parser.add_argument("--lessons", type=int, default=1, help="the rule plays the first, the pupil itself the others")
     parser.add_argument("--lesson-fights", type=int, default=300)
+    parser.add_argument("--new-abilities", nargs="+", metavar="NAME", help="from abilities.py, which a training with "
+                        "rewards may try besides those that the model was taught. Lessons add what their rules use")
     parser.add_argument("--quick", action="store_true", help="skip the tests after the training")
     parser.add_argument("--resume", action="store_true", help="go on with this run, with the fights it had")
     parser.add_argument("--snapshots", type=int, default=10, help="how many to save and test")
@@ -306,6 +317,8 @@ def main():
         parser.error("--copy-fights says where the rule teaches a model that --from names. All three go together")
     if options.teach:
         _check_teaching(parser, options)
+    if options.new_abilities and not options.decisions:
+        parser.error("--new-abilities is for a training with rewards. Without one the model would get them untaught")
     if options.copy == "aim" and not options.start:
         parser.error("--copy aim says nothing about moving, so it can only correct a model of --from")
     if not set(options.copy_fights or ()) <= set(options.fights):
@@ -327,6 +340,7 @@ def main():
             "maps": options.maps, "fog": options.fog, "own_part": options.own_part,
             "copy": options.copy, "copy_fights": options.copy_fights, "teach": options.teach,
             "keep_share": options.keep_share,
+            "new_abilities": options.new_abilities,
             "mark_weakest": options.mark_weakest, "copy_weight": options.copy_weight,
             "copy_epochs": options.copy_epochs,
             "opponent": SCRIPTS[0], **({"opponents": others} if others else {}),  # in the other fights
@@ -357,6 +371,7 @@ def main():
     command += ["--copy", options.copy] if options.copy else []
     for teaching in options.teach or []:
         command += ["--teach", *teaching]
+    command += ["--new-abilities", *options.new_abilities] if options.new_abilities else []
     command += ["--mark-weakest"] if options.mark_weakest else []
     command += ["--copy-fights", *options.copy_fights] if options.copy_fights else []
     command += ["--from", "/from.zip"] if options.start else []

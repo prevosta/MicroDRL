@@ -7,6 +7,7 @@ import numpy as np
 
 import trade
 from trade import _enemies, _unit
+from missions import GO_TO_THE_ENEMY
 from terrain import DIRECTIONS
 from view import AIMS, ALLIES, ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, MOVE_PLACE, STEPS, TREAT, USE
 
@@ -258,7 +259,19 @@ def ghost(inputs, allowed, snipe=True, emp=True):
 
 
 def advance(inputs, allowed):
-    """Without any known enemy: attack-move to the place of the mission. The other rules say attack-move then, which is
-    impossible without an enemy, so their units stand still."""
+    """Without any known enemy: attack-move to the place of the mission, if the mission is to go to the enemy. The other rules
+    say attack-move then, which is impossible without an enemy, so their units stand still."""
     alone = _enemies(inputs, "present")[0].max(axis=1) <= 0
-    return np.where(alone & allowed[:, ATTACK_PLACE], ATTACK_PLACE, -1)
+    goes = inputs[:, [INPUTS.index(f"mission.{kind}") for kind in GO_TO_THE_ENEMY]].max(axis=1) > 0
+    return np.where(alone & goes & allowed[:, ATTACK_PLACE], ATTACK_PLACE, -1)
+
+
+def hold(inputs, allowed):
+    """The counterpart of `advance`, for units that defend: without any known enemy, stand in the area of the mission, and come back
+    to it from outside. Step by step, as an order to go to the place would lead everyone on to its middle, and nothing stops it."""
+    alone = _enemies(inputs, "present")[0].max(axis=1) <= 0
+    defends = inputs[:, INPUTS.index("mission.defend")] > 0
+    path = inputs[:, [INPUTS.index("mission.path_x"), INPUTS.index("mission.path_y")]]
+    towards = np.where(allowed[:, STEPS : STEPS + 8], path @ DIRECTIONS.T, -np.inf)
+    back = np.where(np.isfinite(towards.max(axis=1)), STEPS + towards.argmax(axis=1), KEEP)
+    return np.where(alone & defends, np.where(inputs[:, INPUTS.index("mission.way")] > 0, back, KEEP), -1)

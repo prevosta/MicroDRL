@@ -6,7 +6,7 @@ from sc2.ids.ability_id import AbilityId
 import view
 from lessons import RULES
 from missions import Mission
-from skills import BOOST, CARGO, advance, boost, carry, ghost, heal, lock_on, mine, repair, siege
+from skills import BOOST, CARGO, advance, boost, carry, ghost, heal, hold, lock_on, mine, repair, siege
 from test_view import BURROWED, CYCLONE, GHOST, MINE, TEMPLAR, MARINE, MEDIVAC, SCV, SIEGED, TANK, ZERGLING, abilities, enemy, look, seeing, unit
 from view import ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, STEPS, USE
 
@@ -222,6 +222,36 @@ def test_without_a_known_enemy_a_unit_goes_to_the_place_of_the_mission():
     assert advance(*seen)[0] == RULES["step-back-advance"](*seen)[0] == ATTACK_PLACE and v.orders([ATTACK_PLACE])
     seen = look(v, ours, [enemy(11, ZERGLING, 28, 30)])
     assert advance(*seen)[0] == -1
+
+
+def test_only_units_that_attack_or_raid_go_there_each_by_its_own_mission():
+    """The others get no action from the rule, so what the model says stands."""
+    v, ours = seeing(), [unit(1 + k, MARINE, 20 + k, 30) for k in range(5)]
+    missions = [Mission(kind, (60, 30), 3) for kind in ("attack", "defend", "raid", "retreat", "attack")]
+    seen = look(v, ours, mission=missions)
+    assert seen[1][:, ATTACK_PLACE].all()
+    assert advance(*seen).tolist() == [ATTACK_PLACE, -1, ATTACK_PLACE, -1, ATTACK_PLACE]
+    assert v.orders(RULES["step-back-advance"](*seen)) and not v.orders(RULES["step-back-advance"](*look(v, ours, mission=missions[1])))
+    assert (advance(*look(v, ours, [enemy(11, ZERGLING, 28, 30)], mission=missions)) == -1).all()
+
+
+def test_who_defends_stands_in_the_area_and_comes_back_to_it():
+    v, ours = seeing(), [unit(1, MARINE, 20, 30), unit(2, MARINE, 27, 30), unit(3, MARINE, 40, 30), unit(4, MARINE, 27, 31)]
+    missions = [Mission("defend", (30, 30), 8)] * 3 + [Mission("attack", (60, 30), 3)]
+    seen = look(v, ours, mission=missions)
+    assert hold(*seen).tolist() == [STEPS, KEEP, STEPS + 4, -1]  # east, stand, west, not its mission
+    assert advance(*seen).tolist() == [-1, -1, -1, ATTACK_PLACE]
+    assert (hold(*look(v, ours, [enemy(11, ZERGLING, 28, 30)], mission=missions)) == -1).all()
+
+
+def test_the_model_can_be_shown_another_mission_than_the_one_that_units_have():
+    v, ours = seeing(), [unit(1, MARINE, 20, 30), unit(2, MARINE, 27, 30)]
+    here, there = Mission("defend", (30, 30), 8), Mission("attack", (60, 30), 3)
+    inputs, allowed = look(v, ours, mission=there)
+    ways, told = v.way().tolist(), v.with_missions(inputs, [here, here])
+    assert (told == look(seeing(), ours, mission=here)[0]).all() and (told != inputs).any()
+    assert hold(told, allowed).tolist() == [STEPS, KEEP] and hold(inputs, allowed).tolist() == [-1, -1]
+    assert v.way().tolist() == ways and v.orders([ATTACK_PLACE, KEEP])[0].target_world_space_pos.x == 60
 
 
 def test_an_enemy_that_just_went_out_of_sight_is_still_known():

@@ -330,7 +330,11 @@ def play(options):
                                 game, second = battle.Game(), opponent(options.opponent, Path(OPPONENTS))[0]
                                 begin(map_name)
                                 continue
-                            say(record | {
+                            # Abilities that a model could not use, as it was never taught them: offers.py
+                            kept = {key: sorted(names) for key, player in (
+                                ("withheld", policy), ("theirs_withheld", getattr(second, "policy", None)),
+                            ) if (names := getattr(player, "withheld", None))}
+                            say(record | kept | {
                                 "ours_value_left": value(result["ours_left"]),
                                 "theirs_value_left": value(result["theirs_left"]),
                                 "destroyed": trade(fight.theirs) - trade(result["theirs_left"]),
@@ -418,15 +422,17 @@ def main():
     parser.add_argument("--out", type=Path, default=ROOT / OUT, help="folder for the results")
     parser.add_argument("--map-folder", type=Path, default=ROOT / "maps")
     parser.add_argument("--image", default="microdrl", help="Docker image to play in")
-    parser.add_argument("--set", choices=SETS, help="play exactly this set of fights and places, on all maps")
+    parser.add_argument("--container", default="microdrl-army-test", help="its name, to play two tests at the same time")
+    parser.add_argument("--set", choices=SETS, help="play exactly this set of fights and places, on all maps. "
+                        f"Only {SHARPY_SET} may be played in parts, with --maps")
     parser.add_argument("--decisions", type=int, help="how long the model was trained, for a snapshot of a training")
     parser.add_argument("--fog", action="store_true", help="hide from a model the enemies that its units could not see "
                         "in a real game. Its results get a name of their own")
     parser.add_argument("--draw", action="store_true", help="a model draws its actions by their probability, as in "
                         "training, instead of the most likely one. Its results get a name of their own")
-    parser.add_argument("--advance", action="store_true", help="units of a model or rule attack-move to the place of the "
-                        "mission while no enemy is known. Its results get a name of their own")
-    parser.add_argument("--hidden-map", action="store_true", help="both sides get only what their units see, as on the ladder. "
+    parser.add_argument("--advance", action="store_true", help="units of a model or rule attack-move to the place of their "
+                        "mission, if it is to attack or raid, while no enemy is known. Its results get a name of their own")
+    parser.add_argument("--hidden-map", action="store_true", help="both sides get only what their units see, as on real maps. "
                         "Only against model-NAME and bot-NAME, and always for the set sharpy-v1 against a bot. Our scripts are "
                         "still told where all enemies are. The opponent gets a name of its own in the results")
     for hidden in ("--name", "--commit", "--model"):  # set for the container
@@ -441,7 +447,8 @@ def main():
         options.places, options.repeat, options.seed = 1, 1, PROGRESS_SEED
     if options.set:
         options.fights, options.kinds = SETS[options.set]
-        options.maps, options.repeat, options.seed = MAPS, 1, 0
+        options.repeat, options.seed = 1, 0
+        options.maps = options.maps if options.set == SHARPY_SET else MAPS  # long, so it may be played map by map
         options.places = SHARPY_PLACES if options.set == SHARPY_SET else PLACES
     opponent = opponent_file(options.opponent, options.opponents)
     if opponent and not opponent.is_file():
@@ -472,7 +479,7 @@ def main():
     name = f"{datetime.now():%Y%m%d-%H%M%S}-{options.policy.replace('/', '-')}-{options.opponent}{HIDDEN * options.hidden_map}"
     commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
     options.out.mkdir(parents=True, exist_ok=True)
-    command = ["docker", "run", "--rm", "--init", "--name", "microdrl-army-test", "--network", "none"]
+    command = ["docker", "run", "--rm", "--init", "--name", options.container, "--network", "none"]
     # A second player has a StarCraft II of its own
     command += ["--memory", "3500m" if opponent else "3g", "--security-opt", "no-new-privileges"]
     folders = [(options.map_folder, "/maps:ro"), (options.out, RESULTS)]

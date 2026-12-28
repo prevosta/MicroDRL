@@ -1,7 +1,7 @@
 """The bot for the micro arena on aiarena: a trained model commands our army, round after round.
 
 build_zip.py packs this file as run.py, next to model.zip. It gets no help from battle.py's Game, which only knows fights
-that it staged itself: the arena starts and ends the rounds, and the game's own fog hides enemies.
+that it staged itself: the arena starts and ends the rounds. It has no fog, so every enemy is known from the start.
 """
 import os
 from pathlib import Path
@@ -22,7 +22,9 @@ from stable_baselines3 import PPO
 
 import attack_move
 import battle
+import offers
 import policy  # noqa: F401, the model's file refers to it
+import skills
 from missions import Mission, attack_the_enemy
 from view import ATTACK_MOVE, ATTACK_PLACE, ENEMY, SELF, THROWN, View
 
@@ -38,6 +40,7 @@ class Rounds:
         y, x = np.nonzero(walkable)
         self.middle = np.array([x.min() + x.max() + 1, y.min() + y.max() + 1]) / 2
         self.tags, self.since, self.mission = set(), 0, None
+        self.defended = None  # the mission to defend, once a commander gives one. The model still sees the other: see policy.py
 
     def update(self, frame: int, ours: list, theirs: list, killed: bool) -> bool:
         """Returns whether a new round has started. ours: our living units, at least one. theirs: the visible enemies.
@@ -75,12 +78,15 @@ class LadderBot(BotAI):
         self.model = PPO.load(model, device="cpu")
         # A model from before some inputs were added gets only those that it knows: they are the first ones
         self.known = self.model.policy.features_extractor.inputs
+        self.abilities = offers.of(self.model, model)
+        self.withheld = set()  # names of the abilities that units had and the model was not offered
         self.view = self.rounds = None
 
     async def on_start(self):
         self.client.game_step = battle.GAME_STEP
         data = await self.client._execute(data=sc2api_pb2.RequestData(unit_type_id=True))
         self.view = View(data.data.units, self.game_info._proto.start_raw)
+        self.view.left = frozenset(offers.NAMES) - set(self.abilities)
         self.rounds = Rounds(self.view.terrain.walkable)
 
     async def on_step(self, iteration: int):
@@ -110,12 +116,24 @@ class LadderBot(BotAI):
         inputs, allowed = await self.view.observe(
             self.client, self.state.observation, ours, [self.rounds.mission] * len(ours), self.rounds.time_left(frame)
         )
-        return self.view.orders(with_attack_moves(self.choose(inputs, allowed), [u.unit_type for u in ours], allowed))
+        told = self.view.with_missions(inputs, [self.rounds.defended] * len(ours)) if self.rounds.defended else inputs
+        return self.view.orders(with_attack_moves(self.choose(inputs, allowed, told), [u.unit_type for u in ours], allowed))
 
-    def choose(self, inputs: np.ndarray, allowed: np.ndarray) -> np.ndarray:
-        """The model's action for each unit. inputs: [unit, input], allowed: [unit, action], both as View makes them."""
-        rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
-        return self.model.predict(rows, deterministic=True)[0]
+    def choose(self, inputs: np.ndarray, allowed: np.ndarray, told: np.ndarray | None = None) -> np.ndarray:
+        """The model's action for each unit, but without a known enemy it goes to the place of its attack, or stands in the
+        area that it defends, as models then stand still or wander. The micro arena has no fog, so this is for real maps.
+        inputs: [unit, input], allowed: [unit, action], both as View makes them. told: the inputs with the mission that the units
+        have, if the model is shown another."""
+        offered = offers.limit(inputs, allowed.copy(), self.abilities)
+        if new := offers.withheld(inputs, allowed, offered) - self.withheld:
+            self.withheld |= new
+            logger.info(f"Not offered to the model, as it was not taught them: {', '.join(sorted(new))}")
+        rows = np.concatenate([inputs[:, : self.known], offered], axis=1).astype(np.float32)
+        actions = self.model.predict(rows, deterministic=True)[0]
+        for rule in (skills.advance, skills.hold):
+            said = rule(inputs if told is None else told, allowed)
+            actions = np.where(said >= 0, said, actions)
+        return actions
 
 
 if __name__ == "__main__":

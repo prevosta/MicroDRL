@@ -6,6 +6,7 @@ from stable_baselines3.common.policies import ActorCriticPolicy
 from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 
 import battle
+import offers
 import skills
 from lessons import RULES
 from missions import attack_the_enemy
@@ -79,38 +80,50 @@ class Rule:
 class ModelPolicy:
     """A trained model as a script, for battle.Game.fight."""
 
-    def __init__(self, game: battle.Game, path, fog: bool = False, draw: bool = False, advance: bool = False):
+    def __init__(self, game: battle.Game, path, fog: bool = False, draw: bool = False, advance: bool = False,
+                 hold: bool = False):
         """path: a model's file or a rule's name. fog: keep enemies from it that its units could not see in a real game.
         draw: choose actions by their probability, as in training, instead of the most likely one.
-        advance: units attack-move to the place of the mission while no enemy is known, whatever the model says. An enemy out
-        of sight that the view still remembers is known."""
+        advance: units whose mission is to attack or raid attack-move to its place while no enemy is known, whatever the model
+        says. An enemy out of sight that the view still remembers is known.
+        hold: units that defend then stand in the area of their mission, or come back to it, whatever the model says. And the
+        model sees the mission to attack instead, as no model has learned to defend: .scratch/army-fights/defend.md"""
         torch.set_num_threads(1)  # More are not faster for so few units, and would slow a training next to it
         self.game = game
         self.model = Rule(RULES[path]) if path in RULES else PPO.load(path, device="cpu")
         # A model from before some inputs were added gets only those that it knows: they are the first ones
         self.known = N_INPUTS if path in RULES else self.model.policy.features_extractor.inputs
         self.view, self.fog = View(game.unit_data, game.start_raw), fog
-        self.draw, self.advance = draw, advance
+        self.abilities = offers.NAMES if path in RULES else offers.of(self.model, path)  # a model gets only those that it was taught
+        self.view.left = frozenset(offers.NAMES) - set(self.abilities)
+        self.draw, self.hold = draw, hold
+        self.missing = [skills.advance] * advance + [skills.hold] * hold  # rules for when no enemy is known
 
     def reset(self):
         self.view.reset()
+        self.withheld = set()  # names of the abilities that the model was not offered in this fight, though it could use them
         self.sight = Sight(list(self.game.theirs.values()), self.game.hidden_map) if self.fog else None
 
     def __call__(self, ours: list, theirs: list) -> list:
         return self.game.run(self.decide(ours, theirs))
 
     async def decide(self, ours: list, theirs: list) -> list:
-        time_left = 1 - self.game.frames / battle.TIME_LIMIT
         hidden, mission = frozenset(), None
         if self.fog:
             hidden, mission = self.sight.look(self.game.units, self.view.kinds, self.view.terrain)
-        missions = [mission or attack_the_enemy(theirs)] * len(ours)
+        usual = mission or attack_the_enemy(theirs)
+        told = self.game.defended or usual
+        shown = usual if self.hold else told
         inputs, allowed = await self.view.observe(
-            self.game.client, self.game.observation, ours, missions, time_left, hidden
+            self.game.client, self.game.observation, ours, [shown] * len(ours), self.game.time_left, hidden
         )
-        rows = np.concatenate([inputs[:, : self.known], allowed], axis=1).astype(np.float32)
+        offered = offers.limit(inputs, allowed.copy(), self.abilities)
+        self.withheld |= offers.withheld(inputs, allowed, offered)
+        rows = np.concatenate([inputs[:, : self.known], offered], axis=1).astype(np.float32)
         actions = self.model.predict(rows, deterministic=not self.draw)[0]
-        if self.advance:
-            place = skills.advance(inputs, allowed)
-            actions = np.where(place >= 0, place, actions)
+        if shown != told:
+            inputs = self.view.with_missions(inputs, [told] * len(ours))
+        for rule in self.missing:
+            said = rule(inputs, allowed)
+            actions = np.where(said >= 0, said, actions)
         return self.view.orders(actions)

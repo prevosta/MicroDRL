@@ -31,6 +31,7 @@ ATTACK_MOVE = "attack-move"
 ROUNDS = 10
 AIARENA_USER = 65532
 SELF, ENEMY = 1, 4  # raw_pb2.Alliance
+VISIBLE = 1  # raw_pb2.DisplayType
 NOT_IN_ARMY = {"KD8Charge", "AutoTurret"}
 PORT = 5000  # of our bot, the next one is the opponent's
 FIRST_GAME_PORT = 5100
@@ -111,7 +112,7 @@ def records(game: dict, about: dict) -> list[dict]:
             "ours_value": value(r["ours"]), "theirs_value": value(r["theirs"]),
             "ours_value_left": value(r["ours_left"]), "theirs_value_left": value(r["theirs_left"]),
             "won": r["won"], "end": r["end"], "frames": r["frames"], "seed": game["seed"], "held_out": False,
-            "problem": game["problem"],
+            "problem": game["problem"], **r.get("sight", {}),
         }
         for r in game["rounds"]
     ]
@@ -202,7 +203,12 @@ class Relay:
             [u for u in units if u.alliance == side and self.types[u.unit_type].name not in NOT_IN_ARMY]
             for side in (SELF, ENEMY)
         )
-        self.rounds.update(frame, *(Counter(self.types[u.unit_type].name for u in side) for side in (ours, theirs)))
+        if self.rounds.update(frame, *(Counter(self.types[u.unit_type].name for u in side) for side in (ours, theirs))):
+            # Whether the arena hides enemies: how many we see when the round starts, and how far away the nearest one is
+            self.rounds.now["sight"] = {
+                "seen_at_start": sum(u.display_type == VISIBLE for u in theirs),
+                "start_gap": round(min(math.dist((u.pos.x, u.pos.y), (v.pos.x, v.pos.y)) for u in ours for v in theirs), 1),
+            }
         if self.attack and ours and theirs and frame >= self.next_attack:
             self.next_attack = frame + attack_move.EVERY
             await self.ask(action=attack_move.orders(theirs, ours))
@@ -349,9 +355,10 @@ def main():
     command += ["--memory", "5g" if zipped else "2500m", "--security-opt", "no-new-privileges"]
     for file, target in files.items():
         command += ["-v", f"{file.resolve()}:{target}:ro"]
-    command += [options.image, "python", "-B", "/test/ladder_test.py", "--inside", "--games", str(options.games)]
+    command += [options.image, "python", "-B", "/test/ladder_test.py", "--inside", *["/ours.zip"] * bool(options.bot)]
+    command += ["--games", str(options.games)]
     command += ["--seed", str(options.seed), "--opponent", "/opponent.zip" if zipped else options.opponent]
-    command += ["--races", *options.races] + ["/ours.zip"] * bool(options.bot)
+    command += ["--races", *options.races]
 
     opponent = Path(options.opponent).stem if zipped else options.opponent
     about = {
