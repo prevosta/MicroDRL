@@ -1922,7 +1922,7 @@ Written on 2026-12-28 at 04:37, before its first fight. Decided by Orchestrator 
 - *The first round of v1 was the old one again.* `--set v1 --seed 150000` ignored the seed without a word and played seed 0: all 1,728 fights were the same as before, for both models. They count for nothing (`runs/army/solo7-again/repeated-old-v1-*`). v1 is played again with its fights, kinds and maps named one by one, and its seeds were looked at. `army_test.py` now refuses `--set` or `--progress` together with `--seed` or `--repeat`.
 - *The first round of the Stimpack fights ended after one map of four.* Its replay of 576 fights (about 210,000 game frames) was too large: the game closes when it saves one above 4 MiB. The 576 results of each model on Ley Lines are complete and count, but have no replays. The other three maps are played in halves. `army_test.py` now goes on in a second replay before one gets that long.
 
-**Result: every row in our own fights is met. sharpy-v1 decides now** (last fight 2026-12-28 at 06:17). Until then `army/solo-6` stays our best model.
+**Result: every limit is met, the last one narrowly. `army/solo-7` is adopted and is our best model by the rules above** (last fight of ours 2026-12-28 at 06:17, sharpy-v1 read at 06:46).
 
 | Row | Wins, new starts | Wins, all starts | Limit |
 |---|---|---|---|
@@ -1941,6 +1941,19 @@ Written on 2026-12-28 at 04:37, before its first fight. Decided by Orchestrator 
 - *How sure:* the limits are met by the measured value, as written. The range of v1 and of 20 Marines against 20 still reaches past the limit.
 - *Largest losses in the new v1,* 144 starts each, so only a hint: Marines + Marauders against Adepts + Stalkers -6.2, against the same army -4.9, Marines against Zealots + Stalkers -4.9.
 - *Checked:* both models played the same 1,728 new starts of v1, none with a problem.
+
+*sharpy-v1, played by Viewer,* 216 fights, the same for all three, none with a problem:
+
+| | `army/careful` | `army/solo-6` | `army/solo-7` |
+|---|---|---|---|
+| Won | 117, 54.2% | 122, 56.5% | 108, 50.0% |
+| Trade | +8.5 | +9.6 | +7.2 |
+
+- *Met by two fights:* 107 wins were needed. Against `army/careful` wins -4.2 (-13.6 to 5.2) and trade -1.3 (-7.5 to 5.0), limit 5 each.
+- *What that is worth:* 216 fights are too few for a limit of 5. A model that is truly 5 points worse meets it about every second time. The limit was fixed before, so it counts, but it does not show that nothing was lost.
+- *`army/solo-7` has the lowest result of the three.* Against `army/solo-6` wins -6.5 (-15.9 to 2.9): not shown, not ruled out.
+- *So `army/solo-7` is not better in everything.* It is better with Marauders (69 instead of 36%) and Cyclones as enemies, and a little worse with Marines.
+- *For the next lesson, proposed by Viewer:* limits against our best model too, not only against `army/careful`. Otherwise a gain made since then can be lost again without a limit noticing.
 
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
 
