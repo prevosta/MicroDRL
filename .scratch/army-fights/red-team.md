@@ -181,6 +181,26 @@ Fights won and trade by fight, 36 each; these are only described:
 - **How it went:** the judging was run once by mistake after 16 of 30 parts. Rules, parts and order were fixed before and did not change.
   One part was stopped after 1 fight for lack of memory, put aside, and played again whole.
 
+### How `careful` loses its two worst fights
+
+From the replays of sharpy-v1, without the fights in which nobody was hurt (`research/sharpy_losses.py`). Looked at afterwards: hints for lessons, no
+findings. "In range" means at most 5 between the edges, the range of a Marine.
+
+**16 Marine vs 5 Zealot + 3 Stalker** (14 of 34 won): the Zealots are beaten, the three Stalkers win the rest.
+- In all 20 losses all 5 Zealots died, and at that moment 10 of our 16 Marines lived on average, with all 3 Stalkers still alive.
+- While Zealots live, the Stalkers take almost no damage: 27 of their 480, against 745 to the Zealots.
+- After that the nearest Marine is 6.0 away from a Stalker on average, which is a Stalker's range and one more than ours. Only 24% of our Marines
+  have an enemy in range. The Stalkers are also faster.
+- The shots are spread: in the losses the Stalkers took 357 damage, enough for two of them, but only 0.4 died. Part of it is shields that grew back.
+- With 11 Marines or fewer left after the Zealots `careful` won 9 of 27, with 12 or more 5 of 7. Attack-moving and the rule have 9 left and win less.
+
+**16 Marine [Stimpack] vs 40 Zergling** (2 of 32 won): too few shots at the start.
+- Stimpack is no problem: first used at the first hit (0.1 s before it), and 94% of our Marines have it in the first 3 seconds.
+- In those 3 seconds `careful` kills 7.3 Zerglings, attack-moving 8.7 without any Stimpack, and the rule kiting-stim 10.3. Over the whole fight 24, 20 and 28.
+- So its steps back cost about as many shots as Stimpack gives: 8.8 damage for each second of a living Marine, attack-moving 8.9.
+  What it gains is time: 23% of the Marines have a Zergling beside them, with attack-moving 44%.
+- Our Marines stand equally close together with all three: 1.5 from their middle on average, 0.9 to the nearest three.
+
 ## Part 2: our AI in the micro arena against the seven
 
 **Played on 2026-12-27, against attack-moving and against sharpy.** `build_zip.py` packs a model with `ladder_bot.py`, and
