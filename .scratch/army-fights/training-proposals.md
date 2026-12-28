@@ -1941,6 +1941,18 @@ Marines and Siege Tanks first, as professionals play that most. 13 fights, `rese
 - *The kept-out fights* are reported and decide nothing.
 - *If a rule gains nothing,* replays and the number of uses show why, and it may be changed once, then measured again with other starts (seed 70000). After that it waits.
 
+### Siege mode, measured with a hidden map from the start
+
+Written on 2026-12-27 at 22:05, before either rule played a fight. On the user's order for step C, siege comes first, and Orchestrator asked that only fights with a hidden map count. So this takes the place of "The measurement" above for Tanks; Lock On is as above.
+
+- *Question:* do Tanks with the rule `siege`, with somebody in front, do better than Tanks that never siege, when each side sees only what its units see?
+- *Fights:* the seven with Tanks. Sizes on Ley Lines as above, with the open map and all three players, as this only chooses how many enemies there are.
+- *Players:* `step-back` and `step-back` with `siege`, each with `advance`, as nobody knows where the enemy is. *The enemy* has to be a second player: `melee`, which shoots the weakest in range and otherwise attack-moves, also with `advance`. It never sieges and uses no ability.
+- *Measure* on Persephone, Pylon and Torches, 90 starts for each fight and player, seed 60000. The two play the same places, sides and seeds, but fights with two players do not repeat exactly, so the ranges are what counts.
+- *What decides:* over the six fights that are not kept out, siege wins at least 10 points more or trades at least 10 better, 95% range above 0, and the other of the two is not worse with its range below 0. Then `siege` becomes a teacher, and a plan for a lesson is written. If not, replays and the number of uses show why, and the rule may be changed once and measured again with seed 70000.
+- *Where it is wrong:* as above, a fight in which it loses at least 5 points or trades 5 worse, range below 0.
+- *Not in it:* sieging without anybody in front.
+
 ## 21. Step C: healing and repair, first by rules
 
 Written on 2026-12-27, before either rule played a fight. No training. After section 20.
