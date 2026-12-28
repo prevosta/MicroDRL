@@ -14,7 +14,7 @@ Is there something to teach? A lesson needs a teacher that is clearly better tha
 - **Cliffs:** Reapers jump them, and that is the usual reason to raid with them. So of the 24 starts, those with Reapers have 12 from where the straight way to the mineral line crosses a cliff, on bases that have such a side. How many bases do is counted first. Results are reported with and without a jump. If too few bases allow it, that is said, and no raid needs one.
 - **What stands there:** 16 workers that mine, and the defenders.
 - **Hidden map:** both sides see only what their units see. Our units are told the place, the middle of the mineral line, as a player knows where bases are.
-- **Workers run.** From the moment when one of ours is within 8 of a worker, all workers walk to the far side of the town hall, and come back 5 seconds after we are gone. Workers that never react would flatter every raider. In a second version they go on mining, as many players notice too late.
+- **Workers run.** From the moment when one of ours is within 8 of a worker, all workers walk to the spot, of 8 around the town hall, that is farthest from the raiders they see, choose again only once they are there, and come back 5 seconds after we are gone. (Changed on 2026-12-28 before any raid was played: the far side of the town hall is often toward the raiders, as Inputs found in a trial.) Workers that never react would flatter every raider. In a second version they go on mining, as many players notice too late.
 - **Help comes.** After 20 seconds a second group of defenders arrives from the side of the enemy's army. So staying for ever is punished, as in a real game.
 - **The end:** all of ours are dead, or all are more than 20 away from the mineral line after they had been there, or 60 seconds are over. Whoever is still inside at the end counts as lost: otherwise it would pay to stay until the clock saves us. That is a choice, and it is easy to change.
 
@@ -40,7 +40,7 @@ Net value for each 100 of our army: what we destroyed, less what we lost. A work
 ## Who plays
 
 1. **Our best model,** told to *attack* the mineral line. It has never seen the mission *raid*, so what it does with that input is chance. It is played with it as well, and only reported.
-2. **Attack-moving** to the mineral line: the reference.
+2. **Attack-moving** to the mineral line: the reference. It stops to shoot at buildings on its way, as the game does, so it may never reach the workers. For every player it is counted how often it did not come within 8 of one.
 3. **The rule `raid`:**
    - go to the mineral line when nobody is in reach;
    - shoot the worker in range with the least health, before any defender;
@@ -82,4 +82,8 @@ Net value for each 100 of our army: what we destroyed, less what we lost. A work
 | The mission *raid* for our units | there, never used |
 | A second player that commands workers and defenders with a hidden map | the second player is there, its script is new |
 
-*To be checked first in the game, before the script is built, as nobody has tried it here:* that workers mine by themselves on our maps, which start empty; that a Bunker, a Spine Crawler and a Photon Cannon shoot when they are created for a raid (a Cannon needs a Pylon, a Bunker its Marines inside); and how fast workers get away from Hellions.
+**Tried in the game by Inputs on 2026-12-28, on Pylon, before the script was built:**
+
+- Workers stand still when they are created. After one order to mine, all 16 go on by themselves, for all three races.
+- A Spine Crawler, a Photon Cannon with a Pylon, a Bunker with 4 Marines that were told to go in, and a Queen all shoot. A Cannon without a Pylon and an empty Bunker do not.
+- *Cliffs:* a jump that saves at least 8 cells exists at about half of the bases of Pylon and Ley Lines, but only at 4 of 14 on Torches. Bases with such a side are taken first.
