@@ -1744,7 +1744,7 @@ Written on 2026-12-27 at 21:55, before any of these fights, on Orchestrator's pr
 
 ### Proposed next: `army/solo-6`, the lesson of `army/solo-4` once more, judged by fights
 
-Written on 2026-12-27 at 23:30, after the results above. It starts only when Orchestrator has read it.
+Written on 2026-12-27 at 23:22, after the results above. It starts only when Orchestrator has read it.
 
 - *Why a new model and not `army/solo-4`:* it was promised that none of the four is adopted, and the way to judge was changed after seeing them. A fresh lesson with other fights costs about 20 minutes and is judged by limits that were there before it.
 - *The lesson:* all of `army/solo-4` (weight 1, 8 lessons of 150 fights, 9 fights taught, 23 held, from `army/careful`), with `--seed 1` instead of 0. Weight 1 and not 3: the gain is about the same (Reapers 78 and 83% of the lead, Ghosts 98 and 85%), and it is the weight at which v1 held.
@@ -1842,7 +1842,7 @@ Stopped after the miss: Reapers and Ghosts (418 of 1,440 fights, not judged), He
 
 ### Why does the old play slip, though it is held?
 
-Written on 2026-12-28 at 03:25, before the check was run. No training. `army/solo-6` lost 0.7 points in v1, `army/solo-7` 1.7 (-3.4 to -0.1). Until this is understood, no further lesson of this kind is proposed, even if `army/solo-7` passes; Orchestrator agrees and gave the three candidates.
+Written on 2026-12-28 at 03:05, before the check was run. No training. `army/solo-6` lost 0.7 points in v1, `army/solo-7` 1.7 (-3.4 to -0.1). Until this is understood, no further lesson of this kind is proposed, even if `army/solo-7` passes; Orchestrator agrees and gave the three candidates.
 
 *The check:* `army/careful` plays v1 (12 fights, six maps, a third of the places, both sides), and in each of its decisions `army/solo-3`, `-4`, `-6` and `-7` say what they would do and how sure they are (`research/leak.py`). Counted: how often their first choice is another one than that of `army/careful`, by how sure that was, by the part of the play, for each fight and map.
 
@@ -1855,7 +1855,7 @@ Written on 2026-12-28 at 03:25, before the check was run. No training. `army/sol
 - More than one can hold; then the change is tried first whose sign is the clearest. *If none does,* the slip is not in how often the choice differs, but in a few choices that matter, and the fights that lost are looked at (20 Marines against 20, -7.6).
 - *What it can not show:* that the change helps. The models differ in more than one thing, and `solo-7` was held like `careful`, the others like the model they came from, which was `careful` for `-3`, `-4` and `-6` too. So the change is tried afterwards on recorded decisions, before a whole lesson is spent on it, and that is a plan of its own.
 
-**Result: none of the three holds** (576 fights, 639,868 decisions of `army/careful`, 2026-12-28, 03:50).
+**Result: none of the three holds** (576 fights, 639,868 decisions of `army/careful`, 2026-12-28, 03:45).
 
 | Another first choice than `careful` | `solo-3` | `solo-4` | `solo-6` | `solo-7` |
 |---|---|---|---|---|
@@ -1894,7 +1894,7 @@ Written on 2026-12-28 at 03:25, before the check was run. No training. `army/sol
 
 ### A second try for `army/solo-7`, after its miss
 
-Written on 2026-12-28 at 05:00, before its first fight. Decided by Orchestrator on my proposal.
+Written on 2026-12-28 at 04:37, before its first fight. Decided by Orchestrator on my proposal.
 
 **This is a second try after a miss.** `army/solo-7` lost 9.0 points with 20 Marines against 20, limit 5, and was not adopted. It is tried again because that loss was not there on 576 other starts (-0.9), and because it gains much with Marauders. A second try makes passing by luck easier. So more is asked than the first time, and it is the last one: **if any row misses, `army/solo-7` is out for good,** and Marauders are taught in a later lesson.
 
@@ -2258,7 +2258,7 @@ Both against the rule as it was: +16.0 (12.6 to 19.4); against never sieging +21
 
 ### Who teaches when Marines and Siege Tanks stand together?
 
-Written on 2026-12-28 at 05:20, before its first fight. No training. A lesson with Tanks is a lesson with mixes, as Tanks hardly ever stand alone. In the measurements above `step-back` played the Marines too. But in v1 `step-back` wins 83% with Marines and `army/careful` 90%. A lesson that teaches Marines beside Tanks to play like `step-back` could cost the play that we want to hold.
+Written on 2026-12-28 at 04:40, before its first fight. No training. A lesson with Tanks is a lesson with mixes, as Tanks hardly ever stand alone. In the measurements above `step-back` played the Marines too. But in v1 `step-back` wins 83% with Marines and `army/careful` 90%. A lesson that teaches Marines beside Tanks to play like `step-back` could cost the play that we want to hold.
 
 *Players,* all going to the enemy when they know none, hidden map, against the same second player as above:
 
