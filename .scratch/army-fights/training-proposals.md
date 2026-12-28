@@ -1543,7 +1543,7 @@ Written on 2026-12-27 at 15:10, before the start. The user's yes of 14:40, passe
 | Ghosts, taught, 360 | trade +80.5 (72.6 to 88.1), the rule +82.7; wins +74.2 | half of the rule's lead | met |
 | Kept out, 360 | trade +22.0 (16.8 to 27.4), the rule +57.9; wins +22.2 | above 0 | met |
 | Same units, not used, 360 | wins +14.7 (10.3 to 19.2) | -5 | met |
-| Hellions and Marauders where the model was level or ahead, 450 | not valid, see below | -5 | - |
+| Hellions and Marauders where the model was level or ahead, 450, change of form not offered | **wins -5.8 (-10.4 to -1.1)**; trade -1.9 (-6.2 to 2.4) | -5 | **missed** |
 | Full test v1, 1,728 | **wins 90 to 81%, -9.4 (-11.3 to -7.6); trade -13.7 (-15.2 to -12.2)** | -2 and -2 | **missed** |
 | 20 Marines against 20, 288 | wins -2.8 (-8.0 to 2.1) | -5 | met |
 | Needs Stimpack, 864 | wins -4.4; one of the three, 40 Zerglings with speed, -21.2 (-28.5 to -14.2) | -5 | met |
@@ -1556,7 +1556,17 @@ Written on 2026-12-27 at 15:10, before the start. The user's yes of 14:40, passe
 - *Not good everywhere with the new units either:* Reapers against Stalkers, kept out, fell from 21 to 0% wins.
 - *Likely cause, not tested:* only one of the six fights that were held was against enemies that have to touch us, 8 Zealots with Charge, and that one kept its wins (+1.0). Against 40 Zerglings the new model steps back in 19% of its decisions instead of 37%.
 
-**Hellions and Siege Tanks were measured wrongly.** Since step A they can change form, and `army/careful`, taught to use Stimpack just before contact, does it all the time: 62 to 89% of its decisions fall in a change, and it won 0 of 1,350 fights. With the change not offered, 18 starts each: Hellions against 16 Marines 89% instead of 0%, 4 Tanks against 20 Marines 17% instead of 0%. Step A was "weapons only", so both models repeat these 15 fights without the change (`measure-forms-old`, `measure-forms-new`). It cannot turn the result into a pass. The way out, built by Inputs (77e8c97 on `forms`, not merged yet): a model is offered only the abilities it was taught, and its file names them.
+**Hellions and Siege Tanks were measured wrongly.** Since step A they can change form, and `army/careful`, taught to use Stimpack just before contact, does it all the time: 62 to 89% of its decisions fall in a change, and it won 0 of 1,350 fights. With the change not offered, 18 starts each: Hellions against 16 Marines 89% instead of 0%, 4 Tanks against 20 Marines 17% instead of 0%. Step A was "weapons only", so both models repeated these 15 fights without the change (`measure-forms-old`, `measure-forms-new`, 1,350 fights each, 19:10). `army/careful` then plays as in step A: Hellions 63% wins (59% there), Siege Tanks 20% (18%).
+
+*Did the lesson help units that were not taught?* All fights of each unit, by the rule written below:
+
+| | `army/solo-2` against `army/careful` | |
+|---|---|---|
+| Siege Tanks, 630 | wins 20 to 56%, +36.3 (30.2 to 42.4); trade +37.1 (31.6 to 42.5), the rule was +54 ahead in step A | helped |
+| Hellions, 720 | wins 63 to 58%, -5.3 (-9.0 to -1.5); trade -2.4 (-6.5 to 1.7) | not helped |
+| Marauders, 630 | wins -17.1 (-20.5 to -13.8); trade -16.5 (-19.0 to -14.0) | worse |
+
+So stepping back carried over to Siege Tanks without a lesson. As `army/solo-2` is not used, that is a hint for the next lesson and not a gain we have. The way out, built by Inputs (77e8c97 on `forms`, not merged yet): a model is offered only the abilities it was taught, and its file names them.
 
 ### Before the next lesson: why the old play was lost
 
