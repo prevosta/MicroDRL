@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 import battle
+from missions import TurnBack
 from policy import ModelPolicy
 from raid_test import RAIDS
 from raids import HARVEST, HELP, N_WORKERS, OUTSIDE, SCRIPTS, SECOND, Defence, RaidGame, starts_of
@@ -86,6 +87,35 @@ def test_a_raid_by_the_rule(game):
     assert result["shots"]["worker"] >= result["workers_killed"] > 0 and result["shots"].get("unknown", 0) <= 2
     print(result)
     assert result["net_value"] == 100 * (result["destroyed"] - result["lost"]) / 400
+
+
+@pytest.fixture
+def called_back(game):
+    def set_to(**when):
+        game.turn_back = TurnBack(**when)
+
+    yield set_to
+    game.turn_back = TurnBack()
+
+
+def test_raiders_come_back_when_the_time_is_up(game, called_back):
+    """Without the call the same raid stays longer."""
+    called_back(after=8)
+    start = stage(game, "reapers-nobody")
+    result = game.fight(ModelPolicy(game, "raid", fog=True, go_back=True))
+    print(result)
+    assert result["called_back"]["why"] == "time" and result["called_back"]["at"] >= 8 * SECOND
+    assert result["been_there"] and result["end"] == "out" and result["got_out"] == {"Reaper": 4}
+    assert min(math.dist((u.pos.x, u.pos.y), start.spot) for u in game.ours.values()) < math.dist(start.spot, game.base.line)
+
+
+def test_raiders_that_see_strong_defenders_are_called_back(game, called_back):
+    called_back(share=1)
+    stage(game, "not-hellions")
+    result = game.fight(ModelPolicy(game, "raid", fog=True, go_back=True))
+    print(result)
+    called = result["called_back"]
+    assert called["why"] == "defenders" and called["theirs"] > called["ours"] and result["end"] in ("out", "dead")
 
 
 def test_another_game_on_the_same_map_has_the_same_bases_and_starts(game):
