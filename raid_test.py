@@ -100,15 +100,15 @@ def play(options):
             begin(map_name)
             for seed in range(options.seed, options.seed + options.repeat):
                 for number, base in enumerate(bases[map_name]):
-                    for kind in options.raids:
-                        raid = RAIDS[kind].sized(options.factor)
+                    for kind, factor in ((kind, factor) for kind in options.raids for factor in options.factor):
+                        raid = RAIDS[kind].sized(factor)
                         for way, jumps, start in starts_of(raid, base, number, seed):
                             if game.frame > LONGEST_OF_TWO:
                                 save_replay()
                                 begin(map_name)
                             record = {
                                 "test": "raids", "commit": options.commit, "policy": options.policy_name, "mission": options.mission,
-                                "raid": kind, "name": raid.name, "factor": options.factor, "better_not": raid.better_not,
+                                "raid": kind, "name": raid.name, "factor": factor, "better_not": raid.better_not,
                                 "workers_run": not options.workers_stay, "map": map_name, "base": base.place.name, "way": way,
                                 "jump": jumps, "seed": seed, "replay": replay,
                             }
@@ -134,7 +134,7 @@ def table(records: list[dict]) -> str:
     lines = [f"{'raid':24} played  net value (likely)       workers  got out  never met a worker  help came"]
     groups = {}
     for r in records:
-        groups.setdefault(r["raid"] + ", jump" * r["jump"], []).append(r)
+        groups.setdefault(r["raid"] + ", jump" * r["jump"] + f" x{r['factor']:g}" * (r["factor"] != 1), []).append(r)
     for name, some in groups.items():
         values = [r["net_value"] for r in some]
         middle, about = mean(values), 1.96 * stdev(values) / math.sqrt(len(values)) if len(values) > 1 else math.nan
@@ -159,7 +159,7 @@ def main():
     parser.add_argument("--bases", type=int, default=BASES, help="on each map")
     parser.add_argument("--repeat", type=int, default=1, help="how many seeds, from --seed on")
     parser.add_argument("--seed", type=int, default=0, help="of where everyone starts")
-    parser.add_argument("--factor", type=float, default=1, help="how many of the moving defenders and of the help there are")
+    parser.add_argument("--factor", type=float, nargs="+", default=[1], help="how many of the moving defenders and of the help there are")
     parser.add_argument("--workers-stay", action="store_true", help="the workers go on mining, whatever happens")
     parser.add_argument("--replays", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--out", type=Path, default=ROOT / OUT)
@@ -196,8 +196,9 @@ def main():
     for folder, target in folders:
         command += ["-v", f"{folder.resolve()}:{target}"]
     command += [options.image, "python", "-B", "raid_test.py", "--name", file.stem, "--commit", commit, "--policy-name", name]
-    for option in ("mission", "bases", "repeat", "seed", "factor"):
+    for option in ("mission", "bases", "repeat", "seed"):
         command += [f"--{option}", str(getattr(options, option))]
+    command += ["--factor", *map(str, options.factor)]
     command += ["--maps", *options.maps, "--raids", *options.raids, "--replays" if options.replays else "--no-replays"]
     command += ["--model", MODEL] * bool(model) + ["--advance"] * options.advance + ["--reach"] * options.reach + ["--workers-stay"] * options.workers_stay
 

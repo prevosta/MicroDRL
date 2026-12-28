@@ -81,6 +81,10 @@ def test_a_raid_by_the_rule(game):
     assert result["workers_killed"] == N_WORKERS - game.armies()[1].get("SCV", 0) > 0
     assert result["destroyed"] == 100 * result["workers_killed"] + 50 * result["killed"].get("Marine", 0)
     assert result["lost"] == 100 * (4 - result["got_out"].get("Reaper", 0))
+    assert result["best_net_value"] >= result["net_value"] and 0 < result["best_at"] <= result["frames"]
+    assert result["lost_before_help"] + result["lost_after_help"] == 4 - len(game.ours) and result["unit_seconds_near"] > 0
+    assert result["shots"]["worker"] >= result["workers_killed"] > 0 and result["shots"].get("unknown", 0) <= 2
+    print(result)
     assert result["net_value"] == 100 * (result["destroyed"] - result["lost"]) / 400
 
 

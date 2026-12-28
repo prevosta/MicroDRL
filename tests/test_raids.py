@@ -22,6 +22,8 @@ TYPES = battle.UnitTypes.__new__(battle.UnitTypes)
 TYPES.name = {REAPER: "Reaper", SCV: "SCV", MARINE: "Marine", FIELD: "MineralField", HALL: "CommandCenter", BUNKER: "Bunker"}
 TYPES.value = {"Reaper": 100, "SCV": 50, "Marine": 50, "CommandCenter": 400, "Bunker": 100}
 TYPES.structures = {HALL, BUNKER}
+GUN = battle.Weapon(5, 6, 13.8, ground=True, air=True)
+TYPES.weapons = {REAPER: [GUN], MARINE: [GUN], SCV: [GUN], HALL: [], BUNKER: [], FIELD: []}
 GATHER, MOVE, ATTACK = AbilityId.HARVEST_GATHER_SCV.value, AbilityId.MOVE_MOVE.value, AbilityId.ATTACK_ATTACK.value
 PLACE = Place("1 base", "base", ((0, 0), (30, 0)), (("hall", (0.0, 0.0)),))
 BASE = Base(PLACE, (0.0, 4.0), ((0.0, -8.0), (8.0, 0.0)), ())
@@ -95,6 +97,7 @@ def raid(ours, came, theirs, frames=100, been_there=True, broken=()):
     game.came, game.theirs = came, {tag: None for tag in theirs}
     game.broken = {k: unit(k, 0, 0, kind) for k, kind in enumerate(broken)}
     game.second = SimpleNamespace(idle=12.0, seen=None)
+    game.course, game.lost_before_help = raids.Course(TYPES), 0
     return game
 
 
@@ -177,7 +180,7 @@ def test_the_table_of_raids():
 
 
 def test_the_table_of_results():
-    line = {"raid": "reapers-nobody", "jump": False, "got_out": {"Reaper": 2}, "workers_killed": 3, "met_workers": True, "help_came": True}
+    line = {"raid": "reapers-nobody", "jump": False, "got_out": {"Reaper": 2}, "workers_killed": 3, "met_workers": True, "factor": 1, "help_came": True}
     text = raid_test.table([line | {"net_value": v} for v in (10, 30)] + [line | {"net_value": 5, "jump": True}])
     assert "+20 (+0 to +40)" in text and "50%" in text and "reapers-nobody, jump" in text
 
@@ -242,3 +245,48 @@ def test_with_reach_a_model_sees_the_mission_to_attack_and_its_units_walk(monkey
     player.withheld = set()
     assert asyncio.run(player.decide([None], [SimpleNamespace(pos=SimpleNamespace(x=0, y=0), radius=1)])) == [does]
     assert saw == [shown]
+
+
+def seen(tag, x, kind, cooldown=0.0, aims=0, ours=False):
+    return SimpleNamespace(tag=tag, unit_type=kind, pos=SimpleNamespace(x=x, y=0), radius=0.4, alliance=1 if ours else 4, is_flying=False,
+                           display_type=1, weapon_cooldown=cooldown, engaged_target_tag=aims)
+
+
+def course(*looks):
+    """looks: what we see, and who died before it."""
+    watch = raids.Course(TYPES)
+    for number, (units, dead) in enumerate(looks):
+        watch.look(units, dead, 4 * number, 0.0, [])
+    return watch
+
+
+WORKER_NEAR, MARINE_NEAR, HALL_FAR = seen(11, 3, SCV), seen(12, 4, MARINE), seen(13, 9, HALL)
+
+
+def test_at_whom_a_raider_shoots_when_it_has_the_choice():
+    ready, fired = seen(1, 0, REAPER, ours=True), lambda aims: seen(1, 0, REAPER, 17, aims, ours=True)
+    everyone = [WORKER_NEAR, MARINE_NEAR, HALL_FAR]
+    watch = course(([ready, *everyone], set()), ([fired(12), *everyone], set()), ([fired(12), *everyone], set()))
+    assert (watch.shots, watch.choices) == ({"defender": 1}, {"defender": 1})  # it still reloads at the third look
+    alone = course(([ready, WORKER_NEAR, HALL_FAR], set()), ([fired(11), WORKER_NEAR, HALL_FAR], set()))
+    assert (alone.shots, alone.choices) == ({"worker": 1}, {})  # the building is out of range
+    # The worker died of the shot, and it already aims at the Marine
+    aiming = seen(1, 0, REAPER, aims=11, ours=True)
+    killed = course(([aiming, *everyone], set()), ([fired(12), MARINE_NEAR, HALL_FAR], {11}))
+    assert killed.choices == {"worker": 1}
+
+
+def test_the_best_moment_and_the_time_at_the_mineral_line():
+    watch = raids.Course(TYPES)
+    for frame, value, distances in ((0, 0, [30, 30]), (224, 50, [THERE, 30]), (448, 25, [1, 2]), (672, 50, [])):
+        watch.look([], set(), frame, value, distances)
+    result = watch.result()
+    assert (result["best_net_value"], result["best_at"], result["unit_seconds_near"]) == (50, 224, 30)
+
+
+def test_who_is_alive_counts_as_saved_until_the_end():
+    game = raid([(0, 40), (0, 4)], CAME, {3: 1})
+    assert game._net_value({"Reaper": 2}) == 12.5 and game.result()["net_value"] == -12.5  # one is still inside
+    game.course.look([], set(), 50, 12.5, [])
+    result = game.result()
+    assert (result["best_net_value"], result["best_at"], result["lost_before_help"], result["lost_after_help"]) == (12.5, 50, 0, 2)
