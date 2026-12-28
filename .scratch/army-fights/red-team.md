@@ -484,3 +484,13 @@ Against Terran 73%, Protoss 68%, Zerg 78% (`solo-6` 71%, 70%, 70%). Defended 75%
    games in one container.
 
 Nothing is uploaded and no aiarena match is requested.
+
+## `army/solo-9` in sharpy-v1, plan
+
+Written on 2026-12-28, before any fight of it was played. It starts when Curriculum writes that the last row before it is met.
+
+- **Played:** the 432 starts that `army/solo-7` has (seeds 0 to 2 and 200000 to 200002, 216 each), with the same code (72249ea), `--advance`, hidden map, in one container. Each part is checked to have the same starts.
+- **Limits:** `army/solo-9` loses at most 5 points of wins and at most 5 of trade, against `army/solo-7` on all 432 starts, and against `army/careful` on the 216 that it has (seeds 0 to 2). The measured difference decides, not its range.
+- **Ranges:** 95%, paired by start, fixed now. They are reported and decide nothing.
+- **No verdict before all 12 parts are played, and no second look.** A part that breaks off is set aside unread and played again whole.
+- *Not tested here:* Siege Tanks, which this lesson is about. Our armies in sharpy-v1 are Marines and Marauders only.
