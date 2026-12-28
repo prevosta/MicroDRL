@@ -2579,7 +2579,7 @@ The other two maps give the same within 2 points, so one is enough. **If one of 
 
 ### The second siege lesson: results of army/solo-9
 
-Written on 2026-12-28 at 16:22. Trained 13:54 to 14:22, commit 0669dd2. **All rows finished so far are met.** Still open: half of the fights that punish Stimpack, and sharpy-v1. Until then `army/solo-7` stays our best model.
+Written on 2026-12-28 at 16:22. Trained 13:54 to 14:22, commit 0669dd2. **All rows before sharpy-v1 are met.** Until that is played, `army/solo-7` stays our best model.
 
 Differences with their 95% range, in points; "won" is `army/solo-9` and then the other. No second look was needed.
 
@@ -2599,8 +2599,8 @@ Differences with their 95% range, in points; "won" is `army/solo-9` and then the
 | the same | `army/solo-7` | 1,152 | wins +3.4 (0.6 to 6.0) | -5 | met |
 | Marauders, the five taught | `army/solo-7` | 450 | wins +4.4 (0.2 to 8.7) | -5 | met |
 | Needs Stimpack | `army/careful` | 864 | wins -1.2 (-3.9 to 1.5) | -5 | met |
-| Punishes Stimpack | `army/careful` | 864 | still playing | -5 | |
-| Cyclones | `army/careful` | 576 | still playing | -5 | |
+| Punishes Stimpack | `army/careful` | 864 | wins +0.3 (-2.9 to 3.6) | -5 | met |
+| Cyclones | `army/careful` | 576 | wins +14.1 (9.7 to 18.4) | -5 | met |
 | Hellions against the four | `army/careful` | 360 | wins -0.3 (-4.2 to 3.3) | -5 | met |
 | Hellions against Roaches | `army/careful` | 180 | wins -1.7 (-10.6 to 6.7) | -10 | met |
 | sharpy-v1 | `army/solo-7` | 432 | not played yet | -5, -5 | |
@@ -2619,6 +2619,7 @@ Differences with their 95% range, in points; "won" is `army/solo-9` and then the
 
 - **Still not learned: *when* to siege.** In the only clean kept-out fight it sieges practically always, although step 0 showed that this is worse there by about 19. The limit is met because it trades better than `army/solo-6`, not because it judged right. What it learned are the fights that it was shown, and one much like them.
 - *A small loss of trade in v1 against `army/careful` is real,* -1.4, within the limit. Against `army/solo-7` there is none.
+- **Against Cyclones it is worse than `army/solo-7`:** wins -4.0 (-7.8 to -0.2), 72 and 76%, trade -5.1 (-7.8 to -2.3), 576 starts. The plan has no limit for that, so it decides nothing, but the loss is real.
 - *That holding the Ghosts more firmly helped* is the likeliest reading, as their timing and their wins are both back. The lesson was changed in several places at once, so it is not shown which one did it.
 - *Zerglings + Banelings, reported only:* trade +1.1 (-5.7 to 7.9).
 
