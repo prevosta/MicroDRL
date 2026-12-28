@@ -13,6 +13,7 @@ from view import AIMS, ALLIES, ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES,
 
 TOO_NEAR = 4.0  # cells. With an enemy nearer than this it is too late to siege
 GONE = 2.0  # how far beyond its range the enemies must be before a Tank stops sieging. Else it would go back and forth
+UNDER = 2.0  # who reaches less far than this comes to where a sieged Tank can not shoot
 IN_FRONT = 0.5  # how much nearer to the enemy an ally must be to stand in front
 FRINGE = 0.5  # share of the damage that reaches those next to the target
 CLEAR = 2.0  # how far beyond an enemy's reach a unit stays while its lock holds
@@ -40,11 +41,13 @@ def _ability(inputs, name, scale=1.0, slot=1):
     return inputs[:, INPUTS.index(f"abilities{slot}.{name}")] * scale
 
 
-def siege(inputs, allowed, front=True):
+def siege(inputs, allowed, front=True, many=1, time=0.0):
     """Siege when enemies are within the range it gives and allies stand in front; leave it when nobody is left to shoot,
     because all are gone or too near. A sieged Tank shoots where it destroys most and hurts its friends least.
 
-    front: False sieges without anybody in front."""
+    front: False sieges without anybody in front. many: how many of the nearest enemies it must be able to hit, as a sieged
+    Tank gains by hitting several at once, and going there and back costs it several shots. time: it does not siege if an
+    enemy that fights under its least range would be there within so many seconds."""
     actions = np.full(len(inputs), -1)
     there, x, y, gap, our_hit = _enemies(inputs, "present", "x", "y", "distance", "our_hit")
     changes, stands = _changes(inputs) & (_unit(inputs, "range")[:, 0] > 0), _unit(inputs, "speed")[:, 0] <= 0
@@ -59,6 +62,13 @@ def siege(inputs, allowed, front=True):
     if front:
         i = np.arange(len(inputs))
         can &= _shielded(inputs, 10 * np.stack([x[i, first], y[i, first]], axis=1))
+    if many > 1:
+        can &= targets.sum(axis=1) >= many
+    if time:
+        speed, reach, vx, vy = _enemies(inputs, "speed", "reach", "velocity_x", "velocity_y")
+        fastest = np.maximum(np.maximum(speed, 5 * np.hypot(vx, vy)), 0.1)  # with an upgrade it is faster than the game's data say
+        soon = targets & (reach < UNDER) & (gap - reach < time * fastest)
+        can &= ~soon.any(axis=1)
     actions[can] = USE
 
     least = inputs[:, [INPUTS.index("unit.nearest")]] * 10
