@@ -8,7 +8,7 @@ import offers
 import skills
 import trade
 from terrain import DIRECTIONS
-from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_INPUTS, STEPS, USE
+from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_ACTIONS, N_INPUTS, STEPS, USE
 
 RATE, BATCH, EPOCHS = 1e-3, 1024, 10
 VALUE_EPOCHS = 2  # a fight has one end, so there is less to learn from, and more would only learn it by heart
@@ -66,6 +66,18 @@ def step_back_with(*rules):
             actions = np.where(use >= 0, use, actions)
         return actions
     return rule
+
+
+def for_tanks(rule):
+    """The rule for Siege Tanks alone, no opinion, -1, on all others, so that somebody else can teach these in the same
+    fight. A Tank is known by its weapon and an ability that changes its form, as Hellions with an Armory have too."""
+    def play(inputs, allowed):
+        tanks = (inputs[:, INPUTS.index("abilities1.changes_form")] > 0) & (inputs[:, INPUTS.index("unit.range")] > 0)
+        actions = np.full(len(inputs), -1)
+        if tanks.any():
+            actions[tanks] = np.asarray(rule(inputs[tanks], allowed[tanks]))
+        return actions
+    return play
 
 
 def attack_near(inputs, allowed):
@@ -147,8 +159,10 @@ RULES = {"kiting": kite, "aim": aim, "between": between, "approach": approach, "
          "mine": skills.mine, "ghost": skills.ghost, "step-back-mine": step_back_with(skills.mine),
          "step-back-ghost": step_back_with(skills.ghost),
          "advance": skills.advance, "step-back-advance": step_back_with(skills.advance),
-         "step-back-medivac": step_back_with(skills.boost, skills.carry, skills.heal)}
+         "step-back-medivac": step_back_with(skills.boost, skills.carry, skills.heal),
+         "tanks-siege": for_tanks(step_back_with(skills.siege)), "tanks-step-back": for_tanks(step_back)}
 STAY = "stay"  # in the place of a rule: the model as it was teaches, so that a fight can be held with more weight
+LIKE = "like"  # the same with another model, the one of `like`: all its decisions are learned from, not only a share
 
 
 def returns_of(rewards: np.ndarray, dones: np.ndarray, gamma: float) -> tuple[np.ndarray, np.ndarray]:
@@ -276,6 +290,27 @@ def teach_values(policy, observations: np.ndarray, actions: np.ndarray, returns:
             "value_error": round(float(missed**0.5), 3), "returns_spread": round(float(spread**0.5), 3)}
 
 
+class Kept:
+    """The examples of all lessons so far, in the order of play, so that whole fights are held back. The observations are one
+    array that grows in its place: they take most of the memory, and a second copy would not fit."""
+
+    def __init__(self):
+        self.seen, self.flags = np.zeros((0, N_INPUTS + N_ACTIONS), np.float32), np.zeros((0, N_ACTIONS), bool)
+        self.shown, self.taught = np.zeros(0, int), np.zeros(0, int)
+
+    def add(self, seen, shown, taught):
+        before = len(self.seen)
+        self.seen.resize((before + len(seen), self.seen.shape[1]), refcheck=False)
+        self.seen[before:] = seen
+        self.flags = np.concatenate([self.flags, seen[:, N_INPUTS:] > 0.5])
+        self.shown, self.taught = np.concatenate([self.shown, shown]), np.concatenate([self.taught, taught])
+
+    def offered(self, abilities) -> np.ndarray:
+        """The observations as a pupil with these abilities sees them. Valid until the next call."""
+        self.seen[:, N_INPUTS:] = self.flags  # what the game offered, also of abilities that were taken out before
+        return offers.limit_rows(self.seen, abilities)
+
+
 def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tuple = (), weight=1,
                  epochs: int = EPOCHS, keep: float = 1, like: tuple = (None, ())) -> list[dict]:
     """The rule plays the first lesson. The pupil plays the others, and learns what the rule would have done there. At
@@ -288,7 +323,7 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
     weigh the same. This saves memory.
 
     like: another model, and the fights that the pupil learns to play as that one does, instead of as it did itself. They
-    count as decisions that stay. A rule must not teach there.
+    count as decisions that stay. A rule can teach some units there, if it has no opinion on the others.
 
     Rules get all abilities that the game offers. The pupil gets those that it was taught before, and from the next lesson
     on also those that a rule has used here. Their names are in model.abilities, which its file keeps.
@@ -310,15 +345,18 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
         known, seen = like[0].policy.features_extractor.inputs, offers.limit_rows(seen.copy(), offers.of(like[0]))
         return like[0].predict(np.concatenate([seen[:, :known], seen[:, N_INPUTS:]], axis=1), deterministic=True)[0]
 
+    def all_as_another(inputs, allowed):
+        return as_another(np.concatenate([inputs, allowed], axis=1, dtype=np.float32))
+
     def pupil(seen):
         return model.predict(offers.limit_rows(seen.copy(), model.abilities), deterministic=False)[0]
 
     def play(player):
-        rules = [None if r == STAY else RULES[r] for r in rule]
+        rules = [None if r == STAY else all_as_another if r == LIKE else RULES[r] for r in rule]
         return record(model.get_env(), rules, fights, model.gamma, player, as_before if some else None, only,
                       (as_another if like[0] else None, like[1]))
 
-    examples, report = [], []
+    kept, report = Kept(), []
     for number in range(lessons):
         seen, shown, taught, _, _, won = play(pupil if number or some else None)
         if keep < 1:
@@ -327,10 +365,10 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
         by_rule = taught > 0
         uses = offers.used(seen[by_rule, :N_INPUTS], shown[by_rule])
         model.abilities = sorted({*model.abilities, *uses})
-        examples.append((seen, shown, taught))  # in the order of play, so that whole fights are held back
-        merged = [np.concatenate(part) for part in zip(*examples)]
-        offers.limit_rows(merged[0], model.abilities)  # as the pupil will see them when it plays
-        learned = teach_actions(model.policy, *merged[:2], seed, merged[2], weight, epochs, 1 / keep)
+        kept.add(seen, shown, taught)
+        del seen
+        learned = teach_actions(model.policy, kept.offered(model.abilities), kept.shown, seed, kept.taught, weight, epochs,
+                                1 / keep)
         report.append({"lesson": number + 1, "won": round(won, 3), "abilities": model.abilities,
                        "uses_shown": uses} | learned)
         print(report[-1], flush=True)
