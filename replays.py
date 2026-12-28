@@ -168,8 +168,8 @@ async def start_replay(controller, replay: Path, size: tuple[int, int] | None = 
     if size:
         options.render.resolution.x, options.render.resolution.y = size
         options.render.minimap_resolution.x = options.render.minimap_resolution.y = 64
-    request = sc_pb.RequestStartReplay(
-        replay_data=replay.read_bytes(), map_data=map_of(replay), observed_player_id=1, disable_fog=True, options=options
+    request = sc_pb.RequestStartReplay(  # player 0 sees all. As player 1, disable_fog does not show what a hidden map hid
+        replay_data=replay.read_bytes(), map_data=map_of(replay), observed_player_id=0, disable_fog=True, options=options
     )
     response = await controller._execute(start_replay=request)
     if response.start_replay.HasField("error"):
