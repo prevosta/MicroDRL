@@ -29,6 +29,9 @@ COME_FOR = 4.0  # cells that a Medivac flies to lift one out
 SAFE = 8.0  # with no enemy nearer than this it lets everyone out
 BOOST, CARGO = USE + AIMS, USE + 2 * AIMS  # the first actions of a Medivac's second and third ability
 AT_RISK = 0.5  # share of its health below which a healer leaves an enemy that can hit it
+HURT = 0.4  # share of its health below which a raider leaves
+BESIDE = 6.0  # cells within which allies count as with it
+BY_WORKERS = 0.5  # how much a step toward the workers counts, next to one away from the defenders
 FOLLOW = 9.0  # with nobody nearer than this, a unit whose lock holds comes closer. Alone it loses sight of the
 # target, and with it the lock, at about 10.6 in a real game. In our fights, where the map is revealed, only at 15
 
@@ -274,6 +277,61 @@ def advance(inputs, allowed):
     alone = _enemies(inputs, "present")[0].max(axis=1) <= 0
     goes = inputs[:, [INPUTS.index(f"mission.{kind}") for kind in GO_TO_THE_ENEMY]].max(axis=1) > 0
     return np.where(alone & goes & allowed[:, ATTACK_PLACE], ATTACK_PLACE, -1)
+
+
+def raid(inputs, allowed):
+    """For units whose mission is a raid: shoot workers, before any defender, and step around defenders while the weapon reloads. Leave
+    when hurt, or when the defenders that can hit the unit are worth more than it and its allies beside it. No opinion on others,
+    nor when only defenders are left to shoot. It has no memory, so who left because of the defenders comes back once they are gone."""
+    there, worker, x, y, gap, health, hit, reach, cost = _enemies(
+        inputs, "present", "worker", "x", "y", "distance", "health", "its_hit", "reach", "cost")
+    workers, fighters = (there > 0) & (worker > 0), (there > 0) & (worker <= 0) & (hit > 0)
+    path = inputs[:, [INPUTS.index("mission.path_x"), INPUTS.index("mission.path_y")]]
+    away = _away_from(x, y, fighters & (gap < reach + CLEAR))
+
+    # Leave
+    friends, fx, fy, price = _allies(inputs, "present", "x", "y", "cost")
+    with_it = _unit(inputs, "cost")[:, 0] + ((friends > 0) * price * 500 * (10 * np.hypot(fx, fy) <= BESIDE)).sum(axis=1)
+    against = (cost * (fighters & (gap < reach + 1))).sum(axis=1)
+    leaves = (_unit(inputs, "health_share")[:, 0] < HURT) | (against > with_it)
+    out = _step(allowed, np.where(np.any(away, axis=1, keepdims=True), away, -path))
+
+    # Shoot the weakest worker in range, else walk to the nearest one, else to the place
+    can = allowed[:, ATTACK_ENEMY : ATTACK_ENEMY + ENEMIES] & workers
+    near = can & (gap <= _unit(inputs, "range"))
+    weakest, nearest = np.where(near, health, np.inf).argmin(axis=1), np.where(can, gap, np.inf).argmin(axis=1)
+    goes = allowed[:, MOVE_PLACE] & (inputs[:, INPUTS.index("mission.way")] > 0) & ~workers.any(axis=1)
+    actions = np.where(goes, MOVE_PLACE, -1)
+    actions = np.where(can.any(axis=1), ATTACK_ENEMY + nearest, actions)
+    actions = np.where(near.any(axis=1), ATTACK_ENEMY + weakest, actions)
+
+    # While the weapon reloads: away from defenders that reach less far, rather past them to the workers than back
+    cooldown, period = _unit(inputs, "cooldown")[:, 0], inputs[:, INPUTS.index("unit.period")]
+    shorter = fighters & (gap < reach + CLEAR) & (reach < _unit(inputs, "range") - 0.5)
+    first = np.where(workers, gap, np.inf).argmin(axis=1)
+    i = np.arange(len(inputs))
+    to_workers = np.where(workers.any(axis=1, keepdims=True), np.stack([x[i, first], y[i, first]], axis=1), path)
+    around = _step(allowed, _length_one(_away_from(x, y, shorter)) + BY_WORKERS * _length_one(to_workers))
+    steps = shorter.any(axis=1) & (cooldown > 0) & (cooldown < 0.95 * period) & (around >= 0)
+    actions = np.where(steps, around, actions)
+    actions = np.where(leaves & (out >= 0), out, actions)
+    return np.where(inputs[:, INPUTS.index("mission.raid")] > 0, actions, -1)
+
+
+def _away_from(x, y, threats):
+    """[unit, 2]: the direction away from these enemies, of whom the nearest count most. 0, 0 without any."""
+    squared = np.maximum(x**2 + y**2, 1e-6)
+    return -np.stack([(threats * x / squared).sum(axis=1), (threats * y / squared).sum(axis=1)], axis=1)
+
+
+def _length_one(direction):
+    return direction / np.maximum(np.hypot(*direction.T), 1e-6)[:, None]
+
+
+def _step(allowed, direction):
+    """The step that goes most in this direction, -1 if all are blocked or there is no direction."""
+    towards = np.where(allowed[:, STEPS : STEPS + 8], direction @ DIRECTIONS.T, -np.inf)
+    return np.where(np.isfinite(towards.max(axis=1)) & np.any(direction, axis=1), STEPS + towards.argmax(axis=1), -1)
 
 
 def hold(inputs, allowed):

@@ -6,9 +6,9 @@ from sc2.ids.ability_id import AbilityId
 import view
 from lessons import RULES
 from missions import Mission
-from skills import BOOST, CARGO, advance, boost, carry, ghost, heal, hold, lock_on, mine, repair, siege
+from skills import BOOST, CARGO, advance, boost, carry, ghost, heal, hold, lock_on, mine, raid, repair, siege
 from test_view import BURROWED, CYCLONE, GHOST, MINE, TEMPLAR, MARINE, MEDIVAC, SCV, SIEGED, TANK, ZERGLING, abilities, enemy, look, seeing, unit
-from view import ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, STEPS, USE
+from view import ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, MOVE_PLACE, STEPS, USE
 
 SIEGE, UNSIEGE, LOCK = AbilityId.SIEGEMODE_SIEGEMODE.value, AbilityId.UNSIEGE_UNSIEGE.value, abilities.of(CYCLONE)[0]
 
@@ -278,3 +278,41 @@ def test_an_enemy_that_just_went_out_of_sight_is_still_known():
     said = [advance(*v.build(raw, frame, ours, [Mission("attack", (60, 30), 3)], 1.0, {}, frozenset({11})))[0]
             for frame in (22, view.MEMORY - 5, view.MEMORY + 5)]
     assert said == [-1, -1, ATTACK_PLACE]
+
+
+RAID = Mission("raid", (60, 30), 6)
+
+
+def raider(others, allies=(), mission=RAID, at=(20, 30), **options):
+    """What a Marine on a raid does. others: enemies as (kind, x, y)."""
+    ours = [unit(1, MARINE, *at, **options), *(unit(2 + k, MARINE, x, 30) for k, x in enumerate(allies))]
+    return raid(*look(seeing(), ours, [enemy(11 + k, *who) for k, who in enumerate(others)], mission=mission))[0]
+
+
+def test_a_raider_goes_to_the_place_and_shoots_workers_first():
+    assert raider([]) == MOVE_PLACE
+    assert raider([], mission=Mission("attack", (60, 30), 6)) == raider([(SCV, 24, 30)], mission=Mission("attack", (60, 30), 6)) == -1
+    assert raider([(MARINE, 29, 30)]) == MOVE_PLACE  # past a defender that can not hit it yet
+    both = raider([(ZERGLING, 23, 30), (SCV, 24, 30)])
+    inputs, _ = look(seeing(), [unit(1, MARINE, 20, 30)], [enemy(11, ZERGLING, 23, 30), enemy(12, SCV, 24, 30)], mission=RAID)
+    assert ATTACK_ENEMY <= both < ATTACK_ENEMY + ENEMIES and inputs[0, INPUTS.index(f"enemies{both - ATTACK_ENEMY + 1}.worker")] == 1
+    assert raider([(SCV, 30, 30)]) == ATTACK_ENEMY  # out of range: after it
+
+
+def test_a_raider_leaves_when_hurt_or_when_too_many_can_hit_it():
+    west = STEPS + 4
+    assert raider([(SCV, 24, 30)], health=15) == west  # away from the place, as nobody else is there
+    two = [(MARINE, 24, 30), (MARINE, 24, 31), (SCV, 24, 29)]
+    assert raider(two) in (west, STEPS + 5) and ATTACK_ENEMY <= raider(two, allies=[19, 21]) < ATTACK_ENEMY + ENEMIES
+
+
+def test_a_raider_steps_past_a_defender_toward_the_workers():
+    inputs, allowed = look(seeing(), [unit(1, MARINE, 20, 30), unit(2, MARINE, 18, 30)], [enemy(11, ZERGLING, 20, 28), enemy(12, SCV, 25, 28)], mission=RAID)
+    assert ATTACK_ENEMY <= raid(inputs, allowed)[0] < ATTACK_ENEMY + ENEMIES
+    inputs[0, INPUTS.index("unit.cooldown")] = 0.5 * inputs[0, INPUTS.index("unit.period")]
+    assert raid(inputs, allowed)[0] in (STEPS, STEPS + 1)  # east or north-east, though the Zergling is in the south
+
+
+def test_a_raider_with_only_defenders_left_fights_as_step_back_does():
+    seen = look(seeing(), [unit(1, MARINE, 58, 30), unit(2, MARINE, 57, 30)], [enemy(11, ZERGLING, 61, 30)], mission=RAID)
+    assert raid(*seen)[0] == -1 and RULES["raid"](*seen)[0] == ATTACK_ENEMY
