@@ -2538,6 +2538,14 @@ The other two maps give the same within 2 points, so one is enough. **If one of 
 
 **Result of the trial** (13:52 to 13:53, 45 fights, commit 0669dd2): 772 siege orders shown. 38,352 decisions kept, so about 1.09 million in the full lesson; `army/solo-8` had 0.92 million. Lowest free memory 7.3 GB. From the trial to the full lesson `army/solo-8` went from 5.7 to 3.4 GB, 2.6 KB for each decision more, so about 4.5 GB are left this time. Both conditions are met, and Reapers keep all of their decisions. The lesson, `army/solo-9`, started at 13:54.
 
+**The lesson and the quick check.** Played from 13:54 to 14:22, commit 0669dd2, 1.21 million decisions, lowest free memory 4.0 GB. Then the quick check on 144 fights: **all three limits are met, the long tests begin.**
+
+| Steps away, against `army/solo-6` | `army/solo-9` | `army/solo-7`, same moments | Limit |
+|---|---|---|---|
+| Ghosts, weapon reloads, enemy near | -1.5 | -4.8 | -7 |
+| Ghosts, weapon ready, somebody in range | -2.8 | -5.4 | +2 |
+| Reapers, weapon reloads, enemy near | +0.3 | -2.5 | -7 |
+
 **The limits** are those of `army/solo-8`, in its order, with these changes:
 
 | | Against | Starts | Limit |
