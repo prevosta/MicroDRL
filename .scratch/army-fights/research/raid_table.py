@@ -10,6 +10,20 @@ import sys
 
 import numpy as np
 
+
+
+def verdict(lead, rest, refrain, rule, best, top):
+    """lead: of the rule over the better model in the six raids. rest: the same without `top`, where it is farthest ahead. refrain: the
+    rule in those better left alone. Each is a mean and the ends of its range. rule, best: the net values over the six."""
+    if lead[0] >= 20 and lead[1] > 0:
+        if refrain[0] < -10: return "AHEAD, BUT DOES NOT TURN BACK: not taught"
+        if rest[1] <= 0: return f"ONLY THE KIND OF RAIDER OF {top} CAN BE TAUGHT: without that raid it is not ahead with its range above 0"
+        return "ROW 1: there is something to teach"
+    if lead[0] <= 0 and best > 0: return "ROW 2: raids work without a lesson"
+    if rule <= 0 and best <= 0: return "ROW 3: neither is above 0, the rule is not good enough to teach"
+    return "NO ROW FITS: " + ("the rule is ahead, but not by 20 with its range above 0" if lead[0] > 0 else "the rule is behind, and only it is above 0")
+
+
 RULE = next((a[7:] for a in sys.argv[1:] if a.startswith("--rule=")), "raid")
 MODELS = "army/solo-7 attack", "army/solo-7+reach raid"
 rows = collections.defaultdict(dict)  # by player and raid: the raid from each start
@@ -69,8 +83,4 @@ if rule in players and all(m in players for m in MODELS):
     each = {q: over([q], ahead)[0] for q in six}; top = max(each, key=each.get); rest = over([q for q in six if q != top], ahead)
     print(f"\n{rule} against {best}, the better one over the six: {text(lead)} ahead\n  in each: " + ", ".join(f"{q} {v:+.0f}" for q, v in each.items()))
     print(f"  without {top}, where it is farthest ahead: {text(rest)}\n  better left alone: {text(refrain)}, limit -10")
-    # Read from the top, the first that fits counts
-    if lead[0] >= 20 and lead[1] > 0 and rest[0] > 0 and refrain[0] >= -10: print("ROW 1: there is something to teach")
-    elif lead[0] <= 0 and over(six, net(best))[0] > 0: print("ROW 2: raids work without a lesson")
-    elif over(six, net(rule))[0] <= 0 and over(six, net(best))[0] <= 0: print("ROW 3: neither is above 0")
-    else: print("NO ROW of the table fits")
+    print(verdict(lead, rest, refrain, over(six, net(rule))[0], over(six, net(best))[0], top))
