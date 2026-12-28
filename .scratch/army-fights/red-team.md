@@ -295,8 +295,21 @@ ended by time. The arena has no fog: our bot saw the whole enemy army at the sta
 
 ### Next: the same rounds with a model that commands Reapers
 
-Only if `army/solo-1` passes its own limits: the same 300 rounds, with its Reapers (and Hellions, if a later lesson teaches them) commanded
-by the model. The numbers above stay the comparison. Look at the 10 rounds with Hellions, Reapers or SCVs apart, decided here in advance.
+Written on 2026-12-28 before any round. The same 300 rounds against attack-moving (10 games for each race, seeds 0 to 9), next to `careful`'s above.
+- **Which model:** the first after `army/careful` that met its whole table is `army/solo-6`. If `army/solo-7` (Marauders alone) meets its own, it plays
+  instead, so that one test covers both lessons. If not, `solo-6` plays.
+- **The model commands exactly** Marines, Marauders, Reapers and Ghosts (no round has a Ghost). Hellions and SCVs attack-move as before.
+- **Looked at apart, chosen now, with `careful`'s result:**
+
+| Rounds | Tries | `careful` |
+|---|---|---|
+| Only Reapers: Zerg 7 and 8, 8 and 10 Reapers against 20 and 27 Zerglings | 20 | 0, attack-moving |
+| Reapers beside Hellions: Terran 5 and 6 | 20 | 8, attack-moving |
+| Only Marauders: Protoss 3 and 4, Zerg 5 and 6 | 40 | 22, commanded by the model |
+| Only Marines, or Marines with Marauders | 160 | 134 |
+
+- Reapers beside other units were in no lesson, so Terran 5 and 6 show something new and are no test of the lesson.
+- This is the benchmark and decides about no model: the goal is fights as in ladder games.
 
 ### How it is built
 
