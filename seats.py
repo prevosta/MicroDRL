@@ -8,6 +8,8 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.buffers import RolloutBuffer
 from stable_baselines3.common.vec_env.base_vec_env import VecEnvWrapper
 
+import offers
+
 
 class SeatRows(VecEnvWrapper):
     """Turns games with [seat, input] observations into one row per seat, game after game."""
@@ -16,6 +18,7 @@ class SeatRows(VecEnvWrapper):
         super().__init__(games)
         self.games, self.seats = games.num_envs, seats
         self.num_envs = self.games * seats
+        self.abilities = None  # names of those that are offered. None: all, for the rules that teach
 
     def reset(self) -> np.ndarray:
         self.returns = np.zeros(self.games)
@@ -38,6 +41,8 @@ class SeatRows(VecEnvWrapper):
     def _rows(self, observations: np.ndarray) -> np.ndarray:
         rows = observations.reshape(self.num_envs, *observations.shape[2:])
         self.living = rows.any(axis=1)
+        if self.abilities is not None:
+            rows = offers.limit_rows(rows.copy(), self.abilities)
         return rows
 
 

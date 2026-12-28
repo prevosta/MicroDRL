@@ -244,6 +244,16 @@ def test_who_defends_stands_in_the_area_and_comes_back_to_it():
     assert (hold(*look(v, ours, [enemy(11, ZERGLING, 28, 30)], mission=missions)) == -1).all()
 
 
+def test_the_model_can_be_shown_another_mission_than_the_one_that_units_have():
+    v, ours = seeing(), [unit(1, MARINE, 20, 30), unit(2, MARINE, 27, 30)]
+    here, there = Mission("defend", (30, 30), 8), Mission("attack", (60, 30), 3)
+    inputs, allowed = look(v, ours, mission=there)
+    ways, told = v.way().tolist(), v.with_missions(inputs, [here, here])
+    assert (told == look(seeing(), ours, mission=here)[0]).all() and (told != inputs).any()
+    assert hold(told, allowed).tolist() == [STEPS, KEEP] and hold(inputs, allowed).tolist() == [-1, -1]
+    assert v.way().tolist() == ways and v.orders([ATTACK_PLACE, KEEP])[0].target_world_space_pos.x == 60
+
+
 def test_an_enemy_that_just_went_out_of_sight_is_still_known():
     v, ours, near = seeing(), [unit(1, MARINE, 20, 30)], enemy(11, ZERGLING, 28, 30)
     look(v, ours, [near])

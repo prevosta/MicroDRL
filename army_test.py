@@ -330,7 +330,11 @@ def play(options):
                                 game, second = battle.Game(), opponent(options.opponent, Path(OPPONENTS))[0]
                                 begin(map_name)
                                 continue
-                            say(record | {
+                            # Abilities that a model could not use, as it was never taught them: offers.py
+                            kept = {key: sorted(names) for key, player in (
+                                ("withheld", policy), ("theirs_withheld", getattr(second, "policy", None)),
+                            ) if (names := getattr(player, "withheld", None))}
+                            say(record | kept | {
                                 "ours_value_left": value(result["ours_left"]),
                                 "theirs_value_left": value(result["theirs_left"]),
                                 "destroyed": trade(fight.theirs) - trade(result["theirs_left"]),
