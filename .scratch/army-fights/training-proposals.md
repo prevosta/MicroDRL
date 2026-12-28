@@ -1827,6 +1827,19 @@ Written on 2026-12-28, while sharpy-v1 of `army/solo-6` was played. It starts on
 - *If it passes everything,* it is our best model. Siege mode comes next, once its rule sees when not to siege. *If v1 or a row with * is missed,* `army/solo-6` stays.
 - *Time, a guess:* 20 minutes of lessons, 45 for the deciding tests, about an hour for the others in three containers, 20 for sharpy.
 
+**Result: `army/solo-7` misses a limit and is not adopted; `army/solo-6` stays our best model** (lessons 2026-12-28, 02:07 to 02:28, lowest free memory 3.7 GB; as taught, reported only: 84.7%).
+
+| | Fights | Wins, new and old | Wins | Trade | Limit |
+|---|---|---|---|---|---|
+| Full test v1, against `careful` | 1,728 | 88, 90% | -1.7 (-3.4 to -0.1) | -1.6 (-2.9 to -0.4) | -2 and -2: met |
+| Marauders, taught, against `solo-6` | 450 | 69, 36% | +32.4 (26.2 to 38.7) | +30.8 (25.9 to 35.8), 80% of the rule's lead | half of it: met |
+| **20 Marines against 20, against `careful`** | 288 | 73, 82% | **-9.0 (-13.9 to -4.5)** | -5.3 (-8.4 to -2.4) | -5: **missed** |
+| Marauders against Roaches, kept out | 90 | 9, 6% | +3.3 (-2.2 to 8.9) | +13.4 (8.5 to 18.8), the rule +85.2 | above 0: met, but far from the rule |
+| Marauders against Zealots, kept out | 90 | 89, 88% | +1.1 (-5.6 to 7.8) | -1.9 (-8.5 to 4.6) | -10: met |
+| Cyclones, against `careful` | 576 | 74, 56% | +17.5 (12.3 to 22.7) | not recorded | -5: met |
+
+Stopped after the miss: Reapers and Ghosts (418 of 1,440 fights, not judged), Hellions, sharpy-v1. The Stimpack fights are played to the end, as they show if holding `careful` works there.
+
 ### Why does the old play slip, though it is held?
 
 Written on 2026-12-28 at 03:25, before the check was run. No training. `army/solo-6` lost 0.7 points in v1, `army/solo-7` 1.7 (-3.4 to -0.1). Until this is understood, no further lesson of this kind is proposed, even if `army/solo-7` passes; Orchestrator agrees and gave the three candidates.
@@ -1841,6 +1854,28 @@ Written on 2026-12-28 at 03:25, before the check was run. No training. `army/sol
 
 - More than one can hold; then the change is tried first whose sign is the clearest. *If none does,* the slip is not in how often the choice differs, but in a few choices that matter, and the fights that lost are looked at (20 Marines against 20, -7.6).
 - *What it can not show:* that the change helps. The models differ in more than one thing, and `solo-7` was held like `careful`, the others like the model they came from, which was `careful` for `-3`, `-4` and `-6` too. So the change is tried afterwards on recorded decisions, before a whole lesson is spent on it, and that is a plan of its own.
+
+**Result: none of the three holds** (576 fights, 639,868 decisions of `army/careful`, 2026-12-28, 03:50).
+
+| Another first choice than `careful` | `solo-3` | `solo-4` | `solo-6` | `solo-7` |
+|---|---|---|---|---|
+| Steps of learning, about | 12,000 | 20,000 | 20,000 | 38,000 |
+| All decisions | 8.4% | 8.6% | 8.7% | 10.8% |
+| Held fights on the maps of the lessons | 7.9% | 8.0% | 8.0% | 9.7% |
+| Kept-out fights | 9.8% | 10.3% | 10.5% | 15.3% |
+| 20 Marines against 20 | 6.1% | 6.3% | 6.4% | 7.2% |
+| Part of them where `careful` was below 60% | 37% | 36% | 36% | 31% |
+
+- *A, no:* 31% of the other choices of `solo-7` are where `careful` was unsure, not two thirds. They are much more frequent there (53 against 8% of the decisions), but such moments are only 6% of all.
+- *B, no:* from `solo-3` to `solo-7` it rises by 29%, just below a third, and not with the steps: from 12,000 to 20,000 hardly at all.
+- *C, no:* `solo-7` differs more than `solo-6` in the held fights (+1.7 points, 1.5 to 2.0), but still more where nothing was held (+2.4, 2.1 to 2.7).
+- *Seen besides, not asked for beforehand:* most of the difference is there after the very first lessons, in `solo-3`, which lost nothing (-0.3). So how often it differs says little about what it costs. What `solo-7` adds is largest in mixes with Marauders (10 + 5 against the same 8.4 to 12.6%, Banelings 13.0 to 20.1%), so teaching Marauders alone seems to reach them there. But the loss is largest with 20 Marines, where it adds least.
+
+**The next question, as written for this case: which choices lose 20 Marines against 20?** Written before its first fight. `solo-7` plays, but in one part of the play it gets the choices of `careful`: while nobody is in range (approach), when it can shoot (aim), while its weapon reloads (between). `careful` and `solo-7` also play alone. 576 same starts each on the four maps of the lessons, new seed 140000, `research/hybrid.py`.
+
+- *First, is the loss there again?* `solo-7` has to win at least 4 points less than `careful`, range below 0. If not, much of the -9.0 was chance, and that is said.
+- *A part is where it is lost* if giving it back wins at least half of the loss back, range of that gain above 0. Then the next lesson holds this part with more weight.
+- *If no part does it alone,* it lies in how they play together, and holding decision by decision is not enough. Then a model that keeps the network of `careful` for Marines and learns only what is new is worth a plan.
 
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
 
@@ -2149,6 +2184,20 @@ Written on 2026-12-27 at 21:58, before either rule played a fight. On the user's
 - *Judging* on Pylon and Torches, seed 110000, up to 60 starts: the version that was taken, the rule as it was, and never sieging.
 - *It is good enough as a teacher* if over the seven judging fights, each counting the same, it trades better than never sieging and better than the rule as it was, both ranges above 0, and in no fight trades 10 or more worse than never sieging with its range below 0.
 - *If not,* the lesson teaches with the rule as it was where that gains, and with `step-back` where it is wrong.
+
+**Tuning: both conditions together are taken,** numbers unchanged (1,690 fights, Ley Lines and Persephone, seed 100000, 49 to 60 starts each). Wins and trade:
+
+| | Never | As it was | `many` | `time` | Both |
+|---|---|---|---|---|---|
+| 4 Marines + 3 Tanks against 5 Zealots with Charge | 97%, -9 | 22%, -63 | 88%, -12 | 20%, -59 | 95%, -6 |
+| 34 fast Zerglings, half from the side | 45%, -30 | 33%, -43 | 29%, -42 | 35%, -36 | 45%, -30 |
+| 4 Zealots + 2 Void Rays | 90%, +49 | 68%, +21 | 92%, +51 | 65%, +17 | 93%, +52 |
+| 26 Marines, half from the side | 33%, -13 | 94%, +42 | 98%, +42 | 96%, +42 | 96%, +42 |
+| 13 Zealots | 8%, -28 | 32%, -18 | 33%, -20 | 42%, -9 | 37%, -14 |
+| 12 Roaches + 2 Ravagers | 3%, -32 | 62%, +30 | 65%, +26 | 67%, +34 | 58%, +21 |
+| Trade, each fight counting the same | -10.6 | -5.1 | +7.5 | -1.9 | **+10.8** |
+
+Both against the rule as it was: +16.0 (12.6 to 19.4); against never sieging +21.4 (18.2 to 24.6). It was tuned on these, so only the judging counts.
 
 ## 21. Step C: healing and repair, first by rules
 
