@@ -1706,6 +1706,22 @@ Written on 2026-12-27 while v1 ran and before any of its results were read.
 - *Limits and tests:* the table of `army/solo-3`, all of it. v1 decides first. Reapers and Ghosts play beside it to save time, and are stopped and not judged if v1 is missed.
 - *This is the last lesson of this kind.* If it misses 85% or v1, the weight has no value at which both hold, and we think again: for example if Reapers can be taught fewer fights at a time, or if the share as taught is the right measure at all, as it counts a step into the direction next to the rule's as wrong.
 
+**Result: `army/solo-5` misses the stop limit as well, by half a point** (21:34 to 21:53, all eight lessons, lowest free memory 3.8 GB). Reapers after each lesson: 75, 69, 76, 81, 80, 84, 82, **84.5%**, limit 85%; Ghosts at the end 90.3%. v1 and all other tests are not played, `army/careful` stays the best model, and there is no further lesson of this kind.
+
+### Is the share as taught the right measure?
+
+Written on 2026-12-27 at 21:55, before any of these fights, on Orchestrator's proposal. Nobody learns, and *none of the four models is adopted by it*, whatever comes out.
+
+- *Why:* the share decided over three lessons, and it was never checked against fights won. The shares of the lessons cannot be compared with each other either: each is measured on the last tenth of its own material, with other fights and only about 10% of all decisions.
+- *Fights:* `army/solo-2`, `-3`, `-4` and `-5` play all Reaper fights (810, seed 120000) and all Ghost fights (630, seed 90000), the starts that `army/careful` and `step-back` have played. In every decision `step-back` says what it would do in the same row. `research/share_probe.py`.
+- *Two shares* for each unit, over the fights it was taught in all three later lessons (Reapers 4, Ghosts 5): *the same action*, as in the lessons, and *as good as the same:* also a step at most 45 degrees beside the rule's, or a target with the same life left.
+- *What decides,* for each unit and model: does it gain at least half of the rule's lead over `army/careful` by trade, range above 0, in the fights taught? That is the limit that the lessons are for.
+  - *All that miss 85% as taught still meet it:* the share stops lessons that worked. Later lessons are then stopped by a short test of the gain itself, whose size and limit are written before the next lesson.
+  - *None of them meets it:* the share is right, and 85% stays.
+  - *Mixed:* the share stays, and the number is set between those that met it and those that did not, if they are in that order. If they are not, the short test replaces it.
+- *Also reported:* the fights that were not taught, as they show what the lesson costs.
+- *What it cannot show:* if any of them keeps the old play with Marines at that weight. Only v1 does.
+
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
 
 1. *Where it is lost:* the parts of v1 whose fights were held against those that were not (the witness, the two kept-out fights, the two maps without lessons). Lost only where nothing was held: the held fights do not carry over. Lost everywhere: learning itself harms the old play, as 25 passes with a rate of 1e-3 may do.
