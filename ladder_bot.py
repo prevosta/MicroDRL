@@ -29,7 +29,8 @@ from missions import Mission, attack_the_enemy
 from view import ATTACK_MOVE, ATTACK_PLACE, ENEMY, SELF, THROWN, View
 
 ROUND = 960  # game frames that a round lasts after its start or its last kill. Then the defender wins
-TRAINED = {UnitTypeId.MARINE.value, UnitTypeId.MARAUDER.value}  # all others attack-move
+# What army/solo-6 was taught; all others attack-move. army/steady and army/careful were taught only the first two
+TRAINED = {kind.value for kind in (UnitTypeId.MARINE, UnitTypeId.MARAUDER, UnitTypeId.REAPER, UnitTypeId.GHOST)}
 
 
 class Rounds:
