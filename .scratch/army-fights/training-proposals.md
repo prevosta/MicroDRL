@@ -1669,6 +1669,18 @@ Written on 2026-12-27 at 20:18, before the start at 20:19. *One idea is tested: 
 - *What a pass does not show:* `army/solo-3` was also taught less than `army/solo-2`. So it shows that this weight *and* this amount of teaching hold the old play, not that it holds once Reapers reach 85%. The next lesson has to pass v1 itself, with the same limits.
 - Beside it, `army/careful` and `step-back` play the new Reaper starts (seed 120000), which the next lesson needs too.
 
+**Answer: with this weight the old play held** (20:40 to 21:07, 1,728 same starts against `army/careful`). Wins 90 against 90%, -0.3 (-1.9 to 1.2); trade -0.7 (-2.0 to 0.5). Both within the limit of 2.
+
+| Part of v1 | Fights | Wins | Trade |
+|---|---|---|---|
+| Held in the lessons, on their maps | 864 | -0.3 (-2.7 to 1.9) | -0.4 (-2.2 to 1.4) |
+| The same fights on the two maps without lessons | 432 | -1.6 (-4.4 to 1.2) | -1.0 (-3.3 to 1.2) |
+| The two kept-out fights | 288 | -0.3 (-4.2 to 3.5) | -2.0 (-5.1 to 0.9) |
+| The witness, 16 Marines against 5 Zealots + 3 Stalkers | 144 | +3.5 (-1.4 to 8.3) | +0.9 (-3.9 to 5.9) |
+
+- 16 Marines against 34 Zerglings: 93 against 95% wins; `army/solo-2` had 42%.
+- So it also held where nothing was held. `army/solo-4` starts, as written below. `army/solo-3` is not adopted.
+
 ### What comes next, for both outcomes of v1
 
 Written on 2026-12-27 while v1 ran and before any of its results were read.
