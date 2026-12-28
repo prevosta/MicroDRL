@@ -1877,6 +1877,21 @@ Written on 2026-12-28 at 03:25, before the check was run. No training. `army/sol
 - *A part is where it is lost* if giving it back wins at least half of the loss back, range of that gain above 0. Then the next lesson holds this part with more weight.
 - *If no part does it alone,* it lies in how they play together, and holding decision by decision is not enough. Then a model that keeps the network of `careful` for Marines and learns only what is new is worth a plan.
 
+**Result: the loss is not there again, so no part can be named** (576 same starts each, seed 140000, 2,880 fights, until 04:36).
+
+| 20 Marines against 20 | Wins | Trade | Wins, against `solo-7` alone |
+|---|---|---|---|
+| `careful` | 79.0% | +23.4 | |
+| `solo-7` | 78.1% | +22.6 | |
+| `solo-7`, approach by `careful` | 73.6% | +20.4 | -4.5 (-8.0 to -1.0) |
+| `solo-7`, aim by `careful` | 75.3% | +21.9 | -2.8 (-6.9 to 1.2) |
+| `solo-7`, between shots by `careful` | 79.2% | +23.8 | +1.0 (-2.6 to 4.7) |
+
+- *`solo-7` against `careful`: -0.9 (-4.3 to 2.4),* where at least -4 was asked for. As written: much of the -9.0 was chance or belonged to those starts. All three measurements of this fight together, 1,008 starts: about -4.2 (288 with -9.0, 144 in v1 with -7.6, 576 with -0.9).
+- *What that says about our limits:* on 288 starts the range is about 5 to each side. A model that truly loses 2 to 4 points misses a limit of 5 now and then, and with a dozen rows one miss by chance is not rare. The same holds the other way round: a model can pass by luck.
+- *What it does not change:* `army/solo-7` missed a limit that was written before, and is not adopted. This test was made to find a cause, and because of the miss; it can not take the miss back.
+- *Why the old play slips* is answered only in part: v1 as a whole lost 1.7 points (-3.4 to -0.1), which is small, and no single place was found for it.
+
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
 
 1. *Where it is lost:* the parts of v1 whose fights were held against those that were not (the witness, the two kept-out fights, the two maps without lessons). Lost only where nothing was held: the held fights do not carry over. Lost everywhere: learning itself harms the old play, as 25 passes with a rate of 1e-3 may do.
@@ -2198,6 +2213,23 @@ Written on 2026-12-27 at 21:58, before either rule played a fight. On the user's
 | Trade, each fight counting the same | -10.6 | -5.1 | +7.5 | -1.9 | **+10.8** |
 
 Both against the rule as it was: +16.0 (12.6 to 19.4); against never sieging +21.4 (18.2 to 24.6). It was tuned on these, so only the judging counts.
+
+**Judging: the changed rule is not good enough, and is not the teacher** (1,236 fights, Pylon and Torches, seed 110000, 52 to 60 starts each, until 04:35). Sizes of the three unseen fights: 13 Adepts, 4 Zealots + 3 Immortals, 7 Marauders + 6 Hellbats. Wins and trade:
+
+| | Never | As it was | Changed |
+|---|---|---|---|
+| 5 Zealots + 2 Tempests | 48%, +2 | 47%, -5 | 48%, +1 |
+| 20 Zerglings + 6 Mutalisks | 18%, -26 | 62%, +18 | 35%, -9 |
+| 32 Zerglings + 11 Banelings | 7%, -4 | 48%, +25 | 42%, +21 |
+| 14 Marines + 4 Siege Tanks | 0%, -54 | 37%, +12 | 25%, -2 |
+| 13 Adepts, unseen | 55%, +21 | 93%, +68 | 95%, +66 |
+| 4 Zealots + 3 Immortals, unseen | 43%, 0 | 68%, +17 | 55%, +3 |
+| 7 Marauders + 6 Hellbats, half from the side, unseen | 35%, -3 | 60%, +14 | 58%, +9 |
+| Trade, each fight counting the same | -9.1 | **+21.4** | +12.9 |
+
+- Against never sieging it trades +22.0 better (17.7 to 26.5), and in no fight clearly worse: both met. Against the rule as it was **-8.5 (-12.4 to -4.5): missed.** It holds back where sieging gains.
+- *The rule as it was gains in all three unseen fights.* Of the fights played on other starts than those they were found with, it stays clearly wrong against Zealots with Charge and few in front, and against the Void Rays (tuning, seed 100000). Against the Tempests it was level this time.
+- *As written for this case:* the lesson teaches with the rule as it was where that gains, and with `step-back` where it is wrong. The model then has to find the difference by itself, from what it sees. That needs enough fights of both kinds, and at least one of each kept out.
 
 ## 21. Step C: healing and repair, first by rules
 
