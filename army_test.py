@@ -150,6 +150,9 @@ WITH_TANKS = _named(
     Fight({"Marine": 4, "SiegeTank": 3}, {"Zealot": 5}, "Protoss", upgrades=((), ("Charge",))),
     Fight(_TANKS, {"Zealot": 4, "VoidRay": 2}, "Protoss"),
     Fight(_TANKS, {"Zealot": 4, "Immortal": 3}, "Protoss"),
+    Fight(_TANKS, {"Zealot": 8}, "Protoss", upgrades=((), ("Charge",))),
+    Fight(_TANKS, {"Zergling": 34}, "Zerg", upgrades=((), ("Zergling speed",))),
+    Fight(_TANKS, {"Zealot": 5, "Tempest": 2}, "Protoss", held_out=True),
 )
 FIGHTS = PLAIN | FRESH | HARD | UPGRADED | RESTRAINT | ALONE | WITH_TANKS
 AGAINST = " against "
