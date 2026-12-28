@@ -1722,6 +1722,39 @@ Written on 2026-12-27 at 21:55, before any of these fights, on Orchestrator's pr
 - *Also reported:* the fights that were not taught, as they show what the lesson costs.
 - *What it cannot show:* if any of them keeps the old play with Marines at that weight. Only v1 does.
 
+**Answer: no, the share stopped lessons that had worked** (21:54 to 23:19, 1,440 fights for each model). Against `army/careful`, same starts, only the fights taught in the three later lessons:
+
+| | Share in its lesson | Share in these fights: same; as good | Wins | Gain by trade | Part of the rule's lead (limit: half) |
+|---|---|---|---|---|---|
+| **Reapers, 360:** `careful` 28%, `step-back` 81% | | | | the rule +76.9 | |
+| `solo-2`, weight 10 | 91.5% | 75; 78% | 75% | +66.2 (58.9 to 73.5) | 86% |
+| `solo-3`, weight 1, 4 lessons | 81.1% | 69; 73% | 61% | +48.1 (41.7 to 54.5) | 63% |
+| `solo-4`, weight 1, 8 lessons | 82.2% | 72; 76% | 71% | +60.2 (53.8 to 66.9) | 78% |
+| `solo-5`, weight 3, 8 lessons | 84.5% | 75; 78% | 76% | +63.9 (57.6 to 70.1) | 83% |
+| **Ghosts, 450:** `careful` 4%, `step-back` 80% | | | | the rule +78.4 | |
+| `solo-2` | 93.6% | 68; 70% | 64% | +62.7 (56.1 to 69.2) | 80% |
+| `solo-3` | 90.0% | 75; 78% | 74% | +70.7 (62.9 to 78.5) | 90% |
+| `solo-4` | 90.2% | 78; 81% | 80% | +76.7 (69.5 to 83.7) | 98% |
+| `solo-5` | 90.3% | 76; 78% | 72% | +66.8 (59.7 to 73.7) | 85% |
+
+- *All three that missed 85% with Reapers gain more than half of the rule's lead.* So, as written before, the share no longer stops lessons; a test of the gain does.
+- *Within a unit* the share puts the models roughly in the order of their gain, but 75% is worth as much as was hoped of 85%. The softer share says the same as the strict one.
+- *Fights that were not taught:* with Reapers `solo-3`, `-4` and `-5` win 9 to 11 points more than `army/careful`, and `solo-2` 25 less: Marauders 68 to 0%, Stalkers 42 to 0%, Hydralisks 60 to 27%. The held fights made that difference, also against Stalkers, which no lesson had. With Ghosts all four gain.
+- *None of the four is adopted,* as written. That they keep the Marines' play is known only of `solo-3`.
+
+### Proposed next: `army/solo-6`, the lesson of `army/solo-4` once more, judged by fights
+
+Written on 2026-12-27 at 23:30, after the results above. It starts only when Orchestrator has read it.
+
+- *Why a new model and not `army/solo-4`:* it was promised that none of the four is adopted, and the way to judge was changed after seeing them. A fresh lesson with other fights costs about 20 minutes and is judged by limits that were there before it.
+- *The lesson:* all of `army/solo-4` (weight 1, 8 lessons of 150 fights, 9 fights taught, 23 held, from `army/careful`), with `--seed 1` instead of 0. Weight 1 and not 3: the gain is about the same (Reapers 78 and 83% of the lead, Ghosts 98 and 85%), and it is the weight at which v1 held.
+- *No stop by the share.* It is reported. Below 3 GB free the lessons stop.
+- *The tests that decide first,* side by side: v1, and the 9 taught fights, 90 starts each, about 30 minutes. If either misses its limit, all else is stopped.
+- *New starts, seed 130000,* for all Reaper and all Ghost fights, played by the new model, `army/careful` and `step-back`, as the lesson was chosen by its results on the old ones.
+- *Limits:* the table of `army/solo-3`, unchanged, with sharpy-v1 at the end.
+- *If it passes everything,* it is our best model, and Marauders alone come next. *If v1 is missed,* the longer teaching is what costs the old play, as `solo-3` had held it with four lessons, and no further lesson of this kind follows.
+- *Time, a guess:* 20 minutes of lessons, 30 for the deciding tests, about 60 for the others in three containers, 60 for sharpy.
+
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
 
 1. *Where it is lost:* the parts of v1 whose fights were held against those that were not (the witness, the two kept-out fights, the two maps without lessons). Lost only where nothing was held: the held fights do not carry over. Lost everywhere: learning itself harms the old play, as 25 passes with a rate of 1e-3 may do.
@@ -1943,7 +1976,7 @@ Marines and Siege Tanks first, as professionals play that most. 13 fights, `rese
 
 ### Siege mode, measured with a hidden map from the start
 
-Written on 2026-12-27 at 22:05, before either rule played a fight. On the user's order for step C, siege comes first, and Orchestrator asked that only fights with a hidden map count. So this takes the place of "The measurement" above for Tanks; Lock On is as above.
+Written on 2026-12-27 at 21:58, before either rule played a fight. On the user's order for step C, siege comes first, and Orchestrator asked that only fights with a hidden map count. So this takes the place of "The measurement" above for Tanks; Lock On is as above.
 
 - *Question:* do Tanks with the rule `siege`, with somebody in front, do better than Tanks that never siege, when each side sees only what its units see?
 - *Fights:* the seven with Tanks. Sizes on Ley Lines as above, with the open map and all three players, as this only chooses how many enemies there are.
@@ -1952,6 +1985,21 @@ Written on 2026-12-27 at 22:05, before either rule played a fight. On the user's
 - *What decides:* over the six fights that are not kept out, siege wins at least 10 points more or trades at least 10 better, 95% range above 0, and the other of the two is not worse with its range below 0. Then `siege` becomes a teacher, and a plan for a lesson is written. If not, replays and the number of uses show why, and the rule may be changed once and measured again with seed 70000.
 - *Where it is wrong:* as above, a fight in which it loses at least 5 points or trades 5 worse, range below 0.
 - *Not in it:* sieging without anybody in front.
+
+**Result: siege mode gains clearly, also with a hidden map, so `siege` becomes a teacher** (22:42 to 23:21, 1,260 fights, both sides see only what their units see). Over the six fights that are not kept out, 540 starts: wins 40 against 5%, **+35.2** (29.4 to 41.1); trade +13 against -33, **+46.9** (41.5 to 52.5). Limit 10 of either.
+
+| Ours: 12 Marines + 3 Siege Tanks, against | Wins, with and without sieging | Trade |
+|---|---|---|
+| 14 Marines + 4 Siege Tanks that never siege | 38, 0% | +59.8 (51.3 to 68.5) |
+| 12 Roaches + 2 Ravagers | 69, 2% | +66.3 (57.7 to 74.8) |
+| 7 Zealots + 6 Stalkers | 30, 10% | +32.9 (25.0 to 40.6) |
+| 11 Hydralisks + 17 Zerglings | 31, 1% | +46.7 (37.6 to 55.9) |
+| 13 Zealots, where it might have been wrong | 37, 16% | +9.4 (2.2 to 16.8) |
+| 4 Siege Tanks alone against 31 Marines, the same | 38, 2% | +66.6 (54.7 to 78.7) |
+| 32 Zerglings + 11 Banelings, kept out | 38, 12% | +16.8 (9.4 to 24.2) |
+
+- *No fight was found in which it is wrong.* By the plan, one is looked for before any lesson: enemies that are upon the Tanks before the 4 seconds are over, or that reach farther than a Tank sees.
+- *What it does not show:* the enemy only attack-moves, with no abilities, and nobody comes from the side or by air. And both sides here are rules; how much better this is than `army/careful`, which was not taught to siege, is not measured.
 
 ## 21. Step C: healing and repair, first by rules
 
