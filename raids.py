@@ -20,7 +20,7 @@ from second import ModelPlayer
 SECOND = 22.4  # game frames, at the speed of ladder games
 N_WORKERS = 16
 LIMIT = 60  # seconds that a raid may last
-HELP = 20  # seconds after which the second group of defenders comes
+HELP = 20  # seconds after the enemy first saw a raider, when the second group of defenders comes
 ALARM = 8.0  # cells. With a raider nearer than this to a worker, all workers run
 CALM = 5  # seconds without a raider that near, to them or to the mineral line, after which they come back
 THERE = 8.0  # cells from the middle of the mineral line in which a raider has been there. It is also the area of the mission
@@ -105,6 +105,7 @@ class Defence(ModelPlayer):
         self.start_frame, self.inside = self.frame, set()
         self.theirs = {}  # nobody tells it that a raid comes
         self.near = None  # the frame at which a raider was last near
+        self.seen = None  # the frame at which any of its units or buildings first saw a raider
         self.refuge = None  # where the workers run now
         self.idle = 0.0  # seconds that living workers did not mine, added over all of them
         self.ours, self.posts, self.decisions = {}, {}, 0
@@ -134,6 +135,8 @@ class Defence(ModelPlayer):
         outside = {u.tag for u in self.units}  # and not in a Bunker
         fighters = [u for tag, u in self.ours.items() if kinds[tag] not in WORKERS and tag in outside]
         at = lambda u: (u.pos.x, u.pos.y)
+        if raiders and self.seen is None:
+            self.seen = self.frame
         if any(math.dist(at(r), spot) < ALARM for r in raiders for spot in (self.base.line, *map(at, workers))):
             self.near = self.frame
         orders, running = [], self.runs and self.running
@@ -178,8 +181,14 @@ class RaidGame(battle.Game):
     """Plays raids. `start` takes a Defence as the second player, with a hidden map."""
 
     raid = base = None
+    helped = None  # game frames into the raid at which the help came
     met = False  # whether one of ours ever came near a worker, as near as makes them run
     buildings, broken, been_there = {}, {}, False  # buildings of the base by tag, and those that we destroyed
+
+    async def _read(self):
+        """With two players the game lists its minerals in another order each time, and which bases are chosen depends on it."""
+        await super()._read()
+        self.resources.sort()
 
     def bases(self, count: int = BASES) -> list[Base]:
         """The bases of this map to raid, with the starts around each: those first that have a start with a jump."""
@@ -247,7 +256,7 @@ class RaidGame(battle.Game):
             await self._advance(battle.GAME_STEP)
             await self._look()
         self.ours = await self._create(raid.ours, start.spot, rng, player=1)
-        self.start_frame, self.inside, self.been_there, self.met, self.helped = self.frame, set(), False, False, not raid.help
+        self.start_frame, self.inside, self.been_there, self.met, self.helped = self.frame, set(), False, False, None
         self.came = {tag: self.types.name[u.unit_type] for tag, u in self.theirs.items()}  # who defends or works, by tag
         self.rng = rng
         await self.second.begin(self)
@@ -316,8 +325,9 @@ class RaidGame(battle.Game):
 
     async def _step(self, orders: list):
         await super()._step(orders)
-        if not self.helped and self.frames >= HELP * SECOND:
-            self.helped = True
+        seen = self.second.seen
+        if self.raid.help and self.helped is None and seen is not None and self.frame - seen >= HELP * SECOND:
+            self.helped = self.frames
             came = await self._create(self.raid.help, self.help_spot, self.rng)
             await self._look()
             self.theirs |= came
@@ -364,7 +374,8 @@ class RaidGame(battle.Game):
             "net_value": 100 * (destroyed - lost) / worth, "destroyed": destroyed, "lost": lost, "ours_value": worth,
             "workers_killed": sum(n for k, n in killed.items() if k in WORKERS), "killed": dict(killed), "buildings": dict(broken),
             "got_out": dict(out), "inside_at_end": dict(Counter(map(name, inside))), "been_there": self.been_there, "met_workers": bool(self.met),
-            "worker_seconds_idle": round(self.second.idle, 1), "help_came": self.helped and bool(self.raid.help),
+            "worker_seconds_idle": round(self.second.idle, 1), "help_came": self.helped is not None,
+            "first_seen": None if self.second.seen is None else self.second.seen - self.start_frame, "help_at": self.helped,
             "end": self._end(), "frames": self.frames,
         }
 

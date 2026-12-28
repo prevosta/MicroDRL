@@ -279,6 +279,16 @@ def advance(inputs, allowed):
     return np.where(alone & goes & allowed[:, ATTACK_PLACE], ATTACK_PLACE, -1)
 
 
+def reach_the_raid(inputs, allowed):
+    """For units on a raid, as `advance` for those that attack: walk to the place while outside of its area, with no worker in range and
+    no defender that can hit. Else attack-moving units stop at the first building on their way. No opinion on all else."""
+    there, worker, gap, hit, reach = _enemies(inputs, "present", "worker", "distance", "its_hit", "reach")
+    in_range = (there > 0) & (worker > 0) & (gap <= _unit(inputs, "range"))
+    threats = (there > 0) & (worker <= 0) & (hit > 0) & (gap < reach + 1)
+    outside = (inputs[:, INPUTS.index("mission.raid")] > 0) & (inputs[:, INPUTS.index("mission.way")] > 0)
+    return np.where(outside & allowed[:, MOVE_PLACE] & ~(in_range | threats).any(axis=1), MOVE_PLACE, -1)
+
+
 def raid(inputs, allowed):
     """For units whose mission is a raid: shoot workers, before any defender, and step around defenders while the weapon reloads. Leave
     when hurt, or when the defenders that can hit the unit are worth more than it and its allies beside it. No opinion on others,

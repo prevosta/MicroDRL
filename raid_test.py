@@ -4,6 +4,7 @@
     python raid_test.py                                         the rule `raid`, all raids
     python raid_test.py --policy runs/army/steady/model.zip     a model, told to attack the mineral line
     python raid_test.py --policy runs/army/steady/model.zip --mission raid
+    python raid_test.py --policy runs/army/steady/model.zip --reach      the same, but its units walk to the mineral line first
     python raid_test.py --policy attack-move --maps PylonAIE_v4 --factor 0.75
 
 Both sides get only what their units see. Each raid adds a line to a file in runs/raids as soon as it ends: not in runs/tests, whose
@@ -79,7 +80,8 @@ def play(options):
         if options.policy_name in SCRIPTS:
             policy = BY_NAME[options.policy_name](game)
         else:
-            policy = ModelPolicy(game, options.model or options.policy_name.split("+")[0], fog=True, advance=options.advance)
+            policy = ModelPolicy(game, options.model or options.policy_name.split("+")[0], fog=True, advance=options.advance,
+                                 reach=options.reach)
         parts[map_name] += 1
         part = f"-{parts[map_name]}" if parts[map_name] > 1 else ""
         replay = f"{options.name}-{map_name}{part}.SC2Replay" if options.replays else None
@@ -150,6 +152,8 @@ def main():
     parser.add_argument("--mission", choices=("raid", "attack"), help="what our units are told, both with the middle of the mineral line. "
                         "Default: raid for the rule raid, attack for all else, as no model has seen a raid")
     parser.add_argument("--advance", action="store_true", help="units attack-move to the mineral line while they know of no enemy")
+    parser.add_argument("--reach", action="store_true", help="units walk to the mineral line until they are there or meet somebody, "
+                        "whatever the model says. Their mission is a raid, but the model sees one to attack")
     parser.add_argument("--maps", nargs="+", default=MAPS)
     parser.add_argument("--raids", nargs="+", choices=RAIDS, default=list(RAIDS), metavar="RAID", help=", ".join(RAIDS))
     parser.add_argument("--bases", type=int, default=BASES, help="on each map")
@@ -174,10 +178,12 @@ def main():
         parser.error(f"no file {model}")
     if not model and options.policy not in (*SCRIPTS, *RULES):
         parser.error(f"unknown policy {options.policy}")
-    if options.advance and options.policy in SCRIPTS:
-        parser.error("--advance is only for models and rules")
-    options.mission = options.mission or ("raid" if options.policy == "raid" else "attack")
-    name = (name_of(model) if model else options.policy) + "+advance" * options.advance
+    if (options.advance or options.reach) and options.policy in SCRIPTS:
+        parser.error("--advance and --reach are only for models and rules")
+    if options.reach and options.mission == "attack":
+        parser.error("--reach acts only on a raid")
+    options.mission = options.mission or ("raid" if options.policy == "raid" or options.reach else "attack")
+    name = (name_of(model) if model else options.policy) + "+advance" * options.advance + "+reach" * options.reach
     commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
     file = new_file(options.out, f"{name.replace('/', '-')}-{options.mission}")
     kept = kept_maps(options.out)
@@ -193,7 +199,7 @@ def main():
     for option in ("mission", "bases", "repeat", "seed", "factor"):
         command += [f"--{option}", str(getattr(options, option))]
     command += ["--maps", *options.maps, "--raids", *options.raids, "--replays" if options.replays else "--no-replays"]
-    command += ["--model", MODEL] * bool(model) + ["--advance"] * options.advance + ["--workers-stay"] * options.workers_stay
+    command += ["--model", MODEL] * bool(model) + ["--advance"] * options.advance + ["--reach"] * options.reach + ["--workers-stay"] * options.workers_stay
 
     records = []
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, encoding="utf8") as container:

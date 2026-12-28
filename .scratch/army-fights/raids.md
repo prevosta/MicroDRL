@@ -15,7 +15,7 @@ Is there something to teach? A lesson needs a teacher that is clearly better tha
 - **What stands there:** 16 workers that mine, and the defenders.
 - **Hidden map:** both sides see only what their units see. Our units are told the place, the middle of the mineral line, as a player knows where bases are.
 - **Workers run.** From the moment when one of ours is within 8 of a worker, all workers walk to the spot, of 8 around the town hall, that is farthest from the raiders they see, choose again only once they are there, and come back 5 seconds after we are gone. (Changed on 2026-12-28 before any raid was played: the far side of the town hall is often toward the raiders, as Inputs found in a trial.) Workers that never react would flatter every raider. In a second version they go on mining, as many players notice too late.
-- **Help comes.** After 20 seconds a second group of defenders arrives from the side of the enemy's army. So staying for ever is punished, as in a real game.
+- **Help comes.** 20 seconds after the first raider was seen by a worker, a defender or a building, a second group of defenders arrives from the side of the enemy's army. So staying for ever is punished, as in a real game.
 - **The end:** all of ours are dead, or all are more than 20 away from the mineral line after they had been there, or 60 seconds are over. Whoever is still inside at the end counts as lost: otherwise it would pay to stay until the clock saves us. That is a choice, and it is easy to change.
 
 | Raiders | Defenders at the start | Help after 20 seconds |
@@ -39,9 +39,12 @@ Net value for each 100 of our army: what we destroyed, less what we lost. A work
 
 ## Who plays
 
-1. **Our best model,** told to *attack* the mineral line. It has never seen the mission *raid*, so what it does with that input is chance. It is played with it as well, and only reported.
-2. **Attack-moving** to the mineral line: the reference. It stops to shoot at buildings on its way, as the game does, so it may never reach the workers. For every player it is counted how often it did not come within 8 of one.
-3. **The rule `raid`:**
+*Changed on 2026-12-28 after the first look by Inputs* (32 raids for each player, sizes not set, no limit judged): `army/careful` came near a worker in 7 of 32 raids, attack-moving in 1, the rule in 28. Attack-moving units stop at the first Barracks or Supply Depot in range and shoot it. So a gap between rule and model would mostly show that the model does not get there, and that needs a switch and not a lesson. Players 2 and 3 are new.
+
+1. **Our best model alone,** told to *attack* the mineral line. It has never seen the mission *raid*, so what it does with that input is chance. It is played with it as well, and only reported.
+2. **Our best model with the switch `reach_the_raid`** (`skills.py`), as `advance` for attacks: it walks to the mineral line while no worker is in range and no defender can hit it. All else is the model. **The rule is judged against this player,** as the switch costs no training.
+3. **Walking in, then attack-moving,** and **attack-moving** all the way: the references. The second is almost empty, as it stops at buildings; it stays, since that is how the game works. For every player it is counted how often it did not come within 8 of a worker.
+4. **The rule `raid`:**
    - go to the mineral line when nobody is in reach;
    - shoot the worker in range with the least health, before any defender;
    - step back from a defender that can hit, as `step-back` does, but around him and not away from the workers, if there is room;
@@ -59,7 +62,7 @@ Net value for each 100 of our army: what we destroyed, less what we lost. A work
 
 | Result | What follows |
 |---|---|
-| Over the six raids, the rule is at least 20 ahead of our best model in net value, range above 0, and not worse than -10 in the two where it is better not to go in | There is something to teach: a plan for a lesson, with raids as a small share **of the decisions** and not of the battles. In the Reaper work they were 30% of the battles and about 70% of the decisions |
+| Over the six raids, the rule is at least 20 ahead of our best model with the switch in net value, range above 0, and not worse than -10 in the two where it is better not to go in | There is something to teach: a plan for a lesson, with raids as a small share **of the decisions** and not of the battles. In the Reaper work they were 30% of the battles and about 70% of the decisions |
 | The rule is not ahead, and our best model is above 0 | Raids work without a lesson. They become a test that every new model plays |
 | Neither is above 0 | The rule is not good enough to teach. Replays show why, and it is changed once |
 
