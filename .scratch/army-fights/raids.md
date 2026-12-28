@@ -152,7 +152,21 @@ Trace of 2026-12-28, 96 raids of the chosen version on Persephone, seeds 2000 to
 - *"At least":* the last hit, which kills, is not seen in the trace.
 - *So the first moment to leave is early enough,* and that is why `far` 3 and 5 changed nothing. They only move the edge at which the units hover.
 - *They do not come back from far away:* 34 of 96 Reapers and 20 of 144 Hellions ever came 3 cells nearer again after leaving. So it is a memory of a second and more that is missing, not of the whole raid.
-- *Still open:* what a raid scores in which all turn back for good. `research/raid_turn_back.py`, after the measurement: at the first sight of a defender, and when the defenders that were seen are worth more than ours. If even that is far below -10 in the two raids, the raid or the limit is wrong and not the rule. The limit stays as it is for this measurement.
+- *What a raid scores in which all turn back for good* is answered next.
+
+**Can -10 be reached at all? Only from far away.** Played on 2026-12-28 at 13:39, 144 raids on Persephone, the same starts as the trace, no training. All walk home once and for good, either from the first defender that anyone sees, or by the rule until the defenders seen are worth more than ours. `research/raid_turn_back.py`. 24 starts for each number, so they are rough.
+
+| Better left alone | Back at first sight | Back when they are worth more | The rule, for comparison |
+|---|---|---|---|
+| 4 Reapers | -25 (-42 to -8) | -28 (-48 to -10) | -62 |
+| 6 Hellions | -8 (-21 to 0) | -12 (-25 to 0) | -24 |
+| **Both** | **-17** | **-20** | **-43** |
+| From the far start, 36 to 50 cells away, Reapers and Hellions | 0 and 0 | 0 and 0 | -50 and -8 |
+| From the near start, 22 to 32 cells away | -50 and -17 | -56 and -25 | -75 and -40 |
+
+- *From the far start nobody is lost.* From the near start the defenders first come in sight about 10 cells away, and Stalkers still catch about half of the Reapers, although all turn at once.
+- *So -10 as the mean of both starts is not reached even by turning at first sight.* No rule could have met it here, unless it guards itself on the way out. The limit was partly wrong and not only the rule. But the rule was at -43 where about -17 to -20 was possible, and in the measurement at -63. The verdict stays.
+- *In two of the good raids turning back for good costs nothing visible:* against 2 Stalkers +102 instead of +78 (difference -10 to 60), against a Queen +50 instead of +47 (-32 to 34), 16 pairs each. Fewer of ours die, 48 instead of 78% and 41 instead of 64%. Not shown to be a gain.
 
 **Two ways to leave for good.** Compared at 12:20, before the measurement ended and before either was tried. Neither is a new version of the rule for this measurement.
 
@@ -190,6 +204,75 @@ Completed on 2026-12-28, before the measurement: the first table left results wi
 - *No single raid may carry the verdict* (row 2): added when 4 Reapers against nobody would have given it alone.
 - *Reported for each kind of raider too:* Reapers, Hellions and Marines. That decides nothing beyond row 2.
 - *The two raids better left alone* are the most important check. A model that always goes in would lose there what it wins elsewhere. That mistake we made with Stimpack.
+
+## Result: ahead, but nobody leaves
+
+Played by Inputs on 2026-12-28 from 12:24 on, 864 raids for each player, none left out, commit ceaa511. `runs/raids/measure/table.txt`. **Row 1 of the table above: the rule is far ahead, but does not turn back. It is not taught.**
+
+| Net value | `army/solo-7` | with `reach_the_raid` | The rule |
+|---|---|---|---|
+| reapers-marines | -21 | -28 | +22 (13 to 31) |
+| reapers-queen | -21 | -16 | +50 (34 to 66) |
+| hellions-queen-spine | -31 | +20 | +41 (29 to 55) |
+| hellions-stalkers | -19 | +21 | +48 (31 to 67) |
+| marines-cannon | -27 | -41 | +25 (1 to 60) |
+| marines-bunker | -19 | -8 | +21 (-1 to 42) |
+| **The six** | -23 (-29 to -17) | -9 (-18 to 1) | **+34 (23 to 50)** |
+| not-reapers | -40 | -86 | -78 |
+| not-hellions | -41 | -86 | -49 |
+| **The two better left alone, limit -10** | -40 (-50 to -31) | -86 (-89 to -83) | **-63 (-68 to -59)** |
+| reapers-nobody, only reported | -31 | -48 | +304 |
+
+- *The lead is 43* (34 to 52), and 39 (31 to 46) without marines-cannon, where it is largest. Reapers +58, Hellions +24, Marines +47.
+- *The two better left alone are worse than on Persephone,* -63 against -42. So the limit is missed by more on other maps, not by less.
+
+**Why,** per raid, over the six:
+
+| | `army/solo-7` | with `reach_the_raid` | The rule |
+|---|---|---|---|
+| Never within 8 of a worker | 84% | 0% | 0% |
+| Workers killed | 0.0 | 2.4 | 5.6 |
+| Shots at workers when there was a choice | 98% | 98% | 100% |
+| Best moment | +12 | +52 | +81 |
+| Lost from there to the end | 35 | 61 | 47 |
+| Got out | 57% | 1% | 28% |
+
+- *`army/solo-7` alone does not raid.* It stays away, so it gets out more often, and still loses.
+- *With the walk it raids and never leaves.* At its best moment it is at +52, then it loses 61, and 1% of its units get out.
+- *It does not shoot the wrong ones.* So of the two causes looked for, only "it stays too long" is left, for the model as for the rule. The best moment flatters, as who is alive then still has to get out.
+- *It also kills fewer workers than the rule,* 2.4 against 5.6. Leaving in time would not close that gap.
+
+### Next: does it get out when it is told to?
+
+Proposed by Orchestrator on 2026-12-28. No training, about an hour of games, **played only after the second siege lesson.** Written before anything of it was played.
+
+*The question:* if a commander says *retreat* at a sensible moment, does `army/solo-7` get out alive, and is the raid then worth it? If so, raids need a commander and no lesson in leaving.
+
+- **The order** is given once, for all of ours, and never taken back: *retreat* to where they started (`raid_test.py --back-share`, built by Inputs). It knows only what our units have seen. **Given when the defenders seen so far are worth more than ours that still live** (share 1). Workers do not count, a Bunker counts with 4 Marines.
+- **After it, all simply walk,** whatever happens around them (`go_back`), and do not shoot on the way. `army/solo-7` has never been told to retreat in any lesson, so what it does by itself would be chance. Playing it by itself comes later, and only if the walk helps.
+- **A time as a reference:** back 15 seconds after the first enemy was seen, 5 before the help. It profits from knowing our scene, as the help always comes after 20, so it decides nothing.
+
+| Player | Order |
+|---|---|
+| `army/solo-7` with `reach_the_raid` | none; share 1; after 15 seconds |
+| the rule `raid` | none; share 1 |
+
+- **Starts:** Pylon, Ley Lines and Torches, seeds 4000 and 4001: 48 for each raid and player, all from the same starts. The nine raids with their final sizes, reapers-nobody only reported. Ranges from drawing the 12 bases again and again, as before.
+- **What decides,** for `army/solo-7` with share 1 against the same without an order. *The six* and *the two better left alone* count apart, each raid the same:
+
+| Result | What follows |
+|---|---|
+| 1. The two are at -10 or better, and the six gain, range above 0 | The order works. It goes to the commander of our bot, and nothing has to be taught about leaving |
+| 2. The two are at -10 or better, the six do not gain, but lose at most 5 | It goes to the commander as a guard against bad raids only. Leaving a good raid in time stays open |
+| 3. The two gain, range above 0, but stay below -10, and the six lose at most 5 | The same as 2, and it is said that a bad raid still costs that much |
+| 4. Anything else | The order at share 1 does not help. The replays show why, and Orchestrator hears it |
+
+- *Row 3 is the likely one,* and that is known before it is played: on Persephone even turning at first sight gave -17. The limit of -10 stays as written, as rows 1 to 3 all give the order to the commander. Near and far starts are reported apart.
+- *For the rule the same is reported,* and decides nothing: whether it may be taught after all would need its own plan and new seeds.
+- *It is easier than in a game:* in all six raids the defenders at the start are worth less than ours, and in the two better left alone more. So share 1 tells the two kinds apart by the way that we built them. It shows whether units get out when the judgement is right, not whether the judgement is.
+- *It does test something in the six:* once the help is seen, it is mostly worth more than what is left of ours. Whether leaving then is early enough is open (seen by Inputs before anything was played).
+- *Limits are read on the means:* "-10 or better" and "lose at most 5". A gain of the six whose range reaches 0 is row 2.
+- *What the order does not change:* the model kills fewer workers than the rule. That gap is what a lesson could teach, and its plan comes after this.
 
 ## What it does not show
 
