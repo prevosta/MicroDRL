@@ -56,6 +56,7 @@ class Raid:
 # The sizes are guesses until they are set on one map
 RAIDS = {
     "reapers-nobody": Raid({"Reaper": 4}, {}, {"Marine": 4}, "Terran"),
+    "reapers-marines": Raid({"Reaper": 4}, {"Marine": 2}, {"Marine": 4}, "Terran"),  # tried in the place of the first
     "reapers-queen": Raid({"Reaper": 4}, {"Queen": 1}, {"Zergling": 8}, "Zerg"),
     "hellions-queen-spine": Raid({"Hellion": 6}, {"Queen": 1, "SpineCrawler": 1}, {"Roach": 4}, "Zerg"),
     "hellions-stalkers": Raid({"Hellion": 6}, {"Stalker": 2}, {"Stalker": 2, "Zealot": 2}, "Protoss"),

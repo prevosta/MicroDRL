@@ -173,7 +173,7 @@ def test_the_size_of_the_defence():
 
 
 def test_the_table_of_raids():
-    assert len({raid.name for raid in RAIDS.values()}) == len(RAIDS) == 8
+    assert len({raid.name for raid in RAIDS.values()}) == len(RAIDS) == 9
     assert sum(raid.better_not for raid in RAIDS.values()) == 2
     names = {name for fight in FIGHTS.values() for name in (*fight.ours, *fight.theirs)} | {"Queen", *raid_test.STATIC}
     assert all({*raid.ours, *raid.theirs, *raid.help} <= names for raid in RAIDS.values())
