@@ -2579,7 +2579,7 @@ The other two maps give the same within 2 points, so one is enough. **If one of 
 
 ### The second siege lesson: results of army/solo-9
 
-Written on 2026-12-28 at 16:22. Trained 13:54 to 14:22, commit 0669dd2. Completed at 17:35. **Every limit is met. By the plan `army/solo-9` replaces `army/solo-7` as our best model;** Orchestrator declares it. sharpy-v1 has no Siege Tanks and shows no gain, only that nothing was lost.
+Written on 2026-12-28 at 16:22. Trained 13:54 to 14:22, commit 0669dd2. Completed at 17:35. **Every limit is met. `army/solo-9` is adopted as our best model** (Orchestrator, 2026-12-28), and is the start and the reference from now on. `army/solo-7` and `army/solo-6` are kept. sharpy-v1 has no Siege Tanks and shows no gain, only that nothing was lost.
 
 Differences with their 95% range, in points; "won" is `army/solo-9` and then the other. No second look was needed.
 
@@ -2641,6 +2641,79 @@ The numbers 2, 0.3, 0.6 and 3 are first guesses. Two Medivacs never heal the sam
 - *Fights,* sized as in section 20. Healing: 12 Marines + 3 Marauders + 2 Medivacs against Roaches, against Marines + Marauders, against Zealots + Stalkers; kept out, against Zerglings + Banelings. Repair: 4 Siege Tanks + 6 Marines + 6 SCVs against Marines, against Roaches; kept out, against Zerglings.
 - *Where it may be wrong:* healing against 5 Immortals, which kill before it helps, and Zerglings, among which SCVs die.
 - 24 starts each for the sizes, then 90 on three other maps. *Limits as in section 20:* at least 10 points more wins or 10 better trade than the automatic version, range above 0, the other not worse. If it does not gain, **the automatic version stays, and we say so.** Then our bot has to switch it on again, which is a question for Inputs.
+
+### Healing from army/solo-9, plan for Orchestrator to read
+
+Written on 2026-12-28 at 17:45, on request of Orchestrator, while the user decides what comes next. **Nothing of it is played before the user agrees.** It replaces the healing part of the measurement above; repair stays as it is. The new model would be `army/solo-10`.
+
+**Who has to be beaten.** The user decided on 2026-12-27 that a rule must beat *the automatic version* by 10. That is still the measure, and a Medivac beside `army/solo-9` already has it: the game heals by itself for a model that was never taught to (`view.py`, `left`). Only its walking is untrained, and an order to move ends the healing at once. So the comparison is not with an army that does not heal.
+
+#### 1. The measurement, no training
+
+`research/siege_against.py`, fights 17 to 23. All units but the Medivacs are played by `army/solo-9`. The Medivacs by:
+
+| Player | The Medivacs | Who heals |
+|---|---|---|
+| `heal` | choose the patient, leave when hurt, otherwise stay behind | the rule |
+| `follow`, new | stay behind the others, leave when hurt | the game |
+| `automatic` | attack-move | the game |
+| `army/solo-9` alone | do what the model says, which has never seen one | the game |
+
+- **`heal` has to beat the best of the three others,** not only the worst. `follow` moves just like it, so the difference between these two is the choice of the patient and nothing else, which is what a lesson would teach.
+- *Fights,* ours with Stimpack and Combat Shield, as players have them with Medivacs. 12 Marines + 4 Marauders + 2 Medivacs against:
+
+| | | |
+|---|---|---|
+| Roaches; Marines + Marauders; Zealots with Charge + Stalkers | may be taught | |
+| 5 Immortals | may be taught | where it may be wrong: they kill before it helps |
+| Zealots with Charge + 2 Colossi | kept out | hits many at once |
+| Zerglings + Banelings | kept out | as in all lessons |
+| *12 Marines + 3 Tanks + 2 Medivacs* against Roaches + Ravagers | kept out | another army of ours, and Medivacs beside Tanks that they can not heal |
+
+- *Sizes first,* on Ley Lines, seed 260000, 24 starts: the enemy is scaled until `follow` wins 40 to 60%. Usable is 25 to 75%.
+- *Then* Persephone, Pylon and Torches, seed 270000, 90 starts for each fight and player, hidden map.
+- *A new Medivac has 50 energy, enough for about 200 health and 16 seconds.* That is one fight. In a long game it may have more, and then healing is worth more than we measure.
+
+| Result, over the four fights that may be taught, each the same weight | What follows |
+|---|---|
+| `heal` trades at least 10 better, or wins at least 10 points more, than the best of the others, range above 0, the other of the two not worse | A lesson, as below |
+| It does not | **No lesson in healing.** The best of the others stays: the game heals, and if `follow` is best, our Medivacs follow by a rule. Orchestrator and the user hear it |
+| In a single fight it is at least 5 worse than the best other, range below 0 | That fight teaches *not* to, with the better one as teacher, if there is a lesson at all |
+
+*What I expect:* that the game's own choice is not easy to beat by 10. It heals whoever is hurt near it, and with 200 health for each Medivac the choice of whom matters less than being there. If so, we know it after about an hour and without a lesson.
+
+#### 2. The lesson, only if the rule is ahead
+
+- **From `army/solo-9`,** 8 lessons, 160 fights each, 3 games, as the last one. `heal` teaches the Medivacs in the fights above that may be taught; it has no opinion on others, so all others stay as the model was. Weight 1; the trial shows how many heal orders there are, at least 300 in a full lesson.
+- **The 45 fights of the last lesson stay in,** as they kept what is there: siege and when not to, Marauders, Reapers, Ghosts, Hellions, Stimpack. Siege is held by `army/solo-9` itself (`stay`), not taught again by the rule. With the 4 new ones there are 49.
+- *Memory:* the last one had 4.0 GB free at the lowest. Four more fights of 18 units, of which a quarter of the decisions is kept, are few. The trial computes it as before.
+- *First a trial,* thrown away. *Stop rule:* below 3 GB free, or after 75 minutes. One attempt.
+
+#### 3. What the new model has to meet
+
+In this order, and the first miss stops all:
+
+| | Against | Starts | Limit |
+|---|---|---|---|
+| *Quick check* of Ghosts and Reapers | `army/solo-9` | 144 fights | the same three: -7, +2, -7 |
+| Healing, the four taught fights | `army/solo-9` with the best of the other Medivacs | 360 | keeps at least half of the rule's lead, range above 0 |
+| Healing, each of the three kept out | the same | 90 | trades at most 10 worse |
+| **The four siege fights** | `army/solo-9` | 360 | trades at most 5 worse |
+| The five fights against siege, and fast Zerglings from the side | `army/solo-9` | 525 | trades at most 5 worse on average, each at most 10 |
+| **Cyclones** | `army/solo-9` | 576 | loses at most 4 points of wins |
+| Ghosts; Reapers | `army/solo-9` | 630; 810 | lose at most 5 points of wins each |
+| v1 | `army/careful` and `army/solo-9` | 3,456 | loses at most 2 points of wins, against careful also 2 of trade |
+| 20 Marines; five Marauder fights; needs and punishes Stimpack; Hellions | `army/solo-9` | as before | lose at most 5 points of wins each, Hellions against Roaches 10 |
+| sharpy-v1, last | `army/solo-9` | 432 | at most 5 and 5 |
+
+- *Cyclones have a limit of their own,* as the last lesson cost 4 points against `army/solo-7` and no row said so. A second 4 is not allowed to pass unseen: the difference to `army/solo-7` is reported beside it. By chance alone a level model misses this limit about once in 40 times.
+- *v1 is near its limit already:* `army/solo-9` is at -1.4 of trade against `army/careful`, with -2 allowed. The lesson may cost 0.6 more. If that is thought too narrow, it has to be said **before** the lesson.
+- *A second look,* once and on new starts, as in the last plan: only for the single fights among the kept-out and those against siege.
+- **The Tempests are played again and reported,** without a limit beyond the one above for all: the lesson does not teach when to siege, so 99% is expected to stay.
+
+*Time:* sizes 20 minutes, measurement about 60 in one place. If there is a lesson: 5 for the trial, 30 for the lesson, 5 for the quick check, about 2 hours for the tests in two places, 60 for sharpy, going by the last time.
+
+*Not in it:* boost, pickup and drop (section 22), each only after healing.
 
 ## 22. Step C: boost, pickup and drop, first by rules
 
