@@ -2577,6 +2577,51 @@ The other two maps give the same within 2 points, so one is enough. **If one of 
 
 *Time, a guess:* 20 minutes for step 0, 10 for the trial, 40 to 60 for the lesson, 10 for the quick check, 90 for the tests in two or three containers, 50 for sharpy. The lesson itself stays under 2 hours and needs all of the memory.
 
+### The second siege lesson: results of army/solo-9
+
+Written on 2026-12-28 at 16:22. Trained 13:54 to 14:22, commit 0669dd2. **All rows finished so far are met.** Still open: half of the fights that punish Stimpack, and sharpy-v1. Until then `army/solo-7` stays our best model.
+
+Differences with their 95% range, in points; "won" is `army/solo-9` and then the other. No second look was needed.
+
+| | Against | Starts | Result | Limit | |
+|---|---|---|---|---|---|
+| Quick check of Ghosts and Reapers | `army/solo-6` | 144 fights | see above | three | met |
+| Full test v1 | `army/careful` | 3,456 | wins -0.8 (-1.9 to 0.5), trade -1.4 (-2.2 to -0.5) | -2, -2 | met |
+| the same | `army/solo-7` | 3,456 | wins +0.8 (-0.5 to 2.1) | -2 | met |
+| The four siege fights | `army/solo-6` | 360 | won 60 and 27%; trade +42.3 (37.8 to 46.8), 74% of the teacher's lead | half of the lead | met |
+| the same | `army/solo-7` | 360 | won 60 and 22%; trade +45.5 (40.6 to 50.3) | range above 0 | met |
+| 26 Marines from the side, kept out | `army/solo-6` | 75 | trade +46.1 (38.0 to 53.8) | range above 0 | met |
+| **Ghosts** | `army/solo-6` | 630 | won 76.5 and 76.0%: +0.5 (-3.0 to 4.0) | -5 | met |
+| the same | `army/solo-7` | 630 | wins -0.2 (-4.4 to 4.3) | -5 | met |
+| Reapers | `army/solo-6` | 810 | wins -0.2 (-4.3 to 3.6) | -5 | met |
+| the same | `army/solo-7` | 810 | wins 0.0 (-3.5 to 3.5) | -5 | met |
+| 20 Marines against 20 | `army/careful` | 1,152 | wins -1.5 (-4.2 to 1.2) | -5 | met |
+| the same | `army/solo-7` | 1,152 | wins +3.4 (0.6 to 6.0) | -5 | met |
+| Marauders, the five taught | `army/solo-7` | 450 | wins +4.4 (0.2 to 8.7) | -5 | met |
+| Needs Stimpack | `army/careful` | 864 | wins -1.2 (-3.9 to 1.5) | -5 | met |
+| Punishes Stimpack | `army/careful` | 864 | still playing | -5 | |
+| Cyclones | `army/careful` | 576 | still playing | -5 | |
+| Hellions against the four | `army/careful` | 360 | wins -0.3 (-4.2 to 3.3) | -5 | met |
+| Hellions against Roaches | `army/careful` | 180 | wins -1.7 (-10.6 to 6.7) | -10 | met |
+| sharpy-v1 | `army/solo-7` | 432 | not played yet | -5, -5 | |
+
+**When it is wrong to siege,** trade against `army/solo-6`, limit -10 for each:
+
+| 12 Marines + 3 Tanks against | | Starts | Trade | Sieges in | `army/solo-8` had |
+|---|---|---|---|---|---|
+| 5 Zealots with Charge (4 Marines + 3 Tanks) | taught | 90 | +29.1 (21.6 to 36.5) | 12% | +27.0, 38% |
+| 8 Zealots with Charge | taught | 90 | +8.9 (4.4 to 13.6) | 29% | |
+| 34 fast Zerglings from the front | taught | 90 | +13.1 (7.7 to 18.7) | 52% | |
+| 4 Zealots + 2 Void Rays | taught | 90 | +4.6 (-2.4 to 11.7) | 11% | -1.7, 49% |
+| 4 Zealots + 3 Immortals | taught | 90 | -1.7 (-9.6 to 6.3) | 31% | -12.5, 53% |
+| Fast Zerglings from the side | kept out, but near to a taught one | 75 | +7.5 (2.2 to 12.8) | 57% | -11.6, 100% |
+| **5 Zealots + 2 Tempests** | **kept out, the clean one** | 90 | +12.7 (1.1 to 24.2) | **99%** | |
+
+- **Still not learned: *when* to siege.** In the only clean kept-out fight it sieges practically always, although step 0 showed that this is worse there by about 19. The limit is met because it trades better than `army/solo-6`, not because it judged right. What it learned are the fights that it was shown, and one much like them.
+- *A small loss of trade in v1 against `army/careful` is real,* -1.4, within the limit. Against `army/solo-7` there is none.
+- *That holding the Ghosts more firmly helped* is the likeliest reading, as their timing and their wins are both back. The lesson was changed in several places at once, so it is not shown which one did it.
+- *Zerglings + Banelings, reported only:* trade +1.1 (-5.7 to 7.9).
+
 ## 21. Step C: healing and repair, first by rules
 
 Written on 2026-12-27, before either rule played a fight. No training. After section 20.
