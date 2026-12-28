@@ -424,6 +424,11 @@ def test_a_set_takes_no_other_starts(monkeypatch, capsys, starts, ignored):
     assert "name the same --fights" in capsys.readouterr().err
 
 
+def test_two_tests_that_start_at_once_get_two_files(tmp_path):
+    files = [army_test.new_file(tmp_path / "new", "army-x-attack-move") for _ in range(2)]
+    assert len(set(files)) == 2 and all(file.is_file() and file.stem.endswith("-army-x-attack-move") for file in files)
+
+
 def test_too_many_problems_end_the_test(monkeypatch, capsys):
     records, _, error = play(monkeypatch, capsys, fails={0, 1, 2, 3})
     assert len(records) == 3 and "3 of 3" in str(error)

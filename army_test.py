@@ -15,6 +15,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import time
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -417,6 +418,18 @@ def name_of(model: Path) -> str:
     return "/".join(parts)
 
 
+def new_file(folder: Path, name: str) -> Path:
+    """An empty file for the results, with the time in its name. Two tests that start in the same second get two files."""
+    folder.mkdir(parents=True, exist_ok=True)
+    while True:
+        file = folder / f"{datetime.now():%Y%m%d-%H%M%S}-{name}.jsonl"
+        try:
+            file.touch(exist_ok=False)
+            return file
+        except FileExistsError:
+            time.sleep(0.1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--policy", default="attack-move", help="commands our army: " + ", ".join(SCRIPTS + RULES) +
@@ -499,9 +512,9 @@ def main():
     else:
         options.policy += "+fog" * options.fog
     options.policy += "+advance" * options.advance
-    name = f"{datetime.now():%Y%m%d-%H%M%S}-{options.policy.replace('/', '-')}-{options.opponent}{HIDDEN * options.hidden_map}"
     commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
-    options.out.mkdir(parents=True, exist_ok=True)
+    file = new_file(options.out, f"{options.policy.replace('/', '-')}-{options.opponent}{HIDDEN * options.hidden_map}")
+    name = file.stem
     command = ["docker", "run", "--rm", "--init", "--name", options.container, "--network", "none"]
     # A second player has a StarCraft II of its own
     command += ["--memory", "3500m" if opponent else "3g", "--security-opt", "no-new-privileges"]
@@ -530,7 +543,6 @@ def main():
     command += ["--set", options.set] if options.set == SHARPY_SET else []
 
     records = []
-    file = options.out / f"{name}.jsonl"
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, encoding="utf8") as container:
         for line in container.stdout:
             records.append(json.loads(line))
@@ -545,6 +557,8 @@ def main():
         print(f"{count} left out: {text}")
     if records:
         print(f"\nSaved to {file}")
+    else:
+        file.unlink()
     if container.returncode:
         sys.exit(f"The test stopped early, after {len(records)} fights")
 
