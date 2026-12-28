@@ -1600,6 +1600,54 @@ Written on 2026-12-27 before any of it was measured, on Orchestrator's questions
 
 All units stay in one policy, as the user wants. The plan of the next lesson, from `army/careful`, is written after all three, with its limits, before it starts. In its tests v1 comes first: if that is missed, the others are not played.
 
+**Answer to 3: Reapers fall short much less than step A said, Ghosts just as much** (20:16; `measure-bare-careful`, `measure-bare-steady`, no ability offered, the starts of `army/solo-2`'s test, five maps). Wins; trade:
+
+| | `careful`, untaught abilities offered | `careful` | `steady` | `step-back` | `solo-2`, untaught abilities offered |
+|---|---|---|---|---|---|
+| Reapers, 810 | 6%; -63 | **44%; -21** | 45%; -20 | 72%; +17 | 49%; -8 |
+| Ghosts, 630 | 7%; -54 | **7%; -54** | - | 82%; +23 | 61%; +4 |
+
+- *The grenade cost `army/careful` 37.7 points of wins* (34.1 to 41.2) with Reapers. Ghosts did not lose by Snipe and EMP (0.0, -2.5 to 2.4).
+- *The starting model:* with Reapers `army/steady` is no better (wins +1.5, -2.1 to 5.2; trade +1.1, -1.4 to 3.7). That was nearly all of its lead with units alone, and `army/careful` is better with Marines and against sharpy. So `army/careful` stays the start.
+- *Reapers need the rule only against some:* it is far ahead against Hellbats (69 against 0% wins), Zealots (90, 20), Zerglings (81, 30), Roaches (98, 63) and Marines (60, 18; kept out). Against Adepts, Hydralisks, Marauders and Stalkers the model is as good or better, and `army/solo-2` lost there: Marauders 73 to 0%, Hydralisks 71 to 27%, Stalkers 37 to 0%.
+- *So `army/solo-2` gained less than its table says:* Reapers, taught, trade +60 and not +102, all Reapers +13.0 (8.5 to 17.4); Ghosts, taught, +80. The four fights not used lose 21.4 points of wins (-26.9 to -15.8) instead of gaining: a third limit missed.
+
+**What probably went wrong: the old play had hardly any weight.** A decision of the rule counted 10, one that stays 1. That fits a rule that speaks seldom, as `stim` in `army/careful`. `step-back` speaks in every decision of its fights. Estimated from the length of the fights and the units alive, all that was held had about 5% of the weight in `army/solo-2`.
+
+### Reapers and Ghosts again, with the old play held: `army/solo-3`
+
+Written on 2026-12-27 at 20:25, before the start. *One idea is tested: holding with enough weight.* Marauders alone, where the rule also leads, are taught in the lesson after this one if it passes: with a third unit a new failure would have two possible causes.
+
+- *From* `army/careful`, on master's code with the fix: it is offered Stimpack and nothing else.
+- *Taught by `step-back`,* 9 fights: Reapers against Hellbats, Zealots, Roaches, Zerglings; Ghosts against Hydralisks, Marines, Adepts, Roaches, Zerglings.
+- *Held by `army/careful`'s own decisions,* 23 fights:
+  - 9 of the 10 kinds of v1 that are not kept out: 10 and 20 Marines, the mix of 15, 34 Zerglings, 8 Zealots, both with Roaches + Zerglings, Marines + Marauders against Zealots + Stalkers and against Adepts + Stalkers. *Left out as a witness:* 16 Marines against 5 Zealots + 3 Stalkers.
+  - 6 with Stimpack: 40 Zerglings, Zealots with Charge, Roaches + Zerglings, Hellions, Ghosts, Immortals.
+  - 8 of units alone where the model is good: Reapers against Adepts, Hydralisks, Marauders; Marauders against Marauders, Zerglings; Hellions against Marauders, Stalkers, Hydralisks.
+- *Weight 1 for the rule instead of 10.* With the 23 fights, what is held has about 68% of the weight.
+- *4 lessons of 320 fights,* so 10 of each fight in a lesson (13 before), 4 games at a time, a quarter of the held decisions, which count four times. The rest as before. No PPO.
+- *Stop:* below 85% as taught for either unit, and no tests are played. Below 3 GB free the lessons stop. One attempt.
+
+*Tests in this order.* First v1 alone decides: if it misses, the others are stopped. Then the units, 90 starts for each fight on five maps. Reapers on new starts, seed 120000, with `army/careful` and the rule playing them too, as their fights were chosen after seeing those of 90000. All others on 90000, where nothing was chosen, with the results that exist without untaught abilities.
+
+| Against `army/careful`, same starts | Fights | Limit |
+|---|---|---|
+| Full test v1 | 1,728 | loses at most 2 points of wins, and 2 of trade |
+| Reapers, the four taught | 360 | gain at least half of the rule's lead by trade, range above 0 |
+| Ghosts, the five taught | 450 | the same |
+| Kept out, and the rule leads: Reapers against Marines, Ghosts against Hellbats and Zealots | 270 | range of the gain by trade above 0 |
+| Reapers against Adepts, Hydralisks, Marauders, Stalkers | 360 | lose at most 5 points of wins |
+| Hellions against Marines, Marauders, Stalkers, Hydralisks; Marauders against Marauders, Zealots, Zerglings | 630 | lose at most 5 points of wins |
+| 20 Marines against 20 | 288 | loses at most 5 points |
+| Needs Stimpack; punishes it | 864 each | lose at most 5 points each |
+| Cyclones | 576 | lose at most 5 points |
+| Only if all others are met: sharpy-v1, with `--advance`, played by Viewer | 216 | loses at most 5 points of wins, and 5 of trade |
+
+- *Reported without a limit:* Siege Tanks and the other Hellion and Marauder fights; the witness; the parts of v1 on the two maps and in the two fights that no lesson has; 40 Zerglings with speed by itself.
+- *If a limit is missed,* `army/careful` stays the best model. If v1 is missed again, holding is not the answer, and there is no third lesson of this kind: we think again first.
+- *Time, a guess:* 20 minutes of lessons alone on the computer, 35 minutes for v1, then about 60 minutes in three containers, and about 60 for sharpy.
+- *Not part of it,* kept for later: Viewer's two hints on fights against sharpy, one Stalker at a time once the Zealots are dead, and fewer steps back in the first seconds against Zerglings (`red-team.md`).
+
 **Does a lesson for two units help the others?** Written on 2026-12-27, before Reapers and Siege Tanks were measured and before any lesson. If the gap is one and the same (point 11 of step A), teaching two units may teach all.
 
 - After the lessons of the first pair, the new model plays *all* usable fights of the five units, and `army/careful` the same starts: 38 fights, 90 starts, about 6,800 fights in all, roughly an hour in two containers. The half for `army/careful` is needed anyway, to know which units it falls short with.
