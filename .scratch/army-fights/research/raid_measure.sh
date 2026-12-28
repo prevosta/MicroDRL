@@ -2,6 +2,7 @@
 #     [ORDER=1] bash raid_measure.sh COMMIT [check]      COMMIT: of master, with the chosen rule. check: one base and seed 2999, to see that all start
 # Only the three players that decide, as Orchestrator chose on 2026-12-28: the rule cannot be taught any more. ALL=1 plays the other four too.
 # ORDER=1: what the order to come back is worth, five players on other seeds, as raids.md says.
+# ALONE=1 with it: all in one place, for when others play in the other two. The guard stops only ours.
 # It plays a copy of that commit, so that nobody changes the code while it runs. Those that decide come first.
 set -u; export MSYS_NO_PATHCONV=1
 P=C:/Workspace/MicroDRL; W=$P/runs/worktrees/raid-measure; commit=$(git -C $P rev-parse --short "$1") || exit 1
@@ -29,12 +30,18 @@ one() {
 guard() {
   while sleep 15; do
     free=$(powershell.exe -NoProfile -Command "[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB)" | tr -d '\r')
-    [ "${free:-9999}" -ge ${LEAST:-3300} ] || [ -e $OUT/stopped-2 ] && continue
-    touch $OUT/stopped-2; echo "$(date +%T) only $free MB free: stops place 2"; docker stop raid-measure-2 > /dev/null
+    [ "${free:-9999}" -ge ${LEAST:-3300} ] || [ -e $OUT/stopped-$LAST_PLACE ] && continue
+    touch $OUT/stopped-$LAST_PLACE; echo "$(date +%T) only $free MB free: stops place $LAST_PLACE"; docker stop raid-measure-$LAST_PLACE > /dev/null
   done
 }
+LAST_PLACE=2; [ -n "${ALONE:-}" ] && LAST_PLACE=1
 WHOLE=$HOW; guard & g=$!
 more() { [ -z "${ALL:-}" ] || one "$@"; }
+if [ -n "${ORDER:-}" ] && [ -n "${ALONE:-}" ]; then
+one 1 $M --reach --mission raid; one 1 $M --reach --back-share 1 --mission raid
+one 1 raid --mission raid; one 1 raid --back-share 1 --mission raid; one 1 $M --reach --back-after 15 --mission raid
+kill $g; date; exit
+fi
 if [ -n "${ORDER:-}" ]; then  # the two that decide at place 1, which is never stopped
 (one 1 $M --reach --mission raid; one 1 $M --reach --back-share 1 --mission raid; HOW=$FIRST; one 1 $M --reach --back-after 15 --mission raid) & a=$!
 (one 2 raid --mission raid; one 2 raid --back-share 1 --mission raid; HOW=$LAST; one 2 $M --reach --back-after 15 --mission raid) & b=$!
