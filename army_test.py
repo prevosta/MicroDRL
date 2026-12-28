@@ -32,7 +32,7 @@ SCRIPTS = ("attack-move", "focus-fire", "attack-move-stim", "wait")
 # In lessons.py. They know only what a model knows
 RULES = ("kiting", "kiting-stim", "step-back", "melee", "trade", "step-back-siege", "step-back-lock",
          "step-back-heal", "step-back-repair", "step-back-boost", "step-back-carry", "step-back-medivac",
-         "step-back-mine", "step-back-ghost", "step-back-advance", "raid")
+         "step-back-mine", "step-back-ghost", "step-back-advance", "raid", "raid-old")
 KINDS = ("open", "choke", "ramp", "base")  # of places
 # Game frames in one replay: saving one above 4 MiB closes the game. With one player 209,000 frames were too many and 136,000 took
 # at most 3.0 MB. With two, 97,000 took 3.5 MB. The sets stay below the first, so that they are played in one game, as always

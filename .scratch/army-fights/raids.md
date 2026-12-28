@@ -44,6 +44,23 @@ Changed on 2026-12-28 after the first look and before any sizing, with Inputs, w
 - *8 starts are few:* a net value can move by some tens of points by chance. The sizes only have to be roughly right, as all players then play the same ones.
 - *The sizes stay* when the rule is changed.
 
+**4 Reapers against nobody is replaced,** decided on 2026-12-28 after the sizing and before the measurement, on the advice of Inputs. No factor and no number of raiders brought its middle within 25 of 0: nobody defends for 20 seconds, so the rule kills most of the 16 workers before help comes. There the rule was 267 ahead of `army/solo-7`. Over six raids that alone is 44 points, more than the 20 that decide, so one easy raid would have given the verdict. In its place comes **4 Reapers against 2 Marines, help Marines,** sized in the same way. The old one is still played, and only reported.
+
+**The final sizes,** 2026-12-28, the defaults of `raid_test.py`, in the place of those in the first table. Played by Inputs on Persephone; the net values are from 24 other starts for each raid and player.
+
+| Raid | Raiders | At the start | Help | Middle | Rule | `army/solo-7` |
+|---|---|---|---|---|---|---|
+| reapers-marines | 5 Reapers | 2 Marines | 4 Marines | +11 | +37 | -15 |
+| reapers-queen | 4 Reapers | 1 Queen | 8 Zerglings | +16 | +49 | -17 |
+| hellions-queen-spine | 6 Hellions | 1 Queen, 1 Spine Crawler | 4 Roaches | -3 | +28 | -33 |
+| hellions-stalkers | 6 Hellions | 2 Stalkers | 2 Stalkers, 2 Zealots | +25 | +66 | -17 |
+| marines-cannon | 8 Marines | 1 Photon Cannon | 9 Stalkers | -6 | +25 | -38 |
+| marines-bunker | 14 Marines | 1 Bunker with 4 Marines | 3 Marines | -4 | +20 | -27 |
+
+- *`army/solo-7` plays without the switch:* over all raids and factors -30, with it -43, the rule +37.
+- *Two raids got one more round than written above:* marines-bunker was within 25 on 8 starts and at -48 on the 24, with no smaller factor left, so it has 14 Marines instead of 8. reapers-marines has 5 Reapers instead of 4. For marines-bunker the 24 starts had been seen before at the old size.
+- *On these starts the rule is ahead in all six,* by 48 to 84. It was sized here, so this decides nothing. The open question are the two raids better left alone.
+
 ## The score
 
 Net value for each 100 of our army: what we destroyed, less what we lost. A worker counts 100 on both sides (the user's decision), all else its price. A building counts only when it is destroyed. Never going in is worth 0.
@@ -86,17 +103,60 @@ Both can be true, and then a lesson has to teach both. If neither is, the replay
 - With only defenders left to shoot it plays like `step-back`.
 - It has no memory. Who left because of the defenders comes back once they are out of reach; who left because it is hurt stays away, but a Reaper heals by itself and then returns. If that costs us raids, the replays show it.
 
-## What decides, 90 starts for each raid and player
+### The one change of the rule
+
+Written on 2026-12-28, before the code was changed. From the sizing on Persephone, 8 starts for each raid and factor, 24 for the two better left alone:
+
+- *It goes in where it should not:* -51 with the Reapers and -21 with the Hellions, limit -10. At its best moment it was at +4 and +22.
+- *It stays too long:* from its best moment to the end it loses 40 to 85 points in most raids, nearly all after the help has come.
+- *It does shoot the right ones:* with both in range, practically every shot goes at a worker.
+
+Both of the first two have one likely cause. A defender counts only once he is within 1 cell of being able to hit. Against Stalkers and Roaches that is too late to get away.
+
+**What changes: when a unit leaves,** and nothing else. It leaves when the defenders that it knows of within `far` cells beyond their reach are worth more than `share` of the units of ours beside it. Now `far` is 1 and `share` is 1.
+
+- **Tried:** `far` 1, 3 and 5, each with `share` 1 and 0.6, on Persephone with seeds from 2000 on, with the final sizes. Six versions, of which the first is the rule as it is. All play the same starts.
+- **Starts for each version:** 16 for each of the six raids, and 48 for each of the two better left alone. Judged by the spread in the sizing, chance moves the mean of these two by about 9 points either way with 48 starts, and by 15 with 16. So -10 can still be passed or missed by chance: a version at -5 or -15 is not clearly on its side of the limit, and its range is told with it.
+- **Chosen:** of those that are not worse than -10 over the two raids better left alone, the one with the highest net value over the six others.
+- **If none of the six gets there,** there is no seventh. The one with the highest net value over the six other raids is measured and reported, **but not taught,** and Orchestrator hears what is missing.
+- **Then it is fixed** and judged in the measurement, on other maps and seeds. No second change. **The limit of -10 is judged again there;** having passed it on Persephone counts for nothing.
+- **The first version stays playable** as `raid-old`, and is shown beside the new one in the measurement if a place is free.
+
+**Result, 2026-12-28, 11:35 to 12:06, 1,152 raids: none of the six comes near -10.** So the rule is measured and reported, **but not taught,** whatever the measurement says. Chosen by the highest net value over the six raids: `far` 3, `share` 1. It is `raid` from now on. `research/raid_tries.py`.
+
+| `far` | `share` | The two better left alone, 48 starts each | The six, 16 starts each |
+|---|---|---|---|
+| 1 | 1 (as first written) | -38 (-46 to -30) | +30 (22 to 40) |
+| 1 | 0.6 | -45 (-54 to -36) | +4 (-8 to 16) |
+| **3** | **1** | **-42 (-51 to -31)** | **+34 (24 to 44)** |
+| 3 | 0.6 | -49 (-55 to -41) | -7 (-15 to 2) |
+| 5 | 1 | -47 (-56 to -37) | +15 (5 to 25) |
+| 5 | 0.6 | -41 (-50 to -31) | -14 (-24 to -4) |
+
+- *The cause written above was wrong, or not enough:* counting defenders from farther off does not help in the two raids at all, and leaving when they are worth less than ours only costs elsewhere.
+- *The chosen version is not shown to be better than the first:* +34 and +30, with ranges that lie on each other.
+
+*Not changed:* once all workers are dead it does not leave, which cost about 100 of 425 points in two raids that Inputs looked at. The rule has no memory: outside of the area it would turn around and go in again. *Nor for the Bunker,* where it had -62 to -86 with 8 Marines at all sizes, and +20 with the 14 of the final size. If that stays, it is a raid that the rule can not teach.
+
+## What decides, 96 starts for each raid and player
+
+Completed on 2026-12-28, before the measurement: the first table left results without an answer. 96 and not 90, as one seed gives 24 starts: Pylon, Ley Lines and Torches, 4 bases each, seeds 3000 to 3003.
+
+*The lead* is the net value of the rule over the six raids less that of our best model, alone or with the switch, whichever is better. Each raid counts the same. The rows are read from the top, and the first that fits counts.
 
 | Result | What follows |
 |---|---|
-| Over the six raids, the rule is at least 20 ahead of our best model, alone or with the switch, whichever is better, in net value, range above 0, and not worse than -10 in the two where it is better not to go in | There is something to teach: a plan for a lesson, with raids as a small share **of the decisions** and not of the battles. In the Reaper work they were 30% of the battles and about 70% of the decisions |
-| The rule is not ahead, and our best model, alone or with the switch, is above 0 | Raids work without a lesson. They become a test that every new model plays |
-| Neither is above 0 | The rule is not good enough to teach. Replays show why, and it is changed once |
+| 1. The lead is at least 20, range above 0, but the rule is worse than -10 in the two raids better left alone | Not taught. Orchestrator hears what is missing |
+| 2. The lead is at least 20, range above 0, but not above 0 with its range without the raid in which the rule is farthest ahead | Only the kind of raider of that raid can be taught |
+| 3. The lead is at least 20, range above 0, and neither of the above | There is something to teach: a plan for a lesson, with raids as a small share **of the decisions** and not of the battles. In the Reaper work they were 30% of the battles and about 70% of the decisions |
+| 4. The rule is ahead, but by less than 20 or with a range that reaches 0 | Too little to pay for a lesson. Nothing is taught, and the raids become a test that every new model plays |
+| 5. The rule is not ahead, and our best model is above 0 | Raids work without a lesson. They become a test as well |
+| 6. The rule is not ahead, and our best model is not above 0 | The rule is not good enough to teach. Replays show why, and Orchestrator hears it |
 
-- *The rows are read from the top,* and the first that fits counts.
-- *If the rule is 20 ahead over the six raids but worse than -10 in the two better left alone,* it is not good enough to teach either. It is changed once, as in the last row. In the first look it had -51 there, so this is likely.
-- *Only for some units:* if the rule is ahead with one kind of raider only, that one is taught.
+- *There is no other change of the rule after the measurement,* whatever the result. The one change are the six versions above.
+- *The ranges* come from drawing the 12 bases again and again, and not single starts, as raids at the same base are alike. That makes them wider.
+- *No single raid may carry the verdict* (row 2): added when 4 Reapers against nobody would have given it alone.
+- *Reported for each kind of raider too:* Reapers, Hellions and Marines. That decides nothing beyond row 2.
 - *The two raids better left alone* are the most important check. A model that always goes in would lose there what it wins elsewhere. That mistake we made with Stimpack.
 
 ## What it does not show
