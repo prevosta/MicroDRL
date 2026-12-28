@@ -241,7 +241,7 @@ Played on 2026-12-28 on 72249ea, which plays the same as 8f1861c. The last test 
 | 16 Marine with Stimpack vs 8 Zealot with Charge | 19, +13 | 25, +19 | 24, +18 |
 | 16 Marine vs 5 Zealot + 3 Stalker | 14, +4 | 14, +5 | 9, -1 |
 
-- **Met by two fights:** 108 won, 107 needed. No difference to either model was found, but 216 fights cannot tell a small loss from none: a model
+- **Met with one fight to spare:** 108 won, 107 needed. No difference to either model was found, but 216 fights cannot tell a small loss from none: a model
   that is truly 5 points worse meets this limit about every second time.
 - **Against `solo-6`, today's best model, it is 6.5 points lower.** No limit was set for that, and it can be chance.
 - **Without the fights in which nobody was hurt** the difference to `careful` is -7.3 (-16.9 to +2.4) in wins, not -4.2: `careful` had 20 of them, `solo-7` 10.
@@ -250,6 +250,22 @@ Played on 2026-12-28 on 72249ea, which plays the same as 8f1861c. The last test 
 - This set has no Marauders alone and no Reapers or Ghosts, so what `solo-7` learned is not in it.
 - *Two maps were started twice.* At 06:21 the guard for memory stopped both containers, after 12 and 2 fights. These 14 were set aside unread, and the maps
   were played from the start.
+
+### Next: sharpy-v1 once more with `army/solo-7` and `army/solo-6`
+
+Written on 2026-12-28, before the first of these fights. Asked for by Orchestrator, as `solo-7` passed so narrowly and on a second try. `solo-7` is adopted,
+and this does not take that back.
+- **It decides only from which model the next lesson starts.** Over all 432 fights of each model, the 216 above and 216 new ones: if `solo-7` wins less
+  than `solo-6` with the 95% range of the difference below 0, or trades less with its range below 0, the next lesson starts from `solo-6`. Otherwise it
+  starts from `solo-7`.
+- **The range:** difference of two independent samples, 1.96 standard errors, as in the tables above.
+- **How it is played:** the same 216 starts with `--fog --advance`, both models on 72249ea, one container, map by map with both models in turn. No verdict
+  before all 12 parts are played, and no part is played again because of its result.
+- **Do the same starts tell something new?** Yes. 14 fights of `solo-7` were played twice because of the stop for memory: none ended the same, and 3 had
+  another winner.
+- **What it can see:** about 7 points of wins or 4.5 of trade. A smaller loss stays unseen, so "starts from `solo-7`" will not mean that it is as good.
+- **Known beforehand:** the first half, in which `solo-7` was 6.5 points lower. It counts, so the rule leans towards `solo-6` as far as that was chance.
+- The new halves are also reported by themselves, without a decision.
 
 ### How `careful` loses its two worst fights
 
