@@ -264,6 +264,11 @@ and this does not take that back.
 - **What it can see:** about 7 points of wins or 4.5 of trade. A smaller loss stays unseen, so finding none will not mean that `solo-7` is as good.
 - **Known beforehand:** the first half, in which `solo-7` was 6.5 points lower. It counts, so the rule leans towards `solo-6` as far as that was chance.
 - The new halves are also reported by themselves, without a decision.
+- **Compared start by start as well, without a decision** (added while the round was played, before any of its results was read; Dashboard pointed it out).
+  Both models play the same starts, so this is valid too, and narrower: the first half gives -6.5 (-12.9 to -0.1) in wins and -2.4 (-6.9 to +2.0) in
+  trade, instead of -15.9 to +2.9 and -8.6 to +3.8. The rule keeps the range that it was written with, as it is known by now which model the other one
+  would favour. If the two disagree at the end, the rule finds no loss, the start stays open, and the paired range belongs to what Orchestrator weighs.
+  The next plan should name the paired range from the beginning.
 - *Changed before the first fight:* 25e39bf had the old starts again, and `solo-7` as the start if no loss is found. Curriculum pointed out the first,
   Orchestrator decided both. sharpy does not repeat itself, though: of 14 fights that `solo-7` played twice on the same start, none ended the same.
 
