@@ -190,6 +190,17 @@ def test_a_training_that_ended_or_has_no_fights_yet(tmp_path):
     assert (run["state"], run["decisions"], curve, picks) == ("done", 0, [], [])
 
 
+def test_lessons_alone_are_no_repeat(tmp_path):
+    for name, minute, weight in (("solo-3", 10, "1"), ("solo-5", 20, "3")):
+        training(tmp_path / name, [], ended="done")
+        file = tmp_path / name / "run.json"
+        file.write_text(json.dumps(json.loads(file.read_text()) | {
+            "run": f"army/{name}", "at": f"2026-12-25T15:{minute}:00Z", "decisions_planned": 0,
+            "teach": [["step-back", weight, "9 Reaper vs 12 Zealot"]]}))
+    runs, _, _ = read_runs(tmp_path, datetime(2026, 12, 25, 16, tzinfo=timezone.utc))
+    assert [r["repeats"] for r in runs] == [None, None]
+
+
 def test_a_repeat_differs_only_in_seed_and_length(tmp_path):
     def run(name, minute, **changes):
         training(tmp_path / name, [], ended="done")

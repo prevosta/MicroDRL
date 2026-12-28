@@ -371,7 +371,8 @@ def read_runs(folder: Path, now: datetime) -> tuple[list[dict], list[dict], list
     folder/<name>/run.json says what is trained and is there from the start, fights.jsonl gets a line for each fight
     that ended, and end.json says why the training ended. Without end.json it goes on, unless it has fallen silent.
     A run "repeats" the earliest one that started from the same model with the same fights and settings: only its seed
-    and its length may differ.
+    and its length may differ. Lessons alone, with no decisions planned, are never called a repeat, as run.json does not
+    say how many there were.
     """
     runs, curves, picks = [], [], []
     recipes = {}  # how each training went about it, and the first run that did so
@@ -406,7 +407,10 @@ def read_runs(folder: Path, now: datetime) -> tuple[list[dict], list[dict], list
             picks += [{"run": run["run"], "part": part, "action": action, "share": count / counts.total()}
                       for action, count in counts.most_common()]
     for run in runs:
-        first = min((r for r in runs if recipes[r["run"]] == recipes[run["run"]]), key=lambda r: r["started"])
+        if not run["planned"]:
+            run["repeats"] = None
+            continue
+        first = min((r for r in runs if r["planned"] and recipes[r["run"]] == recipes[run["run"]]), key=lambda r: r["started"])
         run["repeats"] = first["run"] if first is not run else None
     return runs, curves, picks
 
