@@ -39,8 +39,9 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   commands: `attack-move`, the reference, `focus-fire`, `attack-move-stim`, which also uses Stimpack, or the `.zip` of a trained model. `--set first-training` plays
   only the fights of the first trainings, `--set base-v1` those at bases. Results go to `runs/tests/army-fights/`, one line per fight.
   `--set upgrades-v1` plays the fights in which armies have upgrades, which are in no other set.
-  Replays are saved too, about 10 KB for each fight, and one copy of each map in `runs/replays/maps`; `--no-replays`
-  saves none. `--progress` plays the 24 fights that every model plays from the same starts.
+  Replays are saved too, about 10 KB for each fight, and one copy of each map in `runs/replays/maps`; a long one goes on in a
+  second part, as the game cannot save one above 4 MiB. `--no-replays` saves none. A set has starts of its own: for others,
+  name its `--fights`, `--kinds` and `--maps` with a `--seed`. `--progress` plays the 24 fights that every model plays from the same starts.
 - `battlefield.py`, `battle.py`: real maps without bases and the places on them; staging a fight, and the two scripts.
 - `upgrades.py`: the upgrades that each army can have in a fight. The start script that `battlefield.py` puts into our maps
   sets them when a chat message says so.
