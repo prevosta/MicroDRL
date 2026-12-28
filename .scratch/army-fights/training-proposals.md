@@ -2672,6 +2672,7 @@ Written on 2026-12-28 at 17:45, on request of Orchestrator, while the user decid
 | *12 Marines + 3 Tanks + 2 Medivacs* against Roaches + Ravagers | kept out | another army of ours, and Medivacs beside Tanks that they can not heal |
 
 - *Sizes first,* on Ley Lines, seed 260000, 24 starts: the enemy is scaled until `follow` wins 40 to 60%. Usable is 25 to 75%.
+- *Sizes found,* 18:06 to 18:27, wins of `follow` on 24 starts: 17 Roaches 50%, 15 Marines + 5 Marauders 54%, 8 Zealots + 5 Stalkers 33%, 5 Immortals 42%; kept out: 32 Zerglings + 11 Banelings 71%, 6 Zealots + 2 Colossi 33%, beside Tanks 16 Roaches + 3 Ravagers 50%. All usable. Three are outside of 40 to 60%, as one unit more or less moves them by 40 points and more.
 - *Then* Persephone, Pylon and Torches, seed 270000, 90 starts for each fight and player, hidden map.
 - *A new Medivac has 50 energy, enough for about 200 health and 16 seconds.* That is one fight. In a long game it may have more, and then healing is worth more than we measure.
 
