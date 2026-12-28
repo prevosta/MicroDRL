@@ -39,6 +39,7 @@ class Raid:
     help: dict[str, int]
     race: str
     better_not: bool = False  # it is right to turn back
+    only_reported: bool = False  # it does not count in what the test decides
 
     @property
     def name(self) -> str:
@@ -50,18 +51,20 @@ class Raid:
         of the usual number."""
         ours = self.ours if raiders is None else dict.fromkeys(self.ours, raiders)
         return Raid(ours, {k: n if k in STATIC else max(1, round(n * factor)) for k, n in self.theirs.items()},
-                    {k: max(1, round(n * factor)) for k, n in self.help.items()}, self.race, self.better_not)
+                    {k: max(1, round(n * factor)) for k, n in self.help.items()}, self.race, self.better_not,
+                    self.only_reported)
 
 
-# The sizes are guesses until they are set on one map
+# Sized on Persephone, so that the middle between the rule `raid` and army/solo-7 is near a net value of 0: .scratch/army-fights/raids.md,
+# "The sizes". Not sized: the raid that nobody defends, which no size brings there, and those in which it is right to turn back
 RAIDS = {
-    "reapers-nobody": Raid({"Reaper": 4}, {}, {"Marine": 4}, "Terran"),
-    "reapers-marines": Raid({"Reaper": 4}, {"Marine": 2}, {"Marine": 4}, "Terran"),  # tried in the place of the first
+    "reapers-marines": Raid({"Reaper": 5}, {"Marine": 2}, {"Marine": 4}, "Terran"),
     "reapers-queen": Raid({"Reaper": 4}, {"Queen": 1}, {"Zergling": 8}, "Zerg"),
     "hellions-queen-spine": Raid({"Hellion": 6}, {"Queen": 1, "SpineCrawler": 1}, {"Roach": 4}, "Zerg"),
     "hellions-stalkers": Raid({"Hellion": 6}, {"Stalker": 2}, {"Stalker": 2, "Zealot": 2}, "Protoss"),
-    "marines-cannon": Raid({"Marine": 8}, {"PhotonCannon": 1}, {"Stalker": 3}, "Protoss"),
-    "marines-bunker": Raid({"Marine": 8}, {"Bunker": 1}, {"Marine": 6}, "Terran"),
+    "marines-cannon": Raid({"Marine": 8}, {"PhotonCannon": 1}, {"Stalker": 9}, "Protoss"),
+    "marines-bunker": Raid({"Marine": 14}, {"Bunker": 1}, {"Marine": 3}, "Terran"),
+    "reapers-nobody": Raid({"Reaper": 4}, {}, {"Marine": 4}, "Terran", only_reported=True),
     "not-reapers": Raid({"Reaper": 4}, {"Stalker": 4, "PhotonCannon": 1}, {}, "Protoss", better_not=True),
     "not-hellions": Raid({"Hellion": 6}, {"Roach": 4, "Queen": 2}, {}, "Zerg", better_not=True),
 }
@@ -111,7 +114,7 @@ def play(options):
                                 begin(map_name)
                             record = {
                                 "test": "raids", "commit": options.commit, "policy": options.policy_name, "mission": options.mission,
-                                "raid": kind, "name": raid.name, "factor": factor, "raiders": sum(raid.ours.values()), "better_not": raid.better_not,
+                                "raid": kind, "name": raid.name, "factor": factor, "raiders": sum(raid.ours.values()), "better_not": raid.better_not, "only_reported": raid.only_reported,
                                 "workers_run": not options.workers_stay, "map": map_name, "base": base.place.name, "way": way,
                                 "jump": jumps, "seed": seed, "replay": replay,
                             }
