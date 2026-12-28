@@ -24,7 +24,8 @@ HELP = 20  # seconds after the enemy first saw a raider, when the second group o
 ALARM = 8.0  # cells. With a raider nearer than this to a worker, all workers run
 CALM = 5  # seconds without a raider that near, to them or to the mineral line, after which they come back
 THERE = 8.0  # cells from the middle of the mineral line in which a raider has been there. It is also the area of the mission
-OUTSIDE = 20.0  # cells from it, from where on a raider has got out
+OUTSIDE = 20.0  # cells from it, from where on a raider is outside
+SAFE = 5  # seconds for which all have to be outside with no enemy seeing any of them, before they have got out
 REFUGE = 8.0  # cells from the middle of the town hall to where they run
 ARRIVED = 3.0  # cells from there, of the middle of all workers, from which on they choose again
 HOME = 3.0  # cells around where the raiders started, to where they go back when they are called
@@ -243,6 +244,8 @@ class RaidGame(battle.Game):
     met = False  # whether one of ours ever came near a worker, as near as makes them run
     turn_back = TurnBack()  # when our units are called back. Set it before a raid
     called = None  # how it was when they were
+    hunted = 0  # the last game frame of the raid at which one was inside, or outside with an enemy seeing it
+    died_outside = 0
     buildings, broken, been_there = {}, {}, False  # buildings of the base by tag, and those that we destroyed
 
     async def _read(self):
@@ -287,6 +290,7 @@ class RaidGame(battle.Game):
         self.raid, self.base = raid, base
         self.told, self.limit = Mission(mission, base.line, THERE), int(LIMIT * SECOND)
         self.home, self.called, self.known, self.first_enemy = Mission("retreat", start.spot, HOME), None, {}, None
+        self.hunted = self.died_outside = 0
         self.second.limit, self.second.race = self.limit, raid.race
         self.run(self._stage_raid(raid, base, start, seed))
 
@@ -387,8 +391,12 @@ class RaidGame(battle.Game):
         return max(fitting, key=lambda s: math.dist(s.spot, start.spot)).spot
 
     async def _step(self, orders: list):
-        self.died = set()
+        self.died, before = set(), self.ours
         await super()._step(orders)
+        if self.been_there or self.called:
+            self.died_outside += sum(tag not in self.ours and self._outside(u) for tag, u in before.items())
+        if self._seen_by_enemy() or not all(map(self._outside, self.ours.values())):
+            self.hunted = self.frames
         seen = self.second.seen
         if self.raid.help and self.helped is None and seen is not None and self.frame - seen >= HELP * SECOND:
             self.helped = self.frames
@@ -443,6 +451,13 @@ class RaidGame(battle.Game):
         """Of our living units to the middle of the mineral line."""
         return [math.dist((u.pos.x, u.pos.y), self.base.line) for u in self.ours.values()]
 
+    def _outside(self, unit) -> bool:
+        return math.dist((unit.pos.x, unit.pos.y), self.base.line) > OUTSIDE
+
+    def _seen_by_enemy(self) -> int:
+        """How many of ours he sees now. His defenders go after whom any of his units sees, so these are hunted."""
+        return sum(u.alliance == battle.ENEMY and u.display_type == VISIBLE and u.tag in self.ours for u in self.second.units)
+
     @property
     def over(self) -> bool:
         return self._end() is not None
@@ -450,7 +465,7 @@ class RaidGame(battle.Game):
     def _end(self) -> str | None:
         if not self.ours:
             return "dead"
-        if (self.been_there or self.called) and min(self._distances()) > OUTSIDE:
+        if (self.been_there or self.called) and self.frames - self.hunted >= SAFE * SECOND:
             return "out"
         return "time" if self.frames >= self.limit else None
 
@@ -468,7 +483,7 @@ class RaidGame(battle.Game):
             "got_out": dict(out), "inside_at_end": dict(Counter(map(name, inside))), "been_there": self.been_there, "met_workers": bool(self.met),
             "worker_seconds_idle": round(self.second.idle, 1), "help_came": self.helped is not None,
             "first_seen": None if self.second.seen is None else self.second.seen - self.start_frame, "help_at": self.helped,
-            "called_back": self.called, "end": self._end(), "frames": self.frames, **self.course.result(), "lost_before_help": self.lost_before_help,
+            "called_back": self.called, "died_outside": self.died_outside, "seen_at_end": self._seen_by_enemy(), "end": self._end(), "frames": self.frames, **self.course.result(), "lost_before_help": self.lost_before_help,
             "lost_after_help": sum(self.raid.ours.values()) - len(self.ours) - self.lost_before_help,
         }
 

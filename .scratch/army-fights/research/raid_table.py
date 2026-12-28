@@ -112,6 +112,11 @@ for p in (p for p in players if ORDER.search(p) and ORDER.sub("", p) in players)
         after = [r["called_back"]["after"] / 22.4 for r in called if r["called_back"]["after"] is not None]
         then = f"{np.mean([r['called_back']['net_value'] for r in called]):+.0f} / {np.mean([r['net_value'] for r in called]):+.0f}" if called else "-"
         print(f"  {q:24}  {text(over([q], gain)):24} {len(called) / len(mine):6.0%}   {np.median(after) if after else float('nan'):9.1f}   {then:>24}   {out(mine):8.0%} / {out(rows[without, q].values()):.0%}")
+    for player in (p, without):
+        for name, some in (("the six", six), ("better not", nots)):
+            all_ = [r for q in some for r in rows[player, q].values()]
+            if "died_outside" in all_[0]: print(f"  {name}, {player}: {np.mean([r['died_outside'] for r in all_]):.2f} died outside per raid; when it ended, "
+                                                f"{sum(r['seen_at_end'] for r in all_)} of all {sum(sum(r['got_out'].values()) for r in all_)} that got out were still seen by the enemy")
     from_ = lambda player, q, way: np.mean([r["net_value"] for s, r in rows[player, q].items() if s[2] == way])
     for q in nots:
         print(f"  {q}, net value with / without: " + ", ".join(f"from the {way} starts {from_(p, q, way):+.0f} / {from_(without, q, way):+.0f}" for way in ("near", "far")))

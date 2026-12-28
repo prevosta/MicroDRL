@@ -1,5 +1,6 @@
 """Raids, without the game: the script that commands workers and defenders, the end, and the net value."""
 import asyncio
+import math
 from types import SimpleNamespace
 
 import numpy as np
@@ -87,8 +88,8 @@ def test_the_help_joins_the_defence():
     assert told(player.decide([unit(8, 30, 0, REAPER)])) == {7: (ATTACK, (30, 0))}
 
 
-def raid(ours, came, theirs, frames=100, been_there=True, broken=()):
-    """The end of a raid by 4 Reapers. ours: where the living ones are."""
+def raid(ours, came, theirs, frames=100, been_there=True, broken=(), hunted=0):
+    """The end of a raid by 4 Reapers. ours: where the living ones are. hunted: the last frame at which one was inside or seen."""
     game = RaidGame()
     game.loop.close()
     game.types, game.base, game.raid, game.limit = TYPES, BASE, RAIDS["reapers-nobody"], 1344
@@ -96,7 +97,7 @@ def raid(ours, came, theirs, frames=100, been_there=True, broken=()):
     game.ours = {k: unit(k, x, y, REAPER) for k, (x, y) in enumerate(ours)}
     game.came, game.theirs = came, {tag: None for tag in theirs}
     game.broken = {k: unit(k, 0, 0, kind) for k, kind in enumerate(broken)}
-    game.second = SimpleNamespace(idle=12.0, seen=None)
+    game.second, game.hunted = SimpleNamespace(idle=12.0, seen=None, units=[]), hunted
     game.course, game.lost_before_help = raids.Course(TYPES), 0
     return game
 
@@ -107,9 +108,10 @@ CAME = {1: "SCV", 2: "SCV", 3: "SCV", 4: "Marine"}
 def test_when_a_raid_ends():
     far, near = (0, 4 + OUTSIDE + 1), (0, 4 + OUTSIDE - 1)
     assert not raid([far], CAME, CAME, been_there=False).over  # it has just started
-    assert not raid([far, near], CAME, CAME).over
-    assert raid([far, far], CAME, CAME)._end() == "out" and raid([], CAME, CAME)._end() == "dead"
-    assert raid([near], CAME, CAME, frames=1344)._end() == "time"
+    frames = math.ceil(raids.SAFE * SECOND)
+    assert not raid([far, far], CAME, CAME, frames=99 + frames, hunted=100).over  # not yet safe
+    assert raid([far, far], CAME, CAME, frames=100 + frames, hunted=100)._end() == "out" and raid([], CAME, CAME)._end() == "dead"
+    assert raid([near], CAME, CAME, frames=1344, hunted=1344)._end() == "time"
     assert not raid([near], CAME, {}).over  # with everybody dead there are buildings left, and the help
 
 
@@ -231,12 +233,53 @@ def test_a_commander_counts_only_the_defenders_that_were_seen():
 
 
 def test_a_raid_that_was_called_back_is_over_once_all_are_out():
-    far, near = (0, 4 + OUTSIDE + 1), (0, 4 + OUTSIDE - 1)
-    for ours, over in (([far, near], False), ([far, far], True)):
-        game = raid(ours, CAME, CAME, been_there=False)
-        game.called = {"why": "defenders"}
-        assert game.over == over
+    far = (0, 4 + OUTSIDE + 1)
+    for called in (None, {"why": "defenders"}):
+        game = raid([far, far], CAME, CAME, frames=200, been_there=False)
+        game.called = called
+        assert game.over == bool(called)
     assert game.result()["called_back"] == {"why": "defenders"} and game.result()["net_value"] == -50
+
+
+def test_who_is_outside_and_still_hunted_is_not_out(monkeypatch):
+    """Called back before they ever went in, with a Stalker on their heels: that is not over, as it once was."""
+    game = raid([(0, 40), (0, 40)], CAME, CAME, frames=0, been_there=False)
+    game.called, game.dead, game.units, game.known, game.first_enemy = {"why": "defenders"}, set(), [], {}, 0
+    game.raid = RAIDS["not-reapers"]
+    now = {}
+
+    async def step(self, orders):
+        self.frame += battle.GAME_STEP
+        self.ours = {k: unit(k, *at, REAPER) for k, at in enumerate(now["ours"])}
+        self.second.units = [SimpleNamespace(tag=0, alliance=4, display_type=1 if now["seen"] else 2)]
+
+    monkeypatch.setattr(battle.Game, "_step", step)
+    game._distances = lambda: [30.0]
+
+    def play(seconds, ours=((0, 40), (0, 40)), seen=False):
+        now.update(ours=ours, seen=seen)
+        for _ in range(math.ceil(seconds * SECOND / battle.GAME_STEP)):
+            asyncio.run(game._step([]))
+        return game.over
+
+    assert not play(20, seen=True) and game.result()["seen_at_end"] == 1
+    assert not play(raids.SAFE - 0.5)
+    assert not play(0.2, seen=True)  # seen again, and it counts from the start
+    assert not play(raids.SAFE - 0.5) and not play(0.2, ours=((0, 40), (0, 4 + OUTSIDE - 1)))  # one is inside again
+    assert not play(raids.SAFE - 0.5)
+    assert play(0.7) and game._end() == "out" and game.result()["died_outside"] == 0
+
+
+def test_who_dies_outside_is_counted(monkeypatch):
+    game = raid([(0, 40), (0, 10), (0, 30)], CAME, CAME)
+    game.dead, game.units, game.known, game.first_enemy = set(), [], {}, None
+
+    async def step(self, orders):
+        self.ours = {2: self.ours[2]}
+
+    monkeypatch.setattr(battle.Game, "_step", step)
+    asyncio.run(game._step([]))
+    assert game.result()["died_outside"] == 1  # the one at 40, and not the one inside
 
 
 def test_the_references_walk_back_at_once_when_they_are_called():
