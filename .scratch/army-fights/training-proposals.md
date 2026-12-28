@@ -2343,6 +2343,10 @@ Written on 2026-12-28 at 04:40, before its first fight. No training. A lesson wi
 
 Written on 2026-12-28 from 07:13 on. No lesson before it is read. It takes the place of the draft.
 
+**Read and decided by Orchestrator on 2026-12-28, before the trial and the lesson:** from `army/solo-6`, with the five Marauder fights, whatever Viewer's round shows. v1 on 3,456 starts. The limits against best as in the table. sharpy-v1 on 432 starts, but **its limit stays at 5 for wins and 5 for trade**, not the 7 that I proposed: a level model misses it about once in 14 times for each comparison, and that price is accepted. The kept-out fast Zerglings are also reported apart from the three taught fights without siege, as only they show that it learned *when* not to siege.
+
+*The trial,* one lesson of 43 fights, thrown away. If siege is among the orders taught, and at least 3 GB stay free, the lesson starts without further asking. If a full lesson would show fewer than 300 siege orders (fixed here, a guess: about 25 for each fight that teaches it), Orchestrator hears the number first, as a higher weight may be needed.
+
 **From which model?** Only the start and the Marauders change, all else is the same.
 
 | | From `army/solo-6` (my recommendation) | From `army/solo-7` |
@@ -2393,12 +2397,12 @@ Written on 2026-12-28 from 07:13 on. No lesson before it is read. It takes the p
 | Marauders, the five taught, seed 130000 | best | 450 | lose at most 5 points of wins |
 | Reapers; Ghosts; seed 130000 | `army/solo-6` | 810; 630 | lose at most 5 points of wins each |
 | Hellions against the four; against Roaches | `army/careful` | 360; 180 | lose at most 5; at most 10 points of wins |
-| *Last, only if all others are met:* sharpy-v1, seeds 0 and 200000, by Viewer | `army/careful`, and best | 432 | loses at most 7 points of wins, and 5 of trade, against either |
+| *Last, only if all others are met:* sharpy-v1, seeds 0 and 200000, by Viewer | `army/careful`, and best | 432 | loses at most 5 points of wins, and 5 of trade, against either |
 
 - *v1 on 3,456 starts* instead of 1,728: chance alone then moves the result by about 1.2 either way instead of 1.6. The limit stays at 2. `army/careful` and `army/solo-7` have played all of them, so only the new model plays: about 30 minutes more in one container.
 - *Why more starts do not help everybody:* they protect a model that is truly within the limit. One that truly loses more than 2 is found out more surely.
 - *20 Marines against 20:* chance moves it by about 2.9 either way, so a level model misses a limit of 5 practically never. The 576 starts of the search for the cause are left out, as another script played them.
-- *sharpy-v1, the one number that I would change:* on 216 starts chance moves it by 9 points either way, so a limit of 5 is close to tossing a coin. On 432 it is about 6.6. With a limit of 7 a level model fails about once in 50 times, and one that is truly 10 worse passes about once in five. To hold 5 with the same safety takes about 860 fights, 100 minutes of two containers for each model. `army/careful` still has to play seed 200000, 216 fights.
+- *sharpy-v1:* on 432 starts chance moves it by about 6.6 points either way. I had proposed a limit of 7 for that reason; it stays at 5, as this is our nearest test to a real ladder game. `army/careful` still has to play seed 200000, 216 fights.
 - *A limit against "best" and "start" too:* small losses against `army/careful` can not add up, and gains made since then can not be lost unseen.
 - *If one of the first two is missed, all else stops.* If v1 or a row against `army/careful` or best is missed, `army/solo-7` stays our best model, and there is no second try as with `army/solo-7`: it made passing by luck easier.
 
