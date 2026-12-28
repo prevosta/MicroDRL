@@ -181,6 +181,16 @@ Fights won and trade by fight, 36 each; these are only described:
 - **How it went:** the judging was run once by mistake after 16 of 30 parts. Rules, parts and order were fixed before and did not change.
   One part was stopped after 1 fight for lack of memory, put aside, and played again whole.
 
+### Next: `army/solo-3` in sharpy-v1, only if it meets its own limits
+
+Written before any result. The same 216 fights with `--fog --advance`, on the code of its own test, in 6 parts by map, about 25 minutes. Compared with the
+216 fights of `careful` above, whose play the changes since 19b470c do not touch (Inputs: 160 old fights identical).
+- **The question:** solo-3 learned Reapers and Ghosts. Has it kept careful's play with Marines and Marauders? No Reaper or Ghost of ours is in this set.
+- **Worse:** at least 13 points fewer fights won, or the 95% interval of the difference in trade is all below 0 (95%, as it is one comparison).
+- **Better:** the same the other way round. If wins and trade point in opposite directions, neither.
+- **Otherwise:** no difference found. That does not prove that nothing was lost: a loss of less than about 13 points can stay unseen.
+- No verdict before all 6 parts are played, and none is played again because of its result.
+
 ### How `careful` loses its two worst fights
 
 From the replays of sharpy-v1, without the fights in which nobody was hurt (`research/sharpy_losses.py`). Looked at afterwards: hints for lessons, no
