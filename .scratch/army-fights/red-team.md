@@ -134,6 +134,53 @@ they lose when the enemy is no longer a script?
 - **Shown apart:** fights in which the time was up and nobody was hurt. They do not tell how well a policy fights.
 - **Stop** if more than 5% of the first 50 fights have a problem.
 
+### Result of sharpy-v1 (2026-12-27): `careful` is clearly better than attack-moving and than the rule
+
+216 fights for each, 1,080 in all, against sharpy-micro-T with a hidden map, no problems. All played the code of 19b470c.
+
+| Our army is commanded by | Fights won | Trade for each 100 | Nobody hurt | Without those: won / trade |
+|---|---|---|---|---|
+| `attack-move` | 30% | -18 | 0 | 30% / -18 |
+| `kiting-stim+fog+advance` | 33% | -7 | 3 | 33% / -7 |
+| `army/steady+fog` | 9% | -1 | 165 | 39% / -4 |
+| `army/steady+fog+advance` | 38% | -8 | 10 | 40% / -8 |
+| **`army/careful+fog+advance`** | **54%** | **+8** | 20 | 60% / +9 |
+
+The three questions, by the rules above (won: at least 13 points; trade: 99.5% interval without 0):
+
+| Compared | Won | Trade | Verdict |
+|---|---|---|---|
+| `careful` with attack-move | +25 points | +27 (17 to 36) | **better** |
+| `steady+advance` with attack-move | +9 | +10 (0.4 to 20) | better, only just, by trade alone |
+| `careful` with the rule kiting-stim | +21 | +16 (7 to 24) | **better** |
+| `steady+advance` with the rule kiting-stim | +6 | 0 (-10 to 9) | no difference found |
+| `steady` with `--advance` and without | +29 | -7 (-15 to 1) | opposite directions, so neither is called better |
+
+The last line has a plain reason: without `--advance`, `steady` stands still in 165 of 216 fights, and nobody is hurt. That loses no units, but wins nothing either.
+Also, though not among the questions: `careful` is better than `steady+advance` (+16 points, +16 trade, 6 to 26).
+
+Fights won and trade by fight, 36 each; these are only described:
+
+| Fight | attack-move | kiting-stim | steady+advance | careful |
+|---|---|---|---|---|
+| 10 Marine + 5 Marauder, mirror | 72% / +14 | 58% / +9 | 86% / +25 | 72% / +16 |
+| The same with Stimpack and the other upgrades | 36% / -19 | 72% / +13 | 33% / -21 | 92% / +30 |
+| 16 Marine vs 5 Zealot + 3 Stalker | 14% / -17 | 3% / -28 | 36% / +7 | 39% / +4 |
+| 16 Marine [Stimpack] vs 8 Zealot [Charge] | 6% / -45 | 25% / -15 | 8% / -28 | 53% / +13 |
+| 12 Marine + 4 Marauder vs 7 Roach + 16 Zergling | 47% / -7 | 31% / -14 | 67% / +16 | 64% / +9 |
+| 16 Marine [Stimpack] vs 40 Zergling | 3% / -35 | 8% / -8 | 0% / -45 | 6% / -20 |
+
+- **Stimpack makes the difference between the two models.** Over the three fights without it, `steady+advance` wins 63% (+16) and `careful` 58% (+9);
+  over the three with it, 14% (-31) and 50% (+8). This line decides nothing. `steady` was offered Stimpack without having been taught it, so its rows
+  hold for the code of 19b470c only. Since the fix, a model gets only abilities it was taught; `careful`, the rule and attack-move are not touched.
+- **On maps never trained on** (Magannatha, Ultralove) `careful` wins 64% and 58%, on the four others 47% to 56%.
+- **Limits:** `careful` was trained on four of these six fights, against an enemy that only attack-moves; the two it never saw are 5 Zealot + 3 Stalker
+  and 7 Roach + 16 Zergling. Six fights with Marines and Marauders against one bot are not all of the ladder. The intervals take all fights
+  as independent, but there are only 18 starts for each fight, 2 sides each.
+- **40 Zerglings are still lost** by all, `careful` too: 2 of 36 won.
+- **How it went:** the judging was run once by mistake after 16 of 30 parts. Rules, parts and order were fixed before and did not change.
+  One part was stopped after 1 fight for lack of memory, put aside, and played again whole.
+
 ## Part 2: our AI in the micro arena against the seven
 
 **Played on 2026-12-27, against attack-moving and against sharpy.** `build_zip.py` packs a model with `ladder_bot.py`, and
