@@ -13,7 +13,7 @@ from offers import STIMPACK
 from test_offers import a_unit_with
 from view import AIMS, ATTACK_MOVE, ATTACK_PLACE, INPUTS, KEEP, MOVE_PLACE, N_ACTIONS, N_INPUTS, STEPS, USE
 
-MARINE, HELLION = 48, 53
+MARINE, REAPER, GHOST, MARAUDER, HELLION = 48, 49, 50, 51, 53
 
 
 def unit(tag, x, y=36.0):
@@ -52,6 +52,12 @@ def test_units_that_the_model_does_not_know_attack_move():
     allowed = np.ones((3, N_ACTIONS), dtype=bool)
     allowed[2, ATTACK_MOVE] = False  # no enemy known
     assert with_attack_moves(np.array([0, 0, 0]), [MARINE, HELLION, HELLION], allowed).tolist() == [0, ATTACK_MOVE, ATTACK_PLACE]
+
+
+def test_the_model_commands_exactly_what_it_was_taught():
+    kinds = list(range(1, 200))
+    actions = with_attack_moves(np.zeros(len(kinds)), kinds, np.ones((len(kinds), N_ACTIONS), dtype=bool))
+    assert [kind for kind, action in zip(kinds, actions) if action == 0] == [MARINE, REAPER, GHOST, MARAUDER]
 
 
 @pytest.mark.parametrize("known", [N_INPUTS - 5, N_INPUTS])
