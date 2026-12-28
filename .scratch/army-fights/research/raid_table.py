@@ -12,16 +12,17 @@ import numpy as np
 
 
 
-def verdict(lead, rest, refrain, rule, best, top):
-    """lead: of the rule over the better model in the six raids. rest: the same without `top`, where it is farthest ahead. refrain: the
-    rule in those better left alone. Each is a mean and the ends of its range. rule, best: the net values over the six."""
+def verdict(lead, rest, refrain, best, top):
+    """The first row that fits, from the top. lead: of the rule over the better model in the six raids. rest: the same without `top`, where
+    it is farthest ahead. refrain: the rule in those better left alone. Each is a mean and the ends of its range. best: the net value of
+    the better model over the six."""
     if lead[0] >= 20 and lead[1] > 0:
-        if refrain[0] < -10: return "AHEAD, BUT DOES NOT TURN BACK: not taught"
-        if rest[1] <= 0: return f"ONLY THE KIND OF RAIDER OF {top} CAN BE TAUGHT: without that raid it is not ahead with its range above 0"
-        return "ROW 1: there is something to teach"
-    if lead[0] <= 0 and best > 0: return "ROW 2: raids work without a lesson"
-    if rule <= 0 and best <= 0: return "ROW 3: neither is above 0, the rule is not good enough to teach"
-    return "NO ROW FITS: " + ("the rule is ahead, but not by 20 with its range above 0" if lead[0] > 0 else "the rule is behind, and only it is above 0")
+        if refrain[0] < -10: return "ROW 1: ahead, but does not turn back. Not taught"
+        if rest[1] <= 0: return f"ROW 2: only the kind of raider of {top} can be taught, as without that raid the range is not above 0"
+        return "ROW 3: there is something to teach"
+    if lead[0] > 0: return "ROW 4: ahead, but by less than 20 or its range reaches 0. Nothing is taught, the raids become a test"
+    if best > 0: return "ROW 5: raids work without a lesson, they become a test"
+    return "ROW 6: the rule is not good enough"
 
 
 RULE = next((a[7:] for a in sys.argv[1:] if a.startswith("--rule=")), "raid")
@@ -82,5 +83,8 @@ if rule in players and all(m in players for m in MODELS):
     lead, refrain = over(six, ahead), over(nots, net(rule))
     each = {q: over([q], ahead)[0] for q in six}; top = max(each, key=each.get); rest = over([q for q in six if q != top], ahead)
     print(f"\n{rule} against {best}, the better one over the six: {text(lead)} ahead\n  in each: " + ", ".join(f"{q} {v:+.0f}" for q, v in each.items()))
+    kinds = {}
+    for q in six: kinds.setdefault(q.split("-")[0], []).append(q)
+    print("  by the kind of raider, only reported: " + ", ".join(f"{kind} {text(over(some, ahead))}" for kind, some in kinds.items()))
     print(f"  without {top}, where it is farthest ahead: {text(rest)}\n  better left alone: {text(refrain)}, limit -10")
-    print(verdict(lead, rest, refrain, over(six, net(rule))[0], over(six, net(best))[0], top))
+    print(verdict(lead, rest, refrain, over(six, net(best))[0], top))
