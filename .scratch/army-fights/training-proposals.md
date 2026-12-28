@@ -2509,6 +2509,18 @@ Written on 2026-12-28 at 12:20. Nothing of it is played before it is read. It re
 
 *Step 0, a measurement of about 20 minutes, no training:* the three fights with `army/careful` for the Marines and Tanks that siege, the same with Tanks that never do, and `army/solo-6`; Persephone and Pylon, 36 starts, hidden map. **A new fight is taught** if the better one without siege trades at least 5 better than the one with it, range above 0; that better one is the teacher. **The Tempests stay the kept-out fight** under the same condition. If they miss it, Orchestrator hears it, as we then have no clean one.
 
+*Result of step 0,* 2026-12-28, 13:39 on, 36 starts for each fight and player, trade and wins:
+
+| 12 Marines + 3 Tanks against | Siege | Never siege | `army/solo-6` | Never siege is better by |
+|---|---|---|---|---|
+| 8 Zealots with Charge | -16, 83% | 3, 97% | -3, 89% | 18.9 (8.5 to 29.6) |
+| 34 fast Zerglings from the front | -36, 42% | -17, 69% | -30, 47% | 18.3 (5.8 to 29.8) |
+| 5 Zealots + 2 Tempests | 9, 67% | 28, 78% | 16, 67% | 18.7 (0.4 to 37.1) |
+
+- **Both new fights are taught,** with weight 3, by `step-back` for the Tanks and `army/careful` for the Marines, as the one with Zealots that was there. So the lesson has 45 fights, five of them against siege.
+- **The Tempests stay kept out,** just: the range begins at 0.4. The older three measurements point the same way.
+- *Fast Zerglings from the side are now a near relative of a taught fight,* as written above. They keep their limit, but only the Tempests tell if the model learned *when*.
+
 **3. A quick check right after the lesson, before the long tests.** `ghost_loss.py` on Persephone, about 10 minutes, `army/solo-6` plays. Against Zealots, Hellbats and Zerglings, against `army/solo-6` in the same moments:
 
 | Steps away | `army/solo-7`, lost nothing | `army/solo-8`, lost | Limit for the new one |
@@ -2523,6 +2535,8 @@ The other two maps give the same within 2 points, so one is enough. **If one of 
 
 - *First a trial of one lesson,* thrown away: siege is among the orders taught, and the memory computed from its number of decisions leaves at least 3 GB free at the end of the full one. Otherwise Reapers go back to a quarter, and the plan says so.
 - *Stop rule:* below 3 GB free, or after 75 minutes. One attempt.
+
+**Result of the trial** (13:52 to 13:53, 45 fights, commit 0669dd2): 772 siege orders shown. 38,352 decisions kept, so about 1.09 million in the full lesson; `army/solo-8` had 0.92 million. Lowest free memory 7.3 GB. From the trial to the full lesson `army/solo-8` went from 5.7 to 3.4 GB, 2.6 KB for each decision more, so about 4.5 GB are left this time. Both conditions are met, and Reapers keep all of their decisions. The lesson, `army/solo-9`, started at 13:54.
 
 **The limits** are those of `army/solo-8`, in its order, with these changes:
 
