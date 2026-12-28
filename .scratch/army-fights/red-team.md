@@ -418,6 +418,29 @@ Against Terran 71% (`careful` 71%), Protoss 70% (68%), Zerg 70% (53%). Defended 
 Written on 2026-12-28 before any round. The same 300 rounds, units and parts as for `solo-6`. Compared with `solo-6`, and with `careful` as information, with
 the same unpaired ranges as above. The part that its lesson was about is *only Marauders* (40 tries: `solo-6` 23, `careful` 22). It decides nothing.
 
+### Result of `army/solo-7`: 73% of the rounds, no difference to `solo-6` found
+
+Played on 2026-12-28 by the plan above, code ee0bdbc. No round had a problem or ended by time. Trade is for each 100 of our army, ranges are 95%, unpaired.
+
+| Rounds | Tries | `careful` | `solo-6` | `solo-7` | `solo-7` less `solo-6`, wins | In trade |
+|---|---|---|---|---|---|---|
+| **All** | 300 | 192 = 64%, +27 | 211 = 70%, +32 | **219 = 73%**, +34 | +3 (-5 to +10) | +3 (-5 to +10) |
+| **Only Marauders,** what its lesson was about | 40 | 22, +34 | 23, +41 | 24, +36 | +3 (-19 to +24) | -4 (-27 to +19) |
+| Only Reapers | 20 | 0, -80 | 10, -14 | 13, -4 | +15 (-15 to +45) | +10 (-14 to +35) |
+| Reapers beside Hellions | 20 | 8, -7 | 7, -5 | 10, +6 | +15 (-15 to +45) | +11 (-16 to +37) |
+| Only Marines, or Marines with Marauders | 160 | 134, +52 | 145, +54 | 143, +55 | -1 (-8 to +6) | +1 (-6 to +8) |
+| Hellions beside Marines | 40 | 17, -3 | 14, -11 | 18, -1 | +10 (-11 to +31) | +10 (-6 to +26) |
+| Hellions and SCVs, which only attack-move | 20 | 11, +7 | 12, +4 | 11, +4 | -5 (-36 to +26) | 0 (-25 to +25) |
+
+Against Terran 73%, Protoss 68%, Zerg 78% (`solo-6` 71%, 70%, 70%). Defended 75%, attacked 71% (74%, 67%).
+
+- **The Marauder lesson does not show here:** 24 of 40 against 23. The four rounds: 11 Marauders against 12 Stalkers 2 of 10 (`solo-6` 2), 6 against 6 Stalkers 9
+  (10), 5 against 14 Zerglings and 2 Queens 6 (10), 5 against 13 and 2 Queens 7 (1). 40 tries see only a gain of 20 points or more.
+- **Against `careful` it is ahead over all rounds:** +9 points of wins (+2 to +16), trade +8 (0 to +15). 13 of the 27 more rounds won are Reapers alone,
+  which `careful`'s bot only attack-moved.
+- **What stays weakest:** 11 Marauders against 12 Stalkers, and Hellions beside Marines against 5 Zealots and 3 Stalkers (4 of 20).
+- The benchmark decides nothing, and the limits named above hold: 30 fixed fights, 10 tries each.
+
 ### How it is built
 
 1. **`ladder_bot.py`**, a python-sc2 bot that plays `ModelPolicy`'s part in a game that it did not start. `ModelPolicy`
