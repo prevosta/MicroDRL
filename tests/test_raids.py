@@ -216,7 +216,7 @@ def test_they_are_called_back_once_and_for_good():
     assert see(448, (1, SCV, 1)) == see(448 + 223) == "raid"
     assert see(448 + 224) == "retreat" and game.told.place == (0, 40)
     first = game.called
-    assert (first["why"], first["at"], first["ours"], first["theirs"], first["net_value"]) == ("time", 672, 400, 0, 0)
+    assert (first["why"], first["at"], first["after"], first["ours"], first["theirs"], first["net_value"]) == ("time", 672, 224, 400, 0, 0)
     assert see(900) == "retreat" and game.called is first
 
 

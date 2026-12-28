@@ -6,6 +6,7 @@ All players play the same starts, so the rule and the model are compared start b
 again and again: raids at the same base are alike, so 96 starts at 12 bases tell less than 96 bases would."""
 import collections
 import json
+import re
 import sys
 
 import numpy as np
@@ -25,6 +26,16 @@ def verdict(lead, rest, refrain, best, top):
     return "ROW 6: the rule is not good enough"
 
 
+def order_verdict(two, two_gain, six_gain):
+    """What the order to come back is worth: ../raids.md. two: with the order, in the raids better left alone. The gains are over the same
+    player without it. Each is a mean and the ends of its range."""
+    if two[0] >= -10 and six_gain[1] > 0: return "ROW 1: the order works, there is nothing to teach about leaving"
+    if two[0] >= -10 and six_gain[0] >= -5: return "ROW 2: only a guard against bad raids"
+    if two[0] < -10 and two_gain[1] > 0 and six_gain[0] >= -5: return "ROW 3: a guard against bad raids, that still cost what the table says"
+    return "ROW 4: the order does not help"
+
+
+ORDER = re.compile(r"\+back-(after|share)-[\d.]+")
 RULE = next((a[7:] for a in sys.argv[1:] if a.startswith("--rule=")), "raid")
 MODELS = "army/solo-7 attack", "army/solo-7+reach raid"
 rows = collections.defaultdict(dict)  # by player and raid: the raid from each start
@@ -88,3 +99,18 @@ if rule in players and all(m in players for m in MODELS):
     print("  by the kind of raider, only reported: " + ", ".join(f"{kind} {text(over(some, ahead))}" for kind, some in kinds.items()))
     print(f"  without {top}, where it is farthest ahead: {text(rest)}\n  better left alone: {text(refrain)}, limit -10")
     print(verdict(lead, rest, refrain, over(six, net(best))[0], top))
+
+for p in (p for p in players if ORDER.search(p) and ORDER.sub("", p) in players):
+    without = ORDER.sub("", p)
+    gain = lambda raid, start: net(p)(raid, start) - net(without)(raid, start)
+    two, two_gain, six_gain = over(nots, net(p)), over(nots, gain), over(six, gain)
+    print(f"\n{p} less the same without the order: the six {text(six_gain)}, the two better left alone {text(two_gain)}, which now have {text(two)}")
+    print("  raid                      gain                     called back   after s   net value then / at the end   units out, with / without")
+    for q in raids:
+        mine = list(rows[p, q].values()); called = [r for r in mine if r["called_back"]]
+        out = lambda some: sum(sum(r["got_out"].values()) for r in some) / sum(r["raiders"] for r in some)
+        after = [r["called_back"]["after"] / 22.4 for r in called if r["called_back"]["after"] is not None]
+        then = f"{np.mean([r['called_back']['net_value'] for r in called]):+.0f} / {np.mean([r['net_value'] for r in called]):+.0f}" if called else "-"
+        print(f"  {q:24}  {text(over([q], gain)):24} {len(called) / len(mine):6.0%}   {np.median(after) if after else float('nan'):9.1f}   {then:>24}   {out(mine):8.0%} / {out(rows[without, q].values()):.0%}")
+    print("  " + ("Only a reference, as its time knows when the help comes" if "+back-after-" in p else
+                  order_verdict(two, two_gain, six_gain) if "solo-7+reach" in p else "Only reported"))

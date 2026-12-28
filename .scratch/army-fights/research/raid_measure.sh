@@ -1,6 +1,7 @@
 # The measurement of the raids: ../raids.md. Two containers at a time, two games in each: a third left only 2.8 GB of memory free.
-#     bash raid_measure.sh COMMIT [check]      COMMIT: of master, with the chosen rule. check: one base and seed 2999, to see that all start
+#     [ORDER=1] bash raid_measure.sh COMMIT [check]      COMMIT: of master, with the chosen rule. check: one base and seed 2999, to see that all start
 # Only the three players that decide, as Orchestrator chose on 2026-12-28: the rule cannot be taught any more. ALL=1 plays the other four too.
+# ORDER=1: what the order to come back is worth, five players on other seeds, as raids.md says.
 # It plays a copy of that commit, so that nobody changes the code while it runs. Those that decide come first.
 set -u; export MSYS_NO_PATHCONV=1
 P=C:/Workspace/MicroDRL; W=$P/runs/worktrees/raid-measure; commit=$(git -C $P rev-parse --short "$1") || exit 1
@@ -9,6 +10,8 @@ P=C:/Workspace/MicroDRL; W=$P/runs/worktrees/raid-measure; commit=$(git -C $P re
 [ "$(git rev-parse --short HEAD)" = "$commit" ] && [ -z "$(git status --porcelain)" ] || { echo "$W is not a clean $commit"; exit 1; }
 OUT=$P/runs/raids/measure; HOW="--bases 4 --seed 3000 --repeat 4"; FIRST="--bases 4 --seed 3000 --repeat 2"; LAST="--bases 4 --seed 3002 --repeat 2"
 [ "${2:-}" = check ] && { OUT=$P/runs/raids/trial/check; HOW="--bases 1 --seed 2999 --repeat 1"; FIRST=$HOW; LAST=; }
+[ -n "${ORDER:-}" ] && if [ "${2:-}" = check ]; then OUT=$P/runs/raids/trial/check-order; HOW="--bases 1 --seed 2998 --repeat 1"; FIRST=$HOW
+else OUT=$P/runs/raids/order; HOW="--bases 4 --seed 4000 --repeat 2"; FIRST="--bases 4 --seed 4000 --repeat 1"; LAST="--bases 4 --seed 4001 --repeat 1"; fi
 M=$P/runs/army/solo-7/model.zip; mkdir -p $OUT
 rm -f $OUT/stopped-*
 # A player that did not get to its end is not judged: its lines get another ending, and it has to be played again whole
@@ -32,6 +35,11 @@ guard() {
 }
 WHOLE=$HOW; guard & g=$!
 more() { [ -z "${ALL:-}" ] || one "$@"; }
+if [ -n "${ORDER:-}" ]; then  # the two that decide at place 1, which is never stopped
+(one 1 $M --reach --mission raid; one 1 $M --reach --back-share 1 --mission raid; HOW=$FIRST; one 1 $M --reach --back-after 15 --mission raid) & a=$!
+(one 2 raid --mission raid; one 2 raid --back-share 1 --mission raid; HOW=$LAST; one 2 $M --reach --back-after 15 --mission raid) & b=$!
+wait $a $b; kill $g; date; exit
+fi
 # The third player is played half at each place, two seeds each, so that both end together
 (one 1 raid --mission raid; HOW=$FIRST; one 1 $M --reach --mission raid
  HOW=$WHOLE; more 1 raid-old --mission raid; more 1 $M --mission raid) & a=$!

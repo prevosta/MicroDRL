@@ -415,7 +415,7 @@ class RaidGame(battle.Game):
         theirs = self._value(theirs + Counter(Marine=MARINES_INSIDE * theirs["Bunker"]))  # nobody sees who is in it
         why = self.turn_back.why(None if self.first_enemy is None else (self.frames - self.first_enemy) / SECOND, ours, theirs)
         if why:
-            self.told, self.called = self.home, {"why": why, "at": self.frames, "ours": ours, "theirs": theirs, "net_value": self._net_value(
+            self.told, self.called = self.home, {"why": why, "at": self.frames, "after": None if self.first_enemy is None else self.frames - self.first_enemy, "ours": ours, "theirs": theirs, "net_value": self._net_value(
                 Counter(self.types.name[u.unit_type] for u in self.ours.values()))}
 
     def _defends(self, unit) -> bool:
