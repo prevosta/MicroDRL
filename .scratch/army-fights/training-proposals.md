@@ -1831,7 +1831,7 @@ Written on 2026-12-28, while sharpy-v1 of `army/solo-6` was played. It starts on
 
 Written on 2026-12-28 at 03:25, before the check was run. No training. `army/solo-6` lost 0.7 points in v1, `army/solo-7` 1.7 (-3.4 to -0.1). Until this is understood, no further lesson of this kind is proposed, even if `army/solo-7` passes; Orchestrator agrees and gave the three candidates.
 
-*The check:* `army/careful` plays v1 (12 fights, five maps, a third of the places, both sides), and in each of its decisions `army/solo-3`, `-4`, `-6` and `-7` say what they would do and how sure they are (`research/leak.py`). Counted: how often their first choice is another one than that of `army/careful`, by how sure that was, by the part of the play, for each fight and map.
+*The check:* `army/careful` plays v1 (12 fights, six maps, a third of the places, both sides), and in each of its decisions `army/solo-3`, `-4`, `-6` and `-7` say what they would do and how sure they are (`research/leak.py`). Counted: how often their first choice is another one than that of `army/careful`, by how sure that was, by the part of the play, for each fight and map.
 
 | What is found | What it speaks for | What would be tried |
 |---|---|---|
