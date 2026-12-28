@@ -1,0 +1,154 @@
+"""Raids, without the game: the script that commands workers and defenders, the end, and the net value."""
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+from sc2.ids.ability_id import AbilityId
+
+import battle
+import raid_test
+import raids
+from army_test import FIGHTS
+from raid_test import RAIDS, Raid
+from raids import ALARM, CALM, OUTSIDE, SECOND, THERE, Base, Defence, RaidGame, Start, mineral_line, starts_of
+from battlefield import Place
+
+REAPER, SCV, MARINE, FIELD, HALL, BUNKER = 49, 45, 48, 341, 18, 24
+TYPES = battle.UnitTypes.__new__(battle.UnitTypes)
+TYPES.name = {REAPER: "Reaper", SCV: "SCV", MARINE: "Marine", FIELD: "MineralField", HALL: "CommandCenter", BUNKER: "Bunker"}
+TYPES.value = {"Reaper": 100, "SCV": 50, "Marine": 50, "CommandCenter": 400, "Bunker": 100}
+TYPES.structures = {HALL, BUNKER}
+GATHER, MOVE, ATTACK = AbilityId.HARVEST_GATHER_SCV.value, AbilityId.MOVE_MOVE.value, AbilityId.ATTACK_ATTACK.value
+PLACE = Place("1 base", "base", ((0, 0), (30, 0)), (("hall", (0.0, 0.0)),))
+BASE = Base(PLACE, (0.0, 4.0), (0.0, -6.0), ())
+
+
+def unit(tag, x, y, kind=SCV, order=None):
+    orders = [SimpleNamespace(ability_id=order)] if order else []
+    return SimpleNamespace(tag=tag, unit_type=kind, pos=SimpleNamespace(x=x, y=y), orders=orders, passengers=[], alliance=1)
+
+
+def defence(*units, runs=True):
+    player = Defence(runs)
+    player.types, player.base, player.race, player.frame, player.start_frame = TYPES, BASE, "Terran", 0, 0
+    player.near, player.idle, player.decisions, player.ours, player.posts = None, 0.0, 0, {}, {}
+    player.join_in({u.tag: u for u in units})
+    player.units = [*units, unit(90, 0, 7, FIELD), unit(91, 1, 7, FIELD), unit(92, 50, 50, FIELD)]
+    return player
+
+
+def told(orders) -> dict:
+    return {o.unit_tags[0]: (o.ability_id, o.target_unit_tag or (o.target_world_space_pos.x, o.target_world_space_pos.y)) for o in orders}
+
+
+def test_workers_that_do_nothing_are_told_to_mine_the_fields_of_their_base():
+    player = defence(unit(1, 0, 4), unit(2, 0, 5), unit(3, 0, 5, order=GATHER))
+    assert told(player.decide([])) == {1: (GATHER, 90), 2: (GATHER, 91)}
+    assert player.idle == pytest.approx(2 * battle.GAME_STEP / SECOND)  # the third one mines
+
+
+def test_all_workers_run_when_a_raider_is_near_one_and_come_back_when_it_is_calm():
+    player = defence(unit(1, 0, 4, order=GATHER), unit(2, 0, -20, order=GATHER))
+    assert player.decide([unit(8, 0, 4 + ALARM + 0.1, REAPER)]) == []
+    runs = {1: (MOVE, (0, -6)), 2: (MOVE, (0, -6))}
+    assert told(player.decide([unit(8, 0, 4 + ALARM - 0.1, REAPER)])) == runs
+    for u in player.ours.values():
+        u.orders = [SimpleNamespace(ability_id=MOVE)]
+    player.frame = int(CALM * SECOND) - 1
+    assert GATHER not in {ability for ability, _ in told(player.decide([])).values()}
+    player.frame += 2
+    assert {ability for ability, _ in told(player.decide([])).values()} == {GATHER}
+
+
+def test_workers_can_be_told_to_go_on_mining():
+    player = defence(unit(1, 0, 4, order=GATHER), runs=False)
+    assert player.decide([unit(8, 0, 5, REAPER)]) == []
+
+
+def test_defenders_attack_the_raider_that_is_seen_and_go_back_when_none_is():
+    marine = unit(5, 3, 3, MARINE)
+    player = defence(marine, unit(6, 4, 4, MARINE))
+    player.units = [u for u in player.units if u.tag != 6]  # it is in a Bunker
+    assert told(player.decide([unit(8, 20, 0, REAPER), unit(9, 9, 0, REAPER)])) == {5: (ATTACK, (9, 0))}
+    marine.pos.x, player.decisions = 9, 0
+    assert told(player.decide([])) == {5: (ATTACK, (3, 3))}
+
+
+def test_the_help_joins_the_defence():
+    player = defence(unit(1, 0, 4, order=GATHER))
+    player.join_in({7: unit(7, 15, 0, MARINE)})
+    player.units.append(player.ours[7])
+    assert told(player.decide([unit(8, 30, 0, REAPER)])) == {7: (ATTACK, (30, 0))}
+
+
+def raid(ours, came, theirs, frames=100, been_there=True, broken=()):
+    """The end of a raid by 4 Reapers. ours: where the living ones are."""
+    game = RaidGame()
+    game.loop.close()
+    game.types, game.base, game.raid, game.limit = TYPES, BASE, RAIDS["reapers-nobody"], 1344
+    game.start_frame, game.frame, game.been_there, game.helped = 0, frames, been_there, True
+    game.ours = {k: unit(k, x, y, REAPER) for k, (x, y) in enumerate(ours)}
+    game.came, game.theirs = came, {tag: None for tag in theirs}
+    game.broken = {k: unit(k, 0, 0, kind) for k, kind in enumerate(broken)}
+    game.second = SimpleNamespace(idle=12.0)
+    return game
+
+
+CAME = {1: "SCV", 2: "SCV", 3: "SCV", 4: "Marine"}
+
+
+def test_when_a_raid_ends():
+    far, near = (0, 4 + OUTSIDE + 1), (0, 4 + OUTSIDE - 1)
+    assert not raid([far], CAME, CAME, been_there=False).over  # it has just started
+    assert not raid([far, near], CAME, CAME).over
+    assert raid([far, far], CAME, CAME)._end() == "out" and raid([], CAME, CAME)._end() == "dead"
+    assert raid([near], CAME, CAME, frames=1344)._end() == "time"
+    assert not raid([near], CAME, {}).over  # with everybody dead there are buildings left, and the help
+
+
+def test_the_net_value():
+    far, inside = (0, 40), (0, 4)
+    result = raid([far, far, far, inside], CAME, {3: 1}, frames=1344).result()
+    # Two workers of 100 and a Marine of 50, less the Reaper that did not get out, for each 100 of 400
+    assert (result["destroyed"], result["lost"], result["net_value"]) == (250, 100, 37.5)
+    assert (result["workers_killed"], result["got_out"], result["inside_at_end"]) == (2, {"Reaper": 3}, {"Reaper": 1})
+    assert raid([far] * 4, CAME, CAME, frames=1344, been_there=False).result()["net_value"] == 0  # it never went in
+    assert raid([], CAME, CAME).result()["net_value"] == -100
+    assert raid([far] * 4, CAME, CAME, broken=[BUNKER]).result()["net_value"] == 25
+
+
+def test_the_mineral_line_is_between_the_town_hall_and_the_minerals():
+    line, refuge = mineral_line((10, 10), [(10, 17), (8, 17), (12, 17)])
+    assert line == pytest.approx([10, 14.2]) and refuge == pytest.approx([10, 4])
+
+
+def test_starts_near_and_far_and_with_a_jump_only_for_reapers():
+    starts = tuple(Start((walk, jump), walk, jump) for walk, jump in ((25, 25), (40, 40), (60, 25), (70, 40), (48, 41)))
+    base = Base(PLACE, BASE.line, BASE.refuge, starts)
+    jumps = lambda kind, number: [(way, jump, s and s.spot) for way, jump, s in starts_of(RAIDS[kind], base, number, 0)]
+    near, far = jumps("reapers-queen", 0)
+    assert near == ("near", True, (60, 25)) and far[:2] == ("far", False) and far[2] in ((40, 40), (48, 41))
+    assert jumps("reapers-queen", 1)[0] == ("near", False, (25, 25)) and jumps("reapers-queen", 1)[1][1:] == (True, (70, 40))
+    assert [jump for _, jump, _ in jumps("hellions-stalkers", 0) + jumps("hellions-stalkers", 1)] == [False] * 4
+    assert Base(PLACE, BASE.line, BASE.refuge, ()).choose(False, True, np.random.default_rng(0)) is None
+
+
+def test_the_size_of_the_defence():
+    bigger = Raid({"Reaper": 4}, {"Queen": 1, "SpineCrawler": 1}, {"Roach": 4}, "Zerg").sized(1.5)
+    assert (bigger.theirs, bigger.help) == ({"Queen": 2, "SpineCrawler": 1}, {"Roach": 6})
+    assert RAIDS["reapers-queen"].sized(0.25).theirs == {"Queen": 1}
+    assert all(raid.sized(1) == raid for raid in RAIDS.values())
+
+
+def test_the_table_of_raids():
+    assert len({raid.name for raid in RAIDS.values()}) == len(RAIDS) == 8
+    assert sum(raid.better_not for raid in RAIDS.values()) == 2
+    names = {name for fight in FIGHTS.values() for name in (*fight.ours, *fight.theirs)} | {"Queen", *raid_test.STATIC}
+    assert all({*raid.ours, *raid.theirs, *raid.help} <= names for raid in RAIDS.values())
+    assert THERE < OUTSIDE < raids.NEAR[0]
+
+
+def test_the_table_of_results():
+    line = {"raid": "reapers-nobody", "jump": False, "got_out": {"Reaper": 2}, "workers_killed": 3, "been_there": True, "help_came": True}
+    text = raid_test.table([line | {"net_value": v} for v in (10, 30)] + [line | {"net_value": 5, "jump": True}])
+    assert "+20 (+0 to +40)" in text and "50%" in text and "reapers-nobody, jump" in text
