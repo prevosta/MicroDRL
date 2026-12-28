@@ -2313,18 +2313,96 @@ Written on 2026-12-28 at 04:40, before its first fight. No training. A lesson wi
 - *Is there anything to teach:* the better of 2 and 3 has to trade at least 10 better than player 1 over the nine fights, range above 0. Otherwise there is no siege lesson.
 - *Which fights teach not to siege:* those of the three in which player 4 trades at least 5 better than player 3, range above 0.
 
-### Draft of the siege lesson, for Orchestrator to read
+**Result: `army/careful` teaches the Marines, the siege rule the Tanks** (2026-12-28, 06:06 to 07:05, 1,584 fights, hidden map).
 
-*From which model?* The old play is always counted against `army/careful`, at most 2 points of v1.
+- *Who teaches the Marines:* with `army/careful` instead of `step-back` the nine fights trade +4.7 (0.5 to 9.0). At most 5 worse was allowed.
+- *Is there anything to teach:* yes. Against `army/solo-6`, which never sieges, trade +24.7 (20.5 to 28.9), wins +24.4 (19.1 to 29.8). Limit 10.
+- *Which fights teach not to siege:* all three. Without sieging they trade +56.7 (43.6 to 69.3), +16.7 (8.9 to 25.1) and +18.2 (3.2 to 33.7).
 
-- *If `army/solo-7` is not adopted:* from `army/solo-6`, which lost 0.7 (-2.1 to 0.7).
-- *If it is adopted:* I argue for starting from `army/solo-7` all the same, and to hold more. Starting from `army/solo-6` would leave the Marauders out of every later model, or teach them again beside the Tanks, with two new things at once. The price of being wrong is known and small: v1 is played first, so a miss costs 20 minutes of lessons and about 50 of tests.
-- *How Marine play may be won back:* all fights with Marines are held as `army/careful` plays them, and *all* their decisions are used, not a quarter that counts four times. The loss is weighed the same, but each lesson then sees four times as many different moments. Not shown to help. What speaks for it: with a quarter, the fights that need Stimpack came back from -4.2 to -2.3 once `army/careful` was held there. It needs memory, so there are fewer kinds of fights in a lesson, and Reapers, Ghosts and Marauders stay at a quarter.
-- *A stop before the lesson counts as done:* v1 on 1,728 new starts. More than 2 points lost there, and nothing else is played.
+*Not asked for beforehand, but it changes the lesson:* over all nine fights the teacher is better than `army/solo-6`, but not in each. 24 to 36 starts each, so only the large differences count. Trade against `army/solo-6`:
 
-*How many starts a limit needs,* for this and all later tables. With 288 starts the range is about 5 points to each side, with 576 about 3.5, with 864 about 3, with 1,728 about 1.6. So a limit of 5 gets at least 864 starts, a limit of 10 at least 180, v1 its 1,728. Rows with small armies of one unit are judged together, not fight by fight.
+| 12 Marines + 3 Siege Tanks, against | `army/careful` + siege rule | `army/careful` + `step-back`, never sieges | In the lesson |
+|---|---|---|---|
+| 12 Roaches + 2 Ravagers | +71.2 (62.9 to 79.3) | -6.3 | siege |
+| 14 Marines + 4 Siege Tanks | +65.0 (52.1 to 79.0) | +4.1 | siege |
+| 20 Zerglings + 6 Mutalisks | +56.0 (40.1 to 71.8) | +27.3 | siege |
+| 13 Adepts | +18.8 (12.8 to 25.2) | -15.9 | siege |
+| 26 Marines, half from the side | +45.7 (32.6 to 59.1) | -17.0 | kept out: lessons can not stage enemies from the side |
+| 32 Zerglings + 11 Banelings | +5.8 (-7.4 to 18.3) | +11.2 | kept out, as planned from the start |
+| 13 Zealots | +8.4 (-6.3 to 22.7) | -4.4 | not in it, no clear teacher |
+| 7 Marauders + 6 Hellbats, half from the side | -6.5 (-16.2 to 4.9) | -24.5 | not in it |
+| **4 Zealots + 3 Immortals** | **-41.8 (-57.1 to -26.7)** | -35.1 | held as it is: no siege |
+| 4 Zealots + 2 Void Rays | -22.7 (-37.1 to -9.6) | -4.5 | held as it is: no siege |
+| 4 Marines + 3 Tanks against 5 Zealots with Charge | -16.0 (-28.9 to -1.8) | +40.7 (29.3 to 52.2) | `step-back`: no siege |
+| 34 fast Zerglings, half from the side | -5.1 (-14.3 to 4.8) | +11.5 | kept out |
 
-*Still open until the measurement above:* the fights, the teacher of the Marines, which fights are kept out (at least one of each kind), and the limits of the new rows.
+- *Immortals:* the plan above counted this among the fights that gain. But `army/solo-6` wins 81% and the teacher 56%. Teaching siege there would have cost us the fight.
+- *These fights were chosen after their results were seen.* So the choice itself proves nothing. The lesson is judged on new starts, and on fights that are kept out.
+
+### The siege lesson, final plan, for Orchestrator to read
+
+Written on 2026-12-28 from 07:13 on. No lesson before it is read. It takes the place of the draft.
+
+**From which model?** Only the start and the Marauders change, all else is the same.
+
+| | From `army/solo-6` (my recommendation) | From `army/solo-7` |
+|---|---|---|
+| Already lost in v1, of the 2 points allowed | 0.7 | 1.5 |
+| Misses v1 by luck, if the lesson costs nothing: 1,728 starts | 6% | 28% |
+| the same, 3,456 starts | 1% | 20% |
+| Misses v1, if the lesson costs 0.8 as the last one did: 3,456 starts | 20% | 69% |
+| Marauders | taught again beside the Tanks, five fights | held as they are, a quarter of the decisions |
+| What is lost | two new things in one lesson: if v1 is missed, it is not known which did it. Marauders may come out a little different from `army/solo-7` | nothing at once, but most likely the whole lesson |
+
+- *Why I changed my mind:* the draft wanted `army/solo-7`. But the lesson from `army/solo-6` that taught Reapers and Ghosts together lost 0.7, not more than the one for Marauders alone (0.8). So two new things at once have not been dearer than one.
+- *Marauders later instead* would be one more lesson with its own loss in v1. So beside the Tanks.
+- *The chances* are computed from the ranges measured, and take a lesson's cost for granted. That cost is a guess from two lessons.
+- *If Viewer's 432 fights show `army/solo-7` worse than `army/solo-6`,* the start is `army/solo-6` anyway.
+- *`army/solo-7` stays our best model* until the new one has met its table, whatever the start is.
+
+**The lesson:** weight 1, 8 lessons, 160 fights each, seed 0, as before. 43 fights from `army/solo-6`.
+
+| Fights | Who teaches |
+|---|---|
+| Roaches + Ravagers, Marines + Siege Tanks, Zerglings + Mutalisks, Adepts (4) | Tanks: `step-back` with siege. Marines: `army/careful` |
+| 4 Marines + 3 Tanks against 5 Zealots with Charge | Tanks: `step-back`. Marines: `army/careful` |
+| Zealots + Void Rays, Zealots + Immortals (2) | the model as it was, which never sieges |
+| Marauders, the five of `army/solo-7` | `step-back` |
+| The 15 fights with Marines held before | `army/careful`, **all decisions and not a quarter** |
+| Hellions, the four held before | `army/careful`, a quarter |
+| Reapers and Ghosts, 12 | the model as it was, a quarter |
+
+- *New in the code, tested without the game:* two teachers in one fight; all decisions of `army/careful`; one copy of the examples in memory instead of two, with exactly the same result as before. *A trial in the game first:* one short lesson that is thrown away. It has to show that the siege order is taught, how many decisions a lesson has, and the memory.
+- *What may go wrong:* siege is one order for each Tank in a fight, so few decisions show it. If the model does not siege, that is seen in the first row below, and the next try would let it count more. No second try inside this plan.
+- *Lessons play with an open map,* tests with a hidden one. The units see only what they may in both, but a sieged Tank can shoot at what nobody sees in the lessons.
+- *Stop:* below 3 GB free, or after 75 minutes. One attempt.
+
+**Limits.** "Best" is `army/solo-7`, "start" the model that the lesson starts from.
+
+| | Against | Starts | Limit |
+|---|---|---|---|
+| *First:* full test v1, seeds 0 and 150000 | `army/careful` | 3,456 | loses at most 2 points of wins, and 2 of trade |
+| the same fights | best | 3,456 | loses at most 2 points of wins |
+| *First:* does it siege? The four siege fights, hidden map, seed 210000 | start | 360 | gains at least half of the teacher's lead in trade, range above 0 |
+| 26 Marines from the side, kept out | start | about 75 | range of the gain in trade above 0 |
+| Not to siege: Zealots with Charge, Void Rays, Immortals, and fast Zerglings from the side, kept out | start | about 345 together | trades at most 10 worse |
+| Zerglings + Banelings, kept out | start | 90 | reported only: the teacher itself gains nothing clear |
+| 20 Marines against 20, the 288 of the first test and seed 153000 | `army/careful`, and best | 1,152 | loses at most 5 points against either |
+| Needs Stimpack; punishes it; seeds 160000 | `army/careful` | 864 each | lose at most 5 points each |
+| Cyclones, seed 160000 | `army/careful` | 576 | lose at most 5 points |
+| Marauders, the five taught, seed 130000 | best | 450 | lose at most 5 points of wins |
+| Reapers; Ghosts; seed 130000 | `army/solo-6` | 810; 630 | lose at most 5 points of wins each |
+| Hellions against the four; against Roaches | `army/careful` | 360; 180 | lose at most 5; at most 10 points of wins |
+| *Last, only if all others are met:* sharpy-v1, seeds 0 and 200000, by Viewer | `army/careful`, and best | 432 | loses at most 7 points of wins, and 5 of trade, against either |
+
+- *v1 on 3,456 starts* instead of 1,728: chance alone then moves the result by about 1.2 either way instead of 1.6. The limit stays at 2. `army/careful` and `army/solo-7` have played all of them, so only the new model plays: about 30 minutes more in one container.
+- *Why more starts do not help everybody:* they protect a model that is truly within the limit. One that truly loses more than 2 is found out more surely.
+- *20 Marines against 20:* chance moves it by about 2.9 either way, so a level model misses a limit of 5 practically never. The 576 starts of the search for the cause are left out, as another script played them.
+- *sharpy-v1, the one number that I would change:* on 216 starts chance moves it by 9 points either way, so a limit of 5 is close to tossing a coin. On 432 it is about 6.6. With a limit of 7 a level model fails about once in 50 times, and one that is truly 10 worse passes about once in five. To hold 5 with the same safety takes about 860 fights, 100 minutes of two containers for each model. `army/careful` still has to play seed 200000, 216 fights.
+- *A limit against "best" and "start" too:* small losses against `army/careful` can not add up, and gains made since then can not be lost unseen.
+- *If one of the first two is missed, all else stops.* If v1 or a row against `army/careful` or best is missed, `army/solo-7` stays our best model, and there is no second try as with `army/solo-7`: it made passing by luck easier.
+
+*Time, a guess:* 10 minutes for the trial, 40 to 60 for the lessons, 60 for the two first tests in two containers, about 90 for the others, 50 for sharpy. The lessons need all of the memory; nobody else plays then.
 
 ## 21. Step C: healing and repair, first by rules
 

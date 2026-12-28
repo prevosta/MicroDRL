@@ -137,7 +137,20 @@ ALONE = _named(*(
     Fight({unit: ours}, {enemy: theirs}, _RACES.get(enemy, "Terran"), held_out=enemy in kept_out)
     for unit, (enemies, kept_out) in _ALONE.items() for enemy, (ours, theirs) in enemies.items()
 ))
-FIGHTS = PLAIN | FRESH | HARD | UPGRADED | RESTRAINT | ALONE
+# Marines beside Siege Tanks: training-proposals.md, section 20. Sizes from research/siege_against.py. Sieging gains in the first five
+# and loses in the others. Those with enemies from the side can not be staged here
+_TANKS = {"Marine": 12, "SiegeTank": 3}
+WITH_TANKS = _named(
+    Fight(_TANKS, {"Roach": 12, "Ravager": 2}, "Zerg"),
+    Fight(_TANKS, {"Zergling": 20, "Mutalisk": 6}, "Zerg"),
+    Fight(_TANKS, {"Marine": 14, "SiegeTank": 4}, "Terran"),
+    Fight(_TANKS, {"Adept": 13}, "Protoss"),
+    Fight(_TANKS, {"Zergling": 32, "Baneling": 11}, "Zerg", held_out=True),
+    Fight({"Marine": 4, "SiegeTank": 3}, {"Zealot": 5}, "Protoss", upgrades=((), ("Charge",))),
+    Fight(_TANKS, {"Zealot": 4, "VoidRay": 2}, "Protoss"),
+    Fight(_TANKS, {"Zealot": 4, "Immortal": 3}, "Protoss"),
+)
+FIGHTS = PLAIN | FRESH | HARD | UPGRADED | RESTRAINT | ALONE | WITH_TANKS
 AGAINST = " against "
 
 # What every model plays from the same starts, once from each side, so that videos can show how our play changes. One

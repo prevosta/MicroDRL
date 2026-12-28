@@ -9,9 +9,10 @@ import torch
 import army_env
 import train
 from lessons import (
-    AS_IT_WAS, RULES, aim, fights_of, give_lessons, kite, kite_with_stim, returns_of, step_back, teach_actions,
+    AS_IT_WAS, RULES, Kept, aim, fights_of, give_lessons, kite, kite_with_stim, returns_of, step_back, teach_actions,
     teach_values,
 )
+from offers import STIMPACK, limit_rows
 from policy import PossibleActions
 from seats import SeatRows, make_policy
 from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_ACTIONS, N_INPUTS, STEPS, USE
@@ -215,6 +216,19 @@ def test_a_fight_can_be_held_as_another_model_plays_it(monkeypatch):
     seen = seen[seen.any(axis=1)]
     chosen, first, old = model.predict(seen, deterministic=True)[0], seen[:, 0], seen[:, 1] == 1
     assert (chosen == first)[old].mean() > 0.95 and (chosen == 4 - first)[~old].mean() > 0.95
+
+
+def test_examples_of_all_lessons_are_kept_as_the_game_offered_them():
+    rng, kept, parts = np.random.default_rng(0), Kept(), []
+    for count in (3, 5, 4):
+        seen = rng.random((count, N_INPUTS + N_ACTIONS), np.float32)
+        seen[:, N_INPUTS:] = rng.random((count, N_ACTIONS)) > 0.5
+        parts.append((seen, rng.integers(0, 9, count), rng.integers(0, 3, count)))
+        kept.add(*(part.copy() for part in parts[-1]))
+        whole = [np.concatenate(part) for part in zip(*parts)]
+        for names in ((), STIMPACK):  # taken out first, and there again after it was taught
+            assert (kept.offered(names) == limit_rows(whole[0].copy(), names)).all()
+        assert (kept.shown == whole[1]).all() and (kept.taught == whole[2]).all()
 
 
 def test_two_can_teach_in_one_fight(monkeypatch):
