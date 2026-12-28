@@ -223,6 +223,34 @@ Played on 2026-12-28 by the rule above, 216 fights with `--fog --advance`, no pr
 - **The two worst fights go as with `careful`** (next part, same probe). Against 5 Zealots + 3 Stalkers: in all 22 losses all Zealots died, then 10 Marines
   stood against 3 Stalkers from 5.9 away, 26% of them in range. Against 40 Zerglings: 6.9 killed in the first 3 seconds, `careful` 7.3.
 
+### Result of `army/solo-7`: it meets the limit narrowly, with the lowest numbers of the three
+
+Played on 2026-12-28 on 72249ea, which plays the same as 8f1861c. The last test of its second try. 216 fights, no problems. Ranges are 95%.
+
+| | `army/careful` | `army/solo-6` | `army/solo-7` | `solo-7` less `careful` | Limit | `solo-7` less `solo-6`, no limit |
+|---|---|---|---|---|---|---|
+| Fights won | 117 = 54.2% | 122 = 56.5% | 108 = 50.0% (43 to 57) | -4.2 (-13.6 to +5.2) | at least -5: met | -6.5 (-15.9 to +2.9) |
+| Trade | +8.5 | +9.6 | +7.2 (+2.7 to +11.7) | -1.3 (-7.5 to +5.0) | at least -5: met | -2.4 (-8.6 to +3.8) |
+
+| Fight, 36 each | `careful` | `solo-6` | `solo-7` |
+|---|---|---|---|
+| 10 Marine + 5 Marauder with upgrades, the same against it | 33, +30 | 33, +28 | 32, +29 |
+| 10 Marine + 5 Marauder, the same against it | 26, +16 | 29, +21 | 25, +14 |
+| 12 Marine + 4 Marauder vs 7 Roach + 16 Zergling | 23, +9 | 18, +6 | 16, +3 |
+| 16 Marine with Stimpack vs 40 Zergling with speed | 2, -20 | 3, -21 | 2, -20 |
+| 16 Marine with Stimpack vs 8 Zealot with Charge | 19, +13 | 25, +19 | 24, +18 |
+| 16 Marine vs 5 Zealot + 3 Stalker | 14, +4 | 14, +5 | 9, -1 |
+
+- **Met by two fights:** 108 won, 107 needed. No difference to either model was found, but 216 fights cannot tell a small loss from none: a model
+  that is truly 5 points worse meets this limit about every second time.
+- **Against `solo-6`, today's best model, it is 6.5 points lower.** No limit was set for that, and it can be chance.
+- **Without the fights in which nobody was hurt** the difference to `careful` is -7.3 (-16.9 to +2.4) in wins, not -4.2: `careful` had 20 of them, `solo-7` 10.
+  The limit was set on all fights.
+- On the two maps no lesson has: 36 of 72, `solo-6` 37, `careful` 44.
+- This set has no Marauders alone and no Reapers or Ghosts, so what `solo-7` learned is not in it.
+- *Two maps were started twice.* At 06:21 the guard for memory stopped both containers, after 12 and 2 fights. These 14 were set aside unread, and the maps
+  were played from the start.
+
 ### How `careful` loses its two worst fights
 
 From the replays of sharpy-v1, without the fights in which nobody was hurt (`research/sharpy_losses.py`). Looked at afterwards: hints for lessons, no
