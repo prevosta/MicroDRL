@@ -2481,6 +2481,12 @@ How often each model steps, in % of the decisions of Ghosts, played by `army/sol
 
 *What a next lesson has to do, not a plan yet:* A and B lead to the same thing, holding Ghosts and Reapers more firmly than with a quarter of their decisions. `army/careful`'s Marines were taught with all of them. Whether that is enough is open.
 
+**What the next siege plan must contain,** asked by Orchestrator on 2026-12-28. It is written after the raids are judged, and read by Orchestrator before any lesson:
+
+1. Ghosts and Reapers held more firmly: which share of their decisions, and why that one.
+2. A quick check right after the lesson and before the long tests: how often Ghosts and Reapers step away while the weapon reloads and while it is ready, as in the table above, with its limit written beforehand.
+3. The fights in which sieging is wrong. If fast Zerglings from the side are taught, they are no longer kept out, and a new kept-out fight without siege is named.
+
 ## 21. Step C: healing and repair, first by rules
 
 Written on 2026-12-27, before either rule played a fight. No training. After section 20.
