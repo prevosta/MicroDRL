@@ -1577,6 +1577,21 @@ Written on 2026-12-27 before any of it was measured, on Orchestrator's questions
 
 3. *What do `army/careful` and `army/steady` do without abilities they were not taught?* See above. After it, two choices are looked at again: the model that step B starts from (26 against 36% wins alone, nearly all of it Reapers), and which units need a lesson.
 
+**Answer to 1: the new model took over half of the rule, and lost the other half** (19:20, 320 fights; the rows of the fights that `army/careful` plays, so both answer to the same situations). Share of the decisions in which they step away from the enemy:
+
+| | Weapon ready: `careful`, `solo-2`, `step-back` | Reloading with an enemy in range: `careful`, `solo-2`, `step-back` | Won of 32: `careful`, `solo-2` |
+|---|---|---|---|
+| 16 Marines against 34 Zerglings | 40, 2, 0% | 59, 17, 51% | 30, 8 |
+| 16 Marines against 8 Zealots | 24, 3, 0% | 56, 21, 42% | 32, 30 |
+| 12 Marines + 4 Marauders against 7 Zealots + 3 Stalkers | 28, 3, 0% | 44, 17, 29% | 30, 22 |
+| 8 Marauders against 8 Zealots | 49, 5, 0% | 54, 19, 39% | 24, 8 |
+| 20 Marines against 20 | 0, 0, 0% | 25, 25, 0% | 23, 25 |
+
+- *Weapon ready:* it now shoots, as the rule says. `army/careful` often steps away even then, and wins more with it.
+- *Reloading:* it steps away far less than the old model and also less than the rule. That it was not taught by anybody. So here the old play faded, and the rule did not take its place.
+- *Targets:* they changed too. With the weapon ready against Zerglings, `army/careful` shoots the weakest in 29% and another in 26% of the decisions, `army/solo-2` 61% and 34%; mostly because it shoots where the old one stepped. Against 20 Marines, where nothing was lost, both choose the same in 96%.
+- Nobody in sight: the same choice in 87 to 98%.
+
 All units stay in one policy, as the user wants. The plan of the next lesson, from `army/careful`, is written after all three, with its limits, before it starts. In its tests v1 comes first: if that is missed, the others are not played.
 
 **Does a lesson for two units help the others?** Written on 2026-12-27, before Reapers and Siege Tanks were measured and before any lesson. If the gap is one and the same (point 11 of step A), teaching two units may teach all.
