@@ -1,4 +1,6 @@
 """Learning to play like a rule, without the game."""
+from types import SimpleNamespace
+
 import gymnasium as gym
 import numpy as np
 import pytest
@@ -213,6 +215,50 @@ def test_a_fight_can_be_held_as_another_model_plays_it(monkeypatch):
     seen = seen[seen.any(axis=1)]
     chosen, first, old = model.predict(seen, deterministic=True)[0], seen[:, 0], seen[:, 1] == 1
     assert (chosen == first)[old].mean() > 0.95 and (chosen == 4 - first)[~old].mean() > 0.95
+
+
+def test_two_can_teach_in_one_fight(monkeypatch):
+    """A rule teaches some units and another model the rest, of which every decision is learned from."""
+    monkeypatch.setattr("lessons.BATCH", 64)
+    monkeypatch.setitem(RULES, "made up", lambda inputs, allowed: inputs[:, 0].astype(int))
+    monkeypatch.setitem(RULES, "wrong", lambda inputs, allowed: 4 - inputs[:, 0].astype(int))
+    monkeypatch.setitem(RULES, "threes", lambda inputs, allowed: np.where(inputs[:, 0] == 3, 2, -1))
+    rows = SeatRows(TwoKinds(), 2)
+    better, model = (make_policy(rows, PossibleActions, n_steps=8, batch_size=8, gamma=0.5, seed=s) for s in (0, 1))
+    give_lessons(better, "made up", fights=400, lessons=1)
+    give_lessons(model, "wrong", fights=400, lessons=1)
+    fights = ("new", "old")
+    report = give_lessons(model, ["threes", "like"], fights=400, lessons=2, keep=0.4, only=[fights, fights], weight=[1, 1],
+                          like=(better, ()))
+    assert 5800 < report[1]["examples"] <= 6000 and len(report[1]["same_by_rule"]) == 2  # all, and not 0.4 of them
+    seen = np.concatenate([rows.reset() for _ in range(100)])
+    seen = seen[seen.any(axis=1)]
+    chosen, first = model.predict(seen, deterministic=True)[0], seen[:, 0]
+    assert (chosen == np.where(first == 3, 2, first)).mean() > 0.95
+
+
+@pytest.mark.parametrize("teach, hold_like, says", [
+    ([["tanks-siege", "1", "a"], ["like", "1", "a"]], ["m"], None),
+    ([["tanks-siege", "1", "a"]], ["m", "a"], None),
+    ([["step-back", "1", "a"]], ["m", "a"], "only rules for Tanks"),
+    ([["like", "1", "a"]], ["m", "a"], "only rules for Tanks"),
+    ([["step-back", "1", "a"]], ["m"], "at least one fight"),
+    ([["like", "1", "a"]], None, "needs the model"),
+])
+def test_who_may_teach_where_another_model_holds(teach, hold_like, says):
+    options = SimpleNamespace(copy=None, start="x", inside=True, keep_share=1, fights=["a", "b"], teach=teach, hold_like=hold_like)
+    said = []
+    train._check_teaching(SimpleNamespace(error=said.append), options)
+    assert (not said) if says is None else says in said[0]
+
+
+def test_a_rule_for_tanks_leaves_others_alone():
+    inputs, allowed = np.zeros((3, N_INPUTS)), np.ones((3, N_ACTIONS), bool)
+    inputs[:, INPUTS.index("unit.range")] = [1.3, 0.5, 0]  # a Tank, a Marine, a unit without a weapon
+    inputs[[0, 2], INPUTS.index("abilities1.changes_form")] = 1
+    for name, whole in (("tanks-siege", "step-back-siege"), ("tanks-step-back", "step-back")):
+        assert RULES[name](inputs, allowed).tolist() == [np.asarray(RULES[whole](inputs, allowed))[0], -1, -1]
+    assert RULES["tanks-siege"](inputs[1:], allowed[1:]).tolist() == [-1, -1]
 
 
 def test_each_part_of_the_play_has_one_rule():

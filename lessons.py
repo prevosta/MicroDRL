@@ -68,6 +68,18 @@ def step_back_with(*rules):
     return rule
 
 
+def for_tanks(rule):
+    """The rule for Siege Tanks alone, no opinion, -1, on all others, so that somebody else can teach these in the same
+    fight. A Tank is known by its weapon and an ability that changes its form, as Hellions with an Armory have too."""
+    def play(inputs, allowed):
+        tanks = (inputs[:, INPUTS.index("abilities1.changes_form")] > 0) & (inputs[:, INPUTS.index("unit.range")] > 0)
+        actions = np.full(len(inputs), -1)
+        if tanks.any():
+            actions[tanks] = np.asarray(rule(inputs[tanks], allowed[tanks]))
+        return actions
+    return play
+
+
 def attack_near(inputs, allowed):
     """Attack the weakest enemy in range, otherwise attack-move, and never step back. For units that have to touch their
     enemy, as SCVs do."""
@@ -147,8 +159,10 @@ RULES = {"kiting": kite, "aim": aim, "between": between, "approach": approach, "
          "mine": skills.mine, "ghost": skills.ghost, "step-back-mine": step_back_with(skills.mine),
          "step-back-ghost": step_back_with(skills.ghost),
          "advance": skills.advance, "step-back-advance": step_back_with(skills.advance),
-         "step-back-medivac": step_back_with(skills.boost, skills.carry, skills.heal)}
+         "step-back-medivac": step_back_with(skills.boost, skills.carry, skills.heal),
+         "tanks-siege": for_tanks(step_back_with(skills.siege)), "tanks-step-back": for_tanks(step_back)}
 STAY = "stay"  # in the place of a rule: the model as it was teaches, so that a fight can be held with more weight
+LIKE = "like"  # the same with another model, the one of `like`: all its decisions are learned from, not only a share
 
 
 def returns_of(rewards: np.ndarray, dones: np.ndarray, gamma: float) -> tuple[np.ndarray, np.ndarray]:
@@ -288,7 +302,7 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
     weigh the same. This saves memory.
 
     like: another model, and the fights that the pupil learns to play as that one does, instead of as it did itself. They
-    count as decisions that stay. A rule must not teach there.
+    count as decisions that stay. A rule can teach some units there, if it has no opinion on the others.
 
     Rules get all abilities that the game offers. The pupil gets those that it was taught before, and from the next lesson
     on also those that a rule has used here. Their names are in model.abilities, which its file keeps.
@@ -310,11 +324,14 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
         known, seen = like[0].policy.features_extractor.inputs, offers.limit_rows(seen.copy(), offers.of(like[0]))
         return like[0].predict(np.concatenate([seen[:, :known], seen[:, N_INPUTS:]], axis=1), deterministic=True)[0]
 
+    def all_as_another(inputs, allowed):
+        return as_another(np.concatenate([inputs, allowed], axis=1, dtype=np.float32))
+
     def pupil(seen):
         return model.predict(offers.limit_rows(seen.copy(), model.abilities), deterministic=False)[0]
 
     def play(player):
-        rules = [None if r == STAY else RULES[r] for r in rule]
+        rules = [None if r == STAY else all_as_another if r == LIKE else RULES[r] for r in rule]
         return record(model.get_env(), rules, fights, model.gamma, player, as_before if some else None, only,
                       (as_another if like[0] else None, like[1]))
 

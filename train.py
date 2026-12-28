@@ -161,7 +161,7 @@ def _check_teaching(parser, options):
                         "heal", "repair", "step-back-heal", "step-back-repair",
                         "boost", "carry", "step-back-boost", "step-back-carry", "step-back-medivac",
                         "mine", "ghost", "step-back-mine", "step-back-ghost",
-                        "advance", "step-back-advance", "stay"):
+                        "advance", "step-back-advance", "tanks-siege", "tanks-step-back", "stay", "like"):
             parser.error(f"--teach: unknown rule {name}")
         if not count.replace(".", "", 1).isdigit() or not float(count):
             parser.error(f"--teach {name}: {count} is no weight")
@@ -171,10 +171,15 @@ def _check_teaching(parser, options):
         parser.error("--keep-share is above 0 and at most 1")
     if options.hold_like:
         model, *fights = options.hold_like
-        if not fights or not options.inside and not Path(model).is_file():
-            parser.error("--hold-like needs the file of a model and at least one fight")
-        if not set(fights) <= set(options.fights) - {f for _, _, *taught in options.teach for f in taught}:
-            parser.error("--hold-like: its fights must be among --fights, and no rule may teach them")
+        like = {f for name, _, *taught in options.teach for f in taught if name == "like"}
+        if not (fights or like) or not options.inside and not Path(model).is_file():
+            parser.error("--hold-like needs the file of a model and at least one fight, here or with --teach like")
+        # Rules for Tanks leave the other units to the model that holds the fight
+        alone = {f for name, _, *taught in options.teach for f in taught if not name.startswith("tanks-")}
+        if not set(fights) <= set(options.fights) - alone:
+            parser.error("--hold-like: its fights must be among --fights, and only rules for Tanks may teach them")
+    elif any(name == "like" for name, *_ in options.teach):
+        parser.error("--teach like needs the model of --hold-like")
 
 
 def rate_at(decisions: int, options) -> float:
@@ -291,7 +296,9 @@ def main():
                         help="instead of --copy, once for each rule: aim, between, approach, stim, no-stim, "
                         "kiting or kiting-stim, how much its decisions count, and the fights in which it teaches the "
                         "model of --from. stay: "
-                        "the model as it was, to hold a fight with more weight")
+                        "the model as it was, to hold a fight with more weight. like: the model of --hold-like, "
+                        "of which all decisions are learned from then. tanks-siege, tanks-step-back: only what Siege Tanks do. "
+                        "Of several rules for a fight, the first with an opinion on a unit teaches it")
     parser.add_argument("--hold-like", nargs="+", metavar=("MODEL FIGHT", "FIGHT"), help="with --teach: the fights that "
                         "are held as this model plays them, and not as the model of --from does")
     parser.add_argument("--keep-share", type=float, default=1, help="share of the decisions that only keep the model "
