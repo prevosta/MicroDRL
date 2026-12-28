@@ -2002,7 +2002,7 @@ Written on 2026-12-27 at 21:58, before either rule played a fight. On the user's
 | 4 Siege Tanks alone against 31 Marines, the same | 38, 2% | +66.6 (54.7 to 78.7) |
 | 32 Zerglings + 11 Banelings, kept out | 38, 12% | +16.8 (9.4 to 24.2) |
 
-- *No fight was found in which it is wrong.* By the plan, one is looked for before any lesson: enemies that are upon the Tanks before the 4 seconds are over, or that reach farther than a Tank sees.
+- *No fight was found in which it is wrong,* until the search below. By the plan, one is looked for before any lesson: enemies that are upon the Tanks before the 4 seconds are over, or that reach farther than a Tank sees.
 - *What it does not show:* the enemy only attack-moves, with no abilities, and nobody comes from the side or by air. And both sides here are rules; how much better this is than `army/careful`, which was not taught to siege, is not measured.
 
 **The search for a fight where sieging is wrong.** Written on 2026-12-27, before any of these fights was played. No training. `research/siege_against.py`, with the players, the enemy rule and the hidden map of the measurement above.
@@ -2026,6 +2026,23 @@ Written on 2026-12-27 at 21:58, before either rule played a fight. On the user's
 - *Wrong* as in section 20: with sieging it loses at least 5 points of wins or trades 5 worse, range below 0. As nine fights are searched, one could look wrong by chance. So a fight that is found is played again on seed 80000, and counts only if it is wrong there too.
 - *If one is found,* it belongs into the lesson, and a second one is kept out if there are two. *If none is found,* that is said, the lesson has no such fight, and what the model does against air and from the side is tested after it.
 - *What it can not show:* that sieging itself is wrong there. It may be the rule that sieges too early or leaves too late.
+
+**Result: sieging is wrong in four of the six fights that could be measured, and again on new starts** (2026-12-28, 00:08 to 01:03, 1,710 fights). With sieging less without it, 95% ranges:
+
+| Ours: 12 Marines + 3 Siege Tanks, against | Wins, with and without | Wins, seed 70000 | Trade, seed 70000 | Wins, seed 80000 | Trade, seed 80000 |
+|---|---|---|---|---|---|
+| 4 Marines + 3 Siege Tanks against 5 Zealots with Charge | 18, 90% | -72.2 (-82.2 to -62.2) | -55.0 (-62.2 to -47.6) | -75.6 (-85.6 to -64.4) | -57.9 (-65.1 to -50.3) |
+| 34 Zerglings with speed, half from the side | 36, 52% | -16.0 (-26.7 to -5.3) | -16.3 (-22.9 to -10.2) | -18.7 (-29.3 to -8.0) | -14.9 (-21.5 to -8.7) |
+| 5 Zealots + 2 Tempests | 46, 63% | -17.8 (-28.9 to -7.8) | -25.4 (-36.1 to -14.7) | -12.2 (-23.3 to -1.1) | -16.1 (-27.4 to -5.1) |
+| 4 Zealots + 2 Void Rays | 77, 89% | -12.2 (-22.2 to -2.2) | -19.2 (-29.8 to -8.4) | -24.4 (-34.4 to -14.4) | -33.1 (-43.9 to -22.4) |
+| 26 Marines, half from the side | 96, 40% | +56.0 (44.0 to 66.7) | +50.1 (42.2 to 57.7) | not played | |
+| 20 Zerglings + 6 Mutalisks | 62, 22% | +40.0 (27.8 to 52.2) | +44.2 (33.6 to 54.4) | not played | |
+
+- *Starts:* 90 each, 75 with enemies from the side, as the others had no room there. *Not usable in any size, so not measured:* Zealots + Stalkers from the side, Marines + Banshees, Zealots with Charge against 12 Marines + 3 Tanks.
+- *Neither the side nor the air is what makes it wrong:* one fight of each kind gains much. What the four have in common is not shown. A guess: few enemies that shoot on the ground, and melee that reaches the Tanks, as with the 13 Zealots above, where the gain was smallest.
+- *The rule sieges in practically every fight,* also in these. So a model that copies it would be wrong here, as with Stimpack in section 15. The lesson needs a teacher that does not siege in such fights: the rule changed so that it sees the difference, or `step-back` as the teacher of these fights.
+- *Kept out of the lesson:* one of the four, drawn by lot when the lesson is planned.
+- *Replays:* `runs/army/siege/against-measure-*` and `against-again-*`, one for each fight and map.
 
 ## 21. Step C: healing and repair, first by rules
 
