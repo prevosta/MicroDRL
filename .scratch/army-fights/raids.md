@@ -124,18 +124,25 @@ Both of the first two have one likely cause. A defender counts only once he is w
 
 *Not changed:* once all workers are dead it does not leave, which cost about 100 of 425 points in two raids that Inputs looked at. The rule has no memory: outside of the area it would turn around and go in again. *Nor for the Bunker,* where it had -62 to -86 with 8 Marines at all sizes, and +20 with the 14 of the final size. If that stays, it is a raid that the rule can not teach.
 
-## What decides, 90 starts for each raid and player
+## What decides, 96 starts for each raid and player
+
+Completed on 2026-12-28, before the measurement: the first table left results without an answer. 96 and not 90, as one seed gives 24 starts: Pylon, Ley Lines and Torches, 4 bases each, seeds 3000 to 3003.
+
+*The lead* is the net value of the rule over the six raids less that of our best model, alone or with the switch, whichever is better. Each raid counts the same. The rows are read from the top, and the first that fits counts.
 
 | Result | What follows |
 |---|---|
-| Over the six raids, the rule is at least 20 ahead of our best model, alone or with the switch, whichever is better, in net value, range above 0, and not worse than -10 in the two where it is better not to go in | There is something to teach: a plan for a lesson, with raids as a small share **of the decisions** and not of the battles. In the Reaper work they were 30% of the battles and about 70% of the decisions |
-| The rule is not ahead, and our best model, alone or with the switch, is above 0 | Raids work without a lesson. They become a test that every new model plays |
-| Neither is above 0 | The rule is not good enough to teach. Replays show why, and it is changed once |
+| 1. The lead is at least 20, range above 0, but the rule is worse than -10 in the two raids better left alone | Not taught. Orchestrator hears what is missing |
+| 2. The lead is at least 20, range above 0, but not above 0 with its range without the raid in which the rule is farthest ahead | Only the kind of raider of that raid can be taught |
+| 3. The lead is at least 20, range above 0, and neither of the above | There is something to teach: a plan for a lesson, with raids as a small share **of the decisions** and not of the battles. In the Reaper work they were 30% of the battles and about 70% of the decisions |
+| 4. The rule is ahead, but by less than 20 or with a range that reaches 0 | Too little to pay for a lesson. Nothing is taught, and the raids become a test that every new model plays |
+| 5. The rule is not ahead, and our best model is above 0 | Raids work without a lesson. They become a test as well |
+| 6. The rule is not ahead, and our best model is not above 0 | The rule is not good enough to teach. Replays show why, and Orchestrator hears it |
 
-- *The rows are read from the top,* and the first that fits counts.
-- *If the rule is 20 ahead over the six raids but worse than -10 in the two better left alone,* it is not good enough to teach either. It is changed once, as in the last row. In the first look it had -51 there, so this is likely.
-- *No single raid may carry the verdict:* without the raid in which the rule is farthest ahead, it must still be ahead over the other five, range above 0. Else only the kind of raider of that raid can be taught. Added on 2026-12-28, before the measurement.
-- *Only for some units:* if the rule is ahead with one kind of raider only, that one is taught.
+- *There is no other change of the rule after the measurement,* whatever the result. The one change are the six versions above.
+- *The ranges* come from drawing the 12 bases again and again, and not single starts, as raids at the same base are alike. That makes them wider.
+- *No single raid may carry the verdict* (row 2): added when 4 Reapers against nobody would have given it alone.
+- *Reported for each kind of raider too:* Reapers, Hellions and Marines. That decides nothing beyond row 2.
 - *The two raids better left alone* are the most important check. A model that always goes in would lose there what it wins elsewhere. That mistake we made with Stimpack.
 
 ## What it does not show
