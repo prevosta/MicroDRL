@@ -1695,6 +1695,17 @@ Written on 2026-12-27 while v1 ran and before any of its results were read.
 - *If it misses 85% again,* the weight is the next thing to change, to 2 or 3, which leaves the held fights about 51 or 41%. If it misses v1, holding does not survive enough teaching, and it is the case below.
 - *Time, a guess:* 25 to 30 minutes of lessons alone on the computer, then the tests as planned, about two hours with sharpy.
 
+**Result: `army/solo-4` misses the stop limit too, and no tests are played** (21:14 to 21:33, all eight lessons, lowest free memory 3.3 GB). As taught, Reapers after each lesson: 71, 68, 67, 76, 75, 81, 81, **82.2%**; Ghosts at the end **90.2%**. More rounds brought Reapers 1 point more than `army/solo-3`, which is no clear difference. So the rounds are not what is missing, and by the line above the weight is next.
+
+**`army/solo-5`: weight 3 for the rule.** Written on 2026-12-27 at 21:35, before the start. *One change against `army/solo-4`.*
+
+- *Why 3 and not 2:* Reapers reached 82% with a weight of 1 and 91.5% with 10, in `army/solo-2`, though with partly other fights. By that 2 would land at about 85%, on the limit itself, and 3 at about 87%. A guess, as two points make no curve.
+- *What it costs:* what is held has about 41% of the weight instead of 68%; in `army/solo-2` it was 5%. v1 held at 68% and was lost at 5%, so this may go either way. It has to pass v1 itself.
+- *The same:* from `army/careful`, 8 lessons of 150 fights, the 9 fights taught and the 23 held, 4 games at a time, the code of 8f1861c. Below 3 GB free it stops.
+- *Stop:* below 85% as taught for either unit, or for a unit that the last lesson's check does not contain: no tests, without exception.
+- *Limits and tests:* the table of `army/solo-3`, all of it. v1 decides first. Reapers and Ghosts play beside it to save time, and are stopped and not judged if v1 is missed.
+- *This is the last lesson of this kind.* If it misses 85% or v1, the weight has no value at which both hold, and we think again: for example if Reapers can be taught fewer fights at a time, or if the share as taught is the right measure at all, as it counts a step into the direction next to the rule's as wrong.
+
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
 
 1. *Where it is lost:* the parts of v1 whose fights were held against those that were not (the witness, the two kept-out fights, the two maps without lessons). Lost only where nothing was held: the held fights do not carry over. Lost everywhere: learning itself harms the old play, as 25 passes with a rate of 1e-3 may do.
