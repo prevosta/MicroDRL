@@ -59,7 +59,7 @@ Changed on 2026-12-28 after the first look and before any sizing, with Inputs, w
 
 - *`army/solo-7` plays without the switch:* over all raids and factors -30, with it -43, the rule +37.
 - *Two raids got one more round than written above:* marines-bunker was within 25 on 8 starts and at -48 on the 24, with no smaller factor left, so it has 14 Marines instead of 8. reapers-marines has 5 Reapers instead of 4. For marines-bunker the 24 starts had been seen before at the old size.
-- *On these starts the rule is ahead in all six,* by 45 to 94. It was sized here, so this decides nothing. The open question are the two raids better left alone.
+- *On these starts the rule is ahead in all six,* by 48 to 84. It was sized here, so this decides nothing. The open question are the two raids better left alone.
 
 ## The score
 
