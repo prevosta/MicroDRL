@@ -2659,7 +2659,8 @@ Written on 2026-12-28 at 17:45, on request of Orchestrator, while the user decid
 | `automatic` | attack-move | the game |
 | `army/solo-9` alone | do what the model says, which has never seen one | the game |
 
-- **`heal` has to beat the best of the three others,** not only the worst. `follow` moves just like it, so the difference between these two is the choice of the patient and nothing else, which is what a lesson would teach.
+- **`heal` has to beat the best of the others,** not only the worst.
+- **A fifth player, `wait`, added on 2026-12-28 at 18:25** after 46 of 90 starts against 5 Immortals had been seen, where `heal` was 14 ahead of `follow`, and before any other fight was measured. I had written that `follow` differs from `heal` only by the choice of the patient. That was wrong: it goes on walking to its place, and each step ends the healing. `wait` does exactly what `heal` does, but where that names a patient it stands still and lets the game choose. It counts among the others, so it can only make the condition harder.
 - *Fights,* ours with Stimpack and Combat Shield, as players have them with Medivacs. 12 Marines + 4 Marauders + 2 Medivacs against:
 
 | | | |
