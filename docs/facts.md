@@ -478,6 +478,7 @@ By [raid_probe.py](../.scratch/army-fights/research/raid_probe.py), on Pylon unl
 - **A Spine Crawler, a Photon Cannon with a Pylon, a Bunker with 4 Marines and a Queen shoot,** each against a Reaper and a Marauder. A Cannon without a Pylon and an empty Bunker do not. A Spine Crawler shoots without creep. Marines go into a Bunker by the order "smart".
 - **Attack-moving units stop at the first building in range and shoot it.** 6 Hellions stood at a Barracks for the whole 32 seconds, 12 from the workers. So with attack-moving only 1 of 32 raids ever came within 8 of a worker, and `careful`, told to attack the mineral line, in 7 of 32.
 - **Running to the far side of the town hall can lead workers to the raiders,** who come from the open side. Single tries: at one start 6 Hellions killed all 16 that ran and 11 that mined. In `raids.py` they run to the spot around the town hall that is farthest from the raiders.
+- **With two players the game lists its minerals in another order in every game,** with the same map and seed, and `Ground.bases` chooses by that order. So two runs raided different bases until `raids.py` sorted them. With one player the order was the same in 9 games on two maps, so our fights in bases are not touched.
 - **Bases with a side that Reapers can jump:** a start 22 to 32 or 36 to 50 away where the jump saves at least 8, by the game's own path finder for a Marine and a Reaper. Only the way was asked for, not if the base has room for a raid.
 
 | Map | Bases | With such a start | Near | Far |

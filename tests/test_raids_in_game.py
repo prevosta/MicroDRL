@@ -16,7 +16,8 @@ pytestmark = pytest.mark.game
 def game():
     game = RaidGame()
     game.start(Path("/maps/PylonAIE_v4.SC2Map"), second=Defence(), hidden_map=True)
-    game.base_to_raid = game.bases(1)[0]
+    game.all_bases = game.bases()
+    game.base_to_raid = game.all_bases[0]
     yield game
     game.close()
 
@@ -81,3 +82,10 @@ def test_a_raid_by_the_rule(game):
     assert result["destroyed"] == 100 * result["workers_killed"] + 50 * result["killed"].get("Marine", 0)
     assert result["lost"] == 100 * (4 - result["got_out"].get("Reaper", 0))
     assert result["net_value"] == 100 * (result["destroyed"] - result["lost"]) / 400
+
+
+def test_another_game_on_the_same_map_has_the_same_bases_and_starts(game):
+    """Or players would be compared on different raids. This comes last, as it starts a new game."""
+    for _ in range(2):
+        game.start(Path("/maps/PylonAIE_v4.SC2Map"), second=game.second, hidden_map=True)
+        assert game.bases() == game.all_bases

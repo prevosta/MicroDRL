@@ -185,6 +185,11 @@ class RaidGame(battle.Game):
     met = False  # whether one of ours ever came near a worker, as near as makes them run
     buildings, broken, been_there = {}, {}, False  # buildings of the base by tag, and those that we destroyed
 
+    async def _read(self):
+        """With two players the game lists its minerals in another order each time, and which bases are chosen depends on it."""
+        await super()._read()
+        self.resources.sort()
+
     def bases(self, count: int = BASES) -> list[Base]:
         """The bases of this map to raid, with the starts around each: those first that have a start with a jump."""
         everywhere = [self.run(self._base(p)) for p in self.ground.bases(self.resources, len(self.resources))]
