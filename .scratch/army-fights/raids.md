@@ -122,6 +122,20 @@ Both of the first two have one likely cause. A defender counts only once he is w
 - **Then it is fixed** and judged in the measurement, on other maps and seeds. No second change. **The limit of -10 is judged again there;** having passed it on Persephone counts for nothing.
 - **The first version stays playable** as `raid-old`, and is shown beside the new one in the measurement if a place is free.
 
+**Result, 2026-12-28, 11:35 to 12:06, 1,152 raids: none of the six comes near -10.** So the rule is measured and reported, **but not taught,** whatever the measurement says. Chosen by the highest net value over the six raids: `far` 3, `share` 1. It is `raid` from now on. `research/raid_tries.py`.
+
+| `far` | `share` | The two better left alone, 48 starts each | The six, 16 starts each |
+|---|---|---|---|
+| 1 | 1 (as first written) | -38 (-46 to -30) | +30 (22 to 40) |
+| 1 | 0.6 | -45 (-54 to -36) | +4 (-8 to 16) |
+| **3** | **1** | **-42 (-51 to -31)** | **+34 (24 to 44)** |
+| 3 | 0.6 | -49 (-55 to -41) | -7 (-15 to 2) |
+| 5 | 1 | -47 (-56 to -37) | +15 (5 to 25) |
+| 5 | 0.6 | -41 (-50 to -31) | -14 (-24 to -4) |
+
+- *The cause written above was wrong, or not enough:* counting defenders from farther off does not help in the two raids at all, and leaving when they are worth less than ours only costs elsewhere.
+- *The chosen version is not shown to be better than the first:* +34 and +30, with ranges that lie on each other.
+
 *Not changed:* once all workers are dead it does not leave, which cost about 100 of 425 points in two raids that Inputs looked at. The rule has no memory: outside of the area it would turn around and go in again. *Nor for the Bunker,* where it had -62 to -86 with 8 Marines at all sizes, and +20 with the 14 of the final size. If that stays, it is a raid that the rule can not teach.
 
 ## What decides, 96 starts for each raid and player
