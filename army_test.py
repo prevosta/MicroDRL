@@ -33,6 +33,9 @@ RULES = ("kiting", "kiting-stim", "step-back", "melee", "trade", "step-back-sieg
          "step-back-heal", "step-back-repair", "step-back-boost", "step-back-carry", "step-back-medivac",
          "step-back-mine", "step-back-ghost", "step-back-advance")
 KINDS = ("open", "choke", "ramp", "base")  # of places
+# Game frames in one replay: saving one above 4 MiB closes the game. With one player 209,000 frames were too many and 136,000 took
+# at most 3.0 MB. With two, 97,000 took 3.5 MB. The sets stay below the first, so that they are played in one game, as always
+LONGEST, LONGEST_OF_TWO = 150_000, 100_000
 PLACES = 4  # on each map of each kind
 
 
@@ -298,6 +301,9 @@ def play(options):
                     for repeat in range(options.repeat):
                         seed = options.seed + 1000 * repeat + number
                         for side in (1, 2):
+                            if replay and game.frame > (LONGEST_OF_TWO if second else LONGEST):
+                                save_replay()
+                                begin(map_name)
                             value, trade = game.types.army_value, functools.partial(trade_value, game.types.value)
                             record = {
                                 "test": "army-fights", "commit": options.commit, "policy": options.policy,
@@ -412,8 +418,8 @@ def main():
     parser.add_argument("--places", type=int, default=PLACES, help="places on each map of each kind")
     parser.add_argument("--kinds", nargs="+", choices=KINDS, default=KINDS, help="of places. In a base, one army has "
                         "buildings around it: ours on side 1, the enemy's on side 2")
-    parser.add_argument("--repeat", type=int, default=1, help="how often to play each fight at each place and side")
-    parser.add_argument("--seed", type=int, default=0, help="of where the units start")
+    parser.add_argument("--repeat", type=int, help="once by default: how often to play each fight at each place and side")
+    parser.add_argument("--seed", type=int, help="of where the units start, 0 by default")
     parser.add_argument("--replays", action=argparse.BooleanOptionalAction, default=True,
                         help="save a replay for each map, next to the results. One copy of each map is kept in "
                         "runs/replays/maps")
@@ -442,6 +448,10 @@ def main():
         play(options)
         return
 
+    if (options.set or options.progress) and (options.seed, options.repeat) != (None, None):
+        parser.error("--set and --progress have starts of their own, so they take no --seed and no --repeat. For other starts name "
+                     "the same --fights, --kinds and --maps instead")
+    options.seed, options.repeat = options.seed or 0, 1 if options.repeat is None else options.repeat
     if options.progress:
         options.fights, options.kinds, options.maps = list(PROGRESS), KINDS[:1], [PROGRESS_MAP]
         options.places, options.repeat, options.seed = 1, 1, PROGRESS_SEED

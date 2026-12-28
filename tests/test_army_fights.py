@@ -348,7 +348,7 @@ def test_the_set_against_sharpy_stays_as_it_was_written_down():
     assert army_test.set_of("16 Marine vs 5 Zealot + 3 Stalker", "open") == "v1"
 
 
-def play(monkeypatch, capsys, fails, opponent="bot-x", hidden_map=False):
+def play(monkeypatch, capsys, fails, opponent="bot-x", hidden_map=False, replays=False):
     """The records of 8 fights without a game. fails: the numbers of those in which the second player stops."""
     import second
 
@@ -359,10 +359,14 @@ def play(monkeypatch, capsys, fails, opponent="bot-x", hidden_map=False):
         frame, closed = 8, False
 
         def __init__(self):
+            self.saved = []
             games.append(self)
 
         def start(self, *args, **more):
-            pass
+            self.frame = 0
+
+        def save_replay(self, path, maps):
+            self.saved.append(path.name)
 
         def places(self, each):
             return [SimpleNamespace(kind="open", name=f"{n} open") for n in range(4)]
@@ -373,6 +377,7 @@ def play(monkeypatch, capsys, fails, opponent="bot-x", hidden_map=False):
         def fight(self, policy, enemy):
             if next(count) in fails:
                 raise second.BotStopped("the bot ended")
+            self.frame += 1
             return {"ours_left": {}, "theirs_left": {"Marine": 1}, "won": False, "end": "kills", "frames": 9}
 
         def close(self):
@@ -382,7 +387,7 @@ def play(monkeypatch, capsys, fails, opponent="bot-x", hidden_map=False):
     monkeypatch.setattr(second, "opponent", lambda name, folder: ("player", None))
     monkeypatch.setattr(army_test, "opponent_file", lambda name, folder=None: army_test.Path(__file__))
     options = SimpleNamespace(
-        opponent=opponent, decisions=None, fog=False, places=1, seed=0, replays=False, model=None, policy="attack-move", draw=False, advance=False, hidden_map=hidden_map,
+        opponent=opponent, decisions=None, fog=False, places=1, seed=0, replays=replays, model=None, policy="attack-move", draw=False, advance=False, hidden_map=hidden_map,
         maps=["PylonAIE_v4"], kinds=["open"], fights=["10 Marine vs 10 Marine"], repeat=1, name="n", commit="c", set=None,
         progress=False)
     error = None
@@ -400,6 +405,23 @@ def test_a_bot_that_stops_has_not_lost(monkeypatch, capsys):
     assert [r["problem"] for r in records if r["problem"]] == ["BotStopped: the bot ended"] and records[2]["won"] is None
     assert records[0].keys() - records[2].keys() == {"start_frame", "end_frame"}
     assert all(r["opponent_fog"] is False for r in records)
+
+
+def test_a_long_replay_goes_on_in_a_second_part(monkeypatch, capsys):
+    monkeypatch.setattr(army_test, "LONGEST_OF_TWO", 2)
+    records, games, _ = play(monkeypatch, capsys, fails=set(), replays=True)
+    first, second, third = (f"n-PylonAIE_v4{part}.SC2Replay" for part in ("", "-2", "-3"))
+    assert [r["replay"] for r in records] == [first] * 3 + [second] * 3 + [third] * 2
+    assert games[0].saved == [first, second, third]
+
+
+@pytest.mark.parametrize("ignored", [["--seed", "5"], ["--seed", "0"], ["--repeat", "2"]])
+@pytest.mark.parametrize("starts", [["--set", "v1"], ["--progress"]])
+def test_a_set_takes_no_other_starts(monkeypatch, capsys, starts, ignored):
+    monkeypatch.setattr("sys.argv", ["army_test.py", *starts, *ignored])
+    with pytest.raises(SystemExit):
+        army_test.main()
+    assert "name the same --fights" in capsys.readouterr().err
 
 
 def test_too_many_problems_end_the_test(monkeypatch, capsys):

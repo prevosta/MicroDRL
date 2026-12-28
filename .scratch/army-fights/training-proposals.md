@@ -1917,6 +1917,11 @@ Written on 2026-12-28 at 04:37, before its first fight. Decided by Orchestrator 
 - v1, 20 Marines against 20, and Reapers and Ghosts are played first. As soon as a whole row misses, all else stops.
 - *Reported without a limit:* the old and the new starts of each row by themselves.
 
+**Two mistakes of mine while it was played.** Neither changes a rule or a limit.
+
+- *The first round of v1 was the old one again.* `--set v1 --seed 150000` ignored the seed without a word and played seed 0: all 1,728 fights were the same as before, for both models. They count for nothing (`runs/army/solo7-again/repeated-old-v1-*`). v1 is played again with its fights, kinds and maps named one by one, and its seeds were looked at. `army_test.py` now refuses `--set` or `--progress` together with `--seed` or `--repeat`.
+- *The first round of the Stimpack fights ended after one map of four.* Its replay of 576 fights (about 210,000 game frames) was too large: the game closes when it saves one above 4 MiB. The 576 results of each model on Ley Lines are complete and count, but have no replays. The other three maps are played in halves. `army_test.py` now goes on in a second replay before one gets that long.
+
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
 
 1. *Where it is lost:* the parts of v1 whose fights were held against those that were not (the witness, the two kept-out fights, the two maps without lessons). Lost only where nothing was held: the held fights do not carry over. Lost everywhere: learning itself harms the old play, as 25 passes with a rate of 1e-3 may do.
