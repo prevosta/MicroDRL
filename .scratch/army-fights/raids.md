@@ -302,7 +302,7 @@ Played by Inputs on 2026-12-28, 432 raids for each player, none left out, commit
 
 ## A raid lesson from army/solo-9, plan for Orchestrator to read
 
-Written on 2026-12-28 at 18:35. **Not agreed with the user, nothing of it built or played.** How the lesson code would have to change, and what it costs, comes from Inputs, who read the code and measured the speed on the day's records.
+Written on 2026-12-28 at 18:10. **Not agreed with the user, nothing of it built or played.** How the lesson code would have to change, and what it costs, comes from Inputs, who read the code and measured the speed on the day's records.
 
 **In short:** it can be done, but the lesson code can not stage raids today, and it is the largest piece of building since raids themselves. The first step costs no building and may end it.
 

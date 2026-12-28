@@ -4,7 +4,8 @@ second player. training-proposals.md, section 20.
     python siege_against.py OUT SEED EACH MAP,MAP... NUMBER:FACTOR...     in the container, from /app. It runs two games
     --players=NAME,NAME... before OUT: others of OURS than the first two. "/m/NAME.zip" is a model, which goes to the enemy as `advance`
     does. "/m/NAME.zip+RULE": it commands all units but the Tanks, and RULE of OURS these. RULE may be one for MEDIVACS instead:
-    "heal", or with the game healing by itself "automatic", they attack-move, or "follow", they stay behind the others. The game also
+    "heal", or with the game healing by itself "automatic", they attack-move, or "follow", they stay behind the others, or "wait", the same, but
+    they stand still while somebody near is hurt. The game also
     heals for a model that was not taught to
 
 A replay of each fight on each map is saved next to OUT if /replay-maps is there."""
@@ -24,7 +25,7 @@ import trade  # noqa: E402
 from policy import ModelPolicy  # noqa: E402
 from second import ModelPlayer  # noqa: E402
 from skills_measure import TANKS, sized, text  # noqa: E402
-from view import ATTACK_PLACE, INPUTS, USE  # noqa: E402
+from view import ATTACK_PLACE, INPUTS, KEEP, USE  # noqa: E402
 
 FEW = {"Marine": 4, "SiegeTank": 3}
 BIO, OURS_HAVE = {"Marine": 12, "Marauder": 4, "Medivac": 2}, ("Stimpack", "Combat Shield")  # as players have them with Medivacs
@@ -124,8 +125,14 @@ def follow(inputs, allowed):
     return np.where(leave >= 0, leave, skills._stay_behind(inputs, allowed))
 
 
-MEDIVACS = {"heal": skills.heal, "automatic": attack_move, "follow": follow}
-BY_THE_GAME = "automatic", "follow"  # who leaves healing to it
+def wait(inputs, allowed):
+    """Exactly the rule `heal`, but whom it would treat is left to the game: it stands still, as a step would end the healing."""
+    actions = skills.heal(inputs, allowed)
+    return np.where(actions >= USE, KEEP, actions)
+
+
+MEDIVACS = {"heal": skills.heal, "automatic": attack_move, "follow": follow, "wait": wait}
+BY_THE_GAME = "automatic", "follow", "wait"  # who leaves healing to it
 
 
 def model_with(name: str):
