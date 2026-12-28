@@ -275,6 +275,31 @@ Proposed by Orchestrator on 2026-12-28. No training, about an hour of games, **p
 - *Limits are read on the means:* "-10 or better" and "lose at most 5". A gain of the six whose range reaches 0 is row 2.
 - *What the order does not change:* the model kills fewer workers than the rule. That gap is what a lesson could teach, and its plan comes after this.
 
+### Result: the order saves bad raids, and does not make good ones better
+
+Played by Inputs on 2026-12-28, 432 raids for each player, none left out, commit 4983e3c. `runs/raids/order/table.txt`. **Row 3: the order at share 1 goes to the commander of our bot as a guard against bad raids. A bad raid still costs about 18.**
+
+| Net value | The six | The two better left alone |
+|---|---|---|
+| `army/solo-7` with `reach_the_raid` | -12 (-22 to -1) | -88 (-91 to -85) |
+| **the same with the order at share 1, decides** | -7 (-16 to 3) | **-18 (-26 to -10)** |
+| the same, back after 15 seconds, reference | -1 (-6 to 6) | -86 (-89 to -82) |
+| the rule | +25 (12 to 41) | -75 (-81 to -69) |
+| the rule with the order at share 1, reported | +37 (24 to 55) | -14 (-20 to -8) |
+
+*Gained by the order,* paired: `army/solo-7` +70 (62 to 77) in the two and +5 (-1 to 11) in the six; the rule +61 (51 to 70) and +12 (3 to 21).
+
+- **It does get out when it is told to:** about 80% of its units in the two bad raids, where without the order nobody did. What is left of the loss comes from the near starts, -37 and -33, and practically nothing from the far ones. On the way home 0.9 units die for each raid. That is about what turning at the first sight reached on Persephone, -17.
+- **In the six it comes too late or not at all.** The order is given 22 to 36 seconds after the first enemy was seen, so after the help has come, which is after 20. Then 1 to 44% of the units get out. Against 2 Marines it is given in only 4% of the raids, and against a Queen in 21%, as the defenders are worth less than ours there, and the Reapers still all die.
+- *Leaving after 15 seconds* gains 49 and 43 with exactly these Reapers and loses 17 and 25 with the Hellions. It knows when the help comes, so it proves nothing for a game. It does show that Reapers do not need more judgement of the defenders, but an earlier end.
+- **`army/solo-7` does not raid at a profit even with the order,** -7. The rule does, +37, and kills 5.5 workers for each raid instead of 1.6. So what the model lacks now is killing workers, and that is what a lesson would have to teach.
+- *Not known:* how `army/solo-9` raids. All of this was played with `army/solo-7`.
+
+**What follows,** for Orchestrator to decide, nothing of it is planned:
+
+1. *The guard* for the bot: *retreat*, once and for good, when the defenders that were seen are worth more than the raiders that live. It is built (`go_back`, `TurnBack`).
+2. *A lesson in raiding* now has a teacher that gains and does not run into bad raids: the rule together with the order. It was only reported here, so it needs new seeds and limits written before: against what turning at first sight reaches on the same starts, not a fixed -10 (Orchestrator, 2026-12-28).
+
 ## What it does not show
 
 - *Real opponents defend differently.* They pull workers to fight, have walls, and see a raid coming on the minimap.
