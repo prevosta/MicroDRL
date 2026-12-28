@@ -29,13 +29,41 @@ Is there something to teach? A lesson needs a teacher that is clearly better tha
 | 4 Reapers: *better not go in* | 4 Stalkers, 1 Photon Cannon | none |
 | 6 Hellions: *better not go in* | 4 Roaches, 2 Queens | none |
 
-The numbers are guesses, and are sized on one map before the measurement: with the better of the two players, a raid should end near a net value of 0 on average, so that there is room both ways. The last two are not sized. In them it is right to turn back.
+The numbers are guesses, and are sized on one map before the measurement, as said next. The last two are not sized. In them it is right to turn back.
+
+### The sizes
+
+Changed on 2026-12-28 after the first look and before any sizing, with Inputs, who plays it. *Before,* the better of the two players was to end near 0. That is the rule, so it would be at 0 by our own choice, and a player that never goes in, worth 0, would be its equal.
+
+- **Target:** for each of the six raids, the size at which **the middle between the rule and `army/solo-7` is nearest to a net value of 0.** So who raids well gains, who raids badly loses, and there is room both ways.
+- **Which `army/solo-7`:** alone or with the switch `reach_the_raid`, whichever has the higher net value over all raids and factors of the sizing. One of the two for all six raids, and not the luckier one for each. In the measurement the better one is found anew.
+- **Where:** Persephone, 4 bases, seeds from 1000 on. Neither the map nor the seeds are in the measurement.
+- **What is changed:** only the number of moving defenders and of the help, by the factors 0.5, 1, 1.5, 2 and 3, 8 starts for each player. Of two factors equally near, the smaller one.
+- **If at no factor the middle is within 25 of 0,** the number of raiders of that raid is changed, and it is said here.
+- **Then 24 other starts** with the chosen sizes. A raid whose middle is more than 25 from 0 there goes to the next factor in the right direction, once, without another check.
+- *8 starts are few:* a net value can move by some tens of points by chance. The sizes only have to be roughly right, as all players then play the same ones.
+- *The sizes stay* when the rule is changed.
 
 ## The score
 
 Net value for each 100 of our army: what we destroyed, less what we lost. A worker counts 100 on both sides (the user's decision), all else its price. A building counts only when it is destroyed. Never going in is worth 0.
 
 *Reported beside it, without a limit:* workers killed, units that got out, and how long the workers did not mine. That last one is real damage too, but counting it needs a number that nobody has decided.
+
+### Why does a player gain or lose?
+
+Asked by Orchestrator on 2026-12-28, as it decides what a lesson would teach. In the first look (4 raids of each kind, sizes not set) the switch brought `army/solo-7` near the workers in 27 of 32 raids instead of 2, but its net value over the six raids went from -12 to -33. It killed 37 workers where the rule killed 136, and nearly all of its raids ended with everybody dead, most of them after the help had come. So it looks like both of the first two causes below, but shots and times were not recorded.
+
+Recorded for each raid, for every player, reported and without a limit on who wins:
+
+| Recorded | Shows |
+|---|---|
+| Of the shots fired while a worker and a defender or building were in range: how many went at workers, at defenders, at buildings | **it shoots the wrong ones,** if less than half go at workers, and clearly fewer than with the rule |
+| The best moment: the highest value of "destroyed less lost" up to then, for each 100 of our army, counting those alive as saved, and when it was | **it stays too long,** if the best moment is on average at least 20 above the end |
+| How many of ours died before the help came, and how many after | the same: whether leaving in time would have saved them |
+| Seconds that ours were within 8 of the mineral line | whether there was time to kill anybody |
+
+Both can be true, and then a lesson has to teach both. If neither is, the replays are looked at before any plan. *The best moment flatters a little:* who is alive then still has to get out.
 
 ## Who plays
 
@@ -66,6 +94,8 @@ Net value for each 100 of our army: what we destroyed, less what we lost. A work
 | The rule is not ahead, and our best model, alone or with the switch, is above 0 | Raids work without a lesson. They become a test that every new model plays |
 | Neither is above 0 | The rule is not good enough to teach. Replays show why, and it is changed once |
 
+- *The rows are read from the top,* and the first that fits counts.
+- *If the rule is 20 ahead over the six raids but worse than -10 in the two better left alone,* it is not good enough to teach either. It is changed once, as in the last row. In the first look it had -51 there, so this is likely.
 - *Only for some units:* if the rule is ahead with one kind of raider only, that one is taught.
 - *The two raids better left alone* are the most important check. A model that always goes in would lose there what it wins elsewhere. That mistake we made with Stimpack.
 
