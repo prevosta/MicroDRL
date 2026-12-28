@@ -2546,6 +2546,8 @@ The other two maps give the same within 2 points, so one is enough. **If one of 
 | Ghosts, weapon ready, somebody in range | -2.8 | -5.4 | +2 |
 | Reapers, weapon reloads, enemy near | +0.3 | -2.5 | -7 |
 
+*One test was cut in two:* at 14:50 my guard stopped the first half of v1 (seed 0) for lack of memory, after 1,155 of its 1,728 fights: four maps complete and 3 fights on Magannatha. The two missing maps, Magannatha and Ultralove, are played whole, with the same seed and so the same starts. The 3 fights that are then there twice count once: each start has one key (fight, map, place, side, seed), and the later record is taken.
+
 **The limits** are those of `army/solo-8`, in its order, with these changes:
 
 | | Against | Starts | Limit |
