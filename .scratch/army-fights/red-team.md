@@ -251,7 +251,7 @@ Played on 2026-12-28 on 72249ea, which plays the same as 8f1861c. The last test 
 - *Two maps were started twice.* At 06:21 the guard for memory stopped both containers, after 12 and 2 fights. These 14 were set aside unread, and the maps
   were played from the start.
 
-### Next: sharpy-v1 once more with `army/solo-7` and `army/solo-6`
+### The plan: sharpy-v1 once more with `army/solo-7` and `army/solo-6`
 
 Written on 2026-12-28, before the first of these fights. Asked for by Orchestrator, as `solo-7` passed so narrowly and on a second try. `solo-7` is adopted,
 and this does not take that back.
@@ -271,6 +271,35 @@ and this does not take that back.
   The next plan should name the paired range from the beginning.
 - *Changed before the first fight:* 25e39bf had the old starts again, and `solo-7` as the start if no loss is found. Curriculum pointed out the first,
   Orchestrator decided both. sharpy does not repeat itself, though: of 14 fights that `solo-7` played twice on the same start, none ended the same.
+
+### Result of the second round: no loss of `army/solo-7` against `army/solo-6` found
+
+Played on 2026-12-28 from 06:48 to 07:39 by the plan above, no problems. By its rule the start of the next lesson stays open, and Orchestrator chooses it.
+
+| | `army/solo-6` | `army/solo-7` | `solo-7` less `solo-6`, the range that decides | Compared start by start, information only |
+|---|---|---|---|---|
+| **Both rounds, 432 each: won** | 242 = 56.0% | 228 = 52.8% | -3.2 (-9.9 to +3.4) | -8.0 to +1.5 |
+| **Both rounds: trade** | +9.1 | +8.9 | -0.2 (-4.6 to +4.1) | -3.3 to +2.9 |
+| New round, 216 each: won | 120 = 55.6% | 120 = 55.6% | 0.0 (-9.4 to +9.4) | -6.9 to +6.9 |
+| New round: trade | +8.6 | +10.6 | +2.0 (-4.2 to +8.2) | -2.3 to +6.3 |
+
+| Fight, 72 each, both rounds | `solo-6` | `solo-7` |
+|---|---|---|
+| 10 Marine + 5 Marauder with upgrades, the same against it | 64, +26 | 63, +26 |
+| 10 Marine + 5 Marauder, the same against it | 56, +19 | 49, +14 |
+| 12 Marine + 4 Marauder vs 7 Roach + 16 Zergling | 39, +7 | 39, +7 |
+| 16 Marine with Stimpack vs 40 Zergling with speed | 8, -19 | 5, -18 |
+| 16 Marine with Stimpack vs 8 Zealot with Charge | 53, +22 | 48, +19 |
+| 16 Marine vs 5 Zealot + 3 Stalker | 22, -1 | 24, +6 |
+
+- **The 6.5 points of the first round did not come again** on new starts. That the first round's paired range was just below 0 was most likely chance.
+- **A loss of up to about 8 to 10 points of wins is not ruled out,** nor is it shown. In trade the two are alike.
+- **Single fights turn with chance:** 16 Marines against 5 Zealots + 3 Stalkers gave `solo-7` 9 and then 15 of 36, `solo-6` 14 and then 8.
+- *Two parts were played again whole, by a mistake of ours in playing them.* At 07:12:55 two containers started in the same second, `solo-6` on Magannatha and on
+  Pylon. Results are named by the second, so both went into one file, and when it was set aside 69 of its 72 records were overwritten. No result of
+  either was read. Both were played from the start at 07:22, and starts were kept apart from then on. `army_test.py` is fixed in 27d4bd8.
+- *Checked afterwards:* 12 files with 36 fights each, one map and one model in each, 432 different starts and none twice, all on 72249ea, and the same
+  fights, places and sides as in the first round. For a while two containers played at once, not one as planned.
 
 ### How `careful` loses its two worst fights
 
