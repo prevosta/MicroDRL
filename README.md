@@ -42,6 +42,8 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   Replays are saved too, about 10 KB for each fight, and one copy of each map in `runs/replays/maps`; a long one goes on in a
   second part, as the game cannot save one above 4 MiB. `--no-replays` saves none. A set has starts of its own: for others,
   name its `--fights`, `--kinds` and `--maps` with a `--seed`. `--progress` plays the 24 fights that every model plays from the same starts.
+- `python raid_test.py --policy raid`: raids on the workers and defenders of a base, against a second player with a hidden map, judged by
+  the net value. With `--policy attack-move`, `walk-in` or a model. One line for each raid in `runs/raids/`. The scene is in `raids.py`.
 - `battlefield.py`, `battle.py`: real maps without bases and the places on them; staging a fight, and the two scripts.
 - `upgrades.py`: the upgrades that each army can have in a fight. The start script that `battlefield.py` puts into our maps
   sets them when a chat message says so.

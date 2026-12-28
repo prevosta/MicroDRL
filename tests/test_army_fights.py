@@ -142,7 +142,7 @@ def test_how_fights_end(last, won, end):
 ])
 def test_when_a_place_is_held(ours, theirs, held):
     game = Fake((US, THEM), (ours, theirs))
-    game.defended, game.limit = defend((0, 0)), 400
+    game.told, game.limit = defend((0, 0)), 400
     result = game.fight(AttackMove(TYPES), AttackMove(TYPES))
     assert result["held"] is held and result["frames"] <= 400
     assert (result["end"] == "time") == bool(ours and theirs) == (result["frames"] == 400)
@@ -150,7 +150,7 @@ def test_when_a_place_is_held(ours, theirs, held):
 
 def test_a_usual_fight_says_nothing_about_a_place():
     game = Fake((US, THEM))
-    assert game.defended is None and game.time_left == 1
+    assert game.told is None and game.time_left == 1
     assert "held" not in game.fight(AttackMove(TYPES), AttackMove(TYPES)) and game.time_left == 0
 
 

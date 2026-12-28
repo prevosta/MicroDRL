@@ -112,7 +112,7 @@ class ModelPolicy:
         if self.fog:
             hidden, mission = self.sight.look(self.game.units, self.view.kinds, self.view.terrain)
         usual = mission or attack_the_enemy(theirs)
-        told = self.game.defended or usual
+        told = self.game.told or usual
         shown = usual if self.hold else told
         inputs, allowed = await self.view.observe(
             self.game.client, self.game.observation, ours, [shown] * len(ours), self.game.time_left, hidden

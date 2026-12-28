@@ -520,4 +520,4 @@ def test_units_that_defend_are_told_so_and_the_result_says_if_they_did(game):
         assert (result["end"], result["frames"], result.get("held")) == ("time", 200, True if defends else None)
         assert (told[:, 0] == defends).all() and (told[:, 1] != defends).all() and (told[:, 2] == 0).all() == defends
     game.stage({"Marine": 1}, {"Zealot": 1}, place, 1, 0)
-    assert game.defended is None and game.limit == battle.TIME_LIMIT
+    assert game.told is None and game.limit == battle.TIME_LIMIT

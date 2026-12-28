@@ -266,7 +266,7 @@ class Game:
     """One StarCraft II program. Plays fights one after the other on one map until `start` is called again."""
 
     inside = frozenset()  # tags of our units in a Medivac
-    defended: Mission | None = None  # what our units are told in this fight. None: to attack the enemy
+    told: Mission | None = None  # what our units are told in this fight. None: to attack the enemy, wherever he is
     limit = TIME_LIMIT  # game frames that this fight may last
     hidden_map = False
     second = None
@@ -418,7 +418,7 @@ class Game:
         a base, it belongs to the army at its first end. enemy_race: decides what an enemy base looks like.
         upgrades, defends, limit: only for this fight. defends: our units are told to hold the place where they start,
         and the result says if they did. Scripts do not listen to that. limit: game frames until the time is up."""
-        self.defended, self.limit = defend(place.ends[side - 1]) if defends else None, limit
+        self.told, self.limit = defend(place.ends[side - 1]) if defends else None, limit
         if self.second:
             self.second.limit = limit
         self.run(self._stage(ours, theirs, place, side, seed, enemy_race, upgrades))
@@ -426,12 +426,7 @@ class Game:
     async def _stage(
         self, ours: Army, theirs: Army, place: Place, side: int, seed: int, enemy_race: str, upgrades: Upgrades,
     ):
-        await self._observe()
-        while old := sum(self._sides(), []):
-            await self.client.debug_kill_unit([u.tag for u in old])
-            # Zerg buildings leave Broodlings behind, a moment later
-            await self._advance(30 if any(u.unit_type in self.types.structures for u in old) else 4)
-            await self._observe()
+        await self._clear()
         if upgrades != self.upgrades:
             await self._upgrade(upgrades)
         if place.buildings:
@@ -462,6 +457,15 @@ class Game:
         self.start_frame, self.inside = self.frame, set()
         if self.second:
             await self.second.begin(self)
+
+    async def _clear(self):
+        """Remove all units and buildings of both sides."""
+        await self._observe()
+        while old := sum(self._sides(), []):
+            await self.client.debug_kill_unit([u.tag for u in old])
+            # Zerg buildings leave Broodlings behind, a moment later
+            await self._advance(30 if any(u.unit_type in self.types.structures for u in old) else 4)
+            await self._observe()
 
     def _far_from(self, place: Place) -> Point2:
         """Where a building of ours does not get into the fight: the spot for a town hall that is farthest from it."""
@@ -576,12 +580,12 @@ class Game:
         return {
             "ours_left": ours_left, "theirs_left": theirs_left, "won": ours and not theirs,
             "end": "time" if ours and theirs else "kills", "frames": self.frames,
-        } | ({"held": ours and not self._can_fight(self._in_area(self.theirs))} if self.defended else {})
+        } | ({"held": ours and not self._can_fight(self._in_area(self.theirs))} if self.told and self.told.kind == "defend" else {})
 
     def _in_area(self, side: dict) -> dict:
         """Those units that are at the place that we defend."""
-        x, y = self.defended.place
-        return {tag: u for tag, u in side.items() if math.hypot(u.pos.x - x, u.pos.y - y) <= self.defended.radius}
+        x, y = self.told.place
+        return {tag: u for tag, u in side.items() if math.hypot(u.pos.x - x, u.pos.y - y) <= self.told.radius}
 
     def _can_fight(self, side: dict) -> bool:
         return any(self.types.name[u.unit_type] not in SUPPORT for u in side.values())
