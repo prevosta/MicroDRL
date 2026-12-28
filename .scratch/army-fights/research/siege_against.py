@@ -1,0 +1,118 @@
+"""Where is siege mode wrong? Enemies from the side, with air units, with a long reach, or upon us at once. Hidden map, against a
+second player. training-proposals.md, section 20.
+
+    python siege_against.py OUT SEED EACH MAP,MAP... NUMBER:FACTOR...     in the container, from /app. It runs two games"""
+import json
+import math
+import sys
+from pathlib import Path
+
+sys.path[:0] = ["/app", "/app/.scratch/army-fights/research"]
+import battle  # noqa: E402
+import lessons  # noqa: E402
+import numpy as np  # noqa: E402
+import skills  # noqa: E402
+from policy import ModelPolicy  # noqa: E402
+from second import ModelPlayer  # noqa: E402
+from skills_measure import TANKS, sized, text  # noqa: E402
+from view import USE  # noqa: E402
+
+FEW = {"Marine": 4, "SiegeTank": 3}
+# Ours, theirs before they are sized, their race, their upgrades, if half of them come from the side
+FIGHTS = [
+    (TANKS, {"Zealot": 7, "Stalker": 6}, "Protoss", (), True),
+    (TANKS, {"Zergling": 40}, "Zerg", ("Zergling speed",), True),
+    (TANKS, {"Marine": 26}, "Terran", (), True),
+    (TANKS, {"Marine": 12, "Banshee": 3}, "Terran", (), False),
+    (TANKS, {"Zergling": 20, "Mutalisk": 6}, "Zerg", (), False),
+    (TANKS, {"Zealot": 6, "VoidRay": 3}, "Protoss", (), False),
+    (TANKS, {"Zealot": 5, "Tempest": 2}, "Protoss", (), False),
+    (TANKS, {"Zealot": 10}, "Protoss", ("Charge",), False),
+    (FEW, {"Zealot": 7}, "Protoss", ("Charge",), False),
+]
+uses, theirs_now, side_of = 0, None, None
+place_units = battle.spots
+
+
+def from_the_side(ground, ours, enemy):
+    """As far from us as the enemy, as near to a right angle as possible, with free ground straight to us. None if there is none."""
+    away = np.subtract(enemy, ours)
+    for scale in (1, 0.85, 0.7):
+        for turn in (90, -90, 75, -75, 105, -105, 60, -60, 120, -120):
+            a = math.radians(turn)
+            there = scale * np.array([away[0] * math.cos(a) - away[1] * math.sin(a), away[0] * math.sin(a) + away[1] * math.cos(a)])
+            way = np.add(ours, np.linspace(0, 1, 40)[:, None] * there)
+            cells = way.astype(int)
+            if (cells < 0).any() or (cells >= np.array(ground.room.shape)[::-1]).any():
+                continue
+            room = ground.room[cells[:, 1], cells[:, 0]]
+            if room.min() >= 1.5 and room[-1] >= 3:
+                return tuple(float(v) for v in way[-1])
+    return None
+
+
+def spots(army, middle, rng):
+    if army is not theirs_now or side_of is None:
+        return place_units(army, middle, rng)
+    half = {name: count // 2 for name, count in army.items()}
+    rest = {name: count - half[name] for name, count in army.items()}
+    return place_units(rest, middle, rng) + place_units(half, side_of, rng)
+
+
+battle.spots = spots
+
+
+def counted(rule):
+    def play(inputs, allowed):
+        global uses
+        actions = rule(inputs, allowed)
+        uses += int((actions >= USE).sum())
+        return actions
+    return play
+
+
+def melee(inputs, allowed):
+    go = skills.advance(inputs, allowed)
+    return [a if a >= 0 else b for a, b in zip(go, lessons.attack_near(inputs, allowed))]
+
+
+OURS = {"step-back-advance": lessons.step_back_with(skills.advance), "step-back-siege-advance": lessons.step_back_with(skills.siege, skills.advance)}
+
+if __name__ == "__main__":
+    out, seed, each, maps, *fights = sys.argv[1:]
+    seed = int(seed)
+    lessons.RULES.update({name: counted(rule) for name, rule in OURS.items()} | {"melee-advance": melee})
+    game = battle.Game()
+    with open(out, "a", buffering=1) as lines:
+        for fight in fights:  # the enemy's race is fixed when a game starts
+            number, factor = fight.split(":")
+            ours, enemy, race, theirs_have, flank = FIGHTS[int(number)]
+            theirs_now = theirs = sized(enemy, float(factor))
+            for map_name in maps.split(","):
+                try:
+                    game.start(Path(f"/maps/{map_name}.SC2Map"), race, second=ModelPlayer("melee-advance"), hidden_map=True)
+                    value = game.types.army_value
+                    players = {name: ModelPolicy(game, name, fog=True) for name in OURS}
+                    for n, place in enumerate(p for p in game.places(int(each)) if p.kind != "base"):
+                        for side in (1, 2):
+                            us, them = place.ends if side == 1 else place.ends[::-1]
+                            side_of = from_the_side(game.ground, us, them) if flank else None
+                            if flank and side_of is None:
+                                print(map_name, fight, place.name, side, "no room at the side", flush=True)
+                                continue
+                            for name, player in players.items():
+                                game.stage(ours, theirs, place, side, seed + n, race, upgrades=((), theirs_have))
+                                uses, start = 0, game.frame
+                                result = game.fight(player)
+                                lines.write(json.dumps({
+                                    "number": int(number), "factor": float(factor), "fight": f"{text(ours)} vs {text(theirs)}", "player": name,
+                                    "flank": side_of, "upgrades": theirs_have, "map": map_name, "place": place.name, "side": side,
+                                    "seed": seed + n, "uses": uses, "start_frame": start, "end_frame": game.frame,
+                                    "ours_value": value(ours), "theirs_value": value(theirs), "ours_value_left": value(result["ours_left"]),
+                                    "theirs_value_left": value(result["theirs_left"]), **result}) + "\n")
+                    print(map_name, fight, "done", flush=True)
+                except Exception as error:
+                    print(json.dumps({"fight": fight, "map": map_name, "stopped": repr(error)[:300]}), flush=True)
+                    game.close()
+                    game = battle.Game()
+    game.close()

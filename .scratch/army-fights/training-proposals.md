@@ -1754,6 +1754,10 @@ Written on 2026-12-27 at 23:30, after the results above. It starts only when Orc
 - *Limits:* the table of `army/solo-3`, unchanged, with sharpy-v1 at the end.
 - *If it passes everything,* it is our best model, and Marauders alone come next. *If v1 is missed,* the longer teaching is what costs the old play, as `solo-3` had held it with four lessons, and no further lesson of this kind follows.
 - *Time, a guess:* 20 minutes of lessons, 30 for the deciding tests, about 60 for the others in three containers, 60 for sharpy.
+- *The two deciding limits in numbers* (written while the lessons ran, before the first test fight; the table is unchanged):
+  - v1, 1,728 same starts as `army/careful`: at most 2 points of wins and 2 of trade lost.
+  - The taught fights, seed 130000: the gain in trade over `army/careful` is at least half of the gain of `step-back` over it, 95% range above 0. For Reapers (4 fights, 360 starts) and Ghosts (5 fights, 450 starts) each. If one unit misses, all else stops.
+  - `army/careful` and `step-back` have to play the taught fights on the new starts too, so that half can be calculated. The new model plays first, and nothing is judged until all three have played.
 
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
 
@@ -2000,6 +2004,27 @@ Written on 2026-12-27 at 21:58, before either rule played a fight. On the user's
 
 - *No fight was found in which it is wrong.* By the plan, one is looked for before any lesson: enemies that are upon the Tanks before the 4 seconds are over, or that reach farther than a Tank sees.
 - *What it does not show:* the enemy only attack-moves, with no abilities, and nobody comes from the side or by air. And both sides here are rules; how much better this is than `army/careful`, which was not taught to siege, is not measured.
+
+**The search for a fight where sieging is wrong.** Written on 2026-12-27, before any of these fights was played. No training. `research/siege_against.py`, with the players, the enemy rule and the hidden map of the measurement above.
+
+| Ours | Theirs, before they are sized | Why it may be wrong |
+|---|---|---|
+| 12 Marines + 3 Siege Tanks | 7 Zealots + 6 Stalkers, half from the side | nobody stands in front there, and a sieged Tank can not step back |
+| the same | 40 Zerglings with speed, half from the side | the same, and too near to be shot |
+| the same | 26 Marines, half from the side | the same, by shooters |
+| the same | 12 Marines + 3 Banshees | a Tank can not shoot at air units, and sieged it can not leave them |
+| the same | 20 Zerglings + 6 Mutalisks | the same |
+| the same | 6 Zealots + 3 Void Rays | the same |
+| the same | 5 Zealots + 2 Tempests | they shoot from far away |
+| the same | 10 Zealots with Charge | upon us before the 4 seconds are over |
+| 4 Marines + 3 Siege Tanks | 7 Zealots with Charge | the same, with few in front |
+
+- *From the side:* half of each kind starts as far from us as the others, as near to a right angle as the ground allows (60 to 120 degrees), with free ground straight to us. Places without such room are left out and counted.
+- *Sizes* on Ley Lines with the hidden map, factors 0.7, 1 and 1.4, 12 starts for each player, seed 500. Taken: where the two players win nearest to half on average, usable within 25 to 75%.
+- *Measure* on Persephone, Pylon and Torches, up to 90 starts for each fight and player, seed 70000.
+- *Wrong* as in section 20: with sieging it loses at least 5 points of wins or trades 5 worse, range below 0. As nine fights are searched, one could look wrong by chance. So a fight that is found is played again on seed 80000, and counts only if it is wrong there too.
+- *If one is found,* it belongs into the lesson, and a second one is kept out if there are two. *If none is found,* that is said, the lesson has no such fight, and what the model does against air and from the side is tested after it.
+- *What it can not show:* that sieging itself is wrong there. It may be the rule that sieges too early or leaves too late.
 
 ## 21. Step C: healing and repair, first by rules
 
