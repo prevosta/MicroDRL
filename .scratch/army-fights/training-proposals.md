@@ -2411,6 +2411,37 @@ Written on 2026-12-28 from 07:13 on. No lesson before it is read. It takes the p
 
 *Time, a guess:* 10 minutes for the trial, 40 to 60 for the lessons, 60 for the two first tests in two containers, about 90 for the others, 50 for sharpy. The lessons need all of the memory; nobody else plays then.
 
+### The siege lesson: `army/solo-8` is not adopted
+
+Written on 2026-12-28 at 09:43. Played from `army/solo-6`, 07:41 to 08:06, commit a8362f3, lowest free memory 3.4 GB. **It misses one limit, the Ghosts. `army/solo-7` stays our best model and plays the raid test. No second try.**
+
+**Siege itself was learned:** where it helps, the model wins 64% instead of 27%. **Two things are open: the Ghosts, and when not to siege.**
+
+Differences with their 95% range, in points; "won" is `army/solo-8` and then the other.
+
+| | Against | Starts | Result | Limit | |
+|---|---|---|---|---|---|
+| Full test v1 | `army/careful` | 3,456 | wins -0.6 (-1.8 to 0.5), trade -0.8 (-1.7 to 0.1) | -2, -2 | met |
+| the same | best | 3,456 | wins +0.9 (-0.3 to 2.2) | -2 | met |
+| The four siege fights | start | 360 | won 64 and 27%; trade +45.5 (41.3 to 49.7), 80% of the teacher's lead | half of the lead | met |
+| 26 Marines from the side, kept out | start | 75 | won 88 and 39%; trade +46.0 (37.1 to 54.6) | range above 0 | met |
+| Not to siege, all four | start | 345 | trade +0.8 (-3.0 to 4.5) | -10 | met |
+| 20 Marines against 20 | `army/careful` | 1,152 | wins +1.0 (-1.6 to 3.6) | -5 | met |
+| the same | best | 1,152 | wins +5.8 (3.2 to 8.5) | -5 | met |
+| Needs Stimpack | `army/careful` | 864 | wins +0.7 (-2.0 to 3.4) | -5 | met |
+| Punishes Stimpack | `army/careful` | 864 | wins -1.4 (-4.9 to 2.0) | -5 | met |
+| Cyclones | `army/careful` | 576 | wins +20.1 (14.9 to 25.3) | -5 | met |
+| Marauders, the five taught | best | 450 | wins -0.4 (-5.6 to 4.4) | -5 | met |
+| Reapers | `army/solo-6` | 810 | wins -2.1 (-5.4 to 1.2) | -5 | met |
+| **Ghosts** | `army/solo-6` | 630 | **won 69.7 and 76.0%: -6.3 (-9.8 to -2.9)**; trade -7.0 (-9.9 to -4.1) | -5 | **missed** |
+| Hellions against the four | `army/careful` | 360 | wins -4.4 (-8.3 to -0.6) | -5 | met, narrowly |
+| Hellions against Roaches | `army/careful` | 180 | wins -4.4 (-12.8 to 3.3) | -10 | met |
+
+- *It has not learned when not to siege.* The row above is met only on average. The three fights that were taught: trade +4.3 (-0.5 to 9.0), of which Zealots with Charge +27.0, Void Rays -1.7, Immortals -12.5, and it sieges in 38, 49 and 53% of them. **Fast Zerglings from the side, kept out: trade -11.6 (-15.9 to -7.2), and it sieges in all of them.**
+- *Zerglings + Banelings, reported only:* trade +3.4.
+- *Marauders kept out:* Roaches and Zealots +1.1 each, 90 starts each, so nothing clear.
+- *sharpy-v1 was not played,* as the plan says: last, and only if all others are met.
+
 ### What cost the Ghosts?
 
 Written on 2026-12-28 at 09:32, after 504 of the 630 Ghost fights were seen and before this check was run. No training, and it does not change the verdict on `army/solo-8`. `research/ghost_loss.py`.
