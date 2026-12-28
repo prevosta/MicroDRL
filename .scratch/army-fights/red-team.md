@@ -181,12 +181,12 @@ Fights won and trade by fight, 36 each; these are only described:
 - **How it went:** the judging was run once by mistake after 16 of 30 parts. Rules, parts and order were fixed before and did not change.
   One part was stopped after 1 fight for lack of memory, put aside, and played again whole.
 
-### Next: `army/solo-3` in sharpy-v1, only if it meets its own limits
+### Next: the next model that meets its limits, in sharpy-v1
 
-Written before any result. The same 216 fights with `--fog --advance`, on the code of its own test, in 6 parts by map, about 25 minutes. Compared with the
+Written for `army/solo-3` before any result; it missed the stop limit of its lesson (Reapers 81% as taught, limit 85%) and was not played here. The same 216 fights with `--fog --advance`, on the code of its own test, in 6 parts by map, about 25 minutes. Compared with the
 216 fights of `careful` above, whose play the changes since 19b470c do not touch (Inputs: 160 old fights identical).
-- **The question:** solo-3 learned Reapers and Ghosts. Has it kept careful's play with Marines and Marauders? No Reaper or Ghost of ours is in this set.
-- **What decides about adoption** is the limit in `training-proposals.md`, set before the lesson: solo-3 loses at most 5 points of fights won and at
+- **The question:** the model learned something new. Has it kept careful's play with Marines and Marauders? Our side has no other units in this set.
+- **What decides about adoption** is the limit in `training-proposals.md`, set before its lesson. For solo-3 it was: it loses at most 5 points of fights won and at
   most 5 of trade against careful's 54.2% and +8.5. If it loses more in either, it is not adopted. So it needs at least 49.2% (107 of 216) and +3.5.
 - **How sure the difference is,** only as a description next to it: *clearly worse* is at least 13 points fewer fights won, or a 95% interval of the
   difference in trade all below 0 (95%, as it is one comparison); *clearly better* the same the other way round; neither if they point
