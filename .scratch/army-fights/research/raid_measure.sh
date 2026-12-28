@@ -1,5 +1,6 @@
 # The measurement of the raids: ../raids.md. Three containers at a time, two games in each.
 #     bash raid_measure.sh COMMIT [check]      COMMIT: of master, with the chosen rule. check: one base and seed 2999, to see that all start
+# Only the three players that decide, as Orchestrator chose on 2026-12-28: the rule cannot be taught any more. ALL=1 plays the other four too.
 # It plays a copy of that commit, so that nobody changes the code while it runs. Those that decide come first.
 set -u; export MSYS_NO_PATHCONV=1
 P=C:/Workspace/MicroDRL; W=$P/runs/worktrees/raid-measure; commit=$(git -C $P rev-parse --short "$1") || exit 1
@@ -29,7 +30,8 @@ guard() {
   done
 }
 guard & g=$!
-(one 1 raid --mission raid;       one 1 raid-old --mission raid;       one 1 $M --mission raid) & a=$!
-(one 2 $M --mission attack;       one 2 walk-in --mission attack) & b=$!
-(one 3 $M --reach --mission raid; one 3 attack-move --mission attack) & c=$!
+more() { [ -z "${ALL:-}" ] || one "$@"; }
+(one 1 raid --mission raid;       more 1 raid-old --mission raid;       more 1 $M --mission raid) & a=$!
+(one 2 $M --mission attack;       more 2 walk-in --mission attack) & b=$!
+(one 3 $M --reach --mission raid; more 3 attack-move --mission attack) & c=$!
 wait $a $b $c; kill $g; date
