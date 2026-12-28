@@ -1759,6 +1759,25 @@ Written on 2026-12-27 at 23:30, after the results above. It starts only when Orc
   - The taught fights, seed 130000: the gain in trade over `army/careful` is at least half of the gain of `step-back` over it, 95% range above 0. For Reapers (4 fights, 360 starts) and Ghosts (5 fights, 450 starts) each. If one unit misses, all else stops.
   - `army/careful` and `step-back` have to play the taught fights on the new starts too, so that half can be calculated. The new model plays first, and nothing is judged until all three have played.
 
+**Result: `army/solo-6` meets every limit of the table; sharpy-v1 is left** (lessons 2026-12-27, 23:24 to 23:42, lowest free memory 4.3 GB; tests until 01:39). As taught, reported only: Reapers 82.4%, Ghosts 90.9%. Against `army/careful`, same starts, 95% ranges:
+
+| | Fights | Wins, new and old | Wins | Trade | Limit |
+|---|---|---|---|---|---|
+| Full test v1 | 1,728 | 89, 90% | -0.7 (-2.1 to 0.7) | -0.5 (-1.7 to 0.7) | -2 and -2: met |
+| Reapers, taught | 360 | 67, 28% | +39.7 (33.9 to 45.8) | +54.7 (48.6 to 60.8), 73% of the rule's lead | half of it: met |
+| Ghosts, taught | 450 | 77, 5% | +72.4 (65.8 to 78.9) | +75.7 (68.5 to 82.6), 96% of the rule's lead | half of it: met |
+| Kept out, and the rule leads | 270 | 65, 15% | +50.4 (43.3 to 57.4) | +48.0 (41.7 to 54.5), the rule +59.2 | above 0: met |
+| Reapers against Adepts, Hydralisks, Marauders, Stalkers | 360 | 64, 62% | +2.8 (-3.6 to 9.2) | +1.1 (-2.6 to 4.7) | -5: met |
+| Hellions and Marauders | 630 | 78, 80% | -1.6 (-4.8 to 1.6) | -0.2 (-2.7 to 2.4) | -5: met |
+| 20 Marines against 20 | 288 | 79, 82% | -2.4 (-7.3 to 2.4) | -1.3 (-4.3 to 1.7) | -5: met |
+| Needs Stimpack | 864 | 59, 64% | **-4.2 (-7.4 to -0.9)** | not recorded | -5: met, narrowly |
+| Punishes Stimpack | 864 | 69, 70% | -0.2 (-3.7 to 3.1) | not recorded | -5: met |
+| Cyclones, never taught | 576 | 69, 56% | +13.2 (8.3 to 18.1) | not recorded | -5: met |
+
+- *What it cost:* the fights that need Stimpack lose in all three (-3.8 to -4.5 each), and that loss is real though within the limit. The two v1 fights kept out of the lessons lose 3.1 points (-7.3 to 0.7) and 3.2 of trade (-6.5 to -0.1). Such losses can add up: the limit for the sum over several lessons is in section 18, 3 points of v1 in all.
+- *Without a limit:* Hellions against Roaches 62 to 41%, -21.1 (-33.3 to -10.0), the largest loss; no lesson has that fight. All fights of Siege Tanks together 20 to 26%, +5.9 (2.5 to 9.4), of Marauders 36 to 38%, of Hellions 63 to 60%, -2.8 (-5.8 to 0.3).
+- *Reapers and Ghosts against all enemies:* Reapers 42 to 64% (810 starts), Ghosts 7 to 76% (630).
+
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
 
 1. *Where it is lost:* the parts of v1 whose fights were held against those that were not (the witness, the two kept-out fights, the two maps without lessons). Lost only where nothing was held: the held fights do not carry over. Lost everywhere: learning itself harms the old play, as 25 passes with a rate of 1e-3 may do.
