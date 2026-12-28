@@ -454,9 +454,10 @@ class RaidGame(battle.Game):
     def _outside(self, unit) -> bool:
         return math.dist((unit.pos.x, unit.pos.y), self.base.line) > OUTSIDE
 
-    def _seen_by_enemy(self) -> int:
-        """How many of ours he sees now. His defenders go after whom any of his units sees, so these are hunted."""
-        return sum(u.alliance == battle.ENEMY and u.display_type == VISIBLE and u.tag in self.ours for u in self.second.units)
+    def _seen_by_enemy(self, outside: bool = False) -> int:
+        """How many of ours he sees now. outside: only of those that are. His defenders go after whom any of his units sees, so these are hunted."""
+        return sum(u.alliance == battle.ENEMY and u.display_type == VISIBLE and u.tag in self.ours
+                   and (not outside or self._outside(self.ours[u.tag])) for u in self.second.units)
 
     @property
     def over(self) -> bool:
@@ -483,7 +484,7 @@ class RaidGame(battle.Game):
             "got_out": dict(out), "inside_at_end": dict(Counter(map(name, inside))), "been_there": self.been_there, "met_workers": bool(self.met),
             "worker_seconds_idle": round(self.second.idle, 1), "help_came": self.helped is not None,
             "first_seen": None if self.second.seen is None else self.second.seen - self.start_frame, "help_at": self.helped,
-            "called_back": self.called, "died_outside": self.died_outside, "seen_at_end": self._seen_by_enemy(), "end": self._end(), "frames": self.frames, **self.course.result(), "lost_before_help": self.lost_before_help,
+            "called_back": self.called, "died_outside": self.died_outside, "seen_at_end": self._seen_by_enemy(outside=True), "end": self._end(), "frames": self.frames, **self.course.result(), "lost_before_help": self.lost_before_help,
             "lost_after_help": sum(self.raid.ours.values()) - len(self.ours) - self.lost_before_help,
         }
 

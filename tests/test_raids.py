@@ -263,6 +263,7 @@ def test_who_is_outside_and_still_hunted_is_not_out(monkeypatch):
         return game.over
 
     assert not play(20, seen=True) and game.result()["seen_at_end"] == 1
+    assert not play(0.2, ours=((0, 5), (0, 40)), seen=True) and game.result()["seen_at_end"] == 0  # that one is inside
     assert not play(raids.SAFE - 0.5)
     assert not play(0.2, seen=True)  # seen again, and it counts from the start
     assert not play(raids.SAFE - 0.5) and not play(0.2, ours=((0, 40), (0, 4 + OUTSIDE - 1)))  # one is inside again

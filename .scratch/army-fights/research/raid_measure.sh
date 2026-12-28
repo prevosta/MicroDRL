@@ -14,7 +14,7 @@ OUT=$P/runs/raids/measure; HOW="--bases 4 --seed 3000 --repeat 4"; FIRST="--base
 [ -n "${ORDER:-}" ] && if [ "${2:-}" = check ]; then OUT=$P/runs/raids/trial/check-order; HOW="--bases 1 --seed 2998 --repeat 1"; FIRST=$HOW
 else OUT=$P/runs/raids/order; HOW="--bases 4 --seed 4000 --repeat 2"; FIRST="--bases 4 --seed 4000 --repeat 1"; LAST="--bases 4 --seed 4001 --repeat 1"; fi
 M=$P/runs/army/solo-7/model.zip; mkdir -p $OUT
-rm -f $OUT/stopped-*
+rm -f "${OUT:?}/stopped-1" "${OUT:?}/stopped-2" "${OUT:?}/ended"
 # A player that did not get to its end is not judged: its lines get another ending, and it has to be played again whole
 one() {
   [ -n "$HOW" ] || return 0
@@ -27,11 +27,12 @@ one() {
   else [ -f "$file" ] && mv "$file" "$file.half"; echo "$(date +%T) PLAY AGAIN WHOLE, ended with $code: $* $(tail -1 $log)"; fi
 }
 # Whoever was stopped for the memory: nothing more starts at that place
+# It looks every 2 seconds, in one PowerShell: starting one takes long, and three containers fill 1 GB in a few seconds
 guard() {
-  while sleep 15; do
-    free=$(powershell.exe -NoProfile -Command "[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB)" | tr -d '\r')
+  powershell.exe -NoProfile -Command "while (-not (Test-Path '$OUT/ended')) { [Console]::Out.WriteLine([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1KB)); Start-Sleep 2 }" | while read -r free; do
+    free=${free%$'\r'}
     [ "${free:-9999}" -ge ${LEAST:-3300} ] || [ -e $OUT/stopped-$LAST_PLACE ] && continue
-    touch $OUT/stopped-$LAST_PLACE; echo "$(date +%T) only $free MB free: stops place $LAST_PLACE"; docker stop raid-measure-$LAST_PLACE > /dev/null
+    touch $OUT/stopped-$LAST_PLACE; echo "$(date +%T) only $free MB free: stops place $LAST_PLACE"; docker stop -t 2 raid-measure-$LAST_PLACE > /dev/null
   done
 }
 LAST_PLACE=2; [ -n "${ALONE:-}" ] && LAST_PLACE=1
@@ -40,16 +41,16 @@ more() { [ -z "${ALL:-}" ] || one "$@"; }
 if [ -n "${ORDER:-}" ] && [ -n "${ALONE:-}" ]; then
 one 1 $M --reach --mission raid; one 1 $M --reach --back-share 1 --mission raid
 one 1 raid --mission raid; one 1 raid --back-share 1 --mission raid; one 1 $M --reach --back-after 15 --mission raid
-kill $g; date; exit
+touch $OUT/ended; wait $g; date; exit
 fi
 if [ -n "${ORDER:-}" ]; then  # the two that decide at place 1, which is never stopped
 (one 1 $M --reach --mission raid; one 1 $M --reach --back-share 1 --mission raid; HOW=$FIRST; one 1 $M --reach --back-after 15 --mission raid) & a=$!
 (one 2 raid --mission raid; one 2 raid --back-share 1 --mission raid; HOW=$LAST; one 2 $M --reach --back-after 15 --mission raid) & b=$!
-wait $a $b; kill $g; date; exit
+wait $a $b; touch $OUT/ended; wait $g; date; exit
 fi
 # The third player is played half at each place, two seeds each, so that both end together
 (one 1 raid --mission raid; HOW=$FIRST; one 1 $M --reach --mission raid
  HOW=$WHOLE; more 1 raid-old --mission raid; more 1 $M --mission raid) & a=$!
 (one 2 $M --mission attack; HOW=$LAST; one 2 $M --reach --mission raid
  HOW=$WHOLE; more 2 walk-in --mission attack; more 2 attack-move --mission attack) & b=$!
-wait $a $b; kill $g; date
+wait $a $b; touch $OUT/ended; wait $g; date
