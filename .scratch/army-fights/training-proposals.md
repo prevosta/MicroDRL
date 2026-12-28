@@ -1648,6 +1648,18 @@ Written on 2026-12-27 at 20:18, before the start at 20:19. *One idea is tested: 
 - *Time, a guess:* 20 minutes of lessons alone on the computer, 35 minutes for v1, then about 60 minutes in three containers, and about 60 for sharpy.
 - *Not part of it,* kept for later: Viewer's two hints on fights against sharpy, one Stalker at a time once the Zealots are dead, and fewer steps back in the first seconds against Zerglings (`red-team.md`).
 
+**Result: `army/solo-3` stops at its first limit, and no tests are played** (20:19 to 20:39, all four lessons, lowest free memory 3.3 GB). As taught on held-back fights, limit 85% for each unit:
+
+| After lesson | Reapers | Ghosts | All decisions, held ones too |
+|---|---|---|---|
+| 1 | 67.7% | 62.7% | 78.8% |
+| 2 | 70.3% | 83.5% | 83.4% |
+| 3 | 76.4% | 84.3% | 82.5% |
+| 4 | **81.1%** | 90.0% | 86.7% |
+
+- It was still rising with each lesson, so with this weight four lessons were too few for Reapers. `army/solo-2` had 91.5% and 93.6% with a weight of 10.
+- Whether the old play held is *not known*, as v1 was not played. `army/careful` stays the best model.
+
 **Does a lesson for two units help the others?** Written on 2026-12-27, before Reapers and Siege Tanks were measured and before any lesson. If the gap is one and the same (point 11 of step A), teaching two units may teach all.
 
 - After the lessons of the first pair, the new model plays *all* usable fights of the five units, and `army/careful` the same starts: 38 fights, 90 starts, about 6,800 fights in all, roughly an hour in two containers. The half for `army/careful` is needed anyway, to know which units it falls short with.
