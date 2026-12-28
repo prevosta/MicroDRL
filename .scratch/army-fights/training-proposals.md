@@ -1953,6 +1953,7 @@ Written on 2026-12-28 at 04:37, before its first fight. Decided by Orchestrator 
 - *What that is worth:* 216 fights are too few for a limit of 5. A model that is truly 5 points worse meets it about every second time. The limit was fixed before, so it counts, but it does not show that nothing was lost.
 - *`army/solo-7` has the lowest result of the three.* Against `army/solo-6` wins -6.5 (-15.9 to 2.9): not shown, not ruled out.
 - *So `army/solo-7` is not better in everything.* It is better with Marauders (69 instead of 36%) and Cyclones as enemies, and a little worse with Marines.
+- *A second round on new starts* (seed 200000, 216 fights, played by Viewer until 07:34, after the adoption): both 120 wins. Over both rounds `army/solo-7` has 228 and `army/solo-6` 242 of 432, -3.2 (-9.9 to 3.4), trade -0.2 (-4.6 to 4.1). No loss is shown.
 - *For the next lesson, proposed by Viewer:* limits against our best model too, not only against `army/careful`. Otherwise a gain made since then can be lost again without a limit noticing.
 
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
@@ -2346,6 +2347,8 @@ Written on 2026-12-28 from 07:13 on. No lesson before it is read. It takes the p
 **Read and decided by Orchestrator on 2026-12-28, before the trial and the lesson:** from `army/solo-6`, with the five Marauder fights, whatever Viewer's round shows. v1 on 3,456 starts. The limits against best as in the table. sharpy-v1 on 432 starts, but **its limit stays at 5 for wins and 5 for trade**, not the 7 that I proposed: a level model misses it about once in 14 times for each comparison, and that price is accepted. The kept-out fast Zerglings are also reported apart from the three taught fights without siege, as only they show that it learned *when* not to siege.
 
 *The trial,* one lesson of 43 fights, thrown away. If siege is among the orders taught, and at least 3 GB stay free, the lesson starts without further asking. If a full lesson would show fewer than 300 siege orders (fixed here, a guess: about 25 for each fight that teaches it), Orchestrator hears the number first, as a higher weight may be needed.
+
+**Result of the trial** (07:39 to 07:40, 43 fights): 729 siege orders shown, so about 2,700 in a full lesson, where 300 were asked for. Lowest free memory 5.7 GB. So the lesson, `army/solo-8`, started at 07:41 with weight 1.
 
 **From which model?** Only the start and the Marauders change, all else is the same.
 
