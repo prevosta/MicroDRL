@@ -2579,7 +2579,7 @@ The other two maps give the same within 2 points, so one is enough. **If one of 
 
 ### The second siege lesson: results of army/solo-9
 
-Written on 2026-12-28 at 16:22. Trained 13:54 to 14:22, commit 0669dd2. **All rows before sharpy-v1 are met.** Until that is played, `army/solo-7` stays our best model.
+Written on 2026-12-28 at 16:22. Trained 13:54 to 14:22, commit 0669dd2. Completed at 17:35. **Every limit is met. By the plan `army/solo-9` replaces `army/solo-7` as our best model;** Orchestrator declares it. sharpy-v1 has no Siege Tanks and shows no gain, only that nothing was lost.
 
 Differences with their 95% range, in points; "won" is `army/solo-9` and then the other. No second look was needed.
 
@@ -2603,7 +2603,8 @@ Differences with their 95% range, in points; "won" is `army/solo-9` and then the
 | Cyclones | `army/careful` | 576 | wins +14.1 (9.7 to 18.4) | -5 | met |
 | Hellions against the four | `army/careful` | 360 | wins -0.3 (-4.2 to 3.3) | -5 | met |
 | Hellions against Roaches | `army/careful` | 180 | wins -1.7 (-10.6 to 6.7) | -10 | met |
-| sharpy-v1 | `army/solo-7` | 432 | not played yet | -5, -5 | |
+| sharpy-v1, played by Viewer | `army/solo-7` | 432 | won 55.6 and 52.8%: +2.8 (-2.1 to 7.6), trade +1.8 (-1.1 to 4.8) | -5, -5 | met |
+| the same | `army/careful` | 216 | won 59.3 and 54.2%: +5.1 (-1.5 to 11.7), trade +3.6 (-0.5 to 7.8) | -5, -5 | met |
 
 **When it is wrong to siege,** trade against `army/solo-6`, limit -10 for each:
 
