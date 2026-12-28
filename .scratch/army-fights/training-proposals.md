@@ -1922,6 +1922,26 @@ Written on 2026-12-28 at 04:37, before its first fight. Decided by Orchestrator 
 - *The first round of v1 was the old one again.* `--set v1 --seed 150000` ignored the seed without a word and played seed 0: all 1,728 fights were the same as before, for both models. They count for nothing (`runs/army/solo7-again/repeated-old-v1-*`). v1 is played again with its fights, kinds and maps named one by one, and its seeds were looked at. `army_test.py` now refuses `--set` or `--progress` together with `--seed` or `--repeat`.
 - *The first round of the Stimpack fights ended after one map of four.* Its replay of 576 fights (about 210,000 game frames) was too large: the game closes when it saves one above 4 MiB. The 576 results of each model on Ley Lines are complete and count, but have no replays. The other three maps are played in halves. `army_test.py` now goes on in a second replay before one gets that long.
 
+**Result: every row in our own fights is met. sharpy-v1 decides now** (last fight 2026-12-28 at 06:17). Until then `army/solo-6` stays our best model.
+
+| Row | Wins, new starts | Wins, all starts | Limit |
+|---|---|---|---|
+| Full test v1 | -1.3 (-3.0 to 0.3) | -1.5 (-2.7 to -0.4) | -2 |
+| the same, trade | -1.5 (-2.7 to -0.2) | -1.5 (-2.4 to -0.7) | -2 |
+| 20 Marines against 20 | -3.5 (-6.9 to -0.2) | -3.5 (-5.9 to -1.2) | -5 |
+| Needs Stimpack | -0.2 (-2.8 to 2.4) | -1.3 (-3.1 to 0.5) | -5 |
+| Punishes it | -0.8 (-4.2 to 2.7) | -0.3 (-3.1 to 2.3) | -5 |
+| Cyclones | +18.1 (13.0 to 23.1) | +17.8 (13.9 to 21.8) | -5 |
+| Hellions against the four | -1.9 (-5.6 to 1.7) | the same | -5 |
+| Hellions against Roaches | -1.7 (-10.0 to 6.7) | the same | -10 |
+| Reapers, against `army/solo-6` | -0.2 (-3.5 to 2.8) | | -5 |
+| Ghosts, against `army/solo-6` | +0.6 (-2.7 to 4.1) | | -5 |
+
+- *The price is real.* Over all starts v1 loses 1.5 points and 20 Marines against 20 lose 3.5, both with the whole range below 0. That is what `army/solo-7` pays for its Marauders. It is within the limits, not nothing.
+- *How sure:* the limits are met by the measured value, as written. The range of v1 and of 20 Marines against 20 still reaches past the limit.
+- *Largest losses in the new v1,* 144 starts each, so only a hint: Marines + Marauders against Adepts + Stalkers -6.2, against the same army -4.9, Marines against Zealots + Stalkers -4.9.
+- *Checked:* both models played the same 1,728 new starts of v1, none with a problem.
+
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
 
 1. *Where it is lost:* the parts of v1 whose fights were held against those that were not (the witness, the two kept-out fights, the two maps without lessons). Lost only where nothing was held: the held fights do not carry over. Lost everywhere: learning itself harms the old play, as 25 passes with a rate of 1e-3 may do.
