@@ -444,6 +444,9 @@ def test_every_ability_of_our_units_has_a_row(game):
     for name in {name for fight in army_test.FIGHTS.values() for name in fight.ours} | {"SiegeTank", "SiegeTankSieged", "Cyclone", "Medivac", "WidowMine", "WidowMineBurrowed", "Ghost"}:
         kind = U(game.types.number[name])
         scene = Scene(game, (kind, True, 0))
+        if name in battle.ARMORY:  # the game offers their change of form only to an army that has one
+            game.run(game.client.debug_create_unit([(U.ARMORY, 1, game._far_from(scene.place), 1)]))
+            scene.step(8)
         query = query_pb2.RequestQuery(abilities=[query_pb2.RequestQueryAvailableAbilities(unit_tag=scene.units[0])])
         offered = {a.ability_id for a in game.run(game.client._execute(query=query)).query.abilities[0].abilities}
         rows = {a.order for a in abilities.of(kind.value)}
