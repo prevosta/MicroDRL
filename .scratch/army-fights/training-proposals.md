@@ -2460,6 +2460,27 @@ Written on 2026-12-28 at 09:32, after 504 of the 630 Ghost fights were seen and 
 
 If none fits, that is said. What follows from A would be a lesson in which units that look alike are held with equal weight; from B, more lesson fights. Neither is planned before Orchestrator has read the result.
 
+**Result, 2026-12-28, 864 fights, 432 with Ghosts and 432 with Reapers: none of the three fits as written.** C is ruled out. What is seen lies between A and B: **with Ghosts, `army/solo-8` has lost some of the timing between stepping back and shooting.**
+
+How often each model steps, in % of the decisions of Ghosts, played by `army/solo-6`; differences with their 95% range:
+
+| Moment | `solo-6` | `solo-7` | `solo-8` | `careful` | `solo-8` less `solo-6` |
+|---|---|---|---|---|---|
+| Zealots, Hellbats, Zerglings (where it lost): weapon reloads, enemy near | 95.1 | 90.2 | **84.2** | 56.8 | -10.9 (-11.8 to -9.9) |
+| the same fights: weapon ready, somebody in range | 10.3 | 4.2 | **14.4** | 23.2 | +4.1 (2.9 to 5.2) |
+| Adepts, Marines, Roaches (level): weapon reloads, enemy near | 96.1 | 96.4 | 92.3 | 4.0 | -3.8 (-4.1 to -3.4) |
+| the same fights: weapon ready, somebody in range | 5.6 | 1.9 | 3.3 | 0.4 | -2.2 (-3.2 to -1.2) |
+
+- **A, Ghosts play like Marines: half of it.** It steps away 6.7 points less often (-7.2 to -6.2) while the weapon reloads, where 5 were asked for. But where it differs, it does what `army/careful` does in only 35% of the cases, not in half. Over all fights that is more than with `army/solo-7` (28%), but in the fights that were lost it is not (37 and 38%).
+- **B, too little teaching: half of it too.** It differs from `army/solo-6` more than `army/solo-7` does in every moment, also where nothing was lost (10.8 and 7.6% while reloading). But not in all fights alike: most where enemies run at us.
+- **C, the Tanks' step-back: no.** It steps away less, not more.
+- *Why `army/solo-7` lost nothing:* it also steps back less there (-4.9), but it stands still and shoots more when the weapon is ready. `army/solo-8` is worse at both. That is read from the numbers afterwards, not a cause that was written down before.
+- *Reapers the same, weaker:* while reloading -8.3 (-8.8 to -7.8), and -11.6 against the same three enemies. They kept their limit (-2.1 wins), but it is the same loss.
+- *Not a missing input:* a Ghost differs from a Marine at the start of a fight in cost (0.55 and 0.10), health (1.0 and 0.45), energy (0.75 and none), range, speed, reload time and ability. The model can tell them apart. `research/unit_inputs.py`.
+- *What this does not show:* that these moments cost the fights. It shows what changed in the same fights that were lost. All models were asked about situations of `army/solo-6`, not their own.
+
+*What a next lesson has to do, not a plan yet:* A and B lead to the same thing, holding Ghosts and Reapers more firmly than with a quarter of their decisions. `army/careful`'s Marines were taught with all of them. Whether that is enough is open.
+
 ## 21. Step C: healing and repair, first by rules
 
 Written on 2026-12-27, before either rule played a fight. No training. After section 20.
