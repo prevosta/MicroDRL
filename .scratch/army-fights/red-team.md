@@ -186,9 +186,13 @@ Fights won and trade by fight, 36 each; these are only described:
 Written before any result. The same 216 fights with `--fog --advance`, on the code of its own test, in 6 parts by map, about 25 minutes. Compared with the
 216 fights of `careful` above, whose play the changes since 19b470c do not touch (Inputs: 160 old fights identical).
 - **The question:** solo-3 learned Reapers and Ghosts. Has it kept careful's play with Marines and Marauders? No Reaper or Ghost of ours is in this set.
-- **Worse:** at least 13 points fewer fights won, or the 95% interval of the difference in trade is all below 0 (95%, as it is one comparison).
-- **Better:** the same the other way round. If wins and trade point in opposite directions, neither.
-- **Otherwise:** no difference found. That does not prove that nothing was lost: a loss of less than about 13 points can stay unseen.
+- **What decides about adoption** is the limit in `training-proposals.md`, set before the lesson: solo-3 loses at most 5 points of fights won and at
+  most 5 of trade against careful's 54.2% and +8.5. If it loses more in either, it is not adopted. So it needs at least 49.2% (107 of 216) and +3.5.
+- **How sure the difference is,** only as a description next to it: *clearly worse* is at least 13 points fewer fights won, or a 95% interval of the
+  difference in trade all below 0 (95%, as it is one comparison); *clearly better* the same the other way round; neither if they point
+  in opposite directions; otherwise *no difference found*. This changes nothing about adoption: at -8 points it is not adopted, also without a clear difference.
+- **The limit is narrower than chance:** a model exactly as good as careful would lose more than 5 points of wins in about 15 of 100 such tests, and
+  more than 5 of trade in about 6. And one that is truly 5 points worse would pass the limit on wins about every second time.
 - No verdict before all 6 parts are played, and none is played again because of its result.
 
 ### How `careful` loses its two worst fights
