@@ -292,7 +292,7 @@ Played on 2026-12-28 from 06:48 to 07:39 by the plan above, no problems. By its 
 | 16 Marine with Stimpack vs 8 Zealot with Charge | 53, +22 | 48, +19 |
 | 16 Marine vs 5 Zealot + 3 Stalker | 22, -1 | 24, +6 |
 
-- **The 6.5 points of the first round did not come again** on new starts. That the first round's paired range was just below 0 was most likely chance.
+- **The 6.5 points of the first round did not come again** on new starts. That the first round's paired range ended right at 0 was most likely chance.
 - **A loss of up to about 8 to 10 points of wins is not ruled out,** nor is it shown. In trade the two are alike.
 - **Single fights turn with chance:** 16 Marines against 5 Zealots + 3 Stalkers gave `solo-7` 9 and then 15 of 36, `solo-6` 14 and then 8.
 - *Two parts were played again whole, by a mistake of ours in playing them.* At 07:12:55 two containers started in the same second, `solo-6` on Magannatha and on
