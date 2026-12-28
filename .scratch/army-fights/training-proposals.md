@@ -1660,6 +1660,37 @@ Written on 2026-12-27 at 20:18, before the start at 20:19. *One idea is tested: 
 - It was still rising with each lesson, so with this weight four lessons were too few for Reapers. `army/solo-2` had 91.5% and 93.6% with a weight of 10.
 - Whether the old play held is *not known*, as v1 was not played. `army/careful` stays the best model.
 
+**A departure from the plan: `army/solo-3` plays v1 after all, only to find out.** Decided with Orchestrator after the stop limit was missed, and written down before the first fight.
+
+- *It is not adopted,* whatever comes out, and no other test is played with it.
+- *The question:* does more weight hold the old play? The limits are the same: at most 2 points of wins and 2 of trade lost against `army/careful`.
+- *Within them:* the next lesson keeps the 23 held fights and their weight, and gets more teaching.
+- *Missed:* holding is not the answer, and we think again before any lesson.
+- *What a pass does not show:* `army/solo-3` was also taught less than `army/solo-2`. So it shows that this weight *and* this amount of teaching hold the old play, not that it holds once Reapers reach 85%. The next lesson has to pass v1 itself, with the same limits.
+- Beside it, `army/careful` and `step-back` play the new Reaper starts (seed 120000), which the next lesson needs too.
+
+### What comes next, for both outcomes of v1
+
+Written on 2026-12-27 while v1 ran and before any of its results were read.
+
+**If v1 stays within its limits: `army/solo-4`, the same lesson with more rounds.** *One change against `army/solo-3`:* 8 lessons of 150 fights instead of 4 of 320.
+
+- *Why rounds and not weight:* every lesson goes 10 times through all that was gathered so far. With 8 rounds the model sees its material about 45 times on average instead of 25, and corrects itself in situations of its own 7 times instead of 3. The weight stays, as it is what v1 has just been played for.
+- *Memory:* 1,200 fights in all instead of 1,280, so about 520,000 decisions instead of 552,000, which left 3.3 GB. Below 3 GB it stops.
+- *The same:* from `army/careful`, the 9 fights taught and the 23 held, weight 1, a quarter of the held decisions, 4 games at a time.
+- *Stop:* below 85% as taught for either unit, and no tests are played, this time without exception.
+- *Limits and tests:* the table of `army/solo-3`, all of it, v1 first. It has to pass v1 itself: `army/solo-3` was taught less.
+- *If it misses 85% again,* the weight is the next thing to change, to 2 or 3, which leaves the held fights about 51 or 41%. If it misses v1, holding does not survive enough teaching, and it is the case below.
+- *Time, a guess:* 25 to 30 minutes of lessons alone on the computer, then the tests as planned, about two hours with sharpy.
+
+**If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
+
+1. *Where it is lost:* the parts of v1 whose fights were held against those that were not (the witness, the two kept-out fights, the two maps without lessons). Lost only where nothing was held: the held fights do not carry over. Lost everywhere: learning itself harms the old play, as 25 passes with a rate of 1e-3 may do.
+2. *`research/who_decides.py`* with `army/solo-3`, on the five fights of before: does stepping back fade again?
+3. Only then a plan, for example a smaller learning rate, or fewer passes for the same fights.
+
+**While that is thought over, and in every gap:** the measurements of step C that need no training, first Marines + Siege Tanks with the rule for siege mode against the same units without it, as section 20 plans.
+
 **Does a lesson for two units help the others?** Written on 2026-12-27, before Reapers and Siege Tanks were measured and before any lesson. If the gap is one and the same (point 11 of step A), teaching two units may teach all.
 
 - After the lessons of the first pair, the new model plays *all* usable fights of the five units, and `army/careful` the same starts: 38 fights, 90 starts, about 6,800 fights in all, roughly an hour in two containers. The half for `army/careful` is needed anyway, to know which units it falls short with.
