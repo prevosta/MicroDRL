@@ -1,8 +1,8 @@
 # Raids: a test before any training
 
-Status: ready-for-human
+Status: needs-info (the user decides if raids come next)
 
-Written on 2026-12-28 from 08:15 on. The user asked if we practised raids. We have not, with any model of the army work. **A proposal: nothing is built and no fight is played before the user has said if raids come next.** What a raid is stands in `GLOSSARY.md` and `spec.md`: a battle against workers and buildings, judged by its net value.
+Written on 2026-12-28 at 08:12. The user asked if we practised raids. We have not, with any model of the army work. **A proposal: nothing is built and no fight is played before the user has said if raids come next.** What a raid is stands in `GLOSSARY.md` and `spec.md`: a battle against workers and buildings, judged by its net value.
 
 ## The question
 
