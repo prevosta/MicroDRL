@@ -1660,6 +1660,15 @@ Written on 2026-12-27 at 20:18, before the start at 20:19. *One idea is tested: 
 - It was still rising with each lesson, so with this weight four lessons were too few for Reapers. `army/solo-2` had 91.5% and 93.6% with a weight of 10.
 - Whether the old play held is *not known*, as v1 was not played. `army/careful` stays the best model.
 
+**A departure from the plan: `army/solo-3` plays v1 after all, only to find out.** Decided with Orchestrator after the stop limit was missed, and written down before the first fight.
+
+- *It is not adopted,* whatever comes out, and no other test is played with it.
+- *The question:* does more weight hold the old play? The limits are the same: at most 2 points of wins and 2 of trade lost against `army/careful`.
+- *Within them:* the next lesson keeps the 23 held fights and their weight, and gets more teaching.
+- *Missed:* holding is not the answer, and we think again before any lesson.
+- *What a pass does not show:* `army/solo-3` was also taught less than `army/solo-2`. So it shows that this weight *and* this amount of teaching hold the old play, not that it holds once Reapers reach 85%. The next lesson has to pass v1 itself, with the same limits.
+- Beside it, `army/careful` and `step-back` play the new Reaper starts (seed 120000), which the next lesson needs too.
+
 **Does a lesson for two units help the others?** Written on 2026-12-27, before Reapers and Siege Tanks were measured and before any lesson. If the gap is one and the same (point 11 of step A), teaching two units may teach all.
 
 - After the lessons of the first pair, the new model plays *all* usable fights of the five units, and `army/careful` the same starts: 38 fights, 90 starts, about 6,800 fights in all, roughly an hour in two containers. The half for `army/careful` is needed anyway, to know which units it falls short with.
