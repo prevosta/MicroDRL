@@ -1892,6 +1892,31 @@ Written on 2026-12-28 at 03:25, before the check was run. No training. `army/sol
 - *What it does not change:* `army/solo-7` missed a limit that was written before, and is not adopted. This test was made to find a cause, and because of the miss; it can not take the miss back.
 - *Why the old play slips* is answered only in part: v1 as a whole lost 1.7 points (-3.4 to -0.1), which is small, and no single place was found for it.
 
+### A second try for `army/solo-7`, after its miss
+
+Written on 2026-12-28 at 05:00, before its first fight. Decided by Orchestrator on my proposal.
+
+**This is a second try after a miss.** `army/solo-7` lost 9.0 points with 20 Marines against 20, limit 5, and was not adopted. It is tried again because that loss was not there on 576 other starts (-0.9), and because it gains much with Marauders. A second try makes passing by luck easier. So more is asked than the first time, and it is the last one: **if any row misses, `army/solo-7` is out for good,** and Marauders are taught in a later lesson.
+
+- *Each row counted against `army/careful` is played on new starts,* by both models, with the same code (72249ea). Its limit has to be met on the new starts alone **and** on all starts ever played of that row together, the -9.0 included.
+- *The 576 starts of seed 140000 are known,* so they count as old ones.
+- *Rows against `army/solo-6`* were met or stopped before they were judged. The Marauder rows stand as they are. Reapers and Ghosts are played in full; 418 of their 1,440 fights were seen before they were stopped, and nothing was decided by them.
+
+| Row | New starts for each model | Seed | Limit, on the new and on all together |
+|---|---|---|---|
+| Full test v1 | 1,728 | 150000 | loses at most 2 points of wins, and 2 of trade |
+| 20 Marines against 20 | 864 | 153000 | loses at most 5 points |
+| Needs Stimpack; punishes it | 864 each | 160000 | lose at most 5 points each |
+| Cyclones | 576 | 160000 | lose at most 5 points |
+| Hellions against Marines, Marauders, Stalkers, Hydralisks | 360 | 170000 | lose at most 5 points of wins (never played before) |
+| Hellions against Roaches | 180 | 170000, 180000 | lose at most 10 points of wins (never played before) |
+| Reapers, all nine, against `army/solo-6` | 810, `army/solo-7` only | 130000 | lose at most 5 points of wins |
+| Ghosts, all seven, against `army/solo-6` | 630, `army/solo-7` only | 130000 | lose at most 5 points of wins |
+| Only if all are met: sharpy-v1, `--advance`, by Viewer | 216 | | loses at most 5 points of wins, and 5 of trade, against `army/careful` |
+
+- v1, 20 Marines against 20, and Reapers and Ghosts are played first. As soon as a whole row misses, all else stops.
+- *Reported without a limit:* the old and the new starts of each row by themselves.
+
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
 
 1. *Where it is lost:* the parts of v1 whose fights were held against those that were not (the witness, the two kept-out fights, the two maps without lessons). Lost only where nothing was held: the held fights do not carry over. Lost everywhere: learning itself harms the old play, as 25 passes with a rate of 1e-3 may do.
