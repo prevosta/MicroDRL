@@ -1778,7 +1778,9 @@ Written on 2026-12-27 at 23:30, after the results above. It starts only when Orc
 - *Without a limit:* Hellions against Roaches 62 to 41%, -21.1 (-33.3 to -10.0), the largest loss; no lesson has that fight. All fights of Siege Tanks together 20 to 26%, +5.9 (2.5 to 9.4), of Marauders 36 to 38%, of Hellions 63 to 60%, -2.8 (-5.8 to 0.3).
 - *Reapers and Ghosts against all enemies:* Reapers 42 to 64% (810 starts), Ghosts 7 to 76% (630).
 
-### Proposed next: `army/solo-7`, Marauders alone
+**sharpy-v1 is met too, so `army/solo-6` is our best model** (played by Viewer on 2026-12-28, 216 fights each, hidden map, `--advance`; independent samples, as fights against a second player do not repeat). Wins 56.5% (50 to 63) against 54.2% (48 to 61) of `army/careful`, +2.3 (-7.1 to 11.7); trade +9.6 against +8.5, +1.2 (-4.9 to 7.3). Limit -5 and -5. No difference is shown, so it is not better there either. On the two maps that no lesson has, it won 37 of 72 and `army/careful` 44; that can be chance and is watched in the next model. Still weak for both: 16 Marines against 40 fast Zerglings (3 of 36) and against 5 Zealots + 3 Stalkers (14 of 36).
+
+### Next: `army/solo-7`, Marauders alone
 
 Written on 2026-12-28, while sharpy-v1 of `army/solo-6` was played. It starts only if `army/solo-6` meets that limit too, and when Orchestrator has read this. If not, that is looked at first.
 
