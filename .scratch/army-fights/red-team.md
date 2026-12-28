@@ -441,6 +441,12 @@ Against Terran 73%, Protoss 68%, Zerg 78% (`solo-6` 71%, 70%, 70%). Defended 75%
 - **What stays weakest:** 11 Marauders against 12 Stalkers, and Hellions beside Marines against 5 Zealots and 3 Stalkers (4 of 20).
 - The benchmark decides nothing, and the limits named above hold: 30 fixed fights, 10 tries each.
 
+### The plan: the same rounds with `army/solo-9`
+
+Written on 2026-12-28 before any round. `army/solo-9` is our best model since today. The same 300 rounds, units and parts as for `solo-6` and `solo-7`. Compared with `solo-7`, and with
+`solo-6` and `careful` as information, with the same unpaired 95% ranges as above. Its lesson was about Siege Tanks, which no round has, so no gain is expected. Looked at besides all rounds:
+*only Marauders* and *only Reapers*, to see that nothing was lost there. Played once, whatever comes out. It decides nothing, and nothing is uploaded.
+
 ### How it is built
 
 1. **`ladder_bot.py`**, a python-sc2 bot that plays `ModelPolicy`'s part in a game that it did not start. `ModelPolicy`
