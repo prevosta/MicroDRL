@@ -293,7 +293,7 @@ ended by time. The arena has no fog: our bot saw the whole enemy army at the sta
 - `careful` over all rounds: 32% against 21% can be chance. Its lead with Marauders fits what was seen against attack-moving, but the
   split was looked at afterwards and has few tries. sharpy-v1 has three fights with Marauders and tells more.
 
-### Next: the same rounds with a model that commands Reapers
+### The plan: the same rounds with a model that commands Reapers
 
 Written on 2026-12-28 before any round. The same 300 rounds against attack-moving (10 games for each race, seeds 0 to 9), next to `careful`'s above.
 - **Which model:** the first after `army/careful` that met its whole table is `army/solo-6`. If `army/solo-7` (Marauders alone) meets its own, it plays
@@ -310,6 +310,30 @@ Written on 2026-12-28 before any round. The same 300 rounds against attack-movin
 
 - Reapers beside other units were in no lesson, so Terran 5 and 6 show something new and are no test of the lesson.
 - This is the benchmark and decides about no model: the goal is fights as in ladder games.
+
+### Result of `army/solo-6`: 70% of the rounds, and the gain is in the rounds with only Reapers
+
+Played on 2026-12-28 by the plan above, code 14ccaab. `army/solo-7` missed its table, so `solo-6` played. No round had a problem or ended by time.
+Trade is for each 100 of our army, ranges are 95%.
+
+| Rounds | Tries | `army/careful` | `army/solo-6` | Difference in wins | In trade |
+|---|---|---|---|---|---|
+| **All** | 300 | **64%**, +27 | **70%** (211), +32 | +6 (-1 to +14) | +5 (-3 to +13) |
+| Only Reapers | 20 | 0, -80 | 10, -14 | +50 (+28 to +72) | +66 (+49 to +83) |
+| Reapers beside Hellions | 20 | 8, -7 | 7, -5 | -5 (-35 to +25) | +2 (-25 to +29) |
+| Only Marauders | 40 | 22, +34 | 23, +41 | +2 (-19 to +24) | +7 (-18 to +31) |
+| Only Marines, or Marines with Marauders | 160 | 134, +52 | 145, +54 | +7 (0 to +14) | +1 (-6 to +9) |
+| Hellions beside Marines | 40 | 17, -3 | 14, -11 | -8 (-29 to +14) | -8 (-24 to +8) |
+| Hellions and SCVs, which only attack-move | 20 | 11, +7 | 12, +4 | +5 (-26 to +36) | -3 (-26 to +20) |
+
+Against Terran 71% (`careful` 71%), Protoss 70% (68%), Zerg 70% (53%). Defended 74% (67%), attacked 67% (61%).
+
+- **Reapers alone are the clear gain:** 10 of the 19 more rounds won. 8 Reapers beat 20 Zerglings 9 times in 10, a round that no one of ours had won
+  before; 10 Reapers beat 27 Zerglings once. Part of it is that the Reapers are commanded at all: `careful`'s only attack-moved.
+- **Over all rounds the lead of 6 points can be chance.** The other parts show no clear difference either.
+- **Reapers beside Hellions gained nothing.** The lesson had Reapers only alone, and these Hellions attack-move by themselves.
+- **Where most is still lost:** the 8 rounds with Hellions, 33 of 80 won. The model does not command the Hellions.
+- The limits named above hold here too: 30 fixed fights, 10 tries each.
 
 ### How it is built
 

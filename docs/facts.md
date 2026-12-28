@@ -97,6 +97,7 @@ What our side wins when all it does is attack-move (`python ladder_test.py`). Ev
 - **Our packed models win 64% of all rounds against attack-moving, attack-moving itself 31%** (`army/steady` and `army/careful`, 300 rounds
   each, 2026-12-27). With only Marines and Marauders 75% and 78%, against 32%. Against sharpy-micro-T they win only 23%
   and 32% of 100 rounds each, attack-moving 21% of 90. Details: `.scratch/army-fights/red-team.md`, part 2.
+  `army/solo-6` wins 70% of the 300 rounds against attack-moving (2026-12-28). The clear gain is in the rounds with only Reapers: 10 of 20, before 0.
 - **On real maps against sharpy-micro-T, with a hidden map, `army/careful` wins 54% of 216 fights, attack-moving 30%** (trade +8 and -18 for
   each 100; the rule kiting-stim 33% and -7; `army/steady` 38% and -8; 2026-12-27). Marines and Marauders only. Details: `.scratch/army-fights/red-team.md`.
   `army/solo-6` wins 56% of the same 216 fights, trade +10 (2026-12-28): no difference to `careful` found, and it keeps its play with Marines and Marauders.
