@@ -12,7 +12,7 @@ from sc2.position import Point2
 
 import battle
 from army_test import WORKER, WORKERS
-from battlefield import Place
+from battlefield import RAMP, Place
 from missions import Mission
 from raid_test import BASES, STATIC, Raid
 from second import ModelPlayer
@@ -25,6 +25,8 @@ ALARM = 8.0  # cells. With a raider nearer than this to a worker, all workers ru
 CALM = 5  # seconds without a raider that near, to them or to the mineral line, after which they come back
 THERE = 8.0  # cells from the middle of the mineral line in which a raider has been there. It is also the area of the mission
 OUTSIDE = 20.0  # cells from it, from where on a raider has got out
+REFUGE = 8.0  # cells from the middle of the town hall to where they run
+ARRIVED = 3.0  # cells from there, of the middle of all workers, from which on they choose again
 SETTLE = 3  # seconds for which the workers mine before the raiders are there
 
 NEAR, FAR = (22.0, 32.0), (36.0, 50.0)  # the way of the raiders to the mineral line. All start farther than OUTSIDE
@@ -52,7 +54,7 @@ class Start:
 class Base:
     place: Place
     line: tuple[float, float]  # the middle of the mineral line, between the town hall and the minerals
-    refuge: tuple[float, float]  # where the workers run: the far side of the town hall
+    refuges: tuple[tuple[float, float], ...]  # spots around the town hall to which the workers can run
     starts: tuple[Start, ...]
 
     def choose(self, far: bool, jumps: bool, rng) -> Start | None:
@@ -61,18 +63,34 @@ class Base:
         fitting = [s for s in self.starts if s.jumps == jumps and low <= (s.jump if jumps else s.walk) <= high]
         return fitting[rng.integers(len(fitting))] if fitting else None
 
+    @property
+    def far_jumps(self) -> tuple[bool, ...]:
+        """Whether the far start can be the one that needs a jump while the near one does not, and the other way around: of (True,
+        False) those that this base allows."""
+        any_start = np.random.default_rng(0)
+        return tuple(far for far in (True, False) if self.choose(far, True, any_start) and self.choose(not far, False, any_start))
 
-def mineral_line(hall, minerals: list) -> tuple[np.ndarray, np.ndarray]:
-    """Its middle, and the far side of the town hall. minerals: the positions of the fields of this base."""
-    hall = np.array(hall)
-    out = np.mean(minerals, axis=0) - hall
-    return hall + 0.6 * out, hall - 6 * out / np.linalg.norm(out)
+
+def mineral_line(hall, minerals: list) -> np.ndarray:
+    """Its middle. minerals: the positions of the fields of this base."""
+    return np.array(hall) + 0.6 * (np.mean(minerals, axis=0) - hall)
+
+
+def refuges_around(hall, ground) -> list[tuple[float, float]]:
+    """Of 8 spots around a town hall those on which units can stand, on its level."""
+    spots = [(hall[0] + REFUGE * math.cos(a), hall[1] + REFUGE * math.sin(a)) for a in np.arange(8) * math.pi / 4]
+    rows, columns = ground.room.shape
+    cells = [(int(y), int(x)) for x, y in spots]
+    high = ground.height[int(hall[1]), int(hall[0])]
+    return [spot for spot, (y, x) in zip(spots, cells) if 0 <= y < rows and 0 <= x < columns and ground.room[y, x] >= 1
+            and abs(ground.height[y, x] - high) < RAMP]
 
 
 class Defence(ModelPlayer):
     """Commands the workers and the defenders, and knows only what its own units see.
 
-    Workers mine. When a raider comes near one of them, all run to the far side of the town hall, and come back when it is calm.
+    Workers mine. When a raider comes near one of them, all run to the spot around the town hall that is farthest from the raiders that
+    are seen, choose again when they are there, and go back to mining when it is calm.
     Defenders attack-move to the nearest raider that any of them sees, and otherwise go back to where they stood."""
 
     def __init__(self, runs: bool = True):
@@ -87,6 +105,7 @@ class Defence(ModelPlayer):
         self.start_frame, self.inside = self.frame, set()
         self.theirs = {}  # nobody tells it that a raid comes
         self.near = None  # the frame at which a raider was last near
+        self.refuge = None  # where the workers run now
         self.idle = 0.0  # seconds that living workers did not mine, added over all of them
         self.ours, self.posts, self.decisions = {}, {}, 0
         self.join_in(game.theirs)
@@ -118,11 +137,15 @@ class Defence(ModelPlayer):
         if any(math.dist(at(r), spot) < ALARM for r in raiders for spot in (self.base.line, *map(at, workers))):
             self.near = self.frame
         orders, running = [], self.runs and self.running
+        if running:
+            self._choose_refuge([at(u) for u in workers], [at(r) for r in raiders])
+        else:
+            self.refuge = None
         for number, u in enumerate(sorted(workers, key=lambda u: u.tag)):
             mines = any(o.ability_id in HARVEST for o in u.orders)
             self.idle += (not mines) * battle.GAME_STEP / SECOND
-            if running and (mines or renew):
-                orders.append(battle._order(u, AbilityId.MOVE_MOVE, Point2(self.base.refuge)))
+            if running and self.refuge and (mines or renew):
+                orders.append(battle._order(u, AbilityId.MOVE_MOVE, Point2(self.refuge)))
             elif not running and not mines and self.fields:
                 gather = AbilityId[RACES[self.race][1]]
                 orders.append(battle._order(u, gather, self.fields[number % len(self.fields)]))
@@ -134,6 +157,14 @@ class Defence(ModelPlayer):
             elif math.dist(at(u), post) > 2:
                 orders.append(battle._order(u, AbilityId.ATTACK_ATTACK, Point2(post)))
         return orders
+
+    def _choose_refuge(self, workers: list, raiders: list):
+        """The spot farthest from the nearest raider. Not at every moment, or they would turn around again and again."""
+        if not (workers and raiders and self.base.refuges):
+            return
+        middle = np.mean(workers, axis=0)
+        if self.refuge is None or math.dist(middle, self.refuge) < ARRIVED:
+            self.refuge = max(self.base.refuges, key=lambda spot: min(math.dist(spot, r) for r in raiders))
 
     @property
     def fields(self) -> list[int]:
@@ -147,17 +178,19 @@ class RaidGame(battle.Game):
     """Plays raids. `start` takes a Defence as the second player, with a hidden map."""
 
     raid = base = None
+    met = False  # whether one of ours ever came near a worker, as near as makes them run
     buildings, broken, been_there = {}, {}, False  # buildings of the base by tag, and those that we destroyed
 
     def bases(self, count: int = BASES) -> list[Base]:
-        """The bases of this map that can be raided, with the starts around each."""
-        return [self.run(self._base(p)) for p in self.places(count) if p.kind == "base"]
+        """The bases of this map to raid, with the starts around each: those first that have a start with a jump."""
+        everywhere = [self.run(self._base(p)) for p in self.ground.bases(self.resources, len(self.resources))]
+        return sorted(everywhere, key=lambda base: not base.far_jumps)[:count]
 
     async def _base(self, place: Place) -> Base:
         hall = place.buildings[0][1]
         minerals = [r[1:] for r in self.resources if r[0] == "mineral" and math.dist(r[1:], hall) < 11]
-        line, refuge = mineral_line(hall, minerals)
-        return Base(place, tuple(line), tuple(refuge), tuple(await self._starts(line)))
+        line = mineral_line(hall, minerals)
+        return Base(place, tuple(line), tuple(refuges_around(hall, self.ground)), tuple(await self._starts(line)))
 
     async def _starts(self, line) -> list[Start]:
         """Spots with room around a mineral line, and the ways from there. The game's own path finder knows who jumps where."""
@@ -214,7 +247,7 @@ class RaidGame(battle.Game):
             await self._advance(battle.GAME_STEP)
             await self._look()
         self.ours = await self._create(raid.ours, start.spot, rng, player=1)
-        self.start_frame, self.inside, self.been_there, self.helped = self.frame, set(), False, not raid.help
+        self.start_frame, self.inside, self.been_there, self.met, self.helped = self.frame, set(), False, False, not raid.help
         self.came = {tag: self.types.name[u.unit_type] for tag, u in self.theirs.items()}  # who defends or works, by tag
         self.rng = rng
         await self.second.begin(self)
@@ -254,7 +287,7 @@ class RaidGame(battle.Game):
                 middle = middle or found[-1][1]
                 around = np.flatnonzero(np.hypot(x - middle[0], y - middle[1]) <= reach)
                 order = np.hypot(x[around] - middle[0], y[around] - middle[1]) + rng.uniform(0, 2, len(around))
-                spot = self.ground._free_spot(role, self.ground.cells[around[order.argsort()]], taken)
+                spot = self.ground._free_spot(role, around[order.argsort()], taken)
                 if spot is None:
                     raise RuntimeError(f"No room for a {name} at {base.place.name}")
                 taken.append((role, spot))
@@ -296,6 +329,9 @@ class RaidGame(battle.Game):
         dead = self.second.dead | self.dead
         self.broken |= {tag: u for tag, u in self.buildings.items() if tag in dead}
         self.been_there = self.been_there or any(d <= THERE for d in self._distances())
+        workers = [u for u in self.theirs.values() if self.types.name[u.unit_type] in WORKERS]
+        if not self.met and self.ours and workers:
+            self.met = battle._gaps(list(self.ours.values()), workers).min() < ALARM
 
     def _distances(self) -> list[float]:
         """Of our living units to the middle of the mineral line."""
@@ -327,15 +363,17 @@ class RaidGame(battle.Game):
         return {
             "net_value": 100 * (destroyed - lost) / worth, "destroyed": destroyed, "lost": lost, "ours_value": worth,
             "workers_killed": sum(n for k, n in killed.items() if k in WORKERS), "killed": dict(killed), "buildings": dict(broken),
-            "got_out": dict(out), "inside_at_end": dict(Counter(map(name, inside))), "been_there": self.been_there,
+            "got_out": dict(out), "inside_at_end": dict(Counter(map(name, inside))), "been_there": self.been_there, "met_workers": bool(self.met),
             "worker_seconds_idle": round(self.second.idle, 1), "help_came": self.helped and bool(self.raid.help),
             "end": self._end(), "frames": self.frames,
         }
 
 
 class ToThePlace:
-    """Every unit attack-moves to the mineral line, and shoots at what the game picks on the way: the reference. It knows no more than
-    its units, as it never asks where the enemies are."""
+    """Every unit attack-moves to the mineral line: the reference. On the way it stops at the first building in range and shoots it, as
+    the game does. It knows no more than its units, as it never asks where the enemies are."""
+
+    walks = False
 
     def __init__(self, game: RaidGame):
         self.game = game
@@ -344,17 +382,29 @@ class ToThePlace:
         self.decisions = 0
 
     def __call__(self, ours: list, theirs: list) -> list:
-
         renew = self.decisions % (battle.RENEW // battle.GAME_STEP) == 0
         self.decisions += 1
-        return [battle._order(u, AbilityId.ATTACK_ATTACK, Point2(self.game.told.place)) for u in ours] if renew else []
+        return [battle._order(u, self._how(u), Point2(self.game.told.place)) for u in ours] if renew else []
+
+    def _how(self, unit) -> AbilityId:
+        way = math.dist((unit.pos.x, unit.pos.y), self.game.told.place)
+        return AbilityId.MOVE_MOVE if self.walks and way > self.game.told.radius else AbilityId.ATTACK_ATTACK
+
+
+class WalkIn(ToThePlace):
+    """The same, but every unit walks until it is at the mineral line, and shoots at nothing before."""
+
+    walks = True
+
+
+SCRIPTS = {"attack-move": ToThePlace, "walk-in": WalkIn}
 
 
 def starts_of(raid: Raid, base: Base, number: int, seed: int) -> list[tuple[str, bool, Start | None]]:
-    """One start near and one far from the mineral line. For Reapers one of the two needs a jump, in turn over the bases."""
+    """One start near and one far from the mineral line. For Reapers one of the two needs a jump: the one that this base allows, and in
+    turn over the bases if it allows both."""
     rng = np.random.default_rng((seed, number))
-    chosen = []
-    for far in (False, True):
-        jumps = "Reaper" in raid.ours and far == bool(number % 2)
-        chosen.append(("far" if far else "near", jumps, base.choose(far, jumps, rng)))
-    return chosen
+    jump = None
+    if "Reaper" in raid.ours and base.far_jumps:
+        jump = base.far_jumps[number % len(base.far_jumps)]
+    return [("far" if far else "near", far == jump, base.choose(far, far == jump, rng)) for far in (False, True)]

@@ -25,6 +25,7 @@ from ladder_test import git
 from results import kept_maps
 
 OUT = "runs/raids"
+SCRIPTS = "attack-move", "walk-in"  # in raids.py
 MAPS = "PylonAIE_v4", "LeyLinesAIE_v3", "TorchesAIE_v4"
 BASES = 4  # on each map
 STATIC = {"Bunker": "production", "SpineCrawler": "supply", "PhotonCannon": "supply"}  # as large as which building of a base
@@ -65,7 +66,8 @@ RAIDS = {
 def play(options):
     """Play the raids. Runs in the container."""
     from policy import ModelPolicy
-    from raids import Defence, RaidGame, ToThePlace, starts_of
+    from raids import SCRIPTS as BY_NAME
+    from raids import Defence, RaidGame, starts_of
 
     game, second, parts = RaidGame(), Defence(not options.workers_stay), Counter()
     policy = replay = None
@@ -74,8 +76,8 @@ def play(options):
     def begin(map_name):
         nonlocal policy, replay
         game.start(Path(f"/maps/{map_name}.SC2Map"), seed=options.seed, second=second, hidden_map=True)
-        if options.policy_name == "attack-move":
-            policy = ToThePlace(game)
+        if options.policy_name in SCRIPTS:
+            policy = BY_NAME[options.policy_name](game)
         else:
             policy = ModelPolicy(game, options.model or options.policy_name.split("+")[0], fog=True, advance=options.advance)
         parts[map_name] += 1
@@ -127,7 +129,7 @@ def say(record: dict):
 
 def table(records: list[dict]) -> str:
     """The net value of each raid with its 95% range, and what is reported beside it."""
-    lines = [f"{'raid':24} played  net value (likely)       workers  got out  stayed away  help came"]
+    lines = [f"{'raid':24} played  net value (likely)       workers  got out  never met a worker  help came"]
     groups = {}
     for r in records:
         groups.setdefault(r["raid"] + ", jump" * r["jump"], []).append(r)
@@ -137,14 +139,14 @@ def table(records: list[dict]) -> str:
         out = mean(sum(r["got_out"].values()) / sum(RAIDS[r["raid"]].ours.values()) for r in some)
         lines.append(
             f"{name:24} {len(some):6}  {middle:+6.0f} ({middle - about:+.0f} to {middle + about:+.0f})".ljust(60)
-            + f"{mean(r['workers_killed'] for r in some):5.1f}  {out:7.0%}  {mean(not r['been_there'] for r in some):11.0%}"
+            + f"{mean(r['workers_killed'] for r in some):5.1f}  {out:7.0%}  {mean(not r['met_workers'] for r in some):18.0%}"
             + f"  {mean(r['help_came'] for r in some):9.0%}")
     return "\n".join(lines)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--policy", default="raid", help=f"attack-move, {', '.join(RULES)}, or the zip of a model in runs/")
+    parser.add_argument("--policy", default="raid", help=f"{', '.join((*SCRIPTS, *RULES))}, or the zip of a model in runs/")
     parser.add_argument("--mission", choices=("raid", "attack"), help="what our units are told, both with the middle of the mineral line. "
                         "Default: raid for the rule raid, attack for all else, as no model has seen a raid")
     parser.add_argument("--advance", action="store_true", help="units attack-move to the mineral line while they know of no enemy")
@@ -170,9 +172,9 @@ def main():
     model = Path(options.policy).resolve() if options.policy.endswith(".zip") else None
     if model and not model.is_file():
         parser.error(f"no file {model}")
-    if not model and options.policy not in ("attack-move", *RULES):
+    if not model and options.policy not in (*SCRIPTS, *RULES):
         parser.error(f"unknown policy {options.policy}")
-    if options.advance and options.policy == "attack-move":
+    if options.advance and options.policy in SCRIPTS:
         parser.error("--advance is only for models and rules")
     options.mission = options.mission or ("raid" if options.policy == "raid" else "attack")
     name = (name_of(model) if model else options.policy) + "+advance" * options.advance

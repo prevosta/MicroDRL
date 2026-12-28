@@ -469,3 +469,22 @@ The first four rows are measured by [real_fog.py](../.scratch/army-fights/resear
 **Fights with a hidden map** can be staged since 2026-12-27: `Game.start(..., second=..., hidden_map=True)`, off by default. In 24 fights in one game on Pylon, in places of each kind, neither player saw an enemy at the start, and all ended by kills ([hidden_map.py](../.scratch/army-fights/research/hidden_map.py)). It takes a second player that tells its own units, as our game reports neither enemies nor deaths out of sight. It is needed before a lesson for Tanks or Cyclones.
 
 Not a difference: an enemy's cooldowns, orders and upgrades are hidden in both. Not checked: how often a ladder fight has nobody in front of the Tanks, so how much the first row matters there.
+
+## What happens in a raid (2026-12-28)
+
+By [raid_probe.py](../.scratch/army-fights/research/raid_probe.py), on Pylon unless it says otherwise. Lines in `runs/raids/trial/trial.jsonl`.
+
+- **Workers stand still when they are created.** After one order to gather all 16 mine and go on by themselves, for all three races: they took 415 minerals in 30 seconds.
+- **A Spine Crawler, a Photon Cannon with a Pylon, a Bunker with 4 Marines and a Queen shoot,** each against a Reaper and a Marauder. A Cannon without a Pylon and an empty Bunker do not. A Spine Crawler shoots without creep. Marines go into a Bunker by the order "smart".
+- **Attack-moving units stop at the first building in range and shoot it.** 6 Hellions stood at a Barracks for the whole 32 seconds, 12 from the workers. So with attack-moving only 1 of 32 raids ever came within 8 of a worker, and `careful`, told to attack the mineral line, in 7 of 32.
+- **Running to the far side of the town hall can lead workers to the raiders,** who come from the open side. Single tries: at one start 6 Hellions killed all 16 that ran and 11 that mined. In `raids.py` they run to the spot around the town hall that is farthest from the raiders.
+- **Bases with a side that Reapers can jump:** a start 22 to 32 or 36 to 50 away where the jump saves at least 8, by the game's own path finder for a Marine and a Reaper. Only the way was asked for, not if the base has room for a raid.
+
+| Map | Bases | With such a start | Near | Far |
+|---|---|---|---|---|
+| Ley Lines | 18 | 10 | 6 | 8 |
+| Pylon | 14 | 10 | 6 | 4 |
+| Persephone | 15 | 6 | 2 | 4 |
+| Magannatha | 16 | 6 | 3 | 6 |
+| Ultralove | 14 | 6 | 2 | 4 |
+| Torches | 14 | 4 | 2 | 2 |
