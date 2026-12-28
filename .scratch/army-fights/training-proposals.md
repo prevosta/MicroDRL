@@ -2021,6 +2021,7 @@ Written on 2026-12-27 at 21:58, before either rule played a fight. On the user's
 
 - *From the side:* half of each kind starts as far from us as the others, as near to a right angle as the ground allows (60 to 120 degrees), with free ground straight to us. Places without such room are left out and counted.
 - *Sizes* on Ley Lines with the hidden map, factors 0.7, 1 and 1.4, 12 starts for each player, seed 500. Taken: where the two players win nearest to half on average, usable within 25 to 75%.
+- *Added after the first sizes, before any measurement:* four fights went from nearly always won at 0.7 to nearly always lost at 1 (both from the side with Zealots or Zerglings, the Banshees, the 10 Zealots). They get one more size, 0.85, with the same rule. Whoever is not usable then is left out.
 - *Measure* on Persephone, Pylon and Torches, up to 90 starts for each fight and player, seed 70000.
 - *Wrong* as in section 20: with sieging it loses at least 5 points of wins or trades 5 worse, range below 0. As nine fights are searched, one could look wrong by chance. So a fight that is found is played again on seed 80000, and counts only if it is wrong there too.
 - *If one is found,* it belongs into the lesson, and a second one is kept out if there are two. *If none is found,* that is said, the lesson has no such fight, and what the model does against air and from the side is tested after it.
