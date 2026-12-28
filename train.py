@@ -116,7 +116,7 @@ def learn(options):
             if options.teach:
                 rule, only, weight = zip(*((name, fights, float(count)) for name, count, *fights in options.teach))
             report = give_lessons(model, rule, options.lesson_fights, options.lessons, options.seed, only, weight,
-                                  options.copy_epochs, options.keep_share)
+                                  options.copy_epochs, options.keep_share, _another(options.hold_like))
             (out / "lessons.json").write_text(json.dumps(report, indent=2))
         if model.decisions < options.decisions:
             model.abilities = sorted({*model.abilities, *(options.new_abilities or ())})
@@ -141,6 +141,15 @@ def learn(options):
         games.close()
 
 
+def _another(hold_like: list[str] | None) -> tuple:
+    """The model that some fights are held like, and these fights."""
+    if not hold_like:
+        return None, ()
+    model = PPO.load("/like.zip", device="cpu")
+    model.abilities = offers.of(model, Path("/like.zip"))
+    return model, tuple(hold_like[1:])
+
+
 def _check_teaching(parser, options):
     if options.copy or not options.start:
         parser.error("--teach corrects a model of --from, and takes the place of --copy")
@@ -160,6 +169,12 @@ def _check_teaching(parser, options):
             parser.error(f"--teach {name}: its fights must be among --fights")
     if not 0 < options.keep_share <= 1:
         parser.error("--keep-share is above 0 and at most 1")
+    if options.hold_like:
+        model, *fights = options.hold_like
+        if not fights or not options.inside and not Path(model).is_file():
+            parser.error("--hold-like needs the file of a model and at least one fight")
+        if not set(fights) <= set(options.fights) - {f for _, _, *taught in options.teach for f in taught}:
+            parser.error("--hold-like: its fights must be among --fights, and no rule may teach them")
 
 
 def rate_at(decisions: int, options) -> float:
@@ -277,6 +292,8 @@ def main():
                         "kiting or kiting-stim, how much its decisions count, and the fights in which it teaches the "
                         "model of --from. stay: "
                         "the model as it was, to hold a fight with more weight")
+    parser.add_argument("--hold-like", nargs="+", metavar=("MODEL FIGHT", "FIGHT"), help="with --teach: the fights that "
+                        "are held as this model plays them, and not as the model of --from does")
     parser.add_argument("--keep-share", type=float, default=1, help="share of the decisions that only keep the model "
                         "as it was which a lesson uses. They count more for it. Less than 1 saves memory")
     parser.add_argument("--mark-weakest", action="store_true", help="the network also gets a mark on the weakest enemy "
@@ -315,6 +332,8 @@ def main():
         parser.error("--fights is needed")
     if bool(options.copy and options.start) != bool(options.copy_fights):
         parser.error("--copy-fights says where the rule teaches a model that --from names. All three go together")
+    if options.hold_like and not options.teach:
+        parser.error("--hold-like goes with --teach")
     if options.teach:
         _check_teaching(parser, options)
     if options.new_abilities and not options.decisions:
@@ -339,7 +358,7 @@ def main():
             "seed": options.seed, "decisions_planned": options.decisions, "fights": options.fights,
             "maps": options.maps, "fog": options.fog, "own_part": options.own_part,
             "copy": options.copy, "copy_fights": options.copy_fights, "teach": options.teach,
-            "keep_share": options.keep_share,
+            "keep_share": options.keep_share, "hold_like": options.hold_like,
             "new_abilities": options.new_abilities,
             "mark_weakest": options.mark_weakest, "copy_weight": options.copy_weight,
             "copy_epochs": options.copy_epochs,
@@ -358,6 +377,7 @@ def main():
     for folder, target in ((ROOT, "/app:ro"), (options.map_folder, "/maps:ro"), (out, "/run")):
         command += ["-v", f"{folder.resolve()}:{target}"]
     command += ["-v", f"{options.start.resolve()}:/from.zip:ro"] if options.start else []
+    command += ["-v", f"{Path(options.hold_like[0]).resolve()}:/like.zip:ro"] if options.hold_like else []
     # exec, so that a request to stop reaches Python
     command += [options.image, "sh", "-c", 'exec python -B train.py "$@" >> /run/log.txt 2>&1', "train"]
     command += [options.name, "--inside"]
@@ -371,6 +391,7 @@ def main():
     command += ["--copy", options.copy] if options.copy else []
     for teaching in options.teach or []:
         command += ["--teach", *teaching]
+    command += ["--hold-like", *options.hold_like] if options.hold_like else []
     command += ["--new-abilities", *options.new_abilities] if options.new_abilities else []
     command += ["--mark-weakest"] if options.mark_weakest else []
     command += ["--copy-fights", *options.copy_fights] if options.copy_fights else []
