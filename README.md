@@ -60,6 +60,7 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   `lessons.py`, which shoots and steps back; with `--decisions 0` it stops there. With `--from` and
   `--copy-fights`, the rule teaches a model only in those fights, and in the others it learns to stay as it is. `--copy aim` does the
   same, but teaches only to shoot the weakest enemy in range.
+  With `--teach`, which takes several rules, `--hold-like MODEL FIGHT ...` holds these fights as another model plays them.
   `--copy kiting-stim` is the kiting rule that also uses Stimpack. `--own-part 0` rewards every unit only
   for what the whole army does. `--rate 1e-4` learns in smaller steps,
   `--entropy 0.001` pays less for staying undecided between orders.

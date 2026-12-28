@@ -199,6 +199,22 @@ def test_a_fight_can_be_held_with_more_weight(monkeypatch):
     assert 1700 < report["examples"] < 1900 and report["same_by_rule"][0] > 0.95
 
 
+def test_a_fight_can_be_held_as_another_model_plays_it(monkeypatch):
+    monkeypatch.setattr("lessons.BATCH", 64)
+    monkeypatch.setitem(RULES, "made up", lambda inputs, allowed: inputs[:, 0].astype(int))
+    monkeypatch.setitem(RULES, "wrong", lambda inputs, allowed: 4 - inputs[:, 0].astype(int))
+    rows = SeatRows(TwoKinds(), 2)
+    better, model = (make_policy(rows, PossibleActions, n_steps=8, batch_size=8, gamma=0.5, seed=s) for s in (0, 1))
+    give_lessons(better, "made up", fights=400, lessons=1)
+    give_lessons(model, "wrong", fights=400, lessons=1)
+    report = give_lessons(model, ["wrong"], fights=400, lessons=2, keep=0.4, only=[("new",)], like=(better, ("old",)))
+    assert 4600 < report[1]["examples"] < 5000  # in each lesson 2,000 of the rule, and 0.4 of the 1,000 others
+    seen = np.concatenate([rows.reset() for _ in range(100)])
+    seen = seen[seen.any(axis=1)]
+    chosen, first, old = model.predict(seen, deterministic=True)[0], seen[:, 0], seen[:, 1] == 1
+    assert (chosen == first)[old].mean() > 0.95 and (chosen == 4 - first)[~old].mean() > 0.95
+
+
 def test_each_part_of_the_play_has_one_rule():
     """Loaded or not, somebody in range or not: aim, between and approach say together what kiting does."""
     rng = np.random.default_rng(0)

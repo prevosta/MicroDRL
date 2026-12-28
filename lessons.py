@@ -173,7 +173,7 @@ def fights_of(dones: np.ndarray, infos: list[list[dict]], seats: int) -> np.ndar
 
 
 def record(
-    rows, rules, fights: int, gamma: float, player=None, other=None, only=((),),
+    rows, rules, fights: int, gamma: float, player=None, other=None, only=((),), like=(None, ()),
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, float]:
     """Observations of living units, what to do there, the number of the rule that said so (from 1, or 0), the name of
     the fight, what the unit still got, and the share of fights won.
@@ -181,7 +181,8 @@ def record(
     rows: a SeatRows. player: chooses what is really played, the first rule if None. Else the examples also hold
     situations that only the pupil gets into. only: the fights in which each rule teaches. other: shows what to do in
     all other fights, and also in these when no rule has an opinion (-1). Of several rules with one, the first is taken.
-    Without `other` there is one rule, for all fights."""
+    Without `other` there is one rule, for all fights. like: who shows it instead of `other`, and in which fights."""
+    instead, there = like
     now, kept, won = rows.reset(), [], []
     while len(won) < fights:
         living = np.flatnonzero(rows.living)
@@ -195,16 +196,17 @@ def record(
         actions = np.zeros(rows.num_envs, dtype=int)
         actions[living] = shown[0] if player is None else player(seen)
         now, rewards, dones, infos = rows.step(actions)
+        shown.append(instead(seen) if instead else shown[-1])
         kept.append((living, seen, shown, rewards.copy(), dones.copy(), infos))
         won += [info["won"] for info in infos if "episode" in info]
     dones = np.array([k[4] for k in kept])
     returns, ended = returns_of(np.array([k[3] for k in kept]), dones, gamma)
     names = fights_of(dones, [k[5] for k in kept], rows.seats) if other else np.full(dones.shape, None, dtype=object)
     by_rule = [np.isin(names, list(o)) for o in only] if other else [ended]
-    examples = []
+    elsewhere, examples = np.isin(names, list(there)), []
     for step, (living, seen, shown, *_) in enumerate(kept):
-        *by_rules, shown = shown
-        taught = np.zeros(len(living), int)
+        *by_rules, shown, another = shown
+        shown, taught = np.where(elsewhere[step, living], another, shown), np.zeros(len(living), int)
         for number, (where, says) in enumerate(zip(by_rule, by_rules), 1):
             now_taught = where[step, living] & (says >= 0) & (taught == 0)
             taught, shown = np.where(now_taught, number, taught), np.where(now_taught, says, shown)
@@ -275,7 +277,7 @@ def teach_values(policy, observations: np.ndarray, actions: np.ndarray, returns:
 
 
 def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tuple = (), weight=1,
-                 epochs: int = EPOCHS, keep: float = 1) -> list[dict]:
+                 epochs: int = EPOCHS, keep: float = 1, like: tuple = (None, ())) -> list[dict]:
     """The rule plays the first lesson. The pupil plays the others, and learns what the rule would have done there. At
     the end the pupil plays once more, to learn what its own play earns.
 
@@ -284,6 +286,9 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
     weight: how much a decision of the rule counts, next to one that stays as it was.
     keep: the share of the decisions that stay as they were which is learned from. They count more, so that all together
     weigh the same. This saves memory.
+
+    like: another model, and the fights that the pupil learns to play as that one does, instead of as it did itself. They
+    count as decisions that stay. A rule must not teach there.
 
     Rules get all abilities that the game offers. The pupil gets those that it was taught before, and from the next lesson
     on also those that a rule has used here. Their names are in model.abilities, which its file keeps.
@@ -300,12 +305,18 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
     def as_before(seen):
         return before.predict(offers.limit_rows(seen.copy(), had), deterministic=True)[0]
 
+    def as_another(seen):
+        """An older model gets only the inputs that it knows, which are the first ones."""
+        known, seen = like[0].policy.features_extractor.inputs, offers.limit_rows(seen.copy(), offers.of(like[0]))
+        return like[0].predict(np.concatenate([seen[:, :known], seen[:, N_INPUTS:]], axis=1), deterministic=True)[0]
+
     def pupil(seen):
         return model.predict(offers.limit_rows(seen.copy(), model.abilities), deterministic=False)[0]
 
     def play(player):
         rules = [None if r == STAY else RULES[r] for r in rule]
-        return record(model.get_env(), rules, fights, model.gamma, player, as_before if some else None, only)
+        return record(model.get_env(), rules, fights, model.gamma, player, as_before if some else None, only,
+                      (as_another if like[0] else None, like[1]))
 
     examples, report = [], []
     for number in range(lessons):

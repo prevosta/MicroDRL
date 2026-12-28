@@ -1778,6 +1778,53 @@ Written on 2026-12-27 at 23:30, after the results above. It starts only when Orc
 - *Without a limit:* Hellions against Roaches 62 to 41%, -21.1 (-33.3 to -10.0), the largest loss; no lesson has that fight. All fights of Siege Tanks together 20 to 26%, +5.9 (2.5 to 9.4), of Marauders 36 to 38%, of Hellions 63 to 60%, -2.8 (-5.8 to 0.3).
 - *Reapers and Ghosts against all enemies:* Reapers 42 to 64% (810 starts), Ghosts 7 to 76% (630).
 
+### Proposed next: `army/solo-7`, Marauders alone
+
+Written on 2026-12-28, while sharpy-v1 of `army/solo-6` was played. It starts only if `army/solo-6` meets that limit too, and when Orchestrator has read this. If not, that is looked at first.
+
+*Why Marauders:* on the starts of step A (90 each, seed 60000) `step-back` is ahead of `army/careful` in all seven fights, and `army/solo-6` is about where `army/careful` is (seed 90000: 3 to 76% wins).
+
+| Marauders against | Wins, `army/careful` and `step-back` | Trade | |
+|---|---|---|---|
+| 8 Adepts (6 Marauders) | 9, 73% | -1, +56 | taught |
+| 9 Hellbats | 33, 92% | -14, +31 | taught |
+| 21 Marines | 1, 76% | -44, +41 | taught |
+| 8 Marauders | 60, 77% | +8, +21 | taught, held before |
+| 31 Zerglings | 51, 89% | -4, +19 | taught, held before |
+| 13 Roaches | 2, 87% | -22, +71 | kept out, should gain |
+| 8 Zealots | 82, 97% | +26, +25 | kept out, should hold |
+
+**The lesson:** as `army/solo-6` (weight 1, 8 lessons, a quarter of the held decisions, seed 0), from `army/solo-6`. 36 fights, 160 fights in a lesson instead of 150, so that each fight comes about as often.
+
+- *Taught by `step-back`:* the five above.
+- *Held as `army/solo-6` plays them,* 12: the nine that it was taught with Reapers and Ghosts, and Reapers against Adepts, Hydralisks and Marauders. `army/careful` is no model for these: it wins 28 and 5% of the taught ones.
+- *Held as `army/careful` plays them,* 19: the 15 fights with Marines and the three with Hellions that were held before, and new, 19 Hellions against 10 Roaches. New option `--hold-like` of `train.py`.
+- *Why `army/careful` there and not `army/solo-6`:* all limits for these fights are counted against `army/careful`. `army/solo-6` lost 4 points in each of the three that need Stimpack, although all three were held, and 21 with Hellions against Roaches. Whoever holds `army/solo-6` keeps these losses and adds the next ones. Where the two are level it costs nothing.
+- *What it may cost:* `army/solo-6` was better than `army/careful` against Cyclones (+13), which no lesson has. Some of that may go again.
+- *Two changes at once,* Marauders and who is held. If the old play is lost, it is not known at once which of the two did it. That is accepted, as holding `army/careful` can hardly make it less like `army/careful`.
+- *No stop by the share as taught.* Below 3 GB free the lessons stop. One attempt.
+
+**A fixed limit for every later lesson, asked for by Orchestrator:** the old play is always counted against `army/careful`, whichever model the lesson starts from, so that small losses can not add up unseen. The rows marked with * are this limit. Units taught later are counted against the model that learned them.
+
+| Limits | Against | Fights | Limit |
+|---|---|---|---|
+| *First, side by side:* full test v1 * | `army/careful` | 1,728 | loses at most 2 points of wins, and 2 of trade |
+| and Marauders, the five taught, seed 130000 | `army/solo-6` | 450 | gain at least half of the lead of `step-back` by trade, range above 0 |
+| Marauders against Roaches, kept out, seed 130000 | `army/solo-6` | 90 | range of the gain by trade above 0 |
+| Marauders against Zealots, kept out, seed 130000 | `army/solo-6` | 90 | loses at most 10 points of wins (few starts, the range is about 10 to each side) |
+| Reapers, all nine, seed 130000 | `army/solo-6` | 810 | lose at most 5 points of wins |
+| Ghosts, all seven, seed 130000 | `army/solo-6` | 630 | lose at most 5 points of wins |
+| Hellions against Marines, Marauders, Stalkers, Hydralisks * | `army/careful` | 360 | lose at most 5 points of wins |
+| Hellions against Roaches, seeds 90000 and 130000 * | `army/careful` | 180 | lose at most 10 points of wins |
+| 20 Marines against 20 * | `army/careful` | 288 | loses at most 5 points |
+| Needs Stimpack; punishes it * | `army/careful` | 864 each | lose at most 5 points each |
+| Cyclones * | `army/careful` | 576 | lose at most 5 points |
+| Only if all others are met: sharpy-v1, with `--advance`, played by Viewer * | `army/careful` | 216 | loses at most 5 points of wins, and 5 of trade |
+
+- If one of the first two misses, all else stops. *Reported without a limit:* every fight by itself, Siege Tanks, the other Hellion fights, the two v1 fights kept out of the lessons, and `army/solo-7` against `army/solo-6` in the rows with *.
+- *If it passes everything,* it is our best model. Siege mode comes next, once its rule sees when not to siege. *If v1 or a row with * is missed,* `army/solo-6` stays.
+- *Time, a guess:* 20 minutes of lessons, 45 for the deciding tests, about an hour for the others in three containers, 20 for sharpy.
+
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
 
 1. *Where it is lost:* the parts of v1 whose fights were held against those that were not (the witness, the two kept-out fights, the two maps without lessons). Lost only where nothing was held: the held fights do not carry over. Lost everywhere: learning itself harms the old play, as 25 passes with a rate of 1e-3 may do.
