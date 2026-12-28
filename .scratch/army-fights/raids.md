@@ -136,6 +136,38 @@ Both of the first two have one likely cause. A defender counts only once he is w
 - *The cause written above was wrong, or not enough:* counting defenders from farther off does not help in the two raids at all, and leaving when they are worth less than ours only costs elsewhere.
 - *The chosen version is not shown to be better than the first:* +34 and +30, with ranges that lie on each other.
 
+### What is missing: leaving for good
+
+Trace of 2026-12-28, 96 raids of the chosen version on Persephone, seeds 2000 to 2002. It looks for a cause and judges nothing. `research/raid_returns.py`.
+
+**A raider that leaves turns around again after about half a second.** Once the defenders are 3 cells beyond their reach they do not count any more, and the rule sends it in again. So it hovers at the edge of their reach and is shot there.
+
+| | 4 Reapers, better not | 6 Hellions, better not |
+|---|---|---|
+| Turned to leave, on average for each raider | 15 times | 8 times |
+| One leaving lasts, median | 2 looks, 0.4 seconds | 3 looks, 0.5 seconds |
+| Share of its health lost before it first left | 2% | 2% |
+| Share of its health lost after that | 46% at least | 70% at least |
+
+- *"At least":* the last hit, which kills, is not seen in the trace.
+- *So the first moment to leave is early enough,* and that is why `far` 3 and 5 changed nothing. They only move the edge at which the units hover.
+- *They do not come back from far away:* 34 of 96 Reapers and 20 of 144 Hellions ever came 3 cells nearer again after leaving. So it is a memory of a second and more that is missing, not of the whole raid.
+- *Still open:* what a raid scores in which all turn back for good. `research/raid_turn_back.py`, after the measurement: at the first sight of a defender, and when the defenders that were seen are worth more than ours. If even that is far below -10 in the two raids, the raid or the limit is wrong and not the rule. The limit stays as it is for this measurement.
+
+**Two ways to leave for good.** Compared at 12:20, before the measurement ended and before either was tried. Neither is a new version of the rule for this measurement.
+
+| | The unit remembers | An order from above |
+|---|---|---|
+| What happens | who leaves goes on leaving until the defenders are out of sight or, say, 8 cells beyond their reach | whoever commands the raid changes the mission of all from *raid* to *retreat*, once and for good |
+| What the policy needs | *Less than I first wrote:* it already sees the direction of its own order (`unit.order_x`, `order_y`, `moving`). A unit that walks away from the mineral line can be seen to leave, without a new input and without memory | nothing new: the mission is an input, and *retreat* is there. It has to know how to play it |
+| Decides by | what one unit sees: at most 8 enemies and 4 allies | what all of ours have seen together, also what is out of sight now |
+| Weak at | each unit leaves alone, and who is out of sight of the defenders goes in again. In the trace 34 of 96 Reapers did come back from 3 cells or more | needs a commander who tells it in time. In a game that is our bot, and in tests a few lines of script |
+| Fits | the short hovering, half a second long | whether the raid is worth it at all, which is the commander's decision anyway |
+
+*What I would take:* the order from above first. The two raids better left alone are lost because the raid was wrong and not because of a step, and nothing has to be taught for it if *retreat* is played well already. That is not known. Remembering by the direction of the order would come second, for the hovering in all raids.
+
+*A next rule* is judged on new seeds, with limits written beforehand, and after it is known whether -10 can be reached at all.
+
 *Not changed:* once all workers are dead it does not leave, which cost about 100 of 425 points in two raids that Inputs looked at. The rule has no memory: outside of the area it would turn around and go in again. *Nor for the Bunker,* where it had -62 to -86 with 8 Marines at all sizes, and +20 with the 14 of the final size. If that stays, it is a raid that the rule can not teach.
 
 ## What decides, 96 starts for each raid and player
