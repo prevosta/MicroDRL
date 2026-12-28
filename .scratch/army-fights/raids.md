@@ -42,7 +42,7 @@ Net value for each 100 of our army: what we destroyed, less what we lost. A work
 *Changed on 2026-12-28 after the first look by Inputs* (32 raids for each player, sizes not set, no limit judged): `army/careful` came near a worker in 7 of 32 raids, attack-moving in 1, the rule in 28. Attack-moving units stop at the first Barracks or Supply Depot in range and shoot it. So a gap between rule and model would mostly show that the model does not get there, and that needs a switch and not a lesson. Players 2 and 3 are new.
 
 1. **Our best model alone,** told to *attack* the mineral line. It has never seen the mission *raid*, so what it does with that input is chance. It is played with it as well, and only reported.
-2. **Our best model with the switch `reach_the_raid`** (`skills.py`), as `advance` for attacks: it walks to the mineral line while no worker is in range and no defender can hit it. All else is the model. **The rule is judged against this player,** as the switch costs no training.
+2. **Our best model with the switch `reach_the_raid`** (`skills.py`), as `advance` for attacks: it walks to the mineral line while no worker is in range and no defender can hit it. All else is the model. **The rule is judged against the better of players 1 and 2** over the six raids, as the switch costs no training. If the switch closes the gap, it is enough and no lesson is needed.
 3. **Walking in, then attack-moving,** and **attack-moving** all the way: the references. The second is almost empty, as it stops at buildings; it stays, since that is how the game works. For every player it is counted how often it did not come within 8 of a worker.
 4. **The rule `raid`:**
    - go to the mineral line when nobody is in reach;
@@ -62,8 +62,8 @@ Net value for each 100 of our army: what we destroyed, less what we lost. A work
 
 | Result | What follows |
 |---|---|
-| Over the six raids, the rule is at least 20 ahead of our best model with the switch in net value, range above 0, and not worse than -10 in the two where it is better not to go in | There is something to teach: a plan for a lesson, with raids as a small share **of the decisions** and not of the battles. In the Reaper work they were 30% of the battles and about 70% of the decisions |
-| The rule is not ahead, and our best model is above 0 | Raids work without a lesson. They become a test that every new model plays |
+| Over the six raids, the rule is at least 20 ahead of our best model, alone or with the switch, whichever is better, in net value, range above 0, and not worse than -10 in the two where it is better not to go in | There is something to teach: a plan for a lesson, with raids as a small share **of the decisions** and not of the battles. In the Reaper work they were 30% of the battles and about 70% of the decisions |
+| The rule is not ahead, and our best model, alone or with the switch, is above 0 | Raids work without a lesson. They become a test that every new model plays |
 | Neither is above 0 | The rule is not good enough to teach. Replays show why, and it is changed once |
 
 - *Only for some units:* if the rule is ahead with one kind of raider only, that one is taught.
