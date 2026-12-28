@@ -1590,7 +1590,7 @@ Written on 2026-12-27 before any of it was measured, on Orchestrator's questions
 - *Weapon ready:* it now shoots, as the rule says. `army/careful` often steps away even then, and wins more with it.
 - *Reloading:* it steps away far less than the old model and also less than the rule. That it was not taught by anybody. So here the old play faded, and the rule did not take its place.
 - *Targets:* they changed too. With the weapon ready against Zerglings, `army/careful` shoots the weakest in 29% and another in 26% of the decisions, `army/solo-2` 61% and 34%; mostly because it shoots where the old one stepped. Against 20 Marines, where nothing was lost, both choose the same in 96%.
-- Nobody in sight: the same choice in 87 to 98%.
+- Nobody in range: the same choice in 87 to 98%.
 
 All units stay in one policy, as the user wants. The plan of the next lesson, from `army/careful`, is written after all three, with its limits, before it starts. In its tests v1 comes first: if that is missed, the others are not played.
 
