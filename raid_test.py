@@ -72,22 +72,24 @@ RAIDS = {
 
 def play(options):
     """Play the raids. Runs in the container."""
+    from missions import TurnBack
     from policy import ModelPolicy
     from raids import SCRIPTS as BY_NAME
     from raids import Defence, RaidGame, starts_of
 
     game, second, parts = RaidGame(), Defence(not options.workers_stay), Counter()
+    game.turn_back = TurnBack(options.back_after, options.back_share)
     policy = replay = None
     bases = {}
 
     def begin(map_name):
         nonlocal policy, replay
         game.start(Path(f"/maps/{map_name}.SC2Map"), seed=options.seed, second=second, hidden_map=True)
-        if options.policy_name in SCRIPTS:
-            policy = BY_NAME[options.policy_name](game)
+        if options.policy_name.split("+")[0] in SCRIPTS:
+            policy = BY_NAME[options.policy_name.split("+")[0]](game)
         else:
             policy = ModelPolicy(game, options.model or options.policy_name.split("+")[0], fog=True, advance=options.advance,
-                                 reach=options.reach)
+                                 reach=options.reach, go_back=True)
         parts[map_name] += 1
         part = f"-{parts[map_name]}" if parts[map_name] > 1 else ""
         replay = f"{options.name}-{map_name}{part}.SC2Replay" if options.replays else None
@@ -160,6 +162,9 @@ def main():
     parser.add_argument("--advance", action="store_true", help="units attack-move to the mineral line while they know of no enemy")
     parser.add_argument("--reach", action="store_true", help="units walk to the mineral line until they are there or meet somebody, "
                         "whatever the model says. Their mission is a raid, but the model sees one to attack")
+    parser.add_argument("--back-after", type=float, metavar="SECONDS", help="call all raiders back this long after they first saw an enemy")
+    parser.add_argument("--back-share", type=float, metavar="SHARE", help="call all raiders back once the defenders that they have seen are "
+                        "worth more than this share of the raiders that live. With both, whichever comes first")
     parser.add_argument("--maps", nargs="+", default=MAPS)
     parser.add_argument("--raids", nargs="+", choices=RAIDS, default=list(RAIDS), metavar="RAID", help=", ".join(RAIDS))
     parser.add_argument("--bases", type=int, default=BASES, help="on each map")
@@ -191,6 +196,7 @@ def main():
         parser.error("--reach acts only on a raid")
     options.mission = options.mission or ("raid" if options.policy == "raid" or options.reach else "attack")
     name = (name_of(model) if model else options.policy) + "+advance" * options.advance + "+reach" * options.reach
+    name += "".join(f"+back-{what}-{value:g}" for what, value in (("after", options.back_after), ("share", options.back_share)) if value is not None)
     commit = git("rev-parse", "--short", "HEAD") + "+" * bool(git("status", "--porcelain"))
     file = new_file(options.out, f"{name.replace('/', '-')}-{options.mission}")
     kept = kept_maps(options.out)
@@ -205,6 +211,9 @@ def main():
     command += [options.image, "python", "-B", "raid_test.py", "--name", file.stem, "--commit", commit, "--policy-name", name]
     for option in ("mission", "bases", "repeat", "seed"):
         command += [f"--{option}", str(getattr(options, option))]
+    for option in ("back_after", "back_share"):
+        if getattr(options, option) is not None:
+            command += [f"--{option.replace('_', '-')}", str(getattr(options, option))]
     command += ["--factor", *map(str, options.factor)]
     command += ["--raiders", str(options.raiders)] if options.raiders else []
     command += ["--maps", *options.maps, "--raids", *options.raids, "--replays" if options.replays else "--no-replays"]

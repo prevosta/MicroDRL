@@ -24,3 +24,20 @@ def attack_the_enemy(theirs: list) -> Mission:
     """Attack where the enemy army is. theirs: raw units, at least one."""
     x, y = (sum(getattr(u.pos, axis) for u in theirs) / len(theirs) for axis in "xy")
     return Mission("attack", (x, y), max(math.hypot(u.pos.x - x, u.pos.y - y) + u.radius for u in theirs))
+
+
+@dataclass(frozen=True)
+class TurnBack:
+    """When a commander calls all raiders back, once and for good. Without a limit he never does.
+
+    after: seconds since the raiders first saw an enemy. share: of what those of ours are worth that still live. He calls them back when
+    the defenders that they have seen so far, and did not see die, are worth more."""
+
+    after: float | None = None
+    share: float | None = None
+
+    def why(self, seconds: float | None, ours: float, theirs: float) -> str | None:
+        """What makes him call them back now, if anything. seconds: None as long as they saw no enemy."""
+        if self.share is not None and theirs > self.share * ours:
+            return "defenders"
+        return "time" if self.after is not None and seconds is not None and seconds >= self.after else None

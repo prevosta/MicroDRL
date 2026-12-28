@@ -81,7 +81,7 @@ class ModelPolicy:
     """A trained model as a script, for battle.Game.fight."""
 
     def __init__(self, game: battle.Game, path, fog: bool = False, draw: bool = False, advance: bool = False,
-                 hold: bool = False, reach: bool = False):
+                 hold: bool = False, reach: bool = False, go_back: bool = False):
         """path: a model's file or a rule's name. fog: keep enemies from it that its units could not see in a real game.
         draw: choose actions by their probability, as in training, instead of the most likely one.
         advance: units whose mission is to attack or raid attack-move to its place while no enemy is known, whatever the model
@@ -89,7 +89,8 @@ class ModelPolicy:
         hold: units that defend then stand in the area of their mission, or come back to it, whatever the model says. And the
         model sees the mission to attack instead, as no model has learned to defend: .scratch/army-fights/defend.md
         reach: units on a raid then walk to its place until they are there or meet somebody, whatever the model says. And the model
-        sees the mission to attack the same place instead, as no model has seen a raid: .scratch/army-fights/raids.md"""
+        sees the mission to attack the same place instead, as no model has seen a raid: .scratch/army-fights/raids.md
+        go_back: units that are told to retreat then walk to the place, whatever the model says, as no model has learned it"""
         torch.set_num_threads(1)  # More are not faster for so few units, and would slow a training next to it
         self.game = game
         self.model = Rule(RULES[path]) if path in RULES else PPO.load(path, device="cpu")
@@ -99,7 +100,7 @@ class ModelPolicy:
         self.abilities = offers.NAMES if path in RULES else offers.of(self.model, path)  # a model gets only those that it was taught
         self.view.left = frozenset(offers.NAMES) - set(self.abilities)
         self.draw, self.hold, self.reach = draw, hold, reach
-        self.missing = [skills.advance] * advance + [skills.hold] * hold + [skills.reach_the_raid] * reach  # rules for when the
+        self.missing = [skills.advance] * advance + [skills.hold] * hold + [skills.reach_the_raid] * reach + [skills.go_back] * go_back  # rules for when the
         # model does not know what to do. The last one that says something is followed
 
     def reset(self):
