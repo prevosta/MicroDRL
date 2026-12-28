@@ -1592,6 +1592,12 @@ Written on 2026-12-27 before any of it was measured, on Orchestrator's questions
 - *Targets:* they changed too. With the weapon ready against Zerglings, `army/careful` shoots the weakest in 29% and another in 26% of the decisions, `army/solo-2` 61% and 34%; mostly because it shoots where the old one stepped. Against 20 Marines, where nothing was lost, both choose the same in 96%.
 - Nobody in range: the same choice in 87 to 98%.
 
+**Answer to 2: no, `step-back` is worse than `army/careful` with Marines, so it does not teach them** (19:55, 1,728 same starts): wins 83 against 90%, -7.1 (-9.2 to -4.9); trade -10.7 (-12.7 to -8.6).
+
+- *Mostly* 12 Marines + 4 Marauders against 7 Adepts + 3 Stalkers: 15 against 78% wins. Of the other eleven fights it is beyond chance worse by trade in six, and better in one: 16 Marines against 34 Zerglings, 100 against 95% wins, trade +4.5 (0.5 to 8.7).
+- So `army/careful` stays the teacher for Marines and for mixes with them. For units alone each is asked by itself: Marauders alone won 84% with the rule and 34% with the model.
+- `army/careful` played v1 on older code (34ba23d) and the rule on 8ca466c.
+
 All units stay in one policy, as the user wants. The plan of the next lesson, from `army/careful`, is written after all three, with its limits, before it starts. In its tests v1 comes first: if that is missed, the others are not played.
 
 **Does a lesson for two units help the others?** Written on 2026-12-27, before Reapers and Siege Tanks were measured and before any lesson. If the gap is one and the same (point 11 of step A), teaching two units may teach all.
