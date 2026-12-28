@@ -11,7 +11,7 @@ from sc2.ids.unit_typeid import UnitTypeId
 from sc2.position import Point2
 
 import battle
-from army_test import WORKER, WORKERS
+from army_test import WORKERS, trade_value
 from battlefield import RAMP, Place
 from missions import Mission
 from raid_test import BASES, STATIC, Raid
@@ -177,10 +177,67 @@ class Defence(ModelPlayer):
                 and math.dist((u.pos.x, u.pos.y), hall) < 11]
 
 
+class Course:
+    """What happens during a raid, to say afterwards why it went as it did. It looks after every step."""
+
+    KINDS = "worker", "defender", "building"
+
+    def __init__(self, types: battle.UnitTypes):
+        self.types = types
+        self.shots, self.choices = Counter(), Counter()  # by what they were fired at: all, and those with a choice
+        self.best, self.best_at = 0.0, 0  # the highest net value so far, if the raid had ended then with all living units saved
+        self.near = 0.0  # seconds that our units were at the mineral line, added over all of them
+        self.before = {}  # what we saw at the last look, by tag
+        self.frame = None
+
+    def look(self, units: list, dead: set, frame: int, net_value: float, distances: list[float]):
+        """units: all that we see now. dead: tags of those that died since the last look. frame: since the start of the raid.
+        distances: of our living units to the middle of the mineral line."""
+        seen = {u.tag: u for u in units if u.alliance == battle.SELF or u.alliance == battle.ENEMY and u.display_type == 1}
+        for tag, now in seen.items():
+            was = self.before.get(tag)
+            # Its weapon has begun to reload since the last look
+            if was is not None and now.alliance == battle.SELF and now.weapon_cooldown > was.weapon_cooldown:
+                self._shot(was, now, dead)
+        if net_value > self.best:
+            self.best, self.best_at = net_value, frame
+        if self.frame is not None:
+            self.near += sum(d <= THERE for d in distances) * (frame - self.frame) / SECOND
+        self.before, self.frame = seen, frame
+
+    def _shot(self, was, now, dead: set):
+        """Who was hit: whom it aimed at before if he died of it, as then it aims at the next one already."""
+        tag = was.engaged_target_tag if was.engaged_target_tag in dead else now.engaged_target_tag or was.engaged_target_tag
+        target = self.before.get(tag)
+        kind = self.kind(target) if target is not None else None
+        self.shots[kind or "unknown"] += 1
+        around = {self.kind(e) for e in self.before.values() if e.alliance == battle.ENEMY and self._in_range(was, e)}
+        if "worker" in around and around & {"defender", "building"}:
+            self.choices[kind or "unknown"] += 1
+
+    def kind(self, unit) -> str | None:
+        """None for what is none of the three, like a Larva."""
+        if self.types.name[unit.unit_type] in WORKERS:
+            return "worker"
+        if unit.unit_type in self.types.structures:
+            return "building"
+        return "defender" if self.types.weapons[unit.unit_type] else None
+
+    def _in_range(self, unit, enemy) -> bool:
+        weapon = self.types.weapon(unit, enemy)
+        gap = math.dist((unit.pos.x, unit.pos.y), (enemy.pos.x, enemy.pos.y)) - unit.radius - enemy.radius
+        return weapon is not None and gap <= weapon.reach
+
+    def result(self) -> dict:
+        return {"shots": dict(self.shots), "shots_with_choice": dict(self.choices), "best_net_value": self.best,
+                "best_at": self.best_at, "unit_seconds_near": round(self.near, 1)}
+
+
 class RaidGame(battle.Game):
     """Plays raids. `start` takes a Defence as the second player, with a hidden map."""
 
     raid = base = None
+    died = frozenset()  # tags of all that died in this step
     helped = None  # game frames into the raid at which the help came
     met = False  # whether one of ours ever came near a worker, as near as makes them run
     buildings, broken, been_there = {}, {}, False  # buildings of the base by tag, and those that we destroyed
@@ -259,6 +316,8 @@ class RaidGame(battle.Game):
         self.start_frame, self.inside, self.been_there, self.met, self.helped = self.frame, set(), False, False, None
         self.came = {tag: self.types.name[u.unit_type] for tag, u in self.theirs.items()}  # who defends or works, by tag
         self.rng = rng
+        self.course, self.lost_before_help = Course(self.types), 0
+        self._watch(set())
         await self.second.begin(self)
 
     async def _tell(self, orders: list):
@@ -324,6 +383,7 @@ class RaidGame(battle.Game):
         return max(fitting, key=lambda s: math.dist(s.spot, start.spot)).spot
 
     async def _step(self, orders: list):
+        self.died = set()
         await super()._step(orders)
         seen = self.second.seen
         if self.raid.help and self.helped is None and seen is not None and self.frame - seen >= HELP * SECOND:
@@ -333,10 +393,19 @@ class RaidGame(battle.Game):
             self.theirs |= came
             self.came |= {tag: self.types.name[u.unit_type] for tag, u in came.items()}
             self.second.join_in(came)
+        self._watch(self.died)
+
+    def _watch(self, dead: set):
+        """Write down what this moment tells about the course of the raid."""
+        living = Counter(self.types.name[u.unit_type] for u in self.ours.values())
+        self.course.look(self.units, dead, self.frames, self._net_value(living), self._distances())
+        if self.helped is None:
+            self.lost_before_help = sum(self.raid.ours.values()) - len(self.ours)
 
     async def _look(self):
         await super()._look()
         dead = self.second.dead | self.dead
+        self.died |= dead
         self.broken |= {tag: u for tag, u in self.buildings.items() if tag in dead}
         self.been_there = self.been_there or any(d <= THERE for d in self._distances())
         workers = [u for u in self.theirs.values() if self.types.name[u.unit_type] in WORKERS]
@@ -360,24 +429,35 @@ class RaidGame(battle.Game):
 
     def result(self) -> dict:
         """How a raid that is over went. Whoever is still inside counts as lost, or it would pay to stay until the time is up."""
-        price = self.types.value
-        value = lambda name: WORKER if name in WORKERS else price[name]
         inside = [u for u, d in zip(self.ours.values(), self._distances()) if d <= OUTSIDE]
         name = lambda u: self.types.name[u.unit_type]
-        killed = Counter(kind for tag, kind in self.came.items() if tag not in self.theirs)
-        broken = Counter(map(name, self.broken.values()))
-        worth = sum(value(k) * n for k, n in self.raid.ours.items())
+        killed, broken = self._destroyed()
         out = Counter(map(name, self.ours.values())) - Counter(map(name, inside))
-        lost = worth - sum(value(k) * n for k, n in out.items())
-        destroyed = sum(value(k) * n for k, n in (killed + broken).items())
+        worth, destroyed = self._value(self.raid.ours), self._value(killed + broken)
+        lost = worth - self._value(out)
         return {
-            "net_value": 100 * (destroyed - lost) / worth, "destroyed": destroyed, "lost": lost, "ours_value": worth,
+            "net_value": self._net_value(out), "destroyed": destroyed, "lost": lost, "ours_value": worth,
             "workers_killed": sum(n for k, n in killed.items() if k in WORKERS), "killed": dict(killed), "buildings": dict(broken),
             "got_out": dict(out), "inside_at_end": dict(Counter(map(name, inside))), "been_there": self.been_there, "met_workers": bool(self.met),
             "worker_seconds_idle": round(self.second.idle, 1), "help_came": self.helped is not None,
             "first_seen": None if self.second.seen is None else self.second.seen - self.start_frame, "help_at": self.helped,
-            "end": self._end(), "frames": self.frames,
+            "end": self._end(), "frames": self.frames, **self.course.result(), "lost_before_help": self.lost_before_help,
+            "lost_after_help": sum(self.raid.ours.values()) - len(self.ours) - self.lost_before_help,
         }
+
+    def _value(self, army: dict[str, int]) -> int:
+        return trade_value(self.types.value, army)
+
+    def _destroyed(self) -> tuple[Counter, Counter]:
+        """The enemies and the buildings that died, by name."""
+        return (Counter(kind for tag, kind in self.came.items() if tag not in self.theirs),
+                Counter(self.types.name[u.unit_type] for u in self.broken.values()))
+
+    def _net_value(self, saved: dict[str, int]) -> float:
+        """What we destroyed so far less what we lost, for each 100 of our army. saved: those of ours that count as not lost."""
+        killed, broken = self._destroyed()
+        worth = self._value(self.raid.ours)
+        return 100 * (self._value(killed + broken) - worth + self._value(saved)) / worth
 
 
 class ToThePlace:
