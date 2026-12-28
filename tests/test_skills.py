@@ -6,7 +6,7 @@ from sc2.ids.ability_id import AbilityId
 import view
 from lessons import RULES
 from missions import Mission
-from skills import BOOST, CARGO, advance, boost, carry, ghost, heal, hold, lock_on, mine, raid, repair, siege
+from skills import BOOST, CARGO, advance, boost, carry, ghost, heal, hold, lock_on, mine, raid, reach_the_raid, repair, siege
 from test_view import BURROWED, CYCLONE, GHOST, MINE, TEMPLAR, MARINE, MEDIVAC, SCV, SIEGED, TANK, ZERGLING, abilities, enemy, look, seeing, unit
 from view import ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, MOVE_PLACE, STEPS, USE
 
@@ -297,6 +297,20 @@ def test_a_raider_goes_to_the_place_and_shoots_workers_first():
     inputs, _ = look(seeing(), [unit(1, MARINE, 20, 30)], [enemy(11, ZERGLING, 23, 30), enemy(12, SCV, 24, 30)], mission=RAID)
     assert ATTACK_ENEMY <= both < ATTACK_ENEMY + ENEMIES and inputs[0, INPUTS.index(f"enemies{both - ATTACK_ENEMY + 1}.worker")] == 1
     assert raider([(SCV, 30, 30)]) == ATTACK_ENEMY  # out of range: after it
+
+
+@pytest.mark.parametrize("others, at, walks", [
+    ([], 20, True),
+    ([(SCV, 30, 30), (MARINE, 29, 30)], 20, True),  # neither in range, and he can not hit yet
+    ([(SCV, 24, 30)], 20, False),
+    ([(MARINE, 24, 30)], 20, False),
+    ([], 57, False),  # it is there
+])
+def test_a_raider_is_taken_to_the_place_and_no_farther(others, at, walks):
+    enemies = [enemy(11 + k, *who) for k, who in enumerate(others)]
+    ours = [unit(1, MARINE, at, 30)]
+    assert reach_the_raid(*look(seeing(), ours, enemies, mission=RAID))[0] == (MOVE_PLACE if walks else -1)
+    assert reach_the_raid(*look(seeing(), ours, enemies, mission=Mission("attack", (60, 30), 6)))[0] == -1
 
 
 def test_a_raider_leaves_when_hurt_or_when_too_many_can_hit_it():
