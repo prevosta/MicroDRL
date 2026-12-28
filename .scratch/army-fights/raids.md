@@ -46,6 +46,21 @@ Changed on 2026-12-28 after the first look and before any sizing, with Inputs, w
 
 **4 Reapers against nobody is replaced,** decided on 2026-12-28 after the sizing and before the measurement, on the advice of Inputs. No factor and no number of raiders brought its middle within 25 of 0: nobody defends for 20 seconds, so the rule kills most of the 16 workers before help comes. There the rule was 267 ahead of `army/solo-7`. Over six raids that alone is 44 points, more than the 20 that decide, so one easy raid would have given the verdict. In its place comes **4 Reapers against 2 Marines, help Marines,** sized in the same way. The old one is still played, and only reported.
 
+**The final sizes,** 2026-12-28, the defaults of `raid_test.py`, in the place of those in the first table. Played by Inputs on Persephone; the net values are from 24 other starts for each raid and player.
+
+| Raid | Raiders | At the start | Help | Middle | Rule | `army/solo-7` |
+|---|---|---|---|---|---|---|
+| reapers-marines | 5 Reapers | 2 Marines | 4 Marines | +11 | +37 | -15 |
+| reapers-queen | 4 Reapers | 1 Queen | 8 Zerglings | +16 | +49 | -17 |
+| hellions-queen-spine | 6 Hellions | 1 Queen, 1 Spine Crawler | 4 Roaches | -3 | +28 | -33 |
+| hellions-stalkers | 6 Hellions | 2 Stalkers | 2 Stalkers, 2 Zealots | +25 | +66 | -17 |
+| marines-cannon | 8 Marines | 1 Photon Cannon | 9 Stalkers | -6 | +25 | -38 |
+| marines-bunker | 14 Marines | 1 Bunker with 4 Marines | 3 Marines | -4 | +20 | -27 |
+
+- *`army/solo-7` plays without the switch:* over all raids and factors -30, with it -43, the rule +37.
+- *Two raids got one more round than written above:* marines-bunker was within 25 on 8 starts and at -48 on the 24, with no smaller factor left, so it has 14 Marines instead of 8. reapers-marines has 5 Reapers instead of 4. For marines-bunker the 24 starts had been seen before at the old size.
+- *On these starts the rule is ahead in all six,* by 45 to 94. It was sized here, so this decides nothing. The open question are the two raids better left alone.
+
 ## The score
 
 Net value for each 100 of our army: what we destroyed, less what we lost. A worker counts 100 on both sides (the user's decision), all else its price. A building counts only when it is destroyed. Never going in is worth 0.
@@ -107,7 +122,7 @@ Both of the first two have one likely cause. A defender counts only once he is w
 - **Then it is fixed** and judged in the measurement, on other maps and seeds. No second change. **The limit of -10 is judged again there;** having passed it on Persephone counts for nothing.
 - **The first version stays playable** as `raid-old`, and is shown beside the new one in the measurement if a place is free.
 
-*Not changed:* once all workers are dead it does not leave, which cost about 100 of 425 points in two raids that Inputs looked at. The rule has no memory: outside of the area it would turn around and go in again. *Nor for the Bunker,* where it had -62 to -86 at all sizes. If that stays, it is a raid that the rule can not teach.
+*Not changed:* once all workers are dead it does not leave, which cost about 100 of 425 points in two raids that Inputs looked at. The rule has no memory: outside of the area it would turn around and go in again. *Nor for the Bunker,* where it had -62 to -86 with 8 Marines at all sizes, and +20 with the 14 of the final size. If that stays, it is a raid that the rule can not teach.
 
 ## What decides, 90 starts for each raid and player
 
