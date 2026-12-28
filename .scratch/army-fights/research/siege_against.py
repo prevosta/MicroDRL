@@ -43,6 +43,7 @@ FIGHTS = [
     (TANKS, {"Adept": 9}, "Protoss", (), False),
     (TANKS, {"Zealot": 4, "Immortal": 3}, "Protoss", (), False),
     (TANKS, {"Marauder": 6, "HellionTank": 5}, "Terran", (), True),
+    (TANKS, {"Zergling": 34}, "Zerg", ("Zergling speed",), False),  # as the second, but from the front, so that lessons can stage it
 ]
 uses, theirs_now, side_of = 0, None, None
 place_units = battle.spots

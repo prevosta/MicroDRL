@@ -1,6 +1,7 @@
 """Why did army/solo-8 get worse with Ghosts? Trains nothing. training-proposals.md, section 20.
 
     python ghost_loss.py OUT solo-6=MODEL.zip NAME=MODEL.zip...     in the container, from /app
+    --quick before OUT: only Zealots, Hellbats and Zerglings, on Persephone, the check right after a lesson
 
 The first model plays Ghosts and Reapers against attack-move, with hidden enemies. In every decision all models say what they would do.
 A line for each fight and moment: how often each model steps away, does what the first one does, and does what each other one does.
@@ -19,6 +20,9 @@ from trade import _enemies, _unit  # noqa: E402
 from view import N_INPUTS, STEPS  # noqa: E402
 
 KINDS = ("Zealot", "HellionTank", "Zergling", "Adept", "Roach", "Marine")
+quick = sys.argv[1] == "--quick" and bool(sys.argv.pop(1))
+if quick:
+    KINDS = KINDS[:3]
 out, *rest = sys.argv[1:]
 models = dict(m.split("=") for m in rest)
 first = next(iter(models))
@@ -37,7 +41,7 @@ def moments(rows):
 
 game = battle.Game()
 with open(out, "a", buffering=1) as lines:
-    for map_name in ("PersephoneAIE_v4", "PylonAIE_v4", "TorchesAIE_v4"):
+    for map_name in ("PersephoneAIE_v4", "PylonAIE_v4", "TorchesAIE_v4")[: 1 if quick else 3]:
         game.start(Path(f"/maps/{map_name}.SC2Map"), seed=230000)
         enemy = battle.AttackMove(game.types)
         policies = {name: ModelPolicy(game, path, fog=True) for name, path in models.items()}

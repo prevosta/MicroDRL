@@ -2535,6 +2535,20 @@ The other two maps give the same within 2 points, so one is enough. **If one of 
 | Each fight that teaches not to siege, alone | `army/solo-6` | 90 | trades at most 10 worse. Before, only their average counted, and Immortals had -12.5 |
 | Hellions against the four; Roaches | `army/careful` | 360; 180 | as before: 5 and 10. `army/solo-8` was near with -4.4 |
 
+**Added after Orchestrator read and approved the plan** on 2026-12-28, before anything of it was played. The two guesses, "Ghosts twice" and "three times", are approved as guesses. If step 0 and the trial meet what is written, the lesson starts without further asking.
+
+- *A second look for single fights, once.* There are about five limits on single fights with 90 starts each, where chance moves the trade by about 9. A model that is truly 3 worse would miss at least one of them about one time in four. So a single fight that misses its -10 is played on 90 new starts (fast Zerglings from the side: 75) and **judged on all of them together.** Never a third time. This holds only for the single fights without siege and the two kept-out ones, **not for the Ghosts, v1, the quick check or any other row.**
+- *Adopted only if it is also no worse than `army/solo-7`, our best model, and better where it was taught:*
+
+| Against `army/solo-7` | Starts | Limit |
+|---|---|---|
+| v1 | 3,456 | loses at most 2 points of wins |
+| 20 Marines against 20 | 1,152 | loses at most 5 points of wins |
+| Marauders, the five taught | 450 | lose at most 5 points of wins |
+| Reapers; Ghosts | 810; 630 | lose at most 5 points of wins each |
+| **The four siege fights** | 360 | **trades better, range above 0.** `army/solo-7` still has to play them |
+| sharpy-v1, last | 432 | loses at most 5 points of wins and 5 of trade |
+
 *What can go wrong:* more weight on not sieging may cost the siege itself. The four siege fights show it, and it has to keep half of the teacher's lead there. The new limits for single fights are 90 starts each, where chance moves the trade by about 9 points: a level model misses one of them now and then. That price is meant.
 
 *Time, a guess:* 20 minutes for step 0, 10 for the trial, 40 to 60 for the lesson, 10 for the quick check, 90 for the tests in two or three containers, 50 for sharpy. The lesson itself stays under 2 hours and needs all of the memory.
