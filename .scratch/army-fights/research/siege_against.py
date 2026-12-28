@@ -2,7 +2,8 @@
 second player. training-proposals.md, section 20.
 
     python siege_against.py OUT SEED EACH MAP,MAP... NUMBER:FACTOR...     in the container, from /app. It runs two games
-    --players=NAME,NAME... before OUT: others of OURS than the first two
+    --players=NAME,NAME... before OUT: others of OURS than the first two. "/m/NAME.zip" is a model, which goes to the enemy as `advance`
+    does. "/m/NAME.zip+RULE": it commands all units but the Tanks, and RULE of OURS these
 
 A replay of each fight on each map is saved next to OUT if /replay-maps is there."""
 import functools
@@ -15,11 +16,12 @@ sys.path[:0] = ["/app", "/app/.scratch/army-fights/research"]
 import battle  # noqa: E402
 import lessons  # noqa: E402
 import numpy as np  # noqa: E402
+import offers  # noqa: E402
 import skills  # noqa: E402
 from policy import ModelPolicy  # noqa: E402
 from second import ModelPlayer  # noqa: E402
 from skills_measure import TANKS, sized, text  # noqa: E402
-from view import USE  # noqa: E402
+from view import INPUTS, USE  # noqa: E402
 
 FEW = {"Marine": 4, "SiegeTank": 3}
 # Ours, theirs before they are sized, their race, their upgrades, if half of them come from the side
@@ -97,11 +99,31 @@ OURS = {
     "siege time": siege_if(time=2.5), "siege many time": siege_if(many=6, time=2.5),
 }
 
+def model_with(name: str):
+    """A model in the place of a rule, alone or with one of OURS for the Tanks. It is offered only what it was taught."""
+    from stable_baselines3 import PPO
+
+    path, _, rule = name.partition("+")
+    model = PPO.load(path, device="cpu")
+    known, taught = model.policy.features_extractor.inputs, offers.of(model, Path(path))
+
+    def play(inputs, allowed):
+        offered = offers.limit(inputs, allowed.copy(), taught)
+        rows = np.concatenate([inputs[:, :known], offered], axis=1).astype(np.float32)
+        actions, go = model.predict(rows, deterministic=True)[0], skills.advance(inputs, allowed)
+        actions = np.where(go >= 0, go, actions)
+        if rule:
+            tanks = (inputs[:, INPUTS.index("abilities1.changes_form")] > 0) & (inputs[:, INPUTS.index("unit.range")] > 0)
+            actions = np.where(tanks, OURS[rule](inputs, allowed), actions)
+        return actions
+    return play
+
+
 if __name__ == "__main__":
     names = sys.argv.pop(1)[10:].split(",") if sys.argv[1].startswith("--players=") else list(OURS)[:2]
     out, seed, each, maps, *fights = sys.argv[1:]
     seed = int(seed)
-    lessons.RULES.update({name: counted(rule) for name, rule in OURS.items()} | {"melee-advance": melee})
+    lessons.RULES.update({name: counted(OURS[name] if name in OURS else model_with(name)) for name in names} | {"melee-advance": melee})
     game = battle.Game()
     with open(out, "a", buffering=1) as lines:
         for fight in fights:  # the enemy's race is fixed when a game starts

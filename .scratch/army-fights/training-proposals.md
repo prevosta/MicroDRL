@@ -2256,6 +2256,38 @@ Both against the rule as it was: +16.0 (12.6 to 19.4); against never sieging +21
 - *The rule as it was gains in all three unseen fights.* Of the fights played on other starts than those they were found with, it stays clearly wrong against Zealots with Charge and few in front, and against the Void Rays (tuning, seed 100000). Against the Tempests it was level this time.
 - *As written for this case:* the lesson teaches with the rule as it was where that gains, and with `step-back` where it is wrong. The model then has to find the difference by itself, from what it sees. That needs enough fights of both kinds, and at least one of each kept out.
 
+### Who teaches when Marines and Siege Tanks stand together?
+
+Written on 2026-12-28 at 05:20, before its first fight. No training. A lesson with Tanks is a lesson with mixes, as Tanks hardly ever stand alone. In the measurements above `step-back` played the Marines too. But in v1 `step-back` wins 83% with Marines and `army/careful` 90%. A lesson that teaches Marines beside Tanks to play like `step-back` could cost the play that we want to hold.
+
+*Players,* all going to the enemy when they know none, hidden map, against the same second player as above:
+
+1. `army/solo-6` for all units: what we have now. It was never taught Tanks.
+2. The siege rule as it was, `step-back` for all else: what was measured above.
+3. `army/careful` for the Marines, the siege rule for the Tanks.
+4. `army/careful` for the Marines, `step-back` for the Tanks, which never siege.
+
+*Fights,* 12, with the sizes found above: gain by sieging: 26 Marines from the side, Zerglings + Mutalisks, 13 Zealots, Roaches + Ravagers, Zerglings + Banelings, Marines + Tanks, 13 Adepts, Zealots + Immortals, Marauders + Hellbats from the side. Wrong: 5 Zealots with Charge against few in front, 34 fast Zerglings from the side, 4 Zealots + 2 Void Rays. Persephone and Pylon, up to 36 starts each, seed 120000.
+
+*What decides:*
+
+- *Who teaches the Marines:* `army/careful`, if player 3 over the nine fights that gain, each counting the same, trades at most 5 worse than player 2 (lower end of the range above -10). Otherwise `step-back`, in these fights only.
+- *Is there anything to teach:* the better of 2 and 3 has to trade at least 10 better than player 1 over the nine fights, range above 0. Otherwise there is no siege lesson.
+- *Which fights teach not to siege:* those of the three in which player 4 trades at least 5 better than player 3, range above 0.
+
+### Draft of the siege lesson, for Orchestrator to read
+
+*From which model?* The old play is always counted against `army/careful`, at most 2 points of v1.
+
+- *If `army/solo-7` is not adopted:* from `army/solo-6`, which lost 0.7 (-2.1 to 0.7).
+- *If it is adopted:* I argue for starting from `army/solo-7` all the same, and to hold more. Starting from `army/solo-6` would leave the Marauders out of every later model, or teach them again beside the Tanks, with two new things at once. The price of being wrong is known and small: v1 is played first, so a miss costs 20 minutes of lessons and about 50 of tests.
+- *How Marine play may be won back:* all fights with Marines are held as `army/careful` plays them, and *all* their decisions are used, not a quarter that counts four times. The loss is weighed the same, but each lesson then sees four times as many different moments. Not shown to help. What speaks for it: with a quarter, the fights that need Stimpack came back from -4.2 to -2.3 once `army/careful` was held there. It needs memory, so there are fewer kinds of fights in a lesson, and Reapers, Ghosts and Marauders stay at a quarter.
+- *A stop before the lesson counts as done:* v1 on 1,728 new starts. More than 2 points lost there, and nothing else is played.
+
+*How many starts a limit needs,* for this and all later tables. With 288 starts the range is about 5 points to each side, with 576 about 3.5, with 864 about 3, with 1,728 about 1.6. So a limit of 5 gets at least 864 starts, a limit of 10 at least 180, v1 its 1,728. Rows with small armies of one unit are judged together, not fight by fight.
+
+*Still open until the measurement above:* the fights, the teacher of the Marines, which fights are kept out (at least one of each kind), and the limits of the new rows.
+
 ## 21. Step C: healing and repair, first by rules
 
 Written on 2026-12-27, before either rule played a fight. No training. After section 20.
