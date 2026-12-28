@@ -9,7 +9,7 @@ import battle
 import offers
 import skills
 from lessons import RULES
-from missions import attack_the_enemy
+from missions import Mission, attack_the_enemy
 from sight import Sight
 from view import ATTACK_ENEMY, BLOCKS, ENEMIES, INPUTS, N_ACTIONS, N_INPUTS, View
 
@@ -81,13 +81,15 @@ class ModelPolicy:
     """A trained model as a script, for battle.Game.fight."""
 
     def __init__(self, game: battle.Game, path, fog: bool = False, draw: bool = False, advance: bool = False,
-                 hold: bool = False):
+                 hold: bool = False, reach: bool = False):
         """path: a model's file or a rule's name. fog: keep enemies from it that its units could not see in a real game.
         draw: choose actions by their probability, as in training, instead of the most likely one.
         advance: units whose mission is to attack or raid attack-move to its place while no enemy is known, whatever the model
         says. An enemy out of sight that the view still remembers is known.
         hold: units that defend then stand in the area of their mission, or come back to it, whatever the model says. And the
-        model sees the mission to attack instead, as no model has learned to defend: .scratch/army-fights/defend.md"""
+        model sees the mission to attack instead, as no model has learned to defend: .scratch/army-fights/defend.md
+        reach: units on a raid then walk to its place until they are there or meet somebody, whatever the model says. And the model
+        sees the mission to attack the same place instead, as no model has seen a raid: .scratch/army-fights/raids.md"""
         torch.set_num_threads(1)  # More are not faster for so few units, and would slow a training next to it
         self.game = game
         self.model = Rule(RULES[path]) if path in RULES else PPO.load(path, device="cpu")
@@ -96,8 +98,9 @@ class ModelPolicy:
         self.view, self.fog = View(game.unit_data, game.start_raw), fog
         self.abilities = offers.NAMES if path in RULES else offers.of(self.model, path)  # a model gets only those that it was taught
         self.view.left = frozenset(offers.NAMES) - set(self.abilities)
-        self.draw, self.hold = draw, hold
-        self.missing = [skills.advance] * advance + [skills.hold] * hold  # rules for when no enemy is known
+        self.draw, self.hold, self.reach = draw, hold, reach
+        self.missing = [skills.advance] * advance + [skills.hold] * hold + [skills.reach_the_raid] * reach  # rules for when the
+        # model does not know what to do. The last one that says something is followed
 
     def reset(self):
         self.view.reset()
@@ -114,6 +117,8 @@ class ModelPolicy:
         usual = mission or attack_the_enemy(theirs)
         told = self.game.told or usual
         shown = usual if self.hold else told
+        if self.reach and told.kind == "raid":
+            shown = Mission("attack", told.place, told.radius)
         inputs, allowed = await self.view.observe(
             self.game.client, self.game.observation, ours, [shown] * len(ours), self.game.time_left, hidden
         )

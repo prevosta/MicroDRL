@@ -7,7 +7,7 @@ import pytest
 import battle
 from policy import ModelPolicy
 from raid_test import RAIDS
-from raids import HARVEST, N_WORKERS, OUTSIDE, Defence, RaidGame, starts_of
+from raids import HARVEST, HELP, N_WORKERS, OUTSIDE, SCRIPTS, SECOND, Defence, RaidGame, starts_of
 
 pytestmark = pytest.mark.game
 
@@ -57,12 +57,20 @@ def test_how_a_raid_starts(game, name):
     assert {k for k in raid.theirs if k in static} <= built.keys()
 
 
-def test_who_never_goes_in_gets_nothing_and_the_help_comes(game):
+def test_who_never_goes_in_gets_nothing_and_is_not_seen(game):
     stage(game, "hellions-queen-spine")
     result = game.fight(Stand())
     assert (result["net_value"], result["end"], result["been_there"], result["met_workers"]) == (0, "time", False, False)
-    assert result["help_came"] and result["frames"] == game.limit and result["worker_seconds_idle"] < N_WORKERS
-    assert game.armies()[1] == {"Drone": N_WORKERS, "Queen": 1, "Roach": 4}
+    assert not result["help_came"] and result["first_seen"] is None and result["frames"] == game.limit and result["worker_seconds_idle"] < N_WORKERS
+    assert game.armies()[1] == {"Drone": N_WORKERS, "Queen": 1}
+
+
+def test_the_help_comes_after_the_first_raider_was_seen(game):
+    stage(game, "reapers-nobody")
+    result = game.fight(SCRIPTS["walk-in"](game))
+    late = result["help_at"] - result["first_seen"] - HELP * SECOND
+    assert result["help_came"] and result["first_seen"] > 0 and 0 <= late < 2 * battle.GAME_STEP
+    assert sum(kind == "Marine" for kind in game.came.values()) == 4
 
 
 def test_a_raid_by_the_rule(game):

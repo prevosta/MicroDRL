@@ -1,4 +1,5 @@
 """Raids, without the game: the script that commands workers and defenders, the end, and the net value."""
+import asyncio
 from types import SimpleNamespace
 
 import numpy as np
@@ -6,6 +7,7 @@ import pytest
 from sc2.ids.ability_id import AbilityId
 
 import battle
+import policy
 import raid_test
 import raids
 from army_test import FIGHTS
@@ -13,6 +15,7 @@ from missions import Mission
 from raid_test import RAIDS, Raid
 from raids import ALARM, CALM, OUTSIDE, SECOND, THERE, Base, Defence, RaidGame, Start, mineral_line, refuges_around, starts_of
 from battlefield import Ground, Place
+from view import ATTACK_PLACE, INPUTS, MOVE_PLACE, N_ACTIONS, N_INPUTS
 
 REAPER, SCV, MARINE, FIELD, HALL, BUNKER = 49, 45, 48, 341, 18, 24
 TYPES = battle.UnitTypes.__new__(battle.UnitTypes)
@@ -32,7 +35,7 @@ def unit(tag, x, y, kind=SCV, order=None):
 def defence(*units, runs=True):
     player = Defence(runs)
     player.types, player.base, player.race, player.frame, player.start_frame = TYPES, BASE, "Terran", 0, 0
-    player.refuge, player.near, player.idle, player.decisions, player.ours, player.posts = None, None, 0.0, 0, {}, {}
+    player.seen, player.refuge, player.near, player.idle, player.decisions, player.ours, player.posts = None, None, None, 0.0, 0, {}, {}
     player.join_in({u.tag: u for u in units})
     player.units = [*units, unit(90, 0, 7, FIELD), unit(91, 1, 7, FIELD), unit(92, 50, 50, FIELD)]
     return player
@@ -87,11 +90,11 @@ def raid(ours, came, theirs, frames=100, been_there=True, broken=()):
     game = RaidGame()
     game.loop.close()
     game.types, game.base, game.raid, game.limit = TYPES, BASE, RAIDS["reapers-nobody"], 1344
-    game.start_frame, game.frame, game.been_there, game.helped = 0, frames, been_there, True
+    game.start_frame, game.frame, game.been_there, game.helped = 0, frames, been_there, None
     game.ours = {k: unit(k, x, y, REAPER) for k, (x, y) in enumerate(ours)}
     game.came, game.theirs = came, {tag: None for tag in theirs}
     game.broken = {k: unit(k, 0, 0, kind) for k, kind in enumerate(broken)}
-    game.second = SimpleNamespace(idle=12.0)
+    game.second = SimpleNamespace(idle=12.0, seen=None)
     return game
 
 
@@ -188,3 +191,54 @@ def test_the_references_go_to_the_place():
         assert told(script(ours, [])) == {1: (hows[0], (0, 4)), 2: (hows[1], (0, 4))}
         assert script(ours, []) == []  # not again at once
     assert (*raids.SCRIPTS,) == raid_test.SCRIPTS
+
+
+def test_the_enemy_notices_when_it_first_sees_a_raider():
+    player = defence(unit(1, 0, 4, order=GATHER))
+    seen = []
+    for frame, raiders in ((4, []), (8, [unit(8, 30, 0, REAPER)]), (12, []), (16, [unit(8, 20, 0, REAPER)])):
+        player.frame = frame
+        player.decide(raiders)
+        seen.append(player.seen)
+    assert seen == [None, 8, 8, 8]
+
+
+@pytest.mark.parametrize("reach, shown, does", [(True, "attack", MOVE), (False, "raid", ATTACK)])
+def test_with_reach_a_model_sees_the_mission_to_attack_and_its_units_walk(monkeypatch, reach, shown, does):
+    """The model always says attack-move to the place."""
+    saw = []
+
+    class View:
+        def __init__(self, *_):
+            self.kinds, self.terrain, self.told = {}, None, None
+
+        def reset(self):
+            pass
+
+        async def observe(self, client, observation, ours, missions, time_left, hidden):
+            self.told = missions
+            return inputs(missions[0]), np.ones((1, N_ACTIONS), dtype=bool)
+
+        def with_missions(self, old, missions):
+            return inputs(missions[0])
+
+        def orders(self, actions):
+            return [MOVE if a == MOVE_PLACE else ATTACK for a in actions]
+
+    def inputs(mission):
+        row = np.zeros((1, N_INPUTS), dtype=np.float32)
+        row[0, INPUTS.index(f"mission.{mission.kind}")], row[0, INPUTS.index("mission.way")] = 1, 0.5
+        return row
+
+    def predict(rows, **_):
+        saw.extend(kind for kind in ("attack", "raid") if rows[0, INPUTS.index(f"mission.{kind}")])
+        return np.array([ATTACK_PLACE]), None
+
+    monkeypatch.setattr(policy, "View", View)
+    game = SimpleNamespace(told=Mission("raid", (0.0, 4.0), 8.0), unit_data=None, start_raw=None, client=None, observation=None, time_left=1,
+                           theirs={1: unit(1, 0, 0)})
+    player = policy.ModelPolicy(game, "raid", reach=reach)
+    player.model = SimpleNamespace(predict=predict)
+    player.withheld = set()
+    assert asyncio.run(player.decide([None], [SimpleNamespace(pos=SimpleNamespace(x=0, y=0), radius=1)])) == [does]
+    assert saw == [shown]
