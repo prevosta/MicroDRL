@@ -1827,6 +1827,21 @@ Written on 2026-12-28, while sharpy-v1 of `army/solo-6` was played. It starts on
 - *If it passes everything,* it is our best model. Siege mode comes next, once its rule sees when not to siege. *If v1 or a row with * is missed,* `army/solo-6` stays.
 - *Time, a guess:* 20 minutes of lessons, 45 for the deciding tests, about an hour for the others in three containers, 20 for sharpy.
 
+### Why does the old play slip, though it is held?
+
+Written on 2026-12-28 at 03:25, before the check was run. No training. `army/solo-6` lost 0.7 points in v1, `army/solo-7` 1.7 (-3.4 to -0.1). Until this is understood, no further lesson of this kind is proposed, even if `army/solo-7` passes; Orchestrator agrees and gave the three candidates.
+
+*The check:* `army/careful` plays v1 (12 fights, five maps, a third of the places, both sides), and in each of its decisions `army/solo-3`, `-4`, `-6` and `-7` say what they would do and how sure they are (`research/leak.py`). Counted: how often their first choice is another one than that of `army/careful`, by how sure that was, by the part of the play, for each fight and map.
+
+| What is found | What it speaks for | What would be tried |
+|---|---|---|
+| **A.** At least two thirds of the other choices of `solo-7` are where `careful` gave its own choice less than 60%, and there they are at least twice as frequent as elsewhere | a lesson holds only the first choice, and forgets how close the second was | hold all chances of `careful`, not only its first choice |
+| **B.** The share of other choices rises with the steps of learning (`solo-3` about 12,000, `-4` and `-6` 20,000, `-7` 38,000 with those of `-6`), by at least a third from `-3` to `-7`, and in the two fights and on the two maps without lessons as much as in the held ones | wear: every step moves everything a little | a smaller learning rate, or fewer passes |
+| **C.** In the fights that both lessons held, `solo-7` differs more than `solo-6`, and in those without lessons it does not | dilution: too few held decisions for each fight | more held decisions for the Marines |
+
+- More than one can hold; then the change is tried first whose sign is the clearest. *If none does,* the slip is not in how often the choice differs, but in a few choices that matter, and the fights that lost are looked at (20 Marines against 20, -7.6).
+- *What it can not show:* that the change helps. The models differ in more than one thing, and `solo-7` was held like `careful`, the others like the model they came from, which was `careful` for `-3`, `-4` and `-6` too. So the change is tried afterwards on recorded decisions, before a whole lesson is spent on it, and that is a plan of its own.
+
 **If v1 is missed: no lesson.** Even with 68% of the weight and too little teaching, the old play is then not held, and the cause lies elsewhere. Without training, in this order:
 
 1. *Where it is lost:* the parts of v1 whose fights were held against those that were not (the witness, the two kept-out fights, the two maps without lessons). Lost only where nothing was held: the held fights do not carry over. Lost everywhere: learning itself harms the old play, as 25 passes with a rate of 1e-3 may do.
