@@ -2487,6 +2487,58 @@ How often each model steps, in % of the decisions of Ghosts, played by `army/sol
 2. A quick check right after the lesson and before the long tests: how often Ghosts and Reapers step away while the weapon reloads and while it is ready, as in the table above, with its limit written beforehand.
 3. The fights in which sieging is wrong. If fast Zerglings from the side are taught, they are no longer kept out, and a new kept-out fight without siege is named.
 
+### The second siege lesson, plan for Orchestrator to read
+
+Written on 2026-12-28 at 12:20. Nothing of it is played before it is read. It repeats the lesson of `army/solo-8`, whose siege was learned, and changes what went wrong: the Ghosts, and when not to siege. The new model would be `army/solo-9`.
+
+**From `army/solo-6`,** as before. *Not from `army/solo-8`:* it has the worse Ghosts in it, and its own small loss in v1 would add up with that of one more lesson. *Not from `army/solo-7`:* it has used 1.5 of the 2 points allowed in v1. The Marauders are taught beside again, which worked.
+
+**1. Ghosts and Reapers held more firmly.** How they were held in `army/solo-8`: a quarter of their decisions was learned from, and each counted four times. So their weight was not cut. But Ghosts are few: with about 770 decisions in a fight, five fights in 43, they had roughly 9% of the weight, and Reapers 25% (computed from the fights of the Ghost check, not counted in the lesson itself).
+
+- *Now all decisions of the 12 fights,* four times as many different situations. That is what a quarter lacks.
+- *Those of the Ghosts count twice,* so that they weigh roughly 17%. Not more, as every point goes away from Marines and Tanks. Twice is a guess.
+- *Memory:* about 320,000 more decisions of 2 KB, 0.6 GB. `army/solo-8` had 3.4 GB free at the lowest, so this would pass below 3. So the lesson plays 3 games at a time instead of 4. The trial shows whether that is enough.
+- *That the timing was lost by too little weight is not shown,* only the likeliest reading of the check. The quick check below tells if it helped, before anything long is played.
+
+**2. The fights in which sieging is wrong.** `army/solo-8` was shown three, with weight 1, and sieged in 38, 49 and 53% of them.
+
+- *They count three times now:* Zealots with Charge (Tanks taught by `step-back`), Zealots + Void Rays, Zealots + Immortals (the model as it was). Siege is one order for each Tank in a fight, so few decisions show when not to. Three is a guess.
+- *Two more are tried first,* without training: 12 Marines + 3 Tanks against 8 Zealots with Charge, and against 34 fast Zerglings from the front. In the old records the first is 18 worse with siege, but on 12 starts only (-37 to 4). The second was not measured alone.
+- *Kept out, new:* **5 Zealots + 2 Tempests.** Sieging was worse there in two of three measurements: -25 (-37 to -14), -16 (-27 to -6), and -7 (-23 to 10), trade, 90, 90 and 60 starts. No model has been judged by it.
+- *Kept out, still:* fast Zerglings from the side. Lessons can not stage enemies from the side. If those from the front are taught, it is a near relative and no longer a clean test. Then the Tempests alone tell if it learned *when*.
+
+*Step 0, a measurement of about 20 minutes, no training:* the three fights with `army/careful` for the Marines and Tanks that siege, the same with Tanks that never do, and `army/solo-6`; Persephone and Pylon, 36 starts, hidden map. **A new fight is taught** if the better one without siege trades at least 5 better than the one with it, range above 0; that better one is the teacher. **The Tempests stay the kept-out fight** under the same condition. If they miss it, Orchestrator hears it, as we then have no clean one.
+
+**3. A quick check right after the lesson, before the long tests.** `ghost_loss.py` on Persephone, about 10 minutes, `army/solo-6` plays. Against Zealots, Hellbats and Zerglings, against `army/solo-6` in the same moments:
+
+| Steps away | `army/solo-7`, lost nothing | `army/solo-8`, lost | Limit for the new one |
+|---|---|---|---|
+| Ghosts, weapon reloads, enemy near | -4.6 | -10.1 | at most 7 points less often |
+| Ghosts, weapon ready, somebody in range | -5.7 | +4.4 | at most 2 points more often |
+| Reapers, weapon reloads, enemy near | -1.7 | -11.9 | at most 7 points less often |
+
+The other two maps give the same within 2 points, so one is enough. **If one of the three is missed, all stops:** no long tests, not adopted, no second try. *The limits lie between two models only,* so meeting them proves nothing. The Ghost fights are still played in full.
+
+**The lesson:** 8 lessons, 160 fights each, 3 games at a time, seed 0, all else as for `army/solo-8`: siege taught in the same four fights, Marines by `army/careful` in the 15 fights and beside the Tanks, five Marauder fights, four Hellion fights.
+
+- *First a trial of one lesson,* thrown away: siege is among the orders taught, and the memory computed from its number of decisions leaves at least 3 GB free at the end of the full one. Otherwise Reapers go back to a quarter, and the plan says so.
+- *Stop rule:* below 3 GB free, or after 75 minutes. One attempt.
+
+**The limits** are those of `army/solo-8`, in its order, with these changes:
+
+| | Against | Starts | Limit |
+|---|---|---|---|
+| *First of all:* the quick check | `army/solo-6` | 144 fights | as above |
+| *Then* v1 and the four siege fights | as before | as before | as before |
+| 5 Zealots + 2 Tempests, kept out | `army/solo-6` | 90 | trades at most 10 worse |
+| Fast Zerglings from the side | `army/solo-6` | 75 | trades at most 10 worse. `army/solo-8` had -11.6 |
+| Each fight that teaches not to siege, alone | `army/solo-6` | 90 | trades at most 10 worse. Before, only their average counted, and Immortals had -12.5 |
+| Hellions against the four; Roaches | `army/careful` | 360; 180 | as before: 5 and 10. `army/solo-8` was near with -4.4 |
+
+*What can go wrong:* more weight on not sieging may cost the siege itself. The four siege fights show it, and it has to keep half of the teacher's lead there. The new limits for single fights are 90 starts each, where chance moves the trade by about 9 points: a level model misses one of them now and then. That price is meant.
+
+*Time, a guess:* 20 minutes for step 0, 10 for the trial, 40 to 60 for the lesson, 10 for the quick check, 90 for the tests in two or three containers, 50 for sharpy. The lesson itself stays under 2 hours and needs all of the memory.
+
 ## 21. Step C: healing and repair, first by rules
 
 Written on 2026-12-27, before either rule played a fight. No training. After section 20.
