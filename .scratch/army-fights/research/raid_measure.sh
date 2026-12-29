@@ -3,7 +3,7 @@
 # Only the three players that decide, as Orchestrator chose on 2026-12-28: the rule cannot be taught any more. ALL=1 plays the other four too.
 # ORDER=1: what the order to come back is worth, five players on other seeds, as raids.md says.
 # ALONE=1 with it: all in one place, for when others play in the other two. The guard stops only ours.
-# TEACHER=1: whether the rule is good enough to teach army/solo-9, three players in one place, step 1 of the raid lesson in raids.md.
+# TEACHER=1: whether the rule is good enough to teach army/solo-9, three players in one place, step 1 of the raid lesson in raids.md. THIRD=1: only the third, as it was stopped once.
 # It plays a copy of that commit, so that nobody changes the code while it runs. Those that decide come first.
 set -u; export MSYS_NO_PATHCONV=1
 P=C:/Workspace/MicroDRL; W=$P/runs/worktrees/raid-measure; commit=$(git -C $P rev-parse --short "$1") || exit 1
@@ -43,7 +43,8 @@ WHOLE=$HOW; guard & g=$!
 more() { [ -z "${ALL:-}" ] || one "$@"; }
 if [ -n "${TEACHER:-}" ]; then  # share 0: back at the first defender that they see
 HOW="$HOW --raids reapers-marines reapers-queen hellions-queen-spine hellions-stalkers marines-cannon marines-bunker not-reapers not-hellions"
-one 1 $P/runs/army/solo-9/model.zip --reach --back-share 1 --mission raid; one 1 raid --back-share 1 --mission raid; one 1 raid --back-share 0 --mission raid
+[ -n "${THIRD:-}" ] || { one 1 $P/runs/army/solo-9/model.zip --reach --back-share 1 --mission raid; one 1 raid --back-share 1 --mission raid; }
+one 1 raid --back-share 0 --mission raid
 touch $OUT/ended; wait $g; date; exit
 fi
 if [ -n "${ORDER:-}" ] && [ -n "${ALONE:-}" ]; then
