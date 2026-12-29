@@ -2776,6 +2776,54 @@ Written on 2026-12-28 at 19:20. The user agreed to mixed armies if healing misse
 
 *Several are ahead for the same part:* the one with the better trade teaches.
 
+**The sizes, 2026-12-28, fixed before the measurement.** `army/solo-9` with `wait`, 24 fights for each size on Ley Lines, seeds 280000 to 284000:
+
+| Fight | Enemy | Won | Also tried |
+|---|---|---|---|
+| 23 | 16 Roaches, 3 Ravagers | 71% | 17 + 4: 17%, 18 + 4: 25% |
+| 24 | 16 Marines, 3 Tanks, 2 Medivacs | 58% | 14 Marines: 67% |
+| 25, kept out | 34 Zerglings, 12 Banelings | 58% | 38 + 13: 17% |
+| 26 | 6 Zealots, 4 Stalkers, 1 Colossus | 58% | |
+| 27 | 42 Zerglings, 5 Queens | 58% | 36 + 4: 100%, 48 + 6: 21% |
+| 28, kept out | 7 Zealots, 5 Stalkers, 1 Immortal | 62% | 6 + 4 + 1: 100%, 9 + 6 + 1: 0% |
+| 29, kept out | 12 Stalkers, 1 Colossus | 46% | 10 + 1: 96%, 12 + 2: 0% |
+| 30, kept out | 38 Zerglings, 12 Banelings | 54% | 30 + 10: 96% |
+| 31, the large battle | 9 Zealots, 7 Stalkers, 2 Immortals, 2 Colossi | 58% | **10 + 8 + 2 + 2, the first size: 33%** |
+
+- *Few units decide a lot:* two Stalkers more turn 96% into 46%. With 24 fights a share is only known to about 20, so 58% and 46% are the same for us.
+- *The large battle was too hard at its first size,* as was fight 25, while most others were too easy. That may be a first sign of row C, or only a bad guess of mine. The other players on the same starts will tell.
+- *In the large battle `army/careful` commanding all, with `wait`, is one more player,* as Orchestrator asked.
+
+**Result, 2026-12-28, 21:26: row B. The lesson is about the Medivacs alone, and size is not the weak spot.** 3,870 fights, `runs/army/mix/measure-*.jsonl`. Medivacs play `wait` everywhere. First `army/solo-9`, then how far each player is ahead of it, in wins and trade:
+
+| Fight | `army/solo-9` | Tanks by the rule | Infantry by `careful` | Infantry by `step-back` | All attack-move |
+|---|---|---|---|---|---|
+| 23 Roaches, Ravagers | 57%, +48 | **+21, +21** | -1, -1 | -31, -42 | -56, -64 |
+| 24 Marines, Tanks, Medivacs | 68%, +26 | +3, +6 | -6, -7 | +11, +11 | -57, -55 |
+| 26 Zealots, Stalkers, Colossus | 74%, +53 | no Tanks | -1, -4 | -74, -83 | -74, -88 |
+| 27 Zerglings, Queens | 57%, +43 | no Tanks | -13, -6 | -49, -62 | -57, -62 |
+| 25, kept out: Zerglings, Banelings | 52%, +21 | **-16, -11** | +9, 0 | -36, -20 | -50, -34 |
+| 28, kept out: Zealots, Stalkers, Immortal | 42%, +31 | no Tanks | +3, 0 | -40, -74 | -41, -56 |
+| 29, kept out: Stalkers, Colossus | 52%, +60 | **+24, +22** | -1, -3 | -11, -15 | -47, -50 |
+| 30, kept out: Zerglings, Banelings | 52%, +21 | **-18, -10** | -2, -2 | -49, -31 | -51, -36 |
+| **31, the large battle** | 68%, +39 | **+14, +17** | -4, -4 | -42, -39 | -66, -61 |
+
+| Over the four that may be taught | Wins | Trade |
+|---|---|---|
+| Tanks by the rule, counted as 0 where there are none | +6.1 (+2.5 to +9.7) | +6.8 (+4.3 to +9.3) |
+| *The same over the two with Tanks only* | *+12.2 (+5.0 to +19.4)* | *+13.5 (+8.6 to +18.5)* |
+| Infantry by `careful` | -5.3 (-10.8 to +0.3) | -4.4 (-8.6 to -0.2) |
+| Infantry by `step-back` | -35.8 (-41.1 to -30.6) | -43.8 (-48.0 to -39.6) |
+
+- **A gap in my plan.** It says "over the four fights" and forgot that two have no Tanks. As written the rule for Tanks misses 10; over the two with Tanks it would pass. That second reading was made after the numbers were known, so the plan is taken as written.
+- *There is also a reason in the numbers not to teach it as it is:* against Zerglings with Banelings, both kept out, the Tanks by the rule cost 16 to 18 wins. Over all five small fights with Tanks it is only +3.1 wins (-2.0 to +8.2) and +5.7 of trade (+2.5 to +8.8) ahead.
+- **What it says about Tanks:** `army/solo-9` is 14 to 24 wins behind against Roaches, Stalkers and the large Protoss army, and about 17 ahead against fast swarms. That points to *when* to siege, what it did not learn last time either, but nobody has looked at the fights themselves. The next thing for Tanks is a rule that has both, tried first without a lesson, on sizes and seeds not used here.
+- **The infantry is fine as it is.** Neither other player is ahead over the four. `step-back` leads against Marines with Tanks (+11), one fight of nine, so that is a hint and no more.
+- **Row C is not met.** In the large battle nobody is ahead that `army/solo-9` beats in the small ones: the rule for Tanks is ahead there, but not behind in the small ones.
+- *The large battle, as Orchestrator asked:* `army/solo-9` wins 68% with a trade of +39; `army/careful` commanding all but the Medivacs 61%, +34 (-6.7 wins, -20 to +7, not told apart); attack-move 2%, -22.
+
+**The lesson as it will be played, fixed before the trial:** everything of the last lesson as it was, its 45 fights, teachers and weights, and the six fights with Medivacs, where `medivacs-wait` teaches with weight 5, as two units in each are only about one decision in 70. Their other units are held as `army/solo-9` plays them.
+
 #### 2. The lesson
 
 **There is one thing to teach already: Medivacs that stay behind and stand still.** The lead is measured, +45.8 wins. The rule could go on doing it, but the user wants one policy for all units. It is also cheap: two units in each fight, no new ability, and the game goes on healing.
