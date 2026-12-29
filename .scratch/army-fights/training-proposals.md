@@ -2852,6 +2852,58 @@ The first miss stops all. The Medivacs are now played by the model itself.
 
 *Time, going by the last ones:* sizes 25 minutes, measurement 55 in two places, building 20, trial and lesson 35, tests 2.5 hours, sharpy 60. *Not in it:* Widow Mines, Ghost abilities, repair, pickup. They come mix by mix after this one.
 
+**The lesson and its result, 2026-12-28: `army/solo-10` is not adopted, `army/solo-9` stays the best model.** Lesson from 21:36 to 22:03, 1.15 million decisions, lowest free memory 3.4 GB. Tests stopped at the first miss, as planned; only the rows that had begun were finished.
+
+| | Against | Starts | Result, wins and trade | Limit | |
+|---|---|---|---|---|---|
+| Ghosts and Reapers, quick check | `army/solo-9` | 144 fights | +1.4, -3.7, -0.6 | -7, +2, -7 | met |
+| Medivacs, the four taught mixes and two healing fights | `army/solo-9` alone | 540 | +32.2 (+27.4 to +36.9), +31.4 (+27.9 to +34.7) | half of the lead of `wait`: has 0.81 of the wins, 0.78 of the trade | met |
+| *The same against the rule* | `army/solo-9` with `wait` | 540 | -7.6 (-12.0 to -3.1), -9.0 (-12.1 to -5.9) | none | |
+| Kept out: 32 Zerglings, 11 Banelings | the same | 90 | -3.3, -1.6 | trade -10 | met |
+| Kept out: 6 Zealots, 2 Colossi | the same | 90 | -5.6, -6.3 | -10 | met |
+| Kept out: Zerglings, Banelings | `army/solo-9` with `wait` | 90 | -2.2, -2.9 | trade -10 | met |
+| Kept out: Zealots, Stalkers, Immortal | the same | 90 | +5.6, -6.2 | -10 | met |
+| **Kept out: 12 Stalkers, 1 Colossus** | the same | 180 | **-18.9 (-27.2 to -10.6), -18.8 (-25.8 to -11.7)** | -10 | **missed** |
+| Kept out, all four kinds: Zerglings, Banelings | the same | 90 | -14.4, -6.3 | -10 | met |
+| The large battle | the same | 90 | -3.3, -5.4 | reported | |
+
+- *The second look made it clearer, not better:* 40 and 63% won on the 90 new starts, 38 and 52% on the first.
+- **It did learn Medivacs:** alone it is far better than `army/solo-9` alone. But `army/solo-9` with the rule `wait` is better still, and the bot can have that today.
+- Not played: siege, against siege, Cyclones, v1 and all other rows. Nothing is known about them.
+
+#### 4. Why does army/solo-10 lose against 12 Stalkers + 1 Colossus? Causes written before looking
+
+*Written on 2026-12-28 at about 22:40, after the first 90 starts (won 38 and 52%, trade -17.7) and before any replay or decision was looked at.* In the taught fight with a Colossus, against Zealots and Stalkers, it is also behind `army/solo-9` with `wait`: -17.8 wins, trade -25.1. So the two may have one cause.
+
+| | Possible cause | What would show it |
+|---|---|---|
+| 1 | **The Medivacs do not leave in time.** Stalkers shoot at air. The rule leaves when hurt and in reach, which is a rare moment, and the model copies only 84% of all decisions | Medivacs die earlier and more often than with `wait`; the decisions that differ are those of hurt Medivacs. With `wait` for its Medivacs, `army/solo-10` is level |
+| 2 | **The Medivacs do not stand still, or not near enough,** so that the game heals less | They live as long, but fewer decisions stand beside somebody hurt; less health is healed |
+| 3 | **The Marines and Marauders changed,** though they were held | `army/solo-10` with `wait` is still behind; with the infantry of `army/solo-9` it is not |
+| 4 | **The Tanks changed:** they siege less or later against few strong enemies | As 3, but it goes away with the Tanks of `army/solo-9`. It can not explain the taught fight, which has no Tanks |
+| 5 | **Chance,** with the worst of eleven fights looked at | The second look says so |
+
+*How:* first the decisions, in fights that are played again on the same starts: Medivacs, infantry and Tanks of `army/solo-10` against what `army/solo-9` and the rule would do in the same situation. Then, for the parts, 90 starts for each exchange, on the 90 of the first look and the 90 of the second. **What I expect:** cause 1.
+
+**The first test of the study decides more, written on 2026-12-28 at 23:05, before it is played.** The user agreed, through Orchestrator: if it succeeds, `army/solo-9` becomes a frozen base, and units that need it get a specialist of their own, first the raid lesson. If it misses, one shared model stays for the moment, and the user decides again with the row of `army/solo-10` with `wait` beside it.
+
+*Played:* 12 Stalkers + 1 Colossus against 10 Marines, 3 Marauders, 2 Tanks and 2 Medivacs, hidden map, on the 180 starts of the two looks above (seeds 290000 and 291000).
+
+| Player | Medivacs | All others |
+|---|---|---|
+| **The test** | `army/solo-10` | `army/solo-9` |
+| Reference, played already | `wait` | `army/solo-9` |
+| Reference, played already | `army/solo-10` | `army/solo-10` |
+| Beside it, no limit: causes 3 and 4 | `wait` | `army/solo-10` |
+
+**Success needs both:** (1) it trades at most 10 worse than `army/solo-9` with `wait`, on the mean; (2) it trades better than `army/solo-10` playing all, range above 0.
+
+*Beside it, without a limit:* the two new players in the taught fight with a Colossus, 6 Zealots + 4 Stalkers + 1 Colossus, on its 90 starts.
+
+- **These starts were seen before,** but only with other players, and the first limit is the old one that `army/solo-10` missed. The first 90 are also the ones on which this fight was picked as the worst of eleven, which makes the second condition a little easier there. So both conditions are also reported for the second 90 alone, without a limit.
+- *What a success says:* the lesson harmed the other units, and freezing them avoids that harm. It is one fight and one lesson.
+- *What a miss says, and what not:* that the Medivacs of `army/solo-10` play badly themselves. **It would not speak against a frozen base,** as nothing can harm units that do not learn. A miss with `army/solo-10` + `wait` level with `army/solo-9` + `wait` would mean exactly this. Agreed with Orchestrator before the first fight.
+
 ## 22. Step C: boost, pickup and drop, first by rules
 
 Written on 2026-12-27, before any of them played a fight. No training. In this order, after sections 20 and 21: Marines + Siege Tanks, healing, repair, boost, pickup.

@@ -227,8 +227,27 @@ def test_examples_of_all_lessons_are_kept_as_the_game_offered_them():
         kept.add(*(part.copy() for part in parts[-1]))
         whole = [np.concatenate(part) for part in zip(*parts)]
         for names in ((), STIMPACK):  # taken out first, and there again after it was taught
-            assert (kept.offered(names) == limit_rows(whole[0].copy(), names)).all()
+            got, exact = kept.offered(names)[:].numpy(), limit_rows(whole[0].copy(), names)
+            assert got.dtype == np.float32 and np.abs(got - exact).max() < 0.001
+            assert (got[:, N_INPUTS:] == exact[:, N_INPUTS:]).all()
         assert (kept.shown == whole[1]).all() and (kept.taught == whole[2]).all()
+
+
+def test_a_lesson_learns_the_same_from_observations_in_half_the_memory():
+    """What to do changes at one point of a finely stepped input. Both pupils find it at the same place."""
+    rng = np.random.default_rng(0)
+    seen = np.zeros((20000, N_INPUTS + N_ACTIONS), np.float32)
+    seen[:, :3], seen[:, N_INPUTS : N_INPUTS + 4] = rng.uniform(-3, 3, (len(seen), 3)), 1
+    shown = np.where(seen[:, 0] > 0.4, 1, 2)
+    kept = Kept()
+    kept.add(seen, shown, np.ones(len(seen), int))
+    choices, reports = [], []
+    for observations in (seen, kept.offered(())):
+        policy = make_policy(SeatRows(Shown(), 2), PossibleActions, n_steps=8, batch_size=8, seed=0).policy
+        reports.append(teach_actions(policy, observations, shown))
+        choices.append(policy.predict(seen, deterministic=True)[0])
+    assert (choices[0] == shown).mean() > 0.98 and (choices[0] == choices[1]).mean() > 0.99
+    assert abs(reports[0]["mean_probability"] - reports[1]["mean_probability"]) < 0.01
 
 
 def test_two_can_teach_in_one_fight(monkeypatch):

@@ -21,6 +21,7 @@ EARLIER = {
     "8762932dcf7f86b4": (*STIMPACK, "KD8 Charge", "Snipe", "EMP"),  # army/solo-1
     "7395d0cdd28875f4": (*STIMPACK, "KD8 Charge", "Snipe", "EMP"),  # army/solo-2
 }
+ALIKE = 2e-3  # inputs this near are the same: lessons keep them in 2 bytes, which moves one by up to 0.001
 ORDERED = [a for a in ABILITIES if a.order is not None]
 NAMES = [a.name for a in ORDERED]
 SAME = 3  # the first inputs of an ability slot change during a fight. The others are the same for all who have the ability
@@ -41,7 +42,7 @@ def of(model, path: Path | None = None) -> tuple[str, ...]:
 def _in_slots(inputs: np.ndarray, name: str) -> np.ndarray:
     """Which ability slots hold this ability: [unit, slot]."""
     slots = inputs[:, BLOCKS["abilities"]].reshape(len(inputs), SLOTS, SAME + ABOUT.shape[1])[:, :, SAME:]
-    return (np.abs(slots - ABOUT[NAMES.index(name)]) < 1e-4).all(axis=2)
+    return (np.abs(slots - ABOUT[NAMES.index(name)]) < ALIKE).all(axis=2)
 
 
 def limit(inputs: np.ndarray, allowed: np.ndarray, names) -> np.ndarray:

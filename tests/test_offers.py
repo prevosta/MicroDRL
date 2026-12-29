@@ -87,7 +87,7 @@ def test_a_lesson_adds_the_abilities_that_its_rules_use(monkeypatch, rules, taug
 
     monkeypatch.setitem(RULES, "sieges", sieges)
     monkeypatch.setitem(RULES, "walks", lambda inputs, allowed: np.full(len(inputs), 1))
-    teach = lambda policy, seen, *rest: learned.append(seen.copy()) or {}
+    teach = lambda policy, seen, *rest: learned.append(np.array(seen[:])) or {}
     monkeypatch.setattr("lessons.teach_actions", teach)
     monkeypatch.setattr("lessons.teach_values", teach)
     games = Tanks()
@@ -100,6 +100,13 @@ def test_a_lesson_adds_the_abilities_that_its_rules_use(monkeypatch, rules, taug
     played, steps = np.array(games.played), len(games.played) // 3
     assert not (played[:steps] == SIEGE).any()  # not taught yet
     assert (played[steps:] == SIEGE).any() == bool(taught)
+
+
+def test_abilities_are_known_from_inputs_in_half_the_memory():
+    """Moved by less than `ALIKE`, and no two abilities are nearly as near to each other."""
+    assert np.abs(offers.ABOUT.astype(np.float16) - offers.ABOUT).max() < offers.ALIKE
+    apart = np.abs(offers.ABOUT[:, None] - offers.ABOUT).max(axis=2) + 9 * np.eye(len(offers.NAMES))
+    assert apart.min() > 50 * offers.ALIKE
 
 
 def test_a_training_offers_only_these_abilities():
