@@ -14,6 +14,7 @@ from sc2.position import Point2
 import abilities
 import army_test
 import battle
+from army_env import ArmyEnv
 from lessons import kite
 from missions import Mission, attack_the_enemy
 from policy import ModelPolicy
@@ -199,6 +200,23 @@ def test_healing_is_our_choice(game, name, healer, hurt):
     life.append(scene.unit(1).health)
     print(name, "left alone and told to:", life, "active", inputs[0, INPUTS.index("abilities1.active")])
     assert life[0] == pytest.approx(40, abs=1) and life[1] > 50 and inputs[0, INPUTS.index("abilities1.active")] == 1
+
+
+@pytest.mark.parametrize("game_heals", [True, False])
+def test_in_lessons_the_game_heals_only_when_it_is_told_to(game, game_heals):
+    fight = army_test.Fight({"Marine": 1, "Medivac": 1, "SiegeTank": 1}, {"Zergling": 1}, "Zerg")
+    env = ArmyEnv({"a": fight}, [Path("/maps/PylonAIE_v4.SC2Map")], seats=3, game=game, game_heals=game_heals)
+    env.reset(seed=0)
+    marine, tank = (next(t for t, u in game.ours.items() if u.unit_type == kind.value) for kind in (U.MARINE, U.SIEGETANK))
+    game.run(game.client._execute(debug=sc2api_pb2.RequestDebug(debug=[
+        debug_pb2.DebugCommand(unit_value=debug_pb2.DebugSetUnitValue(
+            unit_value=debug_pb2.DebugSetUnitValue.Life, value=life, unit_tag=tag)) for tag, life in ((marine, 10), (tank, 90))])))
+    health = []
+    for _ in range(8):
+        env.step([KEEP] * 3)
+        health.append((game.ours[marine].health, game.ours[tank].health, game.ours[tank].unit_type))
+    print("Marine, Tank:", health)
+    assert (health[-1][0] > 15) == game_heals and health[-1][1:] == (90, U.SIEGETANK.value)
 
 
 def test_pick_up_and_drop(game):

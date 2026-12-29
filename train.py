@@ -72,7 +72,8 @@ def learn(options):
     seats = max(sum(f.ours.values()) for f in fights.values())
     maps = [Path(f"/maps/{name}.SC2Map") for name in options.maps]
     # Forked processes share the memory of the libraries. PyTorch must not have started its threads before
-    makers = [partial(ArmyEnv, fights, maps, seats, number=n, fog=options.fog, own_part=options.own_part)
+    makers = [partial(ArmyEnv, fights, maps, seats, number=n, fog=options.fog, own_part=options.own_part,
+                      game_heals=options.game_heals)
               for n in range(options.games)]
     games = ParallelGames(makers, start_method="fork")
     torch.set_num_threads(options.threads)
@@ -150,6 +151,9 @@ def _another(hold_like: list[str] | None, offers, load) -> tuple:
     return model, tuple(hold_like[1:])
 
 
+HEALERS = {"heal", "step-back-heal", "step-back-boost", "step-back-carry", "step-back-medivac"}  # rules that use it
+
+
 def _check_teaching(parser, options):
     if options.copy or not options.start:
         parser.error("--teach corrects a model of --from, and takes the place of --copy")
@@ -161,12 +165,17 @@ def _check_teaching(parser, options):
                         "heal", "repair", "step-back-heal", "step-back-repair",
                         "boost", "carry", "step-back-boost", "step-back-carry", "step-back-medivac",
                         "mine", "ghost", "step-back-mine", "step-back-ghost",
-                        "advance", "step-back-advance", "tanks-siege", "tanks-step-back", "stay", "like"):
+                        "advance", "step-back-advance", "tanks-siege", "tanks-step-back", "medivacs-wait", "stay", "like"):
             parser.error(f"--teach: unknown rule {name}")
         if not count.replace(".", "", 1).isdigit() or not float(count):
             parser.error(f"--teach {name}: {count} is no weight")
         if not set(fights) <= set(options.fights):
             parser.error(f"--teach {name}: its fights must be among --fights")
+    rules = {name for name, *_ in options.teach}
+    if options.game_heals and rules & HEALERS:
+        parser.error("--game-heals: the game would heal where a rule is to do it")
+    if "medivacs-wait" in rules and not options.game_heals:
+        parser.error("--teach medivacs-wait needs --game-heals, or nobody is healed where they stand still")
     if not 0 < options.keep_share <= 1:
         parser.error("--keep-share is above 0 and at most 1")
     if options.hold_like:
@@ -174,10 +183,10 @@ def _check_teaching(parser, options):
         like = {f for name, _, *taught in options.teach for f in taught if name == "like"}
         if not (fights or like) or not options.inside and not Path(model).is_file():
             parser.error("--hold-like needs the file of a model and at least one fight, here or with --teach like")
-        # Rules for Tanks leave the other units to the model that holds the fight
-        alone = {f for name, _, *taught in options.teach for f in taught if not name.startswith("tanks-")}
+        # Rules for Tanks or Medivacs leave the other units to the model that holds the fight
+        alone = {f for name, _, *taught in options.teach for f in taught if not name.startswith(("tanks-", "medivacs-"))}
         if not set(fights) <= set(options.fights) - alone:
-            parser.error("--hold-like: its fights must be among --fights, and only rules for Tanks may teach them")
+            parser.error("--hold-like: its fights must be among --fights, and only rules for Tanks or Medivacs may teach them")
     elif any(name == "like" for name, *_ in options.teach):
         parser.error("--teach like needs the model of --hold-like")
 
@@ -298,6 +307,7 @@ def main():
                         "model of --from. stay: "
                         "the model as it was, to hold a fight with more weight. like: the model of --hold-like, "
                         "of which all decisions are learned from then. tanks-siege, tanks-step-back: only what Siege Tanks do. "
+                        "medivacs-wait: only how Medivacs move while the game heals. "
                         "Of several rules for a fight, the first with an opinion on a unit teaches it")
     parser.add_argument("--hold-like", nargs="+", metavar=("MODEL FIGHT", "FIGHT"), help="with --teach: the fights that "
                         "are held as this model plays them, and not as the model of --from does")
@@ -312,6 +322,8 @@ def main():
     parser.add_argument("--lesson-fights", type=int, default=300)
     parser.add_argument("--new-abilities", nargs="+", metavar="NAME", help="from abilities.py, which a training with "
                         "rewards may try besides those that the model was taught. Lessons add what their rules use")
+    parser.add_argument("--game-heals", action="store_true", help="Medivacs heal by themselves, as in tests for a model that was "
+                        "not taught to heal")
     parser.add_argument("--quick", action="store_true", help="skip the tests after the training")
     parser.add_argument("--resume", action="store_true", help="go on with this run, with the fights it had")
     parser.add_argument("--snapshots", type=int, default=10, help="how many to save and test")
@@ -331,6 +343,7 @@ def main():
         run = json.loads((out / "run.json").read_text())
         options.fights, options.fog = run["fights"], run.get("fog", False)
         options.own_part = run.get("own_part", OWN_PART)
+        options.game_heals = run.get("game_heals", False)
         options.rate = run["settings"]["learning_rate"]
         options.entropy = run["settings"]["ent_coef"]
     elif out.exists():
@@ -366,7 +379,7 @@ def main():
             "maps": options.maps, "fog": options.fog, "own_part": options.own_part,
             "copy": options.copy, "copy_fights": options.copy_fights, "teach": options.teach,
             "keep_share": options.keep_share, "hold_like": options.hold_like,
-            "new_abilities": options.new_abilities,
+            "new_abilities": options.new_abilities, "game_heals": options.game_heals,
             "mark_weakest": options.mark_weakest, "copy_weight": options.copy_weight,
             "copy_epochs": options.copy_epochs,
             "opponent": SCRIPTS[0], **({"opponents": others} if others else {}),  # in the other fights
@@ -400,6 +413,7 @@ def main():
         command += ["--teach", *teaching]
     command += ["--hold-like", *options.hold_like] if options.hold_like else []
     command += ["--new-abilities", *options.new_abilities] if options.new_abilities else []
+    command += ["--game-heals"] if options.game_heals else []
     command += ["--mark-weakest"] if options.mark_weakest else []
     command += ["--copy-fights", *options.copy_fights] if options.copy_fights else []
     command += ["--from", "/from.zip"] if options.start else []

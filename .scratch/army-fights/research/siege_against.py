@@ -3,8 +3,8 @@ second player. training-proposals.md, section 20.
 
     python siege_against.py OUT SEED EACH MAP,MAP... NUMBER:FACTOR...     in the container, from /app. It runs two games
     --players=NAME,NAME... before OUT: others of OURS than the first two. "/m/NAME.zip" is a model, which goes to the enemy as `advance`
-    does. "/m/NAME.zip+RULE": it commands all units but the Tanks, and RULE of OURS these. RULE may be one for MEDIVACS instead:
-    "heal", or with the game healing by itself "automatic", they attack-move, or "follow", they stay behind the others, or "wait", the same, but
+    does. "/m/NAME.zip+RULE": it commands all units but the Tanks, and RULE of OURS these. There may be more parts, see
+    `player`: "infantry:NAME", or one for MEDIVACS: "heal", or with the game healing by itself "automatic", they attack-move, or "follow", they stay behind the others, or "wait", the same, but
     they stand still while somebody near is hurt. The game also
     heals for a model that was not taught to
 
@@ -28,6 +28,8 @@ from skills_measure import TANKS, sized, text  # noqa: E402
 from view import ATTACK_PLACE, INPUTS, KEEP, USE  # noqa: E402
 
 FEW = {"Marine": 4, "SiegeTank": 3}
+THREE = {"Marine": 10, "Marauder": 3, "SiegeTank": 2, "Medivac": 2}
+LARGE = {"Marine": 20, "Marauder": 6, "SiegeTank": 3, "Medivac": 4}
 BIO, OURS_HAVE = {"Marine": 12, "Marauder": 4, "Medivac": 2}, ("Stimpack", "Combat Shield")  # as players have them with Medivacs
 # Ours, theirs before they are sized, their race, their upgrades, if half of them come from the side
 FIGHTS = [
@@ -57,6 +59,15 @@ FIGHTS = [
     (BIO, {"Immortal": 5}, "Protoss", (), False),
     (BIO, {"Zealot": 6, "Colossus": 2}, "Protoss", ("Charge",), False),
     (TANKS | {"Medivac": 2}, {"Roach": 14, "Ravager": 3}, "Zerg", (), False),
+    # 23 to 31: mixed armies, section 21. No lesson has 25, 28 and all after it
+    (TANKS | {"Medivac": 2}, {"Marine": 14, "SiegeTank": 3, "Medivac": 2}, "Terran", ("Stimpack", "Combat Shield"), False),
+    (TANKS | {"Medivac": 2}, {"Zergling": 32, "Baneling": 11}, "Zerg", ("Zergling speed",), False),
+    (BIO, {"Zealot": 6, "Stalker": 4, "Colossus": 1}, "Protoss", ("Charge",), False),
+    (BIO, {"Zergling": 24, "Queen": 3}, "Zerg", ("Zergling speed",), False),
+    (BIO, {"Zealot": 6, "Stalker": 4, "Immortal": 1}, "Protoss", ("Charge",), False),
+    (THREE, {"Stalker": 8, "Colossus": 1}, "Protoss", (), False),
+    (THREE, {"Zergling": 30, "Baneling": 10}, "Zerg", ("Zergling speed",), False),
+    (LARGE, {"Zealot": 10, "Stalker": 8, "Immortal": 2, "Colossus": 2}, "Protoss", ("Charge",), False),
 ]
 uses, theirs_now, side_of = 0, None, None
 place_units = battle.spots
@@ -101,7 +112,8 @@ def counted(rule):
 
 def melee(inputs, allowed):
     go = skills.advance(inputs, allowed)
-    return [a if a >= 0 else b for a, b in zip(go, lessons.attack_near(inputs, allowed))]
+    actions = np.where(go >= 0, go, lessons.attack_near(inputs, allowed))
+    return np.where(skills._is_medivac(inputs), ATTACK_PLACE, actions)
 
 
 def siege_if(**options):
@@ -110,7 +122,7 @@ def siege_if(**options):
 
 OURS = {
     "step-back-advance": lessons.step_back_with(skills.advance), "step-back-siege-advance": siege_if(), "siege many": siege_if(many=6),
-    "siege time": siege_if(time=2.5), "siege many time": siege_if(many=6, time=2.5),
+    "siege time": siege_if(time=2.5), "siege many time": siege_if(many=6, time=2.5), "attack-move": melee,
 }
 
 
@@ -135,12 +147,10 @@ MEDIVACS = {"heal": skills.heal, "automatic": attack_move, "follow": follow, "wa
 BY_THE_GAME = "automatic", "follow", "wait"  # who leaves healing to it
 
 
-def model_with(name: str):
-    """A model in the place of a rule, alone, or with one of OURS for the Tanks or of MEDIVACS for these. It is offered only what it
-    was taught."""
+def model(path: str):
+    """A model in the place of a rule. It is offered only what it was taught."""
     from stable_baselines3 import PPO
 
-    path, _, rule = name.partition("+")
     model = PPO.load(path, device="cpu")
     known, taught = model.policy.features_extractor.inputs, offers.of(model, Path(path))
 
@@ -148,21 +158,46 @@ def model_with(name: str):
         offered = offers.limit(inputs, allowed.copy(), taught)
         rows = np.concatenate([inputs[:, :known], offered], axis=1).astype(np.float32)
         actions, go = model.predict(rows, deterministic=True)[0], skills.advance(inputs, allowed)
-        actions = np.where(go >= 0, go, actions)
-        if rule in MEDIVACS:
-            actions = np.where(skills._is_medivac(inputs), MEDIVACS[rule](inputs, allowed), actions)
-        elif rule:
-            tanks = (inputs[:, INPUTS.index("abilities1.changes_form")] > 0) & (inputs[:, INPUTS.index("unit.range")] > 0)
-            actions = np.where(tanks, OURS[rule](inputs, allowed), actions)
+        return np.where(go >= 0, go, actions)
+    return play
+
+
+def player(name: str):
+    """NAME+PART+PART...: who commands all, and then who commands a part of the army instead. NAME is a model's file or one of OURS. A PART
+    is one of MEDIVACS for these, "infantry:NAME" for all but Tanks and Medivacs, or one of OURS for the Tanks."""
+    def one(name):
+        return OURS[name] if name in OURS else model(name)
+
+    first, *parts = name.split("+")
+    everybody, instead = one(first), []
+    for part in parts:
+        kind, _, who = part.rpartition(":")
+        instead.append(("Medivacs", MEDIVACS[part]) if part in MEDIVACS else (kind or "Tanks", one(who)))
+
+    def play(inputs, allowed):
+        medivacs = skills._is_medivac(inputs)
+        tanks = (inputs[:, INPUTS.index("abilities1.changes_form")] > 0) & (inputs[:, INPUTS.index("unit.range")] > 0)
+        units = {"Medivacs": medivacs, "Tanks": tanks, "infantry": ~medivacs & ~tanks}
+        actions = np.asarray(everybody(inputs, allowed))
+        for kind, rule in instead:
+            actions = np.where(units[kind], rule(inputs, allowed), actions)
         return actions
     return play
+
+
+class Enemy(ModelPlayer):
+    """Attack-moves. If he has Medivacs, the game heals for him, as for anybody who attack-moves."""
+
+    async def begin(self, game):
+        await super().begin(game)
+        self.policy.view.left |= {"Heal"}
 
 
 if __name__ == "__main__":
     names = sys.argv.pop(1)[10:].split(",") if sys.argv[1].startswith("--players=") else list(OURS)[:2]
     out, seed, each, maps, *fights = sys.argv[1:]
     seed = int(seed)
-    lessons.RULES.update({name: counted(OURS[name] if name in OURS else model_with(name)) for name in names} | {"melee-advance": melee})
+    lessons.RULES.update({name: counted(player(name)) for name in names} | {"melee-advance": melee})
     game = battle.Game()
     with open(out, "a", buffering=1) as lines:
         for fight in fights:  # the enemy's race is fixed when a game starts
@@ -172,12 +207,12 @@ if __name__ == "__main__":
             for map_name in maps.split(","):
                 replay = f"{Path(out).stem}-{number}-{map_name}.SC2Replay" if Path("/replay-maps").is_dir() else None
                 try:
-                    game.start(Path(f"/maps/{map_name}.SC2Map"), race, second=ModelPlayer("melee-advance"), hidden_map=True)
+                    game.start(Path(f"/maps/{map_name}.SC2Map"), race, second=Enemy("melee-advance"), hidden_map=True)
                     value = game.types.army_value
                     players = {name: ModelPolicy(game, name, fog=True) for name in names}
-                    for name, player in players.items():
-                        if name.endswith((".zip", *BY_THE_GAME)):  # the game heals, as with a model that can not
-                            player.view.left |= {"Heal"}
+                    for name, policy in players.items():
+                        if "heal" not in name.split("+"):  # the game heals, as with a model that can not
+                            policy.view.left |= {"Heal"}
                     for n, place in enumerate(p for p in game.places(int(each)) if p.kind != "base"):
                         for side in (1, 2):
                             us, them = place.ends if side == 1 else place.ends[::-1]
@@ -185,10 +220,10 @@ if __name__ == "__main__":
                             if flank and side_of is None:
                                 print(map_name, fight, place.name, side, "no room at the side", flush=True)
                                 continue
-                            for name, player in players.items():
+                            for name, policy in players.items():
                                 game.stage(ours, theirs, place, side, seed + n, race, upgrades=(OURS_HAVE if "Medivac" in ours else (), theirs_have))
                                 uses, start = 0, game.frame
-                                result = game.fight(player)
+                                result = game.fight(policy)
                                 lines.write(json.dumps({
                                     "number": int(number), "factor": float(factor), "fight": f"{text(ours)} vs {text(theirs)}", "player": name,
                                     "flank": side_of, "upgrades": theirs_have, "map": map_name, "place": place.name, "side": side,

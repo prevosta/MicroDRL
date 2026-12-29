@@ -6,7 +6,7 @@ from sc2.ids.ability_id import AbilityId
 import view
 from lessons import RULES
 from missions import Mission
-from skills import BOOST, CARGO, advance, boost, carry, ghost, heal, hold, lock_on, mine, raid, reach_the_raid, repair, siege
+from skills import BOOST, CARGO, advance, boost, carry, ghost, heal, hold, let_heal, lock_on, mine, raid, reach_the_raid, repair, siege
 from test_view import BURROWED, CYCLONE, GHOST, MINE, TEMPLAR, MARINE, MEDIVAC, SCV, SIEGED, TANK, ZERGLING, abilities, enemy, look, seeing, unit
 from view import ATTACK_ENEMY, ATTACK_MOVE, ATTACK_PLACE, ENEMIES, INPUTS, KEEP, MOVE_PLACE, STEPS, USE
 
@@ -122,6 +122,12 @@ def test_a_medivac_heals_where_most_value_is_saved():
     a, b = unit(11, MARINE, 22, 30, health=30), unit(12, MARINE, 23, 30, health=15)
     assert treats(heal, MEDIVAC, [a, b]) == 12
     assert treats(heal, MEDIVAC, [a, unit(12, MARINE, 27.5, 30, health=25)]) == 11  # the walk is not worth it
+
+
+def test_where_the_game_heals_a_medivac_stands_still_beside_the_hurt():
+    hurt, well = unit(11, MARINE, 22, 30, health=30), unit(11, MARINE, 27.5, 30)
+    assert treats(heal, MEDIVAC, [hurt]) == 11 and treats(let_heal, MEDIVAC, [hurt]) == KEEP
+    assert treats(let_heal, MEDIVAC, [well]) == treats(heal, MEDIVAC, [well]) != KEEP  # it goes to its place
 
 
 def test_a_medivac_first_heals_who_is_shot_at_unless_it_is_too_late():

@@ -149,6 +149,13 @@ def heal(inputs, allowed):
     return np.where(_is_medivac(inputs), actions, -1)
 
 
+def let_heal(inputs, allowed):
+    """For Medivacs that the game lets heal by themselves: move as `heal` does, and stand still where it would treat somebody, as a
+    step would end the healing. The choice of whom to heal gained nothing: .scratch/army-fights/training-proposals.md, section 21."""
+    actions = heal(inputs, allowed)
+    return np.where(actions >= USE, KEEP, actions)
+
+
 def _in_danger(inputs):
     """The enemies that can hit a healer which is hurt: [unit, enemy slot]."""
     there, gap, its_hit, reach = _enemies(inputs, "present", "distance", "its_hit", "reach")
