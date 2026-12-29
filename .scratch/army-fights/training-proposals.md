@@ -2885,7 +2885,7 @@ The first miss stops all. The Medivacs are now played by the model itself.
 
 *How:* first the decisions, in fights that are played again on the same starts: Medivacs, infantry and Tanks of `army/solo-10` against what `army/solo-9` and the rule would do in the same situation. Then, for the parts, 90 starts for each exchange, on the 90 of the first look and the 90 of the second. **What I expect:** cause 1.
 
-**The first test of the study decides more, written on 2026-12-28 at 23:05, before it is played.** The user agreed, through Orchestrator: if it succeeds, `army/solo-9` becomes a frozen base, and units that need it get a specialist of their own, first the raid lesson. If it misses, one shared model stays.
+**The first test of the study decides more, written on 2026-12-28 at 23:05, before it is played.** The user agreed, through Orchestrator: if it succeeds, `army/solo-9` becomes a frozen base, and units that need it get a specialist of their own, first the raid lesson. If it misses, one shared model stays for the moment, and the user decides again with the row of `army/solo-10` with `wait` beside it.
 
 *Played:* 12 Stalkers + 1 Colossus against 10 Marines, 3 Marauders, 2 Tanks and 2 Medivacs, hidden map, on the 180 starts of the two looks above (seeds 290000 and 291000).
 
@@ -2902,7 +2902,7 @@ The first miss stops all. The Medivacs are now played by the model itself.
 
 - **These starts were seen before,** but only with other players, and the first limit is the old one that `army/solo-10` missed. The first 90 are also the ones on which this fight was picked as the worst of eleven, which makes the second condition a little easier there. So both conditions are also reported for the second 90 alone, without a limit.
 - *What a success says:* the lesson harmed the other units, and freezing them avoids that harm. It is one fight and one lesson.
-- *What a miss says, and what not:* that the Medivacs of `army/solo-10` play badly themselves. **It would not speak against a frozen base,** as nothing can harm units that do not learn. A miss with `army/solo-10` + `wait` level with `army/solo-9` + `wait` would mean exactly this. Orchestrator has been told so before the first fight. The decision stays as agreed unless changed before then.
+- *What a miss says, and what not:* that the Medivacs of `army/solo-10` play badly themselves. **It would not speak against a frozen base,** as nothing can harm units that do not learn. A miss with `army/solo-10` + `wait` level with `army/solo-9` + `wait` would mean exactly this. Agreed with Orchestrator before the first fight.
 
 ## 22. Step C: boost, pickup and drop, first by rules
 
