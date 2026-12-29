@@ -360,7 +360,7 @@ Written on 2026-12-28 at 18:10. **Not agreed with the user, nothing of it built 
 
 The user agreed: until then the bot raids by the rule with the order, and this lesson comes next. **Where this differs from step 3 above, this counts.** Nothing is played before Orchestrator has read it.
 
-**Can Ghosts and Reapers be kept in full beside a raid game? Yes, by computation, but not with everything else as well, unless the decisions are stored smaller.** In numbers:
+**Can Ghosts and Reapers be kept in full beside a raid game? Not as lessons keep their decisions today. By computation yes, if these are stored in half the size.** In numbers:
 
 | | |
 |---|---|
@@ -371,8 +371,8 @@ The user agreed: until then the bot raids by the rule with the order, and this l
 | 400 raids in full, guessed | 0.3 to 0.6 million, 0.6 to 1.2 GB |
 
 - **As it is now, with everything in full:** 3.4 less 1.1 for the game and less 0.6 to 1.2 for raids leaves about 1.1 to 1.7 GB. *It does not fit.*
-- **With only Ghosts, Reapers and Medivacs in full** and all other old fights at a quarter, it ends at about 2.9 to 3.4 GB: at the limit, and the Marines, Tanks and Marauders would be shown at a quarter of what kept them so far. I advise against it.
-- **Stored in half the size,** the inputs at 2 bytes instead of 4, the 1.15 million take 1.2 GB instead of 2.4. Then all of today's decisions stay in full, and it ends at about 2.9 to 3.2 GB. *Still too near to 3.*
+- **With only Ghosts, Reapers and Medivacs in full** and all other old fights at a quarter, about 1.0 to 1.3 million are left, and it ends at about 2.0 to 2.6 GB. *It does not fit either,* and the Marines, Tanks and Marauders would be shown at a quarter of what kept them so far.
+- **Stored in half the size,** the inputs at 2 bytes instead of 4 and the flags at 1, a decision takes about 1.0 kB, and the 1.15 million take 1.2 GB instead of 2.4. Then all of today's decisions stay in full, and it ends at about 2.9 to 3.2 GB. *Still too near to 3.*
 - **So, my proposal: half the size, and raids capped at 0.25 million decisions,** chosen at random over all raids, as they are to be at most 20% of the weight anyway. That ends at about 3.2 to 3.4 GB, as in the last lesson. Given up: part of the raid decisions, nothing of what the model can already do.
 
 *What has to be built for that, small, by me:* `Kept` in `lessons.py` holds the inputs at 2 bytes and gives 4 back for each batch; and a cap for each kind of battle. **One trap, found while reading:** an ability is recognised by its inputs to within 0.0001, and 2 bytes only hold about 0.0005. So what is offered has to be worked out before the inputs are made small, with a test that a lesson learns the same both ways.
