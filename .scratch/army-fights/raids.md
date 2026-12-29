@@ -323,6 +323,20 @@ Written on 2026-12-28 at 18:10. **Not agreed with the user, nothing of it built 
 
 *The second limit is new* (Orchestrator, 2026-12-28): not a fixed -10, which nobody can reach from the near starts, but what turning at first sight reaches.
 
+**Result, 2026-12-28, 20:08: both limits are met, the rule is good enough to teach.** Played by Inputs, 384 raids for each player on d63a2a1, `runs/raids/teacher/table.txt`. The third player was stopped once for memory and played again whole.
+
+| Net value, all with an order to retreat | The six | The two better left alone |
+|---|---|---|
+| `army/solo-9`, called back at share 1 | 0 (-8 to +8) | -24 (-32 to -18) |
+| **Rule `raid`, called back at share 1** | **+37 (+25 to +53)** | -20 (-28 to -12) |
+| Rule `raid`, turns at first sight | -6 (-10 to -3) | -14 (-21 to -7) |
+
+- *First limit:* the rule is 36 ahead (+25 to +48), and 28 (+16 to +42) without Reapers against a Queen, where it is farthest ahead. It kills 5.4 workers in a raid, `army/solo-9` 2.2.
+- *Second limit:* 7 worse than turning at first sight (-11 to -2). Met on the mean, as agreed, but the range reaches just past 10.
+- **One of the four raids to be taught has nothing to teach:** Hellions against Stalkers, where `army/solo-9` has +61 and the rule +60. If a lesson comes, that raid is only held, and the lead to reach is counted over the other three.
+- *What it does not say:* that a lesson would work. The rule may teach, no more.
+- **Step 2 waits.** Mixed armies come first, as planned. Until then the bot could raid by the rule, which is for the user to decide.
+
 ### Step 2: what has to be built, by Inputs
 
 | Where | What |
