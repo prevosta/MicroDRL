@@ -2776,6 +2776,24 @@ Written on 2026-12-28 at 19:20. The user agreed to mixed armies if healing misse
 
 *Several are ahead for the same part:* the one with the better trade teaches.
 
+**The sizes, 2026-12-28, fixed before the measurement.** `army/solo-9` with `wait`, 24 fights for each size on Ley Lines, seeds 280000 to 284000:
+
+| Fight | Enemy | Won | Also tried |
+|---|---|---|---|
+| 23 | 16 Roaches, 3 Ravagers | 71% | 17 + 4: 17%, 18 + 4: 25% |
+| 24 | 16 Marines, 3 Tanks, 2 Medivacs | 58% | 14 Marines: 67% |
+| 25, kept out | 34 Zerglings, 12 Banelings | 58% | 38 + 13: 17% |
+| 26 | 6 Zealots, 4 Stalkers, 1 Colossus | 58% | |
+| 27 | 42 Zerglings, 5 Queens | 58% | 36 + 4: 100%, 48 + 6: 21% |
+| 28, kept out | 7 Zealots, 5 Stalkers, 1 Immortal | 62% | 6 + 4 + 1: 100%, 9 + 6 + 1: 0% |
+| 29, kept out | 12 Stalkers, 1 Colossus | 46% | 10 + 1: 96%, 12 + 2: 0% |
+| 30, kept out | 38 Zerglings, 12 Banelings | 54% | 30 + 10: 96% |
+| 31, the large battle | 9 Zealots, 7 Stalkers, 2 Immortals, 2 Colossi | 58% | **10 + 8 + 2 + 2, the first size: 33%** |
+
+- *Few units decide a lot:* two Stalkers more turn 96% into 46%. With 24 fights a share is only known to about 20, so 58% and 46% are the same for us.
+- *The large battle was too hard at its first size,* as was fight 25, while most others were too easy. That may be a first sign of row C, or only a bad guess of mine. The other players on the same starts will tell.
+- *In the large battle `army/careful` commanding all, with `wait`, is one more player,* as Orchestrator asked.
+
 #### 2. The lesson
 
 **There is one thing to teach already: Medivacs that stay behind and stand still.** The lead is measured, +45.8 wins. The rule could go on doing it, but the user wants one policy for all units. It is also cheap: two units in each fight, no new ability, and the game goes on healing.
