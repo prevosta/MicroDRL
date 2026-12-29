@@ -393,6 +393,20 @@ The user agreed: until then the bot raids by the rule with the order, and this l
 - **A fault that the first run found:** the game cannot build 2 of the 39 bases of the training maps, one on Persephone, where rocks are in the way, and one on Torches. Lessons skip them. None is among the bases of the raid test, so what was measured there stands.
 - *Nothing about learning:* one lesson of 50 raids is far too little for that, and nobody tested the model.
 
+**What the probe says, 2026-12-28, 23:10,** played by Inputs with the small storage: one lesson, 2 ordinary games and one of raids, 50 fights and 50 raids.
+
+| | Guessed | Measured |
+|---|---|---|
+| Decisions kept of a raid | 750 to 1,500 | 578, of 952 played |
+| 400 raids | 0.3 to 0.6 million | **0.23 million, just under the cap** |
+| Raids in a minute | | 12, so 33 minutes for 400 |
+| Weight of raids at weight 1 | | 36% with as many fights as raids; by computation about 15% with 160 fights and 50 raids |
+| Memory taken | 1.0 to 1.2 GB more than an ordinary game | **not settled.** One run fell from 6.6 to 2.8 GB free and was stopped, in its only lesson. The other was not watched |
+
+- **Memory is tighter than I computed.** That run took 3.8 GB with almost no decisions kept yet. The last lesson took about 1.7 GB beside its decisions, 4.1 GB in all. So a raid game may cost 2 GB more, not 1.1, if the full file cache of Docker did not make it look worse.
+- *Computed anew:* 3.7 GB, and 1.4 GB for 1.4 million decisions, is 5.1 GB. **To stay above 3 GB a lesson has to start with at least 8.1 GB free, better 8.6.** Tonight 8.5 to 9.9 GB were free with nothing else running, so it may fit, with nothing to spare.
+- **So before the lesson:** a trial with the file cache cleared and the lowest free memory watched, and it starts only with 8.6 GB free. If the trial takes more than 3.7 GB, raids or old fights have to be fewer.
+
 **The rest:**
 
 - *From* `army/solo-10` if it is adopted, else from `army/solo-9`.

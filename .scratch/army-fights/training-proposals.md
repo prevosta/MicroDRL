@@ -2904,6 +2904,47 @@ The first miss stops all. The Medivacs are now played by the model itself.
 - *What a success says:* the lesson harmed the other units, and freezing them avoids that harm. It is one fight and one lesson.
 - *What a miss says, and what not:* that the Medivacs of `army/solo-10` play badly themselves. **It would not speak against a frozen base,** as nothing can harm units that do not learn. A miss with `army/solo-10` + `wait` level with `army/solo-9` + `wait` would mean exactly this. Agreed with Orchestrator before the first fight.
 
+**Result of the test, 2026-12-28, 23:33: it missed, both conditions.** `runs/army/solo10-tests/parts-*.jsonl`. Counted by me and by Orchestrator, with the same result.
+
+| 12 Stalkers + 1 Colossus, 180 starts | Wins | Trade | |
+|---|---|---|---|
+| (1) Medivacs of `army/solo-10`, rest `army/solo-9`, against `army/solo-9` with `wait` | -10.0 (-18.9 to -1.1) | -12.8 (-19.8 to -5.5) | limit -10: **missed** |
+| (2) the same against `army/solo-10` playing all | +8.9 (+1.1 to +17.2) | +6.1 (-1.0 to +13.3) | range above 0: **missed** |
+| *Beside it:* `army/solo-10` with `wait` against `army/solo-9` with `wait` | +0.6 (-8.3 to +10.0) | -1.6 (-8.2 to +5.1) | |
+| `army/solo-10` with `wait` against `army/solo-10` playing all | +19.4 (+11.1 to +27.8) | +17.2 (+10.2 to +24.0) | |
+
+*The second 90 alone, no limit:* (1) trade -15.4 (-25.3 to -5.5), (2) +4.6 (-4.0 to +13.6), and with `wait` -4.7 (-14.1 to +4.7).
+
+| The taught fight: 6 Zealots + 4 Stalkers + 1 Colossus, 90 starts, no limit | Wins | Trade |
+|---|---|---|
+| (1) | -20.0 (-32.2 to -7.8) | -28.8 (-38.1 to -19.6) |
+| (2) | -2.2 (-14.4 to +10.0) | -3.6 (-12.9 to +5.4) |
+| `army/solo-10` with `wait` against `army/solo-9` with `wait` | -4.4 (-15.6 to +6.7) | -6.4 (-14.9 to +2.0) |
+| `army/solo-10` with `wait` against `army/solo-10` playing all | +13.3 (+2.2 to +24.4) | +18.7 (+9.3 to +27.9) |
+
+**So the loss is in the Medivacs, and there is no clear sign that the lesson harmed the others.** A harm of up to about 8, or 15 in the taught fight, can not be excluded. By itself this speaks neither for nor against a frozen base. The user decides.
+
+**The causes:**
+
+| | | |
+|---|---|---|
+| 1 | They leave too late, *my guess* | **No.** Hurt and in reach were 7 of 19,472 decisions, and 1.99 of 2 survive |
+| 2 | They do not stand near enough | **It fits.** See below |
+| 3 | The infantry changed | No clear sign. It decides as `army/solo-9` would in 91% |
+| 4 | The Tanks changed | They did: 69% as `army/solo-9` would, mostly another target. It costs nothing that can be seen here |
+| 5 | Chance | No, the second look and the taught fight say the same |
+
+| `army/solo-9` plays all others, 90 starts each | Medivacs by `wait` | by `army/solo-10` |
+|---|---|---|
+| From the middle of the group, mean | 2.4 | 3.2 |
+| One decision in ten is farther than | 3.7 | 6.6 |
+| Somebody to treat is near | 56% | 47% |
+
+- **What it did not learn is to follow.** With somebody hurt near it does what the rule does in 99%, which is to stand still. With nobody to treat, only in 41%: it stands still in 75%, the rule in 47%, and otherwise walks behind the group.
+- *Why the lesson did not show it:* it reported 84% the same, but most of these decisions are to stand still, which is easy. **For any later lesson: report how often it is right where the rule moves, on its own.**
+- *Not proven:* that the distance costs the fights. The two go together, and nobody has changed only the distance.
+- *If Medivacs are taught again,* the decisions in which the rule walks should count more. That is an idea for a plan, not a plan.
+
 ## 22. Step C: boost, pickup and drop, first by rules
 
 Written on 2026-12-27, before any of them played a fight. No training. In this order, after sections 20 and 21: Marines + Siege Tanks, healing, repair, boost, pickup.
