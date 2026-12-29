@@ -2852,6 +2852,22 @@ The first miss stops all. The Medivacs are now played by the model itself.
 
 *Time, going by the last ones:* sizes 25 minutes, measurement 55 in two places, building 20, trial and lesson 35, tests 2.5 hours, sharpy 60. *Not in it:* Widow Mines, Ghost abilities, repair, pickup. They come mix by mix after this one.
 
+**The lesson and its result, 2026-12-28: `army/solo-10` is not adopted, `army/solo-9` stays the best model.** Lesson from 21:36 to 22:03, 1.15 million decisions, lowest free memory 3.4 GB. Tests stopped at the first miss, as planned. The healing fights are still being finished.
+
+| | Against | Starts | Result, wins and trade | Limit | |
+|---|---|---|---|---|---|
+| Ghosts and Reapers, quick check | `army/solo-9` | 144 fights | +1.4, -3.7, -0.6 | -7, +2, -7 | met |
+| Medivacs, the four taught mixes and 17 Roaches, *5 Immortals still missing* | `army/solo-9` alone | 450 | +33.1 (+27.8 to +38.4), +30.6 | half of the lead of `wait`: has 0.83 | on course |
+| Kept out: Zerglings, Banelings | `army/solo-9` with `wait` | 90 | -2.2, -2.9 | trade -10 | met |
+| Kept out: Zealots, Stalkers, Immortal | the same | 90 | +5.6, -6.2 | -10 | met |
+| **Kept out: 12 Stalkers, 1 Colossus** | the same | 180 | **-18.9 (-27.2 to -10.6), -18.8 (-25.8 to -11.7)** | -10 | **missed** |
+| Kept out, all four kinds: Zerglings, Banelings | the same | 90 | -14.4, -6.3 | -10 | met |
+| The large battle | the same | 90 | -3.3, -5.4 | reported | |
+
+- *The second look made it clearer, not better:* 40 and 63% won on the 90 new starts, 38 and 52% on the first.
+- **It did learn Medivacs:** alone it is far better than `army/solo-9` alone. But `army/solo-9` with the rule `wait` is better still, and the bot can have that today.
+- Not played: siege, against siege, Cyclones, v1 and all other rows. Nothing is known about them.
+
 #### 4. Why does army/solo-10 lose against 12 Stalkers + 1 Colossus? Causes written before looking
 
 *Written on 2026-12-28 at about 22:40, after the first 90 starts (won 38 and 52%, trade -17.7) and before any replay or decision was looked at.* In the taught fight with a Colossus, against Zealots and Stalkers, it is also behind `army/solo-9` with `wait`: -17.8 wins, trade -25.1. So the two may have one cause.
