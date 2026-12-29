@@ -258,11 +258,23 @@ def test_two_can_teach_in_one_fight(monkeypatch):
     ([["like", "1", "a"]], ["m", "a"], "only rules for Tanks"),
     ([["step-back", "1", "a"]], ["m"], "at least one fight"),
     ([["like", "1", "a"]], None, "needs the model"),
+    ([["medivacs-wait", "1", "a"], ["like", "1", "a"]], ["m"], None),
 ])
 def test_who_may_teach_where_another_model_holds(teach, hold_like, says):
-    options = SimpleNamespace(copy=None, start="x", inside=True, keep_share=1, fights=["a", "b"], teach=teach, hold_like=hold_like)
+    options = SimpleNamespace(copy=None, start="x", inside=True, keep_share=1, fights=["a", "b"], teach=teach, hold_like=hold_like,
+                              game_heals=any(name == "medivacs-wait" for name, *_ in teach))
     said = []
     train._check_teaching(SimpleNamespace(error=said.append), options)
+    assert (not said) if says is None else says in said[0]
+
+
+@pytest.mark.parametrize("rule, game_heals, says", [
+    ("medivacs-wait", True, None), ("medivacs-wait", False, "nobody is healed"), ("heal", False, None), ("heal", True, "the game would heal"),
+])
+def test_either_the_game_heals_or_a_rule(rule, game_heals, says):
+    said = []
+    train._check_teaching(SimpleNamespace(error=said.append), SimpleNamespace(
+        copy=None, start="x", inside=True, keep_share=1, fights=["a"], teach=[[rule, "1", "a"]], hold_like=None, game_heals=game_heals))
     assert (not said) if says is None else says in said[0]
 
 

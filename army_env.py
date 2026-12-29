@@ -100,15 +100,16 @@ class ArmyEnv(gym.Env):
 
     def __init__(
         self, fights: dict, maps: list[Path], seats: int, game=None, number: int = 0, fog: bool = False,
-        own_part: float = OWN_PART,
+        own_part: float = OWN_PART, game_heals: bool = False,
     ):
         """fights: from army_test.py, by name, which may say who commands the enemies: see fight_and_opponent. One is picked at random for each battle, and so are
         places. The maps come in turn. number: of this game among those side by side, which start on different maps.
         fog: units do not know about enemies that none of them could see in a real game. The reward still counts
-        them."""
+        them. game_heals: Medivacs heal by themselves, as in tests for a model that was not taught to heal."""
         self.fights, self.maps, self.seats = fights, maps, seats
         self.game = game or battle.Game()
         self.played, self.turn, self.fog, self.own_part = 0, number, fog, own_part
+        self.by_itself = frozenset({"Heal"} if game_heals else ())
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
@@ -119,6 +120,7 @@ class ArmyEnv(gym.Env):
             self.game.start(self.map, seed=int(rng.integers(2**31)))
             self.places = self.game.ground.places(PLACES, seed=int(rng.integers(2**31)))
             self.view = View(self.game.unit_data, self.game.start_raw)
+            self.view.left = self.by_itself
             self.enemies = {name: battle.SCRIPTS[fight_and_opponent(name)[1]](self.game.types) for name in self.fights}
         self.played += 1
         self.kind = str(rng.choice(list(self.fights)))

@@ -9,6 +9,7 @@ import pytest
 import torch
 from stable_baselines3 import PPO
 
+import abilities
 import army_env
 import army_test
 import battle
@@ -291,6 +292,14 @@ def test_units_do_not_know_about_hidden_enemies(monkeypatch):
     assert not clear.view.hidden
     # The reward still counts every enemy
     assert np.allclose(env.step([0] * 3)[1], clear.step([0] * 3)[1])
+
+
+def test_only_healing_can_be_left_to_the_game():
+    assert {a.name for a in abilities.ABILITIES if a.by_itself} == {"Heal"}  # else --game-heals would have to name more
+    for game_heals, left in ((True, {"Heal"}), (False, set())):
+        env = army_env.ArmyEnv(FIGHT, [Path("m")], seats=3, game=FakeGame(), game_heals=game_heals)
+        env.reset(seed=0)
+        assert env.view.left == left
 
 
 def test_the_learning_rate_falls():
