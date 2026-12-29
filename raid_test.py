@@ -40,6 +40,7 @@ class Raid:
     race: str
     better_not: bool = False  # it is right to turn back
     only_reported: bool = False  # it does not count in what the test decides
+    held_out: bool = False  # never trained on
 
     @property
     def name(self) -> str:
@@ -52,7 +53,7 @@ class Raid:
         ours = self.ours if raiders is None else dict.fromkeys(self.ours, raiders)
         return Raid(ours, {k: n if k in STATIC else max(1, round(n * factor)) for k, n in self.theirs.items()},
                     {k: max(1, round(n * factor)) for k, n in self.help.items()}, self.race, self.better_not,
-                    self.only_reported)
+                    self.only_reported, self.held_out)
 
 
 # Sized on Persephone, so that the middle between the rule `raid` and army/solo-7 is near a net value of 0: .scratch/army-fights/raids.md,
@@ -62,11 +63,11 @@ RAIDS = {
     "reapers-queen": Raid({"Reaper": 4}, {"Queen": 1}, {"Zergling": 8}, "Zerg"),
     "hellions-queen-spine": Raid({"Hellion": 6}, {"Queen": 1, "SpineCrawler": 1}, {"Roach": 4}, "Zerg"),
     "hellions-stalkers": Raid({"Hellion": 6}, {"Stalker": 2}, {"Stalker": 2, "Zealot": 2}, "Protoss"),
-    "marines-cannon": Raid({"Marine": 8}, {"PhotonCannon": 1}, {"Stalker": 9}, "Protoss"),
-    "marines-bunker": Raid({"Marine": 14}, {"Bunker": 1}, {"Marine": 3}, "Terran"),
+    "marines-cannon": Raid({"Marine": 8}, {"PhotonCannon": 1}, {"Stalker": 9}, "Protoss", held_out=True),
+    "marines-bunker": Raid({"Marine": 14}, {"Bunker": 1}, {"Marine": 3}, "Terran", held_out=True),
     "reapers-nobody": Raid({"Reaper": 4}, {}, {"Marine": 4}, "Terran", only_reported=True),
-    "not-reapers": Raid({"Reaper": 4}, {"Stalker": 4, "PhotonCannon": 1}, {}, "Protoss", better_not=True),
-    "not-hellions": Raid({"Hellion": 6}, {"Roach": 4, "Queen": 2}, {}, "Zerg", better_not=True),
+    "not-reapers": Raid({"Reaper": 4}, {"Stalker": 4, "PhotonCannon": 1}, {}, "Protoss", better_not=True, held_out=True),
+    "not-hellions": Raid({"Hellion": 6}, {"Roach": 4, "Queen": 2}, {}, "Zerg", better_not=True, held_out=True),
 }
 
 

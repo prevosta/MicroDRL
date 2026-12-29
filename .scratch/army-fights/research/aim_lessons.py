@@ -92,7 +92,7 @@ def main():
     model.policy.action_dist.distribution = None
     before = copy.deepcopy(model.policy)
     torch.manual_seed(777)
-    seen, shown, taught, names, _, won = record(
+    seen, shown, taught, names, _, won, _ = record(
         SeatRows(games, seats), RULES["aim"], PLAYED, model.gamma, lambda rows: model.predict(rows)[0],
         lambda rows: before.predict(rows, deterministic=True)[0], EQUAL)
     games.close()
