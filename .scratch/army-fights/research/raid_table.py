@@ -35,6 +35,16 @@ def order_verdict(two, two_gain, six_gain):
     return "ROW 4: the order does not help"
 
 
+def teacher_verdict(lead, rest, behind):
+    """Whether the rule may teach the model: step 1 of the raid lesson in ../raids.md. lead: of the rule over the model in the six. rest:
+    the same without the raid where it is farthest ahead. behind: the rule less the player that turns at first sight, in the two raids
+    better left alone. Each is a mean and the ends of its range, and both limits are read on the means."""
+    missed = ["not 20 ahead"] * bool(lead[0] < 20) + ["its range reaches 0"] * bool(lead[1] <= 0)
+    missed += ["its range reaches 0 without the raid where it is farthest ahead"] * bool(rest[1] <= 0)
+    missed += ["more than 10 worse than turning at first sight"] * bool(behind[0] < -10)
+    return "NO RAID LESSON: " + ", ".join(missed) if missed else "GOOD ENOUGH TO TEACH: step 2"
+
+
 ORDER = re.compile(r"\+back-(after|share)-[\d.]+")
 RULE = next((a[7:] for a in sys.argv[1:] if a.startswith("--rule=")), "raid")
 MODELS = "army/solo-7 attack", "army/solo-7+reach raid"
@@ -122,3 +132,18 @@ for p in (p for p in players if ORDER.search(p) and ORDER.sub("", p) in players)
         print(f"  {q}, net value with / without: " + ", ".join(f"from the {way} starts {from_(p, q, way):+.0f} / {from_(without, q, way):+.0f}" for way in ("near", "far")))
     print("  " + ("Only a reference, as its time knows when the help comes" if "+back-after-" in p else
                   order_verdict(two, two_gain, six_gain) if "solo-7+reach" in p else "Only reported"))
+
+PUPIL, TEACHER, TURNS = "army/solo-9+reach+back-share-1 raid", "raid+back-share-1 raid", "raid+back-share-0 raid"
+if all(p in players for p in (PUPIL, TEACHER, TURNS)):
+    ahead = lambda raid, start: net(TEACHER)(raid, start) - net(PUPIL)(raid, start)
+    less = lambda raid, start: net(TEACHER)(raid, start) - net(TURNS)(raid, start)
+    each = {q: over([q], ahead) for q in six}; top = max(each, key=lambda q: each[q][0])
+    lead, rest, behind = over(six, ahead), over([q for q in six if q != top], ahead), over(nots, less)
+    print(f"\n{TEACHER} against {PUPIL}: over the six {text(lead)}, without {top} {text(rest)}\n  in each: " + ", ".join(f"{q} {text(v)}" for q, v in each.items()))
+    print(f"  less the player that turns at first sight, better left alone: {text(behind)}, limit -10; in each: " + ", ".join(f"{q} {text(over([q], less))}" for q in nots))
+    for q in nots: print(f"  {q}, net value from the near / far starts: " + " | ".join(p.replace("army/", "") + " " + " / ".join(
+        f"{np.mean([r['net_value'] for s, r in rows[p, q].items() if s[2] == way]):+.0f}" for way in ("near", "far")) for p in players))
+    for p in players:
+        called = [[r for q in some for r in rows[p, q].values()] for some in (six, nots)]
+        print(f"  {p}: called back in {np.mean([bool(r['called_back']) for r in called[0]]):.0%} of the six and {np.mean([bool(r['called_back']) for r in called[1]]):.0%} of the two")
+    print(teacher_verdict(lead, rest, behind))
