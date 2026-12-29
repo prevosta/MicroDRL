@@ -2852,12 +2852,15 @@ The first miss stops all. The Medivacs are now played by the model itself.
 
 *Time, going by the last ones:* sizes 25 minutes, measurement 55 in two places, building 20, trial and lesson 35, tests 2.5 hours, sharpy 60. *Not in it:* Widow Mines, Ghost abilities, repair, pickup. They come mix by mix after this one.
 
-**The lesson and its result, 2026-12-28: `army/solo-10` is not adopted, `army/solo-9` stays the best model.** Lesson from 21:36 to 22:03, 1.15 million decisions, lowest free memory 3.4 GB. Tests stopped at the first miss, as planned. The healing fights are still being finished.
+**The lesson and its result, 2026-12-28: `army/solo-10` is not adopted, `army/solo-9` stays the best model.** Lesson from 21:36 to 22:03, 1.15 million decisions, lowest free memory 3.4 GB. Tests stopped at the first miss, as planned; only the rows that had begun were finished.
 
 | | Against | Starts | Result, wins and trade | Limit | |
 |---|---|---|---|---|---|
 | Ghosts and Reapers, quick check | `army/solo-9` | 144 fights | +1.4, -3.7, -0.6 | -7, +2, -7 | met |
-| Medivacs, the four taught mixes and 17 Roaches, *5 Immortals still missing* | `army/solo-9` alone | 450 | +33.1 (+27.8 to +38.4), +30.6 | half of the lead of `wait`: has 0.83 | on course |
+| Medivacs, the four taught mixes and two healing fights | `army/solo-9` alone | 540 | +32.2 (+27.4 to +36.9), +31.4 (+27.9 to +34.7) | half of the lead of `wait`: has 0.81 of the wins, 0.78 of the trade | met |
+| *The same against the rule* | `army/solo-9` with `wait` | 540 | -7.6 (-12.0 to -3.1), -9.0 (-12.1 to -5.9) | none | |
+| Kept out: 32 Zerglings, 11 Banelings | the same | 90 | -3.3, -1.6 | trade -10 | met |
+| Kept out: 6 Zealots, 2 Colossi | the same | 90 | -5.6, -6.3 | -10 | met |
 | Kept out: Zerglings, Banelings | `army/solo-9` with `wait` | 90 | -2.2, -2.9 | trade -10 | met |
 | Kept out: Zealots, Stalkers, Immortal | the same | 90 | +5.6, -6.2 | -10 | met |
 | **Kept out: 12 Stalkers, 1 Colossus** | the same | 180 | **-18.9 (-27.2 to -10.6), -18.8 (-25.8 to -11.7)** | -10 | **missed** |
