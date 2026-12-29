@@ -110,7 +110,8 @@ class Kind:
         self.attributes = frozenset(data.attributes)
         self.building = data_pb2.Structure in self.attributes
         self.weapons = list(data.weapons)
-        if data.unit_id == BUNKER:  # the game does not tell that it shoots, so we think it is full of Marines
+        self.is_bunker = data.unit_id == BUNKER
+        if self.is_bunker:  # the game does not tell that it shoots, so we think it is full of Marines
             self.weapons = [data_pb2.Weapon(type=data_pb2.Weapon.Any, damage=6, attacks=4, range=6, speed=0.61)]
         self.room = data.cargo_size if self.speed else 0  # that it takes in a Medivac. 0 if it cannot get in
         self.area = abilities.area_damage(data.unit_id)

@@ -30,6 +30,7 @@ from army_test import (
     FIGHTS, FIRST, HELD_OUT_MAPS, MAPS, ROOT, SCRIPTS, fight_and_opponent, fight_in_training, name_in_training,
 )
 from ladder_test import git
+from raid_test import RAIDS
 
 CONTAINER = "microdrl-training"
 TRAINING_MAPS = [name for name in MAPS if name not in HELD_OUT_MAPS]
@@ -43,6 +44,7 @@ OWN_PART = 0.5  # as in army_env.py, which needs the game's libraries
 UPDATE_KEYS = ("approx_kl", "clip_fraction", "value_loss", "explained_variance", "learning_rate")
 LAST = 5  # snapshots whose average is the result of a run
 GB_PER_GAME, GB_FOR_LEARNING = 1.6, 2.0
+GB_FOR_RAIDS = 2.8  # of the game that plays them, with its second StarCraft II
 
 
 def now() -> str:
@@ -58,6 +60,7 @@ def learn(options):
 
     from army_env import ArmyEnv
     import offers
+    from missions import known_to
     from parallel_games import ParallelGames
     from policy import PossibleActions, take_over
     from seats import SeatRows, make_policy
@@ -69,12 +72,17 @@ def learn(options):
     signal.signal(signal.SIGTERM, stop)
     out = Path("/run")
     fights = {name: FIGHTS[fight_and_opponent(name)[0]] for name in options.fights}
-    seats = max(sum(f.ours.values()) for f in fights.values())
+    raids = {name: RAIDS[name] for name in options.raids or ()}
+    seats = max(sum(f.ours.values()) for f in (*fights.values(), *raids.values()))
     maps = [Path(f"/maps/{name}.SC2Map") for name in options.maps]
     # Forked processes share the memory of the libraries. PyTorch must not have started its threads before
     makers = [partial(ArmyEnv, fights, maps, seats, number=n, fog=options.fog, own_part=options.own_part,
                       game_heals=options.game_heals)
               for n in range(options.games)]
+    if raids:
+        from raid_env import RaidEnv
+
+        makers.append(partial(RaidEnv, raids, maps, seats))  # the last one: lessons.py counts on it
     games = ParallelGames(makers, start_method="fork")
     torch.set_num_threads(options.threads)
     reason = "done"
@@ -108,6 +116,7 @@ def learn(options):
         model.ent_coef = options.entropy
         # Only the abilities that a model was taught are offered to it. Lessons add those that their rules use
         model.abilities = sorted(offers.of(old, start)) if start else []
+        model.missions = list(known_to(old if start else model))
         if not options.resume:
             model.decisions = 0
         if (options.copy or options.teach) and not options.resume:
@@ -117,7 +126,8 @@ def learn(options):
             if options.teach:
                 rule, only, weight = zip(*((name, fights, float(count)) for name, count, *fights in options.teach))
             report = give_lessons(model, rule, options.lesson_fights, options.lessons, options.seed, only, weight,
-                                  options.copy_epochs, options.keep_share, _another(options.hold_like, offers, PPO.load))
+                                  options.copy_epochs, options.keep_share, _another(options.hold_like, offers, PPO.load),
+                                  (tuple(raids), options.lesson_raids))
             (out / "lessons.json").write_text(json.dumps(report, indent=2))
         if model.decisions < options.decisions:
             model.abilities = sorted({*model.abilities, *(options.new_abilities or ())})
@@ -165,12 +175,14 @@ def _check_teaching(parser, options):
                         "heal", "repair", "step-back-heal", "step-back-repair",
                         "boost", "carry", "step-back-boost", "step-back-carry", "step-back-medivac",
                         "mine", "ghost", "step-back-mine", "step-back-ghost",
-                        "advance", "step-back-advance", "tanks-siege", "tanks-step-back", "medivacs-wait", "stay", "like"):
+                        "advance", "step-back-advance", "tanks-siege", "tanks-step-back", "medivacs-wait", "raid", "stay", "like"):
             parser.error(f"--teach: unknown rule {name}")
         if not count.replace(".", "", 1).isdigit() or not float(count):
             parser.error(f"--teach {name}: {count} is no weight")
-        if not set(fights) <= set(options.fights):
-            parser.error(f"--teach {name}: its fights must be among --fights")
+        if not set(fights) <= {*options.fights, *(options.raids or ())}:
+            parser.error(f"--teach {name}: its fights must be among --fights and --raids")
+        if name == "raid" and not set(fights) <= set(RAIDS) or name not in ("raid", "stay", "like") and set(fights) & set(RAIDS):
+            parser.error(f"--teach {name}: only raid, stay and like are for raids, and raid is only for them")
     rules = {name for name, *_ in options.teach}
     if options.game_heals and rules & HEALERS:
         parser.error("--game-heals: the game would heal where a rule is to do it")
@@ -185,10 +197,19 @@ def _check_teaching(parser, options):
             parser.error("--hold-like needs the file of a model and at least one fight, here or with --teach like")
         # Rules for Tanks or Medivacs leave the other units to the model that holds the fight
         alone = {f for name, _, *taught in options.teach for f in taught if not name.startswith(("tanks-", "medivacs-"))}
-        if not set(fights) <= set(options.fights) - alone:
-            parser.error("--hold-like: its fights must be among --fights, and only rules for Tanks or Medivacs may teach them")
+        if not set(fights) <= {*options.fights, *(options.raids or ())} - alone:
+            parser.error("--hold-like: its fights must be among --fights and --raids, and only rules for Tanks or Medivacs may teach them")
     elif any(name == "like" for name, *_ in options.teach):
         parser.error("--teach like needs the model of --hold-like")
+
+
+def _check_raids(parser, options):
+    if options.resume or not options.teach or options.decisions:
+        parser.error("--raids goes with --teach and --decisions 0, in a new run: a raid has no reward yet")
+    if held_out := [name for name in options.raids if RAIDS[name].held_out]:
+        parser.error(f"never trained on: {held_out}")
+    if options.lesson_raids < 1:
+        parser.error("--raids needs --lesson-raids")
 
 
 def rate_at(decisions: int, options) -> float:
@@ -320,6 +341,10 @@ def main():
     parser.add_argument("--copy-epochs", type=int, default=10, help="how often each lesson is gone through")
     parser.add_argument("--lessons", type=int, default=1, help="the rule plays the first, the pupil itself the others")
     parser.add_argument("--lesson-fights", type=int, default=300)
+    parser.add_argument("--raids", nargs="+", choices=RAIDS, metavar="RAID", help="with --teach: one more game plays these raids of "
+                        "raid_test.py beside the fights, on other bases than the test. They can be named in --teach and --hold-like. "
+                        "A model that was not taught raids holds what it does when told to attack there")
+    parser.add_argument("--lesson-raids", type=int, default=50, help="how many raids each lesson has")
     parser.add_argument("--new-abilities", nargs="+", metavar="NAME", help="from abilities.py, which a training with "
                         "rewards may try besides those that the model was taught. Lessons add what their rules use")
     parser.add_argument("--game-heals", action="store_true", help="Medivacs heal by themselves, as in tests for a model that was "
@@ -356,6 +381,8 @@ def main():
         parser.error("--hold-like goes with --teach")
     if options.teach:
         _check_teaching(parser, options)
+    if options.raids:
+        _check_raids(parser, options)
     if options.new_abilities and not options.decisions:
         parser.error("--new-abilities is for a training with rewards. Without one the model would get them untaught")
     if options.copy == "aim" and not options.start:
@@ -379,6 +406,7 @@ def main():
             "maps": options.maps, "fog": options.fog, "own_part": options.own_part,
             "copy": options.copy, "copy_fights": options.copy_fights, "teach": options.teach,
             "keep_share": options.keep_share, "hold_like": options.hold_like,
+            **({"raids": options.raids, "lesson_raids": options.lesson_raids} if options.raids else {}),
             "new_abilities": options.new_abilities, "game_heals": options.game_heals,
             "mark_weakest": options.mark_weakest, "copy_weight": options.copy_weight,
             "copy_epochs": options.copy_epochs,
@@ -391,7 +419,7 @@ def main():
             },
         }, indent=2))
 
-    memory = options.games * GB_PER_GAME + GB_FOR_LEARNING
+    memory = options.games * GB_PER_GAME + GB_FOR_LEARNING + GB_FOR_RAIDS * bool(options.raids)
     command = ["docker", "run", "-d", "--rm", "--init", "--name", CONTAINER, "--network", "none"]
     command += ["--memory", f"{memory:.1f}g"]
     for folder, target in ((ROOT, "/app:ro"), (options.map_folder, "/maps:ro"), (out, "/run")):
@@ -412,6 +440,7 @@ def main():
     for teaching in options.teach or []:
         command += ["--teach", *teaching]
     command += ["--hold-like", *options.hold_like] if options.hold_like else []
+    command += ["--raids", *options.raids, "--lesson-raids", str(options.lesson_raids)] if options.raids else []
     command += ["--new-abilities", *options.new_abilities] if options.new_abilities else []
     command += ["--game-heals"] if options.game_heals else []
     command += ["--mark-weakest"] if options.mark_weakest else []

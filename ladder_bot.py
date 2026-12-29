@@ -24,6 +24,7 @@ import attack_move
 import battle
 import offers
 import policy  # noqa: F401, the model's file refers to it
+import raiders
 import skills
 from missions import Mission, attack_the_enemy
 from view import ATTACK_MOVE, ATTACK_PLACE, ENEMY, SELF, THROWN, View
@@ -63,11 +64,12 @@ class Rounds:
         return max(ROUND - (frame - self.since), 0) / battle.TIME_LIMIT
 
 
-def with_attack_moves(actions: np.ndarray, kinds: list[int], allowed: np.ndarray) -> np.ndarray:
-    """The model's actions, but units of kinds that it was not trained with attack-move. allowed: [unit, action]."""
+def with_attack_moves(actions: np.ndarray, kinds: list[int], allowed: np.ndarray, others=frozenset()) -> np.ndarray:
+    """The model's actions, but units of kinds that it was not trained with attack-move. allowed: [unit, action]. others: the
+    numbers of units that the model does not command."""
     actions = np.array(actions)
     for i, kind in enumerate(kinds):
-        if kind not in TRAINED:
+        if kind not in TRAINED and i not in others:
             actions[i] = ATTACK_MOVE if allowed[i, ATTACK_MOVE] else ATTACK_PLACE
     return actions
 
@@ -82,6 +84,7 @@ class LadderBot(BotAI):
         self.abilities = offers.of(self.model, model)
         self.withheld = set()  # names of the abilities that units had and the model was not offered
         self.view = self.rounds = None
+        self.raids = []  # raiders.Raiders: a commander adds one for units that he sends on a raid, and takes it out to have them back
 
     async def on_start(self):
         self.client.game_step = battle.GAME_STEP
@@ -112,17 +115,32 @@ class LadderBot(BotAI):
 
     async def _decide(self, raw, ours: list, theirs: list) -> list:
         frame = self.state.game_loop
-        if self.rounds.update(frame, ours, theirs, killed=bool(raw.event.dead_units)):
+        dead = set(raw.event.dead_units)
+        if self.rounds.update(frame, ours, theirs, killed=bool(dead)):
             self.view.reset()
+            self.raids = []
+        on_raid = self._on_raids(frame, raw, ours, dead)
         inputs, allowed = await self.view.observe(
-            self.client, self.state.observation, ours, [self.rounds.mission] * len(ours), self.rounds.time_left(frame)
+            self.client, self.state.observation, ours, [on_raid.get(u.tag, self.rounds.mission) for u in ours],
+            self.rounds.time_left(frame)
         )
-        told = self.view.with_missions(inputs, [self.rounds.defended] * len(ours)) if self.rounds.defended else inputs
-        return self.view.orders(with_attack_moves(self.choose(inputs, allowed, told), [u.unit_type for u in ours], allowed))
+        told = inputs
+        if self.rounds.defended:
+            told = self.view.with_missions(inputs, [on_raid.get(u.tag, self.rounds.defended) for u in ours])
+        others = {i for i, u in enumerate(ours) if u.tag in on_raid}
+        return self.view.orders(with_attack_moves(self.choose(inputs, allowed, told), [u.unit_type for u in ours], allowed, others))
+
+    def _on_raids(self, frame: int, raw, ours: list, dead: set) -> dict:
+        """The missions of the units that are on a raid, by tag. It calls them back when it is time."""
+        enemies = [u for u in raw.units if u.alliance == ENEMY and u.unit_type not in THROWN and u.display_type == 1]
+        for raid in self.raids:
+            raid.look(frame, ours, enemies, dead, self.view.kinds, self.view.terrain)
+        return {tag: raid.told for raid in self.raids for tag in raid.tags}
 
     def choose(self, inputs: np.ndarray, allowed: np.ndarray, told: np.ndarray | None = None) -> np.ndarray:
         """The model's action for each unit, but without a known enemy it goes to the place of its attack, or stands in the
         area that it defends, as models then stand still or wander. The micro arena has no fog, so this is for real maps.
+        Units on a raid follow the rule of raiders.py instead of the model.
         inputs: [unit, input], allowed: [unit, action], both as View makes them. told: the inputs with the mission that the units
         have, if the model is shown another."""
         offered = offers.limit(inputs, allowed.copy(), self.abilities)
@@ -134,7 +152,7 @@ class LadderBot(BotAI):
         for rule in (skills.advance, skills.hold):
             said = rule(inputs if told is None else told, allowed)
             actions = np.where(said >= 0, said, actions)
-        return actions
+        return raiders.by_the_rule(actions, inputs if told is None else told, allowed)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ import battle
 import offers
 import skills
 from lessons import RULES
-from missions import Mission, attack_the_enemy
+from missions import Mission, attack_the_enemy, known_to
 from sight import Sight
 from view import ATTACK_ENEMY, BLOCKS, ENEMIES, INPUTS, N_ACTIONS, N_INPUTS, View
 
@@ -89,7 +89,7 @@ class ModelPolicy:
         hold: units that defend then stand in the area of their mission, or come back to it, whatever the model says. And the
         model sees the mission to attack instead, as no model has learned to defend: .scratch/army-fights/defend.md
         reach: units on a raid then walk to its place until they are there or meet somebody, whatever the model says. And the model
-        sees the mission to attack the same place instead, as no model has seen a raid: .scratch/army-fights/raids.md
+        sees the mission to attack the same place instead, unless it was taught raids: .scratch/army-fights/raids.md
         go_back: units that are told to retreat then walk to the place, whatever the model says, as no model has learned it"""
         torch.set_num_threads(1)  # More are not faster for so few units, and would slow a training next to it
         self.game = game
@@ -118,7 +118,7 @@ class ModelPolicy:
         usual = mission or attack_the_enemy(theirs)
         told = self.game.told or usual
         shown = usual if self.hold else told
-        if self.reach and told.kind == "raid":
+        if self.reach and told.kind == "raid" and "raid" not in known_to(self.model):
             shown = Mission("attack", told.place, told.radius)
         inputs, allowed = await self.view.observe(
             self.game.client, self.game.observation, ours, [shown] * len(ours), self.game.time_left, hidden

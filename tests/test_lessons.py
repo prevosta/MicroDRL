@@ -9,13 +9,13 @@ import torch
 import army_env
 import train
 from lessons import (
-    AS_IT_WAS, RULES, Kept, aim, fights_of, give_lessons, kite, kite_with_stim, returns_of, step_back, teach_actions,
+    AS_IT_WAS, RULES, Kept, aim, as_an_attack, fights_of, give_lessons, kite, kite_with_stim, record, returns_of, step_back, teach_actions,
     teach_values,
 )
 from offers import STIMPACK, limit_rows
 from policy import PossibleActions
 from seats import SeatRows, make_policy
-from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_ACTIONS, N_INPUTS, STEPS, USE
+from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, MOVE_PLACE, N_ACTIONS, N_INPUTS, STEPS, USE
 
 
 def test_returns_end_with_the_fight():
@@ -261,7 +261,7 @@ def test_two_can_teach_in_one_fight(monkeypatch):
     ([["medivacs-wait", "1", "a"], ["like", "1", "a"]], ["m"], None),
 ])
 def test_who_may_teach_where_another_model_holds(teach, hold_like, says):
-    options = SimpleNamespace(copy=None, start="x", inside=True, keep_share=1, fights=["a", "b"], teach=teach, hold_like=hold_like,
+    options = SimpleNamespace(copy=None, start="x", inside=True, keep_share=1, fights=["a", "b"], raids=None, teach=teach, hold_like=hold_like,
                               game_heals=any(name == "medivacs-wait" for name, *_ in teach))
     said = []
     train._check_teaching(SimpleNamespace(error=said.append), options)
@@ -274,7 +274,7 @@ def test_who_may_teach_where_another_model_holds(teach, hold_like, says):
 def test_either_the_game_heals_or_a_rule(rule, game_heals, says):
     said = []
     train._check_teaching(SimpleNamespace(error=said.append), SimpleNamespace(
-        copy=None, start="x", inside=True, keep_share=1, fights=["a"], teach=[[rule, "1", "a"]], hold_like=None, game_heals=game_heals))
+        copy=None, start="x", inside=True, keep_share=1, fights=["a"], raids=None, teach=[[rule, "1", "a"]], hold_like=None, game_heals=game_heals))
     assert (not said) if says is None else says in said[0]
 
 
@@ -369,3 +369,111 @@ def test_stepping_back_fits_any_unit(cooldown, period, range_, gap, reach, steps
 def test_melee_units_attack_whom_they_touch_and_never_step_back():
     assert RULES["melee"](*one_unit(10, 24, 0.1, 0.05, 0.1)) == ATTACK_ENEMY
     assert RULES["melee"](*one_unit(10, 24, 0.1, 1, 0.1)) == ATTACK_MOVE
+
+
+RAID, ATTACK, RETREAT, WAY = (INPUTS.index(f"mission.{name}") for name in ("raid", "attack", "retreat", "way"))
+
+
+class WithRaids(Shown):
+    """The second game plays raids of 10 decisions: 3 on the way to the place, 5 there and 2 on the way back. All others attack."""
+
+    def __init__(self):
+        super().__init__()
+        self.resting = np.zeros(2, bool)
+        self.rests = []  # for each step
+
+    def set_attr(self, name, value, indices=None):
+        assert name == "resting"
+        self.resting[slice(None) if indices is None else indices] = value
+
+    def _look(self):
+        seen, moment = super()._look(), self.step_number % 10
+        seen[0, :, ATTACK] = 1
+        seen[1, 0, RETREAT if moment >= 8 else RAID] = 1
+        seen[1, 0, WAY] = moment < 3 or moment >= 8
+        seen[self.resting] = 0
+        return seen
+
+    def step_wait(self):
+        self.rests.append(self.resting.copy())
+        self.step_number += 1
+        over = np.array([self.step_number % 5 == 0, self.step_number % 10 == 0]) & ~self.resting
+        info = {"won": True, "decisions": 5}
+        return self._look(), np.zeros((2, 2), np.float32), over, [
+            info | {"fight": "fight"}, info | {"fight": "raid", "net_value": 10.0 * (self.step_number % 20 - 5), "workers_killed": 2}]
+
+
+@pytest.mark.parametrize("fights, raids, rested", [(4, 6, 0), (20, 2, 1)])
+def test_raids_beside_fights_in_a_lesson(fights, raids, rested):
+    games = WithRaids()
+    rule, before = (lambda inputs, allowed: np.where(inputs[:, RAID] > 0, 2, -1)), (lambda seen: np.ones(len(seen), int))
+    seen, shown, taught, names, _, won, told = record(
+        SeatRows(games, 2), [rule], fights, 0.5, player=lambda seen: np.zeros(len(seen), int), other=before, only=[("raid",)], raids=raids)
+    # Each kind has as many battles as it was to have, and the game that is done waits for the other
+    assert len(games.rests) == max(5 * fights, 10 * raids) and games.rests[-1].tolist() == [rested == 0, rested == 1]
+    assert (names == "fight").sum() == 2 * 5 * fights and won == 1
+    raid = names == "raid"
+    assert raid.sum() == 7 * raids  # not the way there
+    assert not (seen[raid, WAY] * seen[raid, RAID]).any()
+    # Who is called goes back, whatever the rule and the model say
+    back = seen[:, RETREAT] > 0
+    assert (shown[back] == MOVE_PLACE).all() and back.sum() == 2 * raids
+    assert (shown[raid & ~back] == 2).all() and (taught[raid & ~back] == 1).all() and (shown[~raid] == 1).all() and not taught[~raid].any()
+    assert told["raids"] == raids and told["net_value"] == 0 + (10 * (0 if raids % 2 == 0 else 5)) and told["workers_killed"] == 2
+    assert told["won"] == 0.5 and told["decisions"] == 10 * raids  # with the way there
+    # On the way and back units walk, and there they do what the player says
+    raider = [int(actions[1, 0]) for actions in games.played[:10]]
+    assert raider == [MOVE_PLACE] * 3 + [0] * 5 + [MOVE_PLACE] * 2
+    # The last examples of all are of both kinds
+    assert 0 < (names[-40:] == "raid").sum() < 40
+
+
+def test_a_model_that_holds_what_it_knows_sees_a_raid_as_an_attack():
+    seen = np.zeros((3, N_INPUTS + N_ACTIONS), np.float32)
+    seen[0, RAID], seen[1, ATTACK], seen[2, RETREAT] = 1, 1, 1
+    shown = as_an_attack(seen)
+    assert shown[:, [ATTACK, RAID, RETREAT]].tolist() == [[1, 0, 0], [1, 0, 0], [0, 0, 1]] and seen[0, RAID] == 1
+
+
+def test_a_lesson_with_raids(monkeypatch):
+    monkeypatch.setattr("lessons.BATCH", 64)
+    monkeypatch.setitem(RULES, "made up", lambda inputs, allowed: inputs[:, 0].astype(int))
+    monkeypatch.setitem(RULES, "wrong", lambda inputs, allowed: 4 - inputs[:, 0].astype(int))
+    games = WithRaids()
+    model = make_policy(SeatRows(games, 2), PossibleActions, n_steps=8, batch_size=8, gamma=0.5, seed=0)
+    give_lessons(model, "made up", fights=400, lessons=1)
+    assert model.missions == ["attack"]
+    saw = []
+    predict = model.predict
+    monkeypatch.setattr(model, "predict", lambda rows, **how: saw.append(rows[:, RAID].any()) or predict(rows, **how))
+    first, second, value = give_lessons(
+        model, ["wrong", "stay"], fights=300, lessons=2, only=[("raid",), ("fight",)], weight=[2, 1], raids=(("raid",), 100))
+    assert model.missions == ["attack", "raid", "retreat"]
+    assert not any(saw[:1000]) and any(saw[1000:2000])  # it sees a raid only after it had a lesson on it
+    assert first["on_raids"]["raids"] == 100 and first["on_raids"]["examples"] == 700
+    assert first["on_raids"]["share_of_weight"] == round(2 * 700 / (2 * 700 + 3000), 3)
+    assert value["examples"] == 3000  # none of raids
+    monkeypatch.undo()
+    games.resting[:], games.step_number = False, 4  # there
+    seen = np.concatenate([games._look().reshape(4, -1) for _ in range(200)])
+    seen = seen[seen.any(axis=1)]
+    chosen, raid = model.predict(seen, deterministic=True)[0], seen[:, RAID] > 0
+    assert (chosen == 4 - seen[:, 0])[raid].mean() > 0.9 and (chosen == seen[:, 0])[~raid].mean() > 0.9
+
+
+@pytest.mark.parametrize("teach, raids, changes, says", [
+    ([["raid", "3", "reapers-queen"], ["stay", "1", "hellions-stalkers"]], ["reapers-queen", "hellions-stalkers"], {}, None),
+    ([["raid", "3", "reapers-queen"]], None, {}, "among --fights and --raids"),
+    ([["raid", "3", "a"]], ["reapers-queen"], {}, "raid is only for them"),
+    ([["step-back", "3", "reapers-queen"]], ["reapers-queen"], {}, "only raid, stay and like"),
+    ([["raid", "3", "marines-bunker"]], ["marines-bunker"], {}, "never trained on"),
+    ([["raid", "3", "reapers-queen"]], ["reapers-queen"], {"decisions": 100}, "no reward yet"),
+])
+def test_which_raids_can_be_taught(teach, raids, changes, says):
+    options = SimpleNamespace(**{"copy": None, "start": "x", "inside": True, "keep_share": 1, "fights": ["a"], "raids": raids, "teach": teach,
+                                 "hold_like": None, "game_heals": False, "decisions": 0, "resume": False, "lesson_raids": 50} | changes)
+    said = []
+    train._check_teaching(SimpleNamespace(error=said.append), options)
+    if raids:
+        train._check_raids(SimpleNamespace(error=said.append), options)
+    assert (not said) if says is None else says in said[0]

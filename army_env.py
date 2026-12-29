@@ -97,6 +97,8 @@ class ArmyEnv(gym.Env):
     # Of one seat, as seats.py makes rows of them
     observation_space = gym.spaces.Box(-np.inf, np.inf, (N_INPUTS + N_ACTIONS,), np.float32)
     action_space = gym.spaces.Discrete(N_ACTIONS)
+    resting = False  # the game stands still and all seats are empty until the next reset. For a game that a lesson needs no more
+    per_game = None  # battles until the next map, if not FIGHTS_PER_GAME
 
     def __init__(
         self, fights: dict, maps: list[Path], seats: int, game=None, number: int = 0, fog: bool = False,
@@ -114,51 +116,70 @@ class ArmyEnv(gym.Env):
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
         rng = self.np_random
-        if self.played % FIGHTS_PER_GAME == 0:
+        if self.played % (self.per_game or FIGHTS_PER_GAME) == 0:
             self.map = self.maps[self.turn % len(self.maps)]
             self.turn += 1
-            self.game.start(self.map, seed=int(rng.integers(2**31)))
-            self.places = self.game.ground.places(PLACES, seed=int(rng.integers(2**31)))
+            self._start(rng)
             self.view = View(self.game.unit_data, self.game.start_raw)
             self.view.left = self.by_itself
-            self.enemies = {name: battle.SCRIPTS[fight_and_opponent(name)[1]](self.game.types) for name in self.fights}
         self.played += 1
         self.kind = str(rng.choice(list(self.fights)))
+        self._stage(rng)
+        self.view.reset()
+        self.tags = sorted(self.game.ours)
+        self.picked = np.zeros(N_ACTIONS, dtype=int)
+        observation = self._observe()
+        self._begin_reward()
+        return observation, {}
+
+    def _start(self, rng):
+        """Go to the map."""
+        self.game.start(self.map, seed=int(rng.integers(2**31)))
+        self.places = self.game.ground.places(PLACES, seed=int(rng.integers(2**31)))
+        self.enemies = {name: battle.SCRIPTS[fight_and_opponent(name)[1]](self.game.types) for name in self.fights}
+
+    def _stage(self, rng):
+        """Set up a battle of the kind that was picked."""
         self.fight, self.place = self.fights[self.kind], self.places[rng.integers(len(self.places))]
         self.side = int(rng.integers(1, 3))
         self.game.stage(
             self.fight.ours, self.fight.theirs, self.place, self.side, int(rng.integers(2**31)),
             upgrades=self.fight.upgrades,
         )
-        self.view.reset()
         self.enemy = self.enemies[self.kind]
         self.enemy.reset()
         self.sight = Sight(list(self.game.theirs.values())) if self.fog else None
-        self.tags = sorted(self.game.ours)
-        self.picked = np.zeros(N_ACTIONS, dtype=int)
-        observation = self._observe()
+
+    def _begin_reward(self):
         self.reward = Reward(self.tags, self.game.ours, self.game.theirs, self.view.way(), self.own_part)
-        return observation, {}
+
+    def _know(self) -> tuple:
+        """What our units know: the tags of the enemies out of sight, their mission, and the time that is left."""
+        time_left = 1 - self.game.frames / battle.TIME_LIMIT
+        if self.fog:
+            return *self.sight.look(self.game.units, self.view.kinds, self.view.terrain), time_left
+        return frozenset(), attack_the_enemy(list(self.game.theirs.values())), time_left
 
     def _observe(self) -> np.ndarray:
         outside = self.game.outside
         living = [outside[tag] for tag in self.tags if tag in outside]
-        if self.fog:
-            hidden, mission = self.sight.look(self.game.units, self.view.kinds, self.view.terrain)
-        else:
-            hidden, mission = frozenset(), attack_the_enemy(list(self.game.theirs.values()))
-        time_left = 1 - self.game.frames / battle.TIME_LIMIT
+        hidden, mission, time_left = self._know()
         inputs, allowed = self.game.run(
             self.view.observe(
                 self.game.client, self.game.observation, living, [mission] * len(living), time_left, hidden
             )
         )
         self.living = [i for i, tag in enumerate(self.tags) if tag in outside]
-        observation = np.zeros((self.seats, N_INPUTS + N_ACTIONS), dtype=np.float32)
+        observation = self._nobody()
         observation[self.living] = np.concatenate([inputs, allowed], axis=1)
         return observation
 
+    def _nobody(self) -> np.ndarray:
+        return np.zeros((self.seats, N_INPUTS + N_ACTIONS), dtype=np.float32)
+
     def step(self, actions):
+        if self.resting:
+            return self._nobody(), np.zeros(self.seats, dtype=np.float32), False, False, {}
         actions = np.asarray(actions)[self.living]
         np.add.at(self.picked, actions, 1)
         enemies = self.enemy(list(self.game.theirs.values()), list(self.game.outside.values()))
@@ -172,7 +193,7 @@ class ArmyEnv(gym.Env):
             return observation, rewards, False, False, {}
         info = self._info()
         rewards[used] += self.reward.end(info["won"], 1 - info["theirs_value_left"] / info["theirs_value"])
-        return np.zeros((self.seats, N_INPUTS + N_ACTIONS), dtype=np.float32), rewards, True, False, info
+        return self._nobody(), rewards, True, False, info
 
     def _info(self) -> dict:
         """How the fight went, with how often our units picked each kind of action."""
