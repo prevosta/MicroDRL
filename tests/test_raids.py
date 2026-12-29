@@ -316,7 +316,7 @@ def test_the_enemy_notices_when_it_first_sees_a_raider():
 
 
 @pytest.mark.parametrize("kind, options, shown, does", [
-    ("raid", {"reach": True}, "attack", MOVE), ("raid", {}, "raid", ATTACK),
+    ("raid", {"reach": True, "taught": ["attack", "raid"]}, "raid", MOVE), ("raid", {"reach": True}, "attack", MOVE), ("raid", {}, "raid", ATTACK),
     ("retreat", {"go_back": True, "reach": True}, "retreat", MOVE), ("retreat", {"go_back": True, "hold": True}, "attack", MOVE),
     ("retreat", {}, "retreat", ATTACK), ("attack", {"go_back": True}, "attack", ATTACK),
 ])
@@ -353,8 +353,9 @@ def test_what_a_model_sees_of_its_mission_and_when_its_units_walk(monkeypatch, k
     monkeypatch.setattr(policy, "View", View)
     game = SimpleNamespace(told=Mission(kind, (0.0, 4.0), 8.0), unit_data=None, start_raw=None, client=None, observation=None, time_left=1,
                            theirs={1: unit(1, 0, 0)})
-    player = policy.ModelPolicy(game, "raid", **options)
-    player.model = SimpleNamespace(predict=predict)
+    taught = options.get("taught")
+    player = policy.ModelPolicy(game, "raid", **{name: on for name, on in options.items() if name != "taught"})
+    player.model = SimpleNamespace(predict=predict, missions=taught)
     player.withheld = set()
     assert asyncio.run(player.decide([None], [SimpleNamespace(pos=SimpleNamespace(x=0, y=0), radius=1)])) == [does]
     assert saw == [shown]
@@ -403,3 +404,89 @@ def test_who_is_alive_counts_as_saved_until_the_end():
     game.course.look([], set(), 50, 12.5, [])
     result = game.result()
     assert (result["best_net_value"], result["best_at"], result["lost_before_help"], result["lost_after_help"]) == (12.5, 50, 0, 2)
+
+
+def test_raids_to_learn_from(monkeypatch):
+    """Without the game: which bases and starts, what our units are told, and what comes back at the end."""
+    from pathlib import Path
+
+    import army_env
+    import raid_env
+
+    told = {}
+
+    class View:
+        kinds, terrain = {}, None
+
+        def __init__(self, *_):
+            pass
+
+        def reset(self):
+            pass
+
+        async def observe(self, client, observation, ours, missions, time_left, hidden):
+            told.update(missions=missions, time_left=time_left, hidden=hidden)
+            return np.ones((len(ours), N_INPUTS), np.float32), np.ones((len(ours), N_ACTIONS), bool)
+
+        def orders(self, actions):
+            return [f"order {a}" for a in actions]
+
+    class Fake:
+        types = SimpleNamespace(name={})
+        unit_data = start_raw = client = observation = None
+        run = staticmethod(asyncio.run)
+        units, time_left = [], 0.75
+
+        def __init__(self):
+            self.maps, self.asked, self.staged, self.steps = [], 0, [], []
+
+        def start(self, path, seed, second, hidden_map):
+            assert hidden_map and second == "the defence"
+            self.maps.append(path.stem)
+
+        def bases(self, count):
+            self.asked += 1
+            assert count is None
+            return [Base(Place(f"base {n}", "base", (), ()), (0.0, 0.0), (), (Start((25.0, 0.0), 25.0, 25.0),) * (n != 5)) for n in range(7)]
+
+        def stage_raid(self, raid, base, start, seed):
+            self.staged.append(base.place.name)
+            self.told, self.frames = "to raid", 0
+            self.ours = self.outside = {1: unit(1, 0, 0), 2: unit(2, 0, 0)}
+            self.theirs = {9: unit(9, 5, 5)}
+            self.theirs[9].radius = 0.4
+
+        def step(self, orders):
+            self.steps.append(orders)
+            self.frames += 4
+            self.told = "to retreat"
+
+        @property
+        def over(self):
+            return self.frames >= 8
+
+        def result(self):
+            return {"net_value": -20.0, "workers_killed": 1, "called_back": {"why": "defenders"}, "end": "out", "frames": self.frames}
+
+    monkeypatch.setattr(army_env, "View", View)
+    game = Fake()
+    env = raid_env.RaidEnv({"reapers-queen": RAIDS["reapers-queen"], "hellions-stalkers": RAIDS["hellions-stalkers"]},
+                           [Path("m"), Path("n")], seats=3, game=game, second="the defence")
+    assert game.turn_back == TurnBack(share=1.0)  # as the test calls them back
+    seen, _ = env.reset(seed=0)
+    assert seen.any(axis=1).tolist() == [True, True, False] and seen.dtype == np.float32
+    assert told["missions"] == ["to raid"] * 2 and told["time_left"] == 0.75
+    seen, rewards, over, _, _ = env.step([1, 2, 0])
+    assert game.steps == [["order 1", "order 2"]] and not over and told["missions"] == ["to retreat"] * 2
+    seen, rewards, over, _, info = env.step([0, 0, 0])
+    assert over and not seen.any() and not rewards.any() and (info["won"], info["net_value"], info["decisions"]) == (False, -20, 2)
+    env.reset()
+    env.resting = True
+    assert not env.step([0, 0, 0])[0].any() and len(game.steps) == 2
+    kinds = set()
+    for _ in range(4 * raid_env.RAIDS_PER_GAME):
+        env.reset()
+        kinds.add(env.kind)
+    # The test has the first 4 bases, and one of the others has no start
+    assert set(game.staged) == {"base 4", "base 6"} and kinds == {"reapers-queen", "hellions-stalkers"}
+    assert game.maps == ["m", "n", "m", "n", "m"] and game.asked == 2

@@ -69,6 +69,8 @@ This installs Blizzard's Linux StarCraft II 4.10, so building means accepting th
   `--copy kiting-stim` is the kiting rule that also uses Stimpack. `--own-part 0` rewards every unit only
   for what the whole army does. `--rate 1e-4` learns in smaller steps,
   `--entropy 0.001` pays less for staying undecided between orders.
+  `--raids RAID ... --teach raid 3 RAID ... --lesson-raids 50` adds one game with raids to the lessons (`raid_env.py`), on other bases
+  than the raid test. Raids have no reward yet, so they go only with `--decisions 0`.
 - `army_env.py`: the fights a policy trains in and their reward. `policy.py`: a policy that never picks an impossible
   action. `parallel_games.py`: several games at once; a game that fails or freezes ends the training with an error.
 - `seats.py`: lets several units in one game learn as one policy.

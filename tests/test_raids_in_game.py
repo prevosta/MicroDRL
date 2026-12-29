@@ -2,6 +2,7 @@
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 import battle
@@ -123,3 +124,28 @@ def test_another_game_on_the_same_map_has_the_same_bases_and_starts(game):
     for _ in range(2):
         game.start(Path("/maps/PylonAIE_v4.SC2Map"), second=game.second, hidden_map=True)
         assert game.bases() == game.all_bases
+
+
+def test_a_raid_to_learn_from(game):
+    """Last, as it starts another map. The rule plays through the rows of a lesson."""
+    from lessons import RULES, as_an_attack
+    from raid_env import RaidEnv
+    from view import N_INPUTS
+
+    env = RaidEnv({"reapers-queen": RAIDS["reapers-queen"]}, [Path("/maps/PylonAIE_v4.SC2Map")], seats=6, game=game, second=game.second)
+    seen, _ = env.reset(seed=1)
+    assert env.base not in game.all_bases and len(env.bases[env.map]) >= 4
+    assert seen.any(axis=1).tolist() == [True] * 4 + [False] * 2
+    # What a model that was not taught raids sees is the same here as in the test
+    inputs = seen[:4, :N_INPUTS]
+    told = [type(game.told)("attack", game.told.place, game.told.radius)] * 4
+    assert (as_an_attack(seen[:4])[:, :N_INPUTS] == env.view.with_missions(inputs, told)).all()
+    over, steps = False, 0
+    while not over:
+        inputs, allowed = seen[env.living, :N_INPUTS], seen[env.living, N_INPUTS:] > 0.5
+        actions = np.zeros(6, int)
+        actions[env.living] = RULES["raid"](inputs, allowed)
+        seen, _, over, _, info = env.step(actions)
+        steps += 1
+    assert info["decisions"] == steps and info["workers_killed"] > 0 and info["end"] in ("dead", "out", "time")
+    print(info)

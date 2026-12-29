@@ -26,6 +26,11 @@ def attack_the_enemy(theirs: list) -> Mission:
     return Mission("attack", (x, y), max(math.hypot(u.pos.x - x, u.pos.y - y) + u.radius for u in theirs))
 
 
+def known_to(model) -> tuple[str, ...]:
+    """The kinds of missions that a model was taught, which its file keeps as `missions`. All others only know to attack."""
+    return tuple(getattr(model, "missions", None) or ("attack",))
+
+
 @dataclass(frozen=True)
 class TurnBack:
     """When a commander calls all raiders back, once and for good. Without a limit he never does.

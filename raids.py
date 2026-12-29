@@ -253,8 +253,9 @@ class RaidGame(battle.Game):
         await super()._read()
         self.resources.sort()
 
-    def bases(self, count: int = BASES) -> list[Base]:
-        """The bases of this map to raid, with the starts around each: those first that have a start with a jump."""
+    def bases(self, count: int | None = BASES) -> list[Base]:
+        """The bases of this map to raid, with the starts around each: those first that have a start with a jump. The test plays the
+        first ones, and lessons only the others. count: None for all."""
         everywhere = [self.run(self._base(p)) for p in self.ground.bases(self.resources, len(self.resources))]
         return sorted(everywhere, key=lambda base: not base.far_jumps)[:count]
 

@@ -8,6 +8,7 @@ import torch
 import offers
 import skills
 import trade
+from missions import known_to
 from terrain import DIRECTIONS
 from view import ATTACK_ENEMY, ATTACK_MOVE, BLOCKS, INPUTS, N_ACTIONS, N_INPUTS, STEPS, USE
 
@@ -179,6 +180,15 @@ def returns_of(rewards: np.ndarray, dones: np.ndarray, gamma: float) -> tuple[np
     return returns, seen
 
 
+def as_an_attack(observations: np.ndarray) -> np.ndarray:
+    """What units on a raid would see if they were told to attack the same place, as ModelPolicy shows it to models that were
+    not taught raids."""
+    seen, raid, attack = observations.copy(), INPUTS.index("mission.raid"), INPUTS.index("mission.attack")
+    seen[:, attack] += seen[:, raid]
+    seen[:, raid] = 0
+    return seen
+
+
 def fights_of(dones: np.ndarray, infos: list[list[dict]], seats: int) -> np.ndarray:
     """The name of the fight of each row at each step, None if its end was not seen. infos: of each step, by row."""
     names, now = np.full(dones.shape, None, dtype=object), np.full(dones.shape[1], None, dtype=object)
@@ -190,19 +200,35 @@ def fights_of(dones: np.ndarray, infos: list[list[dict]], seats: int) -> np.ndar
 
 
 def record(
-    rows, rules, fights: int, gamma: float, player=None, other=None, only=((),), like=(None, ()),
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, float]:
+    rows, rules, fights: int, gamma: float, player=None, other=None, only=((),), like=(None, ()), raids: int | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, float, dict]:
     """Observations of living units, what to do there, the number of the rule that said so (from 1, or 0), the name of
-    the fight, what the unit still got, and the share of fights won.
+    the fight, what the unit still got, the share of fights won, and how the raids went.
 
     rows: a SeatRows. player: chooses what is really played, the first rule if None. Else the examples also hold
     situations that only the pupil gets into. only: the fights in which each rule teaches. other: shows what to do in
     all other fights, and also in these when no rule has an opinion (-1). Of several rules with one, the first is taken.
-    Without `other` there is one rule, for all fights. like: who shows it instead of `other`, and in which fights."""
+    Without `other` there is one rule, for all fights. like: who shows it instead of `other`, and in which fights.
+
+    raids: how many of them the last game plays, None if it plays fights like the others. A game rests once there are enough
+    battles of its kind. On a raid it is as in its test, whoever plays: units walk to the minerals by `reach_the_raid`, and back by
+    `go_back` when they are called. The first is not learned, as it is not up to the policy. The second is what everyone shows."""
     instead, there = like
-    now, kept, won = rows.reset(), [], []
-    while len(won) < fights:
-        living = np.flatnonzero(rows.living)
+    wanted, kind = [fights, raids or 0], np.zeros(rows.num_envs, int)
+    if raids is not None:
+        kind[-rows.seats :] = 1
+        rows.set_attr("resting", False)
+    now, kept, ends, needed, on_raids = rows.reset(), [], ([], []), np.array([True, True]), 0
+    while True:
+        still = np.array([len(e) < n for e, n in zip(ends, wanted)])
+        if not still.any():
+            break
+        if raids is not None and (still != needed).any():
+            games = [g for g in range(rows.games) if not still[kind[g * rows.seats]]]
+            rows.set_attr("resting", True, indices=games)
+            needed = still
+        living = np.flatnonzero(rows.living & still[kind])
+        on_raids += int(kind[living].sum())
         seen = now[living]
         as_it_was = other(seen) if other else None
         inputs, allowed = seen[:, :N_INPUTS], seen[:, N_INPUTS:] > 0.5
@@ -210,12 +236,20 @@ def record(
         if other:
             shown = [np.where(says == AS_IT_WAS, as_it_was, says) for says in shown]
         shown.append(as_it_was if other else shown[0])
-        actions = np.zeros(rows.num_envs, dtype=int)
-        actions[living] = shown[0] if player is None else player(seen)
-        now, rewards, dones, infos = rows.step(actions)
+        played = shown[0] if player is None else player(seen)
         shown.append(instead(seen) if instead else shown[-1])
-        kept.append((living, seen, shown, rewards.copy(), dones.copy(), infos))
-        won += [info["won"] for info in infos if "episode" in info]
+        learns = np.ones(len(living), bool)
+        if raids is not None:
+            walks, back = skills.reach_the_raid(inputs, allowed), skills.go_back(inputs, allowed)
+            shown = [np.where(back >= 0, back, says) for says in shown]
+            played, learns = np.where(back >= 0, back, np.where(walks >= 0, walks, played)), walks < 0
+        actions = np.zeros(rows.num_envs, dtype=int)
+        actions[living] = played
+        now, rewards, dones, infos = rows.step(actions)
+        kept.append((living[learns], seen[learns], [says[learns] for says in shown], rewards.copy(), dones.copy(), infos))
+        for row, info in enumerate(infos):
+            if "episode" in info and still[kind[row]]:
+                ends[kind[row]].append(info)
     dones = np.array([k[4] for k in kept])
     returns, ended = returns_of(np.array([k[3] for k in kept]), dones, gamma)
     names = fights_of(dones, [k[5] for k in kept], rows.seats) if other else np.full(dones.shape, None, dtype=object)
@@ -229,8 +263,17 @@ def record(
             taught, shown = np.where(now_taught, number, taught), np.where(now_taught, says, shown)
         # The rule may want a step that is blocked when all of them are. That can not be learned
         use = ended[step, living] & (seen[np.arange(len(seen)), N_INPUTS + shown] > 0.5)
-        examples.append((seen[use], shown[use], taught[use], names[step, living][use], returns[step, living][use]))
-    return *(np.concatenate(part) for part in zip(*examples)), float(np.mean(won))
+        for k in (0, 1) if raids is not None else (0,):
+            some = use & (kind[living] == k)
+            examples.append((step, k, (seen[some], shown[some], taught[some], names[step, living][some], returns[step, living][some])))
+    if raids is not None:
+        # The last examples of all only measure how well it learned. One kind can take longer, and they must not be all of that kind
+        last = [max((step for step, of, part in examples if of == k and len(part[0])), default=0) + 1 for k in (0, 1)]
+        examples.sort(key=lambda e: e[0] / last[e[1]])
+    won, net = [float(info["won"]) for info in ends[0]], [info["net_value"] for info in ends[1]]
+    told = {"raids": len(net), "decisions": on_raids, "net_value": round(float(np.mean(net)), 1), "won": round(float(np.mean([v > 0 for v in net])), 3),
+            "workers_killed": round(float(np.mean([info["workers_killed"] for info in ends[1]])), 2)} if net else {}
+    return *(np.concatenate(part) for part in zip(*(e[2] for e in examples))), float(np.mean(won)) if won else 0.0, told
 
 
 def _train(policy, loss_of, parts: tuple, seed: int, epochs: int = EPOCHS):
@@ -315,7 +358,7 @@ class Kept:
 
 
 def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tuple = (), weight=1,
-                 epochs: int = EPOCHS, keep: float = 1, like: tuple = (None, ())) -> list[dict]:
+                 epochs: int = EPOCHS, keep: float = 1, like: tuple = (None, ()), raids: tuple = ((), 0)) -> list[dict]:
     """The rule plays the first lesson. The pupil plays the others, and learns what the rule would have done there. At
     the end the pupil plays once more, to learn what its own play earns.
 
@@ -331,6 +374,10 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
     Rules get all abilities that the game offers. The pupil gets those that it was taught before, and from the next lesson
     on also those that a rule has used here. Their names are in model.abilities, which its file keeps.
 
+    raids: the names of the raids that the last game plays, and how many in each lesson. A model that was not taught raids sees a
+    mission to attack there, also when it shows what stays as it was. The pupil sees the raid from the second lesson on, and
+    model.missions says so. There is no lesson on what a raid earns, as it has no reward yet.
+
     Several rules can teach, each in its own fights: then rule, only and weight are lists with one entry for each."""
     if isinstance(rule, str):
         rule, only, weight = [rule], [only], [weight]
@@ -339,43 +386,54 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
     before = copy.deepcopy(model.policy) if some else None
     had = offers.of(model)
     model.abilities = sorted(had)
+    missions = model.missions = list(known_to(model))
+    on_raids, raids = raids
+
+    def mission(seen, known):
+        return seen if not on_raids or "raid" in known else as_an_attack(seen)
 
     def as_before(seen):
-        return before.predict(offers.limit_rows(seen.copy(), had), deterministic=True)[0]
+        return before.predict(offers.limit_rows(mission(seen, missions).copy(), had), deterministic=True)[0]
 
     def as_another(seen):
         """An older model gets only the inputs that it knows, which are the first ones."""
-        known, seen = like[0].policy.features_extractor.inputs, offers.limit_rows(seen.copy(), offers.of(like[0]))
+        known = like[0].policy.features_extractor.inputs
+        seen = offers.limit_rows(mission(seen, known_to(like[0])).copy(), offers.of(like[0]))
         return like[0].predict(np.concatenate([seen[:, :known], seen[:, N_INPUTS:]], axis=1), deterministic=True)[0]
 
     def all_as_another(inputs, allowed):
         return as_another(np.concatenate([inputs, allowed], axis=1, dtype=np.float32))
 
     def pupil(seen):
-        return model.predict(offers.limit_rows(seen.copy(), model.abilities), deterministic=False)[0]
+        return model.predict(offers.limit_rows(mission(seen, model.missions).copy(), model.abilities), deterministic=False)[0]
 
-    def play(player):
+    def play(player, raids=raids):
         rules = [None if r == STAY else all_as_another if r == LIKE else RULES[r] for r in rule]
         return record(model.get_env(), rules, fights, model.gamma, player, as_before if some else None, only,
-                      (as_another if like[0] else None, like[1]))
+                      (as_another if like[0] else None, like[1]), raids if on_raids else None)
 
     kept, report = Kept(), []
     for number in range(lessons):
-        seen, shown, taught, _, _, won = play(pupil if number or some else None)
+        seen, shown, taught, names, _, won, raided = play(pupil if number or some else None)
+        in_raid = np.isin(names, list(on_raids))
         if keep < 1:
             use = (taught > 0) | (rng.random(len(taught)) < keep)
-            seen, shown, taught = seen[use], shown[use], taught[use]
+            seen, shown, taught, in_raid = seen[use], shown[use], taught[use], in_raid[use]
+        if on_raids:
+            counts = np.append(1 / keep, weight)[taught]
+            raided |= {"examples": int(in_raid.sum()), "share_of_weight": round(float(counts[in_raid].sum() / counts.sum()), 3)}
         by_rule = taught > 0
         uses = offers.used(seen[by_rule, :N_INPUTS], shown[by_rule])
         model.abilities = sorted({*model.abilities, *uses})
+        model.missions = [*missions, *(kind for kind in ("raid", "retreat") if on_raids and kind not in missions)]
         kept.add(seen, shown, taught)
         del seen
         learned = teach_actions(model.policy, kept.offered(model.abilities), kept.shown, seed, kept.taught, weight, epochs,
                                 1 / keep)
         report.append({"lesson": number + 1, "won": round(won, 3), "abilities": model.abilities,
-                       "uses_shown": uses} | learned)
+                       "uses_shown": uses} | ({"on_raids": raided} if on_raids else {}) | learned)
         print(report[-1], flush=True)
-    seen, shown, _, _, returns, won = play(pupil)
+    seen, shown, _, _, returns, won, _ = play(pupil, raids=0)
     report.append({"lesson": "value", "won": round(won, 3)} | teach_values(
         model.policy, offers.limit_rows(seen, model.abilities), shown, returns, seed))
     print(report[-1], flush=True)
