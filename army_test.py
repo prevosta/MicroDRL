@@ -154,7 +154,27 @@ WITH_TANKS = _named(
     Fight(_TANKS, {"Zergling": 34}, "Zerg", upgrades=((), ("Zergling speed",))),
     Fight(_TANKS, {"Zealot": 5, "Tempest": 2}, "Protoss", held_out=True),
 )
-FIGHTS = PLAIN | FRESH | HARD | UPGRADED | RESTRAINT | ALONE | WITH_TANKS
+# With Medivacs and mixed armies: training-proposals.md, section 21. The game heals in them. No mix of all four kinds is trained on
+_BIO, _TANKS_TOO = {"Marine": 12, "Marauder": 4, "Medivac": 2}, _TANKS | {"Medivac": 2}
+_ALL_FOUR = {"Marine": 10, "Marauder": 3, "SiegeTank": 2, "Medivac": 2}
+_OURS_HAVE, _CHARGE, _SPEED = ("Stimpack", "Combat Shield"), ("Charge",), ("Zergling speed",)
+WITH_MEDIVACS = _named(
+    Fight(_BIO, {"Roach": 17}, "Zerg", upgrades=(_OURS_HAVE, ())),
+    Fight(_BIO, {"Immortal": 5}, "Protoss", upgrades=(_OURS_HAVE, ())),
+    Fight(_TANKS_TOO, {"Roach": 16, "Ravager": 3}, "Zerg", upgrades=(_OURS_HAVE, ())),
+    Fight(_TANKS_TOO, {"Marine": 16, "SiegeTank": 3, "Medivac": 2}, "Terran", upgrades=(_OURS_HAVE, _OURS_HAVE)),
+    Fight(_BIO, {"Zealot": 6, "Stalker": 4, "Colossus": 1}, "Protoss", upgrades=(_OURS_HAVE, _CHARGE)),
+    Fight(_BIO, {"Zergling": 42, "Queen": 5}, "Zerg", upgrades=(_OURS_HAVE, _SPEED)),
+    Fight(_BIO, {"Zergling": 32, "Baneling": 11}, "Zerg", held_out=True, upgrades=(_OURS_HAVE, _SPEED)),
+    Fight(_BIO, {"Zealot": 6, "Colossus": 2}, "Protoss", held_out=True, upgrades=(_OURS_HAVE, _CHARGE)),
+    Fight(_TANKS_TOO, {"Zergling": 34, "Baneling": 12}, "Zerg", held_out=True, upgrades=(_OURS_HAVE, _SPEED)),
+    Fight(_BIO, {"Zealot": 7, "Stalker": 5, "Immortal": 1}, "Protoss", held_out=True, upgrades=(_OURS_HAVE, _CHARGE)),
+    Fight(_ALL_FOUR, {"Stalker": 12, "Colossus": 1}, "Protoss", held_out=True, upgrades=(_OURS_HAVE, ())),
+    Fight(_ALL_FOUR, {"Zergling": 38, "Baneling": 12}, "Zerg", held_out=True, upgrades=(_OURS_HAVE, _SPEED)),
+    Fight({"Marine": 20, "Marauder": 6, "SiegeTank": 3, "Medivac": 4}, {"Zealot": 9, "Stalker": 7, "Immortal": 2, "Colossus": 2},
+          "Protoss", held_out=True, upgrades=(_OURS_HAVE, _CHARGE)),
+)
+FIGHTS = PLAIN | FRESH | HARD | UPGRADED | RESTRAINT | ALONE | WITH_TANKS | WITH_MEDIVACS
 AGAINST = " against "
 
 # What every model plays from the same starts, once from each side, so that videos can show how our play changes. One
