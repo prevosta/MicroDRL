@@ -236,7 +236,7 @@ def record(
 def _train(policy, loss_of, parts: tuple, seed: int, epochs: int = EPOCHS):
     """parts: arrays with a row per example. Leaves the last ones out."""
     rng, known = np.random.default_rng(seed), _known(parts[0])
-    data = [torch.as_tensor(part) for part in parts]
+    data = [part if isinstance(part, Small) else torch.as_tensor(part) for part in parts]
     optimizer = torch.optim.Adam(policy.parameters(), lr=RATE)  # its own: the one of PPO starts fresh
     policy.set_training_mode(True)
     for _ in range(epochs):
@@ -267,11 +267,14 @@ def teach_actions(policy, observations: np.ndarray, actions: np.ndarray, seed: i
     counts = counts.astype(np.float32)
     _train(policy, lambda values, chance, entropy, count: -(chance * count).sum() / count.sum(),
            (observations, actions, counts), seed, epochs)
-    seen, shown = (torch.as_tensor(part[_known(actions) :]) for part in (observations, actions))
+    chance, same, by = [], [], taught[_known(actions) :]
     with torch.no_grad():
-        chance = policy.evaluate_actions(seen, shown)[1]
-        first = policy.get_distribution(seen).mode()
-    same, by = (first == shown).numpy(), taught[_known(actions) :]
+        for start in range(_known(actions), len(actions), offers.CHUNK):  # to save memory
+            some = slice(start, start + offers.CHUNK)
+            seen, shown = torch.as_tensor(observations[some]), torch.as_tensor(actions[some])
+            chance.append(policy.evaluate_actions(seen, shown)[1])
+            same.append(policy.get_distribution(seen).mode() == shown)
+    chance, same = torch.cat(chance), torch.cat(same).numpy()
     return {"examples": len(actions), "same_first_choice": round(float(same.mean()), 3),
             "same_where_the_rule_teaches": round(float(same[by > 0].mean()), 3) if by.any() else None,
             "same_by_rule": [round(float(same[by == n].mean()), 3) if (by == n).any() else None
@@ -293,25 +296,38 @@ def teach_values(policy, observations: np.ndarray, actions: np.ndarray, returns:
             "value_error": round(float(missed**0.5), 3), "returns_spread": round(float(spread**0.5), 3)}
 
 
+class Small:
+    """Observations that take half the memory: the inputs in 2 bytes, which is exact to 0.001 as they are all within -3 and 3,
+    and the flags in 1. Whoever takes some of them gets them as the policy wants them."""
+
+    def __init__(self, inputs: np.ndarray, flags: np.ndarray):
+        self.inputs, self.flags = inputs, flags
+
+    def __len__(self) -> int:
+        return len(self.inputs)
+
+    def __getitem__(self, some) -> torch.Tensor:
+        return torch.as_tensor(np.concatenate([self.inputs[some], self.flags[some]], axis=1, dtype=np.float32))
+
+
 class Kept:
-    """The examples of all lessons so far, in the order of play, so that whole fights are held back. The observations are one
+    """The examples of all lessons so far, in the order of play, so that whole fights are held back. The inputs are one
     array that grows in its place: they take most of the memory, and a second copy would not fit."""
 
     def __init__(self):
-        self.seen, self.flags = np.zeros((0, N_INPUTS + N_ACTIONS), np.float32), np.zeros((0, N_ACTIONS), bool)
+        self.inputs, self.flags = np.zeros((0, N_INPUTS), np.float16), np.zeros((0, N_ACTIONS), bool)
         self.shown, self.taught = np.zeros(0, int), np.zeros(0, int)
 
     def add(self, seen, shown, taught):
-        before = len(self.seen)
-        self.seen.resize((before + len(seen), self.seen.shape[1]), refcheck=False)
-        self.seen[before:] = seen
+        before = len(self.inputs)
+        self.inputs.resize((before + len(seen), N_INPUTS), refcheck=False)
+        self.inputs[before:] = seen[:, :N_INPUTS]
         self.flags = np.concatenate([self.flags, seen[:, N_INPUTS:] > 0.5])
         self.shown, self.taught = np.concatenate([self.shown, shown]), np.concatenate([self.taught, taught])
 
-    def offered(self, abilities) -> np.ndarray:
-        """The observations as a pupil with these abilities sees them. Valid until the next call."""
-        self.seen[:, N_INPUTS:] = self.flags  # what the game offered, also of abilities that were taken out before
-        return offers.limit_rows(self.seen, abilities)
+    def offered(self, abilities) -> Small:
+        """The observations as a pupil with these abilities sees them. Valid until the next `add`."""
+        return Small(self.inputs, offers.limit(self.inputs, self.flags.copy(), abilities))
 
 
 def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tuple = (), weight=1,
@@ -375,6 +391,7 @@ def give_lessons(model, rule, fights: int, lessons: int, seed: int = 0, only: tu
         report.append({"lesson": number + 1, "won": round(won, 3), "abilities": model.abilities,
                        "uses_shown": uses} | learned)
         print(report[-1], flush=True)
+    del kept  # its memory, before the last fights are recorded
     seen, shown, _, _, returns, won = play(pupil)
     report.append({"lesson": "value", "won": round(won, 3)} | teach_values(
         model.policy, offers.limit_rows(seen, model.abilities), shown, returns, seed))

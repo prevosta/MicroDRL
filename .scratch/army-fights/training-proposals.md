@@ -2852,6 +2852,20 @@ The first miss stops all. The Medivacs are now played by the model itself.
 
 *Time, going by the last ones:* sizes 25 minutes, measurement 55 in two places, building 20, trial and lesson 35, tests 2.5 hours, sharpy 60. *Not in it:* Widow Mines, Ghost abilities, repair, pickup. They come mix by mix after this one.
 
+#### 4. Why does army/solo-10 lose against 12 Stalkers + 1 Colossus? Causes written before looking
+
+*Written on 2026-12-28 at about 22:40, after the first 90 starts (won 38 and 52%, trade -17.7) and before any replay or decision was looked at.* In the taught fight with a Colossus, against Zealots and Stalkers, it is also behind `army/solo-9` with `wait`: -17.8 wins, trade -25.1. So the two may have one cause.
+
+| | Possible cause | What would show it |
+|---|---|---|
+| 1 | **The Medivacs do not leave in time.** Stalkers shoot at air. The rule leaves when hurt and in reach, which is a rare moment, and the model copies only 84% of all decisions | Medivacs die earlier and more often than with `wait`; the decisions that differ are those of hurt Medivacs. With `wait` for its Medivacs, `army/solo-10` is level |
+| 2 | **The Medivacs do not stand still, or not near enough,** so that the game heals less | They live as long, but fewer decisions stand beside somebody hurt; less health is healed |
+| 3 | **The Marines and Marauders changed,** though they were held | `army/solo-10` with `wait` is still behind; with the infantry of `army/solo-9` it is not |
+| 4 | **The Tanks changed:** they siege less or later against few strong enemies | As 3, but it goes away with the Tanks of `army/solo-9`. It can not explain the taught fight, which has no Tanks |
+| 5 | **Chance,** with the worst of eleven fights looked at | The second look says so |
+
+*How:* first the decisions, in fights that are played again on the same starts: Medivacs, infantry and Tanks of `army/solo-10` against what `army/solo-9` and the rule would do in the same situation. Then, for the parts, 90 starts for each exchange, on the 90 of the first look and the 90 of the second. **What I expect:** cause 1.
+
 ## 22. Step C: boost, pickup and drop, first by rules
 
 Written on 2026-12-27, before any of them played a fight. No training. In this order, after sections 20 and 21: Marines + Siege Tanks, healing, repair, boost, pickup.
