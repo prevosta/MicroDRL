@@ -201,7 +201,7 @@ def commanded(turn_back, ours=((0, 4),) * 4):
     """A raid by Reapers of 100 each that started at 0, 40. see: what its units see in a frame, and who dies in sight."""
     game = raid(ours, CAME, CAME, frames=0)
     game.told, game.home, game.turn_back = Mission("raid", (0.0, 4.0), THERE), Mission("retreat", (0.0, 40.0), raids.HOME), turn_back
-    game.known, game.first_enemy = {}, None
+    game.recall = raids.Recall(turn_back)
 
     def see(frame, *enemies, dead=()):
         game.frame, game.dead = frame, set(dead)
@@ -244,7 +244,7 @@ def test_a_raid_that_was_called_back_is_over_once_all_are_out():
 def test_who_is_outside_and_still_hunted_is_not_out(monkeypatch):
     """Called back before they ever went in, with a Stalker on their heels: that is not over, as it once was."""
     game = raid([(0, 40), (0, 40)], CAME, CAME, frames=0, been_there=False)
-    game.called, game.dead, game.units, game.known, game.first_enemy = {"why": "defenders"}, set(), [], {}, 0
+    game.called, game.dead, game.units = {"why": "defenders"}, set(), []
     game.raid = RAIDS["not-reapers"]
     now = {}
 
@@ -273,7 +273,7 @@ def test_who_is_outside_and_still_hunted_is_not_out(monkeypatch):
 
 def test_who_dies_outside_is_counted(monkeypatch):
     game = raid([(0, 40), (0, 10), (0, 30)], CAME, CAME)
-    game.dead, game.units, game.known, game.first_enemy = set(), [], {}, None
+    game.dead, game.units, game.recall = set(), [], raids.Recall()
 
     async def step(self, orders):
         self.ours = {2: self.ours[2]}

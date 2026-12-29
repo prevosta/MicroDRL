@@ -1,5 +1,6 @@
 """Teaches a policy to play like a rule that is written by hand, before it learns from fights by itself."""
 import copy
+import time
 from functools import partial
 
 import numpy as np
@@ -214,7 +215,7 @@ def record(
     battles of its kind. On a raid it is as in its test, whoever plays: units walk to the minerals by `reach_the_raid`, and back by
     `go_back` when they are called. The first is not learned, as it is not up to the policy. The second is what everyone shows."""
     instead, there = like
-    wanted, kind = [fights, raids or 0], np.zeros(rows.num_envs, int)
+    begin, wanted, kind = time.perf_counter(), [fights, raids or 0], np.zeros(rows.num_envs, int)
     if raids is not None:
         kind[-rows.seats :] = 1
         rows.set_attr("resting", False)
@@ -250,6 +251,7 @@ def record(
         for row, info in enumerate(infos):
             if "episode" in info and still[kind[row]]:
                 ends[kind[row]].append(info)
+    minutes = (time.perf_counter() - begin) / 60  # of all games together
     dones = np.array([k[4] for k in kept])
     returns, ended = returns_of(np.array([k[3] for k in kept]), dones, gamma)
     names = fights_of(dones, [k[5] for k in kept], rows.seats) if other else np.full(dones.shape, None, dtype=object)
@@ -271,7 +273,7 @@ def record(
         last = [max((step for step, of, part in examples if of == k and len(part[0])), default=0) + 1 for k in (0, 1)]
         examples.sort(key=lambda e: e[0] / last[e[1]])
     won, net = [float(info["won"]) for info in ends[0]], [info["net_value"] for info in ends[1]]
-    told = {"raids": len(net), "decisions": on_raids, "net_value": round(float(np.mean(net)), 1), "won": round(float(np.mean([v > 0 for v in net])), 3),
+    told = {"raids": len(net), "minutes": round(minutes, 2), "decisions": on_raids, "net_value": round(float(np.mean(net)), 1), "won": round(float(np.mean([v > 0 for v in net])), 3),
             "workers_killed": round(float(np.mean([info["workers_killed"] for info in ends[1]])), 2)} if net else {}
     return *(np.concatenate(part) for part in zip(*(e[2] for e in examples))), float(np.mean(won)) if won else 0.0, told
 
