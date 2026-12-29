@@ -38,11 +38,11 @@ One zip with the models as they are now, and a `team.json` with the list above. 
 
 | | One model | Up to four |
 |---|---|---|
-| Time of the network for a decision (`docs/facts.md`) | 0.2 to 0.5 ms | at most about 2 ms, if all four have units. What units see takes 2 to 3 ms, however many models there are |
+| Time of the networks for a decision of 30 units, estimated | 0.6 ms | at most 2.5 ms, less as each gets only its own units |
 | Memory of the networks | 1.5 MB | 6 MB |
 | Size in the bot's zip, of 50 MB | 1.5 MB | 6 MB |
 
-The time is computed from one model and has to be measured with a team.
+The time comes from multiplying matrices of the same size, not from the models themselves, so it has to be measured with a team. Beside it, working out what the units see takes 2 to 3 ms and the game's own step 6 to 11 ms (`docs/facts.md`), however many models there are.
 
 ## What speaks against it
 
