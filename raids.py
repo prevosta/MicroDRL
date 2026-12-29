@@ -257,6 +257,15 @@ class RaidGame(battle.Game):
         everywhere = [self.run(self._base(p)) for p in self.ground.bases(self.resources, len(self.resources))]
         return sorted(everywhere, key=lambda base: not base.far_jumps)[:count]
 
+    def can_be_built(self, base: Base) -> bool:
+        """Two bases of the training maps cannot: rocks are in the way. None of them is in the test."""
+        self.run(self._clear())
+        try:
+            self.run(self._build(base.place, 2, "Terran"))
+        except battle.BaseBlocked:
+            return False
+        return True
+
     async def _base(self, place: Place) -> Base:
         hall = place.buildings[0][1]
         minerals = [r[1:] for r in self.resources if r[0] == "mineral" and math.dist(r[1:], hall) < 11]

@@ -64,6 +64,10 @@ class GameFrozen(Exception):
     pass
 
 
+class BaseBlocked(RuntimeError):
+    """The game puts a building of a base elsewhere, as something stands there that its map of the ground does not show, like rocks."""
+
+
 @dataclass
 class Weapon:
     reach: float  # without the radius of both units
@@ -499,7 +503,7 @@ class Game:
         wanted = {(BASES[race][role], *spot) for role, spot in place.buildings}
         built = {(self.types.name[u.unit_type], u.pos.x, u.pos.y) for u in sum(self._sides(), [])}
         if built != wanted:
-            raise RuntimeError(f"The base of {place.name} is not as planned: {sorted(built ^ wanted)}")
+            raise BaseBlocked(f"The base of {place.name} is not as planned: {sorted(built ^ wanted)}")
 
     def armies(self) -> tuple[Army, Army]:
         """What is alive on both sides."""

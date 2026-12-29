@@ -34,7 +34,7 @@ class RaidEnv(ArmyEnv):
         self.game.start(self.map, seed=int(rng.integers(2**31)), second=self.second, hidden_map=True)
         there, new = time.perf_counter(), self.map not in self.bases
         if new:
-            self.bases[self.map] = self.game.bases(None)[BASES:]
+            self.bases[self.map] = [base for base in self.game.bases(None)[BASES:] if self.game.can_be_built(base)]
             if not self.bases[self.map]:
                 raise RuntimeError(f"{self.map.stem} has no base besides those of the test")
         print(f"Raids on {self.map.stem}: {there - begin:.1f} s for the map" + f", {time.perf_counter() - there:.1f} s for the ways to its "
