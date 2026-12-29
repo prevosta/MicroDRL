@@ -2684,6 +2684,28 @@ Written on 2026-12-28 at 17:45, on request of Orchestrator, while the user decid
 
 *What I expect:* that the game's own choice is not easy to beat by 10. It heals whoever is hurt near it, and with 200 health for each Medivac the choice of whom matters less than being there. If so, we know it after about an hour and without a lesson.
 
+#### Result: no lesson in healing, but Medivacs have to stand still
+
+Played on 2026-12-28 from 18:17 to 19:11, 3,150 fights, 90 starts for each fight and player, commits 5a14f4b and 6013c67 (these differ only by the player `wait`). `runs/army/heal`. **`heal` is 1.1 points of wins (-3.1 to 5.0) and 1.6 of trade (-1.1 to 4.3) ahead of `wait` over the four fights. 10 were asked for. There is no lesson in healing.**
+
+| Wins | `heal` | `wait` | `automatic` | `follow` | `army/solo-9` alone |
+|---|---|---|---|---|---|
+| 17 Roaches | 42 | 38 | 31 | 32 | 13 |
+| 15 Marines + 5 Marauders | 63 | **74** | 58 | 61 | 12 |
+| 8 Zealots + 5 Stalkers | 77 | 71 | 81 | 21 | 7 |
+| 5 Immortals | 57 | 51 | 22 | 48 | 19 |
+| *Kept out:* 32 Zerglings + 11 Banelings | 82 | 77 | 81 | 57 | 41 |
+| *Kept out:* 6 Zealots + 2 Colossi | 74 | 67 | 60 | 39 | 17 |
+| *Kept out, beside Tanks:* 16 Roaches + 3 Ravagers | 58 | 48 | 44 | 44 | 27 |
+
+- **Whom to heal is not worth a lesson. Where the Medivac is and that it stands still is worth very much.** `wait` against `army/solo-9` alone: +45.8 wins (40.8 to 50.8) in the four, +35.6 (28.9 to 41.9) in the three kept out. The model has never seen a Medivac and walks it about, and each step ends the healing.
+- `wait` is also ahead of attack-moving Medivacs, the usual way, by 10.6 wins (5.3 to 15.8) and 14.4 of trade in the four, and by 1.9 (-4.1 to 7.8) in the three kept out, so not shown there.
+- *Over all seven fights* `heal` is 4.0 wins (0.0 to 7.9) ahead of `wait`. So there may be a small gain, less than half of what was asked for.
+- **Without the player that was added on the way the verdict would have been wrong:** against the three first ones `heal` was 11.7 wins and 15.2 of trade ahead, which would have started a lesson in choosing patients for a gain that comes from standing still.
+- *What follows:* the game goes on healing. Our Medivacs play `wait`, for now by the rule, which our bot can have today. That the policy learns this standing still is part of the plan for mixed armies below.
+
+*The two parts below are kept for the record and are not played.*
+
 #### 2. The lesson, only if the rule is ahead
 
 - **From `army/solo-9`,** 8 lessons, 160 fights each, 3 games, as the last one. `heal` teaches the Medivacs in the fights above that may be taught; it has no opinion on others, so all others stay as the model was. Weight 1; the trial shows how many heal orders there are, at least 300 in a full lesson.
@@ -2716,6 +2738,71 @@ In this order, and the first miss stops all:
 *Time:* sizes 20 minutes, measurement about 60 in one place. If there is a lesson: 5 for the trial, 30 for the lesson, 5 for the quick check, about 2 hours for the tests in two places, 60 for sharpy, going by the last time.
 
 *Not in it:* boost, pickup and drop (section 22), each only after healing.
+
+### Mixed armies with army/solo-9, plan for Orchestrator to read
+
+Written on 2026-12-28 at 19:20. The user agreed to mixed armies if healing misses its limit. It carries out step D of section 18, with what is known since. **Nothing of it is played before Orchestrator has read it.** The new model would be `army/solo-10`.
+
+**The question:** in armies as they are played, does each unit do its part, or does somebody get in the way of the others? And if so, who? `army/solo-9` learned Marines, Marauders and Tanks mostly one kind or two at a time.
+
+#### 1. The measurement, no training, about 80 minutes
+
+*Medivacs play `wait` everywhere,* so that their untrained walking does not hide all else. Each player changes one part of the army:
+
+| Player | Marines and Marauders | Tanks |
+|---|---|---|
+| **`army/solo-9`** | model | model |
+| Tanks by the rule | model | `step-back-siege` |
+| Infantry by `army/careful` | `army/careful` | model |
+| Infantry by `step-back` | `step-back` | model |
+| All attack-move, the reference | attack-move | attack-move, unsieged |
+
+| | Ours, with Stimpack and Combat Shield | May be taught | Kept out |
+|---|---|---|---|
+| 1 | 12 Marines, 3 Tanks, 2 Medivacs | Roaches + Ravagers; Marines + Tanks + 2 Medivacs | Zerglings + Banelings |
+| 2 | 12 Marines, 4 Marauders, 2 Medivacs | Zealots + Stalkers + 1 Colossus; Zerglings + 3 Queens | Zealots + Stalkers + 1 Immortal |
+| 3 | 10 Marines, 3 Marauders, 2 Tanks, 2 Medivacs | none, a whole mix kept out | Stalkers + 1 Colossus; Zerglings + Banelings |
+| 4 | *Twice as large:* 20 Marines, 6 Marauders, 3 Tanks, 4 Medivacs | none | Zealots + Stalkers + Immortals + Colossi |
+
+- *Why these:* the first two are the armies of most real games, and the lots of section 18 stay as drawn. The fourth is new. Real battles are larger than ours, a unit sees 8 enemies and 4 allies only, and nobody has looked if that still works with 33 units.
+- *Enemies* have their usual upgrades: Charge, speed of Zerglings, Stimpack and Combat Shield. Hidden map, a second player.
+- *Sizes* as for healing, on Ley Lines, seed 280000, so that `army/solo-9` wins 40 to 60%, usable 25 to 75%. *Then* 90 starts on Persephone, Pylon and Torches, seed 290000.
+
+| Result, over the four fights that may be taught, each the same weight | What follows |
+|---|---|
+| A: another player is ahead of `army/solo-9` by at least 10 wins or 10 of trade, range above 0, the other not worse | That part of the army gets this teacher in the lesson, in these fights |
+| B: nobody is | The infantry and the Tanks work together as they are. The lesson, if any, is about Medivacs alone |
+| C: in the large battle `army/solo-9` is behind a player that it beats in the small ones, range above 0 | Orchestrator hears it: then size is the next thing to work on, and not another mix |
+
+*Several are ahead for the same part:* the one with the better trade teaches.
+
+#### 2. The lesson
+
+**There is one thing to teach already: Medivacs that stay behind and stand still.** The lead is measured, +45.8 wins. The rule could go on doing it, but the user wants one policy for all units. It is also cheap: two units in each fight, no new ability, and the game goes on healing.
+
+- From `army/solo-9`, 8 lessons, 160 fights each, 3 games. The 45 fights of the last lesson stay in as they were. New: the four fights of mixes 1 and 2, and two of the healing fights, 17 Roaches and 5 Immortals. In all six `wait` teaches the Medivacs, and whoever won in part A teaches its part; all others stay as they were.
+- **To be built first, by me, small:** `wait` as a rule in `lessons.py`, for Medivacs only. And in lessons the game must heal: `army_env.py` now switches automatic healing off, as it does for every ability, so Medivacs would be taught to stand still in fights where nobody is healed. Both with tests.
+- *Trial, stop rule and memory* as in the last lesson: thrown away; below 3 GB free or after 75 minutes; one attempt.
+
+#### 3. What the new model has to meet
+
+The first miss stops all. The Medivacs are now played by the model itself.
+
+| | Against | Starts | Limit |
+|---|---|---|---|
+| *Quick check* of Ghosts and Reapers | `army/solo-9` | 144 fights | -7, +2, -7 |
+| **Medivacs:** the four taught mixes and two healing fights | `army/solo-9` alone | 540 | at least half of the lead of `wait`, range above 0 |
+| Kept out: 6 Zealots + 2 Colossi, Zerglings + Banelings, and those of mixes 1 to 3 | `army/solo-9` with `wait` | 90 each | trades at most 10 worse, each |
+| What part A taught, if anything | `army/solo-9` with `wait` | 360 | at least half of that teacher's lead, range above 0 |
+| The large battle | `army/solo-9` with `wait` | 90 | reported |
+| *Then* all rows of the healing plan from "the four siege fights" on | `army/solo-9`, v1 also `army/careful` | as there | as there, with Cyclones at most 4 and v1 at most 2 |
+
+- *A second look* once, only for single kept-out fights and those against siege.
+- *Tempests* are reported, as before. Whether to siege in a mix is not taught here. If the Tanks by the rule win part A, the five fights against siege stay in with weight 3.
+
+*What I expect:* that the Medivacs are learned, and that Tanks by the rule are not far ahead, as they were taught by it. About the infantry and the large battle I have no expectation.
+
+*Time, going by the last ones:* sizes 25 minutes, measurement 55 in two places, building 20, trial and lesson 35, tests 2.5 hours, sharpy 60. *Not in it:* Widow Mines, Ghost abilities, repair, pickup. They come mix by mix after this one.
 
 ## 22. Step C: boost, pickup and drop, first by rules
 
