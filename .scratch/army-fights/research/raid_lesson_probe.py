@@ -4,7 +4,8 @@ the other games wait for the raids' maps.
 
     python .scratch/army-fights/research/raid_lesson_probe.py NAME [MINUTES]        from the folder whose code is to play
 
-It stops itself below 3 GB of free memory or after MINUTES (8). Results in runs/raids/probe/army/NAME, with free.txt: seconds, GB free."""
+It stops itself below 3 GB of free memory or after MINUTES (8). Results in runs/raids/probe/army/NAME, with free.txt: seconds, GB free,
+and GB that the container uses itself, without the file cache, which Docker also takes from the free memory: clear that before."""
 import ctypes
 import json
 import subprocess
@@ -31,6 +32,12 @@ def free() -> float:
     return memory.free / 2**30
 
 
+def used() -> float:
+    """GB that the programs in the container hold. The rest of what Docker takes is its cache of files."""
+    asked = subprocess.run(["docker", "exec", "microdrl-training", "cat", "/sys/fs/cgroup/memory.stat"], capture_output=True, text=True)
+    return sum(int(line.split()[1]) for line in asked.stdout.splitlines() if line.split()[0] in ("anon", "shmem", "kernel")) / 2**30
+
+
 def main():
     name, minutes = sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else 8
     out = RUNS / "army" / name
@@ -47,22 +54,38 @@ def main():
         command += ["--teach", *teaching]
     command += ["--hold-like", *run["hold_like"]] if run["hold_like"] else []
     command += ["--game-heals"] if run.get("game_heals") else []
-    begin, lowest, why = time.time(), free(), None
-    print(f"{lowest:.1f} GB free before", flush=True)
+    begin = time.time()
+    print(f"{free():.1f} GB free before", flush=True)
     training = subprocess.Popen(command)
+    try:
+        lowest, most = watch(training, out, begin, minutes)
+    finally:  # nobody watches the memory any more
+        if training.poll() is None:
+            stop()
+    print(f"Lowest {lowest:.2f} GB free, at most {most:.2f} GB used by the container, {time.time() - begin:.0f} s in all", flush=True)
+    print((out / "log.txt").read_text(encoding="utf8", errors="replace"))
+
+
+def stop():
+    subprocess.run(["docker", "stop", "-t", "60", "microdrl-training"], stdout=subprocess.DEVNULL)
+
+
+def watch(training, out: Path, begin: float, minutes: float) -> tuple:
+    lowest, most, turn, why = free(), 0.0, 0, None
     while training.poll() is None:
         now = free()
         lowest = min(lowest, now)
+        own = used() if turn % 5 == 0 else None
+        most, turn = max(most, own or 0), turn + 1
         if out.is_dir():
             with open(out / "free.txt", "a") as file:
-                file.write(f"{time.time() - begin:.0f} {now:.2f}\n")
+                file.write(f"{time.time() - begin:.0f} {now:.2f}{f' {own:.2f}' if own else ''}\n")
         if not why and (now < LEAST or time.time() - begin > 60 * minutes):
             why = "memory" if now < LEAST else "time"
             print(f"Stopped for {why}: {now:.1f} GB free after {time.time() - begin:.0f} s", flush=True)
-            subprocess.run(["docker", "stop", "-t", "60", "microdrl-training"], stdout=subprocess.DEVNULL)
+            stop()
         time.sleep(2)
-    print(f"Lowest {lowest:.2f} GB free, {time.time() - begin:.0f} s in all", flush=True)
-    print((out / "log.txt").read_text(encoding="utf8", errors="replace"))
+    return lowest, most
 
 
 if __name__ == "__main__":

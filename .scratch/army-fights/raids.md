@@ -379,6 +379,20 @@ The user agreed: until then the bot raids by the rule with the order, and this l
 
 *How sure this is:* the size of one decision is exact. All else is computed, and free memory moves by 0.5 GB with what else the machine does. **The probe of 5 minutes has to confirm it:** the decisions of one raid, and the lowest free memory. Then the numbers above are done again, before the trial.
 
+**What the probe measured, 2026-12-29, by Inputs.** One lesson of `army/solo-9` with 50 fights and 50 raids, two ordinary games beside the raids, on `raid-lesson` ([raid_lesson_probe.py](research/raid_lesson_probe.py), results in `runs/raids/probe/army`):
+
+| | Measured | What follows |
+|---|---|---|
+| Decisions of a raid | 952 played, 578 kept: the walk there is not learned | 400 raids give 0.23 million, just under the cap of 0.25 |
+| Raids in a minute | 12: 50 in 4.1 minutes | about 33 minutes for 400 |
+| A new map for the raids, in which the other games wait | 5 to 12 s, of which the ways to its bases take 0.5 to 0.7 s | about 30 s of the 4.1 minutes. Saving the bases to a file would gain only 2 of them |
+| Share of the weight, raids at weight 1 | 36% with as many fights as raids | about 15% with 160 fights and 50 raids in a lesson, computed |
+| Lowest free memory | **not settled** | to be measured again |
+
+- **Why the memory is not settled.** Three runs were played. The first started with 8.9 GB free and ended by a fault after 2.4 minutes, at 4.0 GB at the lowest. The second started at 6.6 GB, as Docker's file cache held about 2.7 GB, and stopped itself at 2.8 GB. The third started at 9.9 GB after that cache was cleared and played to its end, but the script had lost its watch in the first seconds, so its lowest is unknown. *Next time: clear the cache first.* The script now also writes down what the games use themselves, and ends the run if its watch fails.
+- **A fault that the first run found:** the game cannot build 2 of the 39 bases of the training maps, one on Persephone, where rocks are in the way, and one on Torches. Lessons skip them. None is among the bases of the raid test, so what was measured there stands.
+- *Nothing about learning:* one lesson of 50 raids is far too little for that, and nobody tested the model.
+
 **The rest:**
 
 - *From* `army/solo-10` if it is adopted, else from `army/solo-9`.
