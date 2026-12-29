@@ -54,9 +54,24 @@ def main():
         command += ["--teach", *teaching]
     command += ["--hold-like", *run["hold_like"]] if run["hold_like"] else []
     command += ["--game-heals"] if run.get("game_heals") else []
-    begin, lowest, most, turn, why = time.time(), free(), 0.0, 0, None
-    print(f"{lowest:.1f} GB free before", flush=True)
+    begin = time.time()
+    print(f"{free():.1f} GB free before", flush=True)
     training = subprocess.Popen(command)
+    try:
+        lowest, most = watch(training, out, begin, minutes)
+    finally:  # nobody watches the memory any more
+        if training.poll() is None:
+            stop()
+    print(f"Lowest {lowest:.2f} GB free, at most {most:.2f} GB used by the container, {time.time() - begin:.0f} s in all", flush=True)
+    print((out / "log.txt").read_text(encoding="utf8", errors="replace"))
+
+
+def stop():
+    subprocess.run(["docker", "stop", "-t", "60", "microdrl-training"], stdout=subprocess.DEVNULL)
+
+
+def watch(training, out: Path, begin: float, minutes: float) -> tuple:
+    lowest, most, turn, why = free(), 0.0, 0, None
     while training.poll() is None:
         now = free()
         lowest = min(lowest, now)
@@ -64,14 +79,13 @@ def main():
         most, turn = max(most, own or 0), turn + 1
         if out.is_dir():
             with open(out / "free.txt", "a") as file:
-                file.write(f"{time.time() - begin:.0f} {now:.2f}" + f" {own:.2f}" * bool(own) + "\n")
+                file.write(f"{time.time() - begin:.0f} {now:.2f}{f' {own:.2f}' if own else ''}\n")
         if not why and (now < LEAST or time.time() - begin > 60 * minutes):
             why = "memory" if now < LEAST else "time"
             print(f"Stopped for {why}: {now:.1f} GB free after {time.time() - begin:.0f} s", flush=True)
-            subprocess.run(["docker", "stop", "-t", "60", "microdrl-training"], stdout=subprocess.DEVNULL)
+            stop()
         time.sleep(2)
-    print(f"Lowest {lowest:.2f} GB free, at most {most:.2f} GB used by the container, {time.time() - begin:.0f} s in all", flush=True)
-    print((out / "log.txt").read_text(encoding="utf8", errors="replace"))
+    return lowest, most
 
 
 if __name__ == "__main__":
