@@ -356,6 +356,45 @@ Written on 2026-12-28 at 18:10. **Not agreed with the user, nothing of it built 
 - **Other bases than in the test.** The measurements used the first 4 bases of Pylon, Ley Lines and Torches, on which lessons play too. So the lesson takes the bases after these, or the test would play what was taught.
 - *From `army/solo-9`,* 8 lessons, all its 45 fights stay in. A trial first; below 3 GB or after 75 minutes it stops; one attempt.
 
+### The lesson brought up to date, 2026-12-28, for Orchestrator to read
+
+The user agreed: until then the bot raids by the rule with the order, and this lesson comes next. **Where this differs from step 3 above, this counts.** Nothing is played before Orchestrator has read it.
+
+**Can Ghosts and Reapers be kept in full beside a raid game? Yes, by computation, but not with everything else as well, unless the decisions are stored smaller.** In numbers:
+
+| | |
+|---|---|
+| One decision in memory: 437 inputs and 61 flags at 4 bytes each, the flags once more, two numbers | 2.07 kB |
+| `army/solo-10` kept 1.15 million | 2.4 GB, lowest free 3.4 GB |
+| The 12 Ghost and Reaper fights in full, at about 1,100 decisions a fight as in the tests, 25 fights of each | 0.34 million, 0.7 GB |
+| A raid game more than an ordinary one | 1.0 to 1.2 GB, measured by Inputs |
+| 400 raids in full, guessed | 0.3 to 0.6 million, 0.6 to 1.2 GB |
+
+- **As it is now, with everything in full:** 3.4 less 1.1 for the game and less 0.6 to 1.2 for raids leaves about 1.1 to 1.7 GB. *It does not fit.*
+- **With only Ghosts, Reapers and Medivacs in full** and all other old fights at a quarter, it ends at about 2.9 to 3.4 GB: at the limit, and the Marines, Tanks and Marauders would be shown at a quarter of what kept them so far. I advise against it.
+- **Stored in half the size,** the inputs at 2 bytes instead of 4, the 1.15 million take 1.2 GB instead of 2.4. Then all of today's decisions stay in full, and it ends at about 2.9 to 3.2 GB. *Still too near to 3.*
+- **So, my proposal: half the size, and raids capped at 0.25 million decisions,** chosen at random over all raids, as they are to be at most 20% of the weight anyway. That ends at about 3.2 to 3.4 GB, as in the last lesson. Given up: part of the raid decisions, nothing of what the model can already do.
+
+*What has to be built for that, small, by me:* `Kept` in `lessons.py` holds the inputs at 2 bytes and gives 4 back for each batch; and a cap for each kind of battle. **One trap, found while reading:** an ability is recognised by its inputs to within 0.0001, and 2 bytes only hold about 0.0005. So what is offered has to be worked out before the inputs are made small, with a test that a lesson learns the same both ways.
+
+*How sure this is:* the size of one decision is exact. All else is computed, and free memory moves by 0.5 GB with what else the machine does. **The probe of 5 minutes has to confirm it:** the decisions of one raid, and the lowest free memory. Then the numbers above are done again, before the trial.
+
+**The rest:**
+
+- *From* `army/solo-10` if it is adopted, else from `army/solo-9`.
+- *Taught:* Reapers against Marines, Reapers against a Queen, Hellions against a Queen with a Spine Crawler. **Hellions against Stalkers is only held,** as `army/solo-9` already does there what the rule does.
+- *Held:* the 45 old fights with the same teachers and weights; with `army/solo-10` also the six with Medivacs, where the game heals. Then `--game-heals` stays on.
+- *Everything else as in step 3:* one raid game beside two ordinary ones, 20% of the weight, other bases than in the tests, trial first, stop below 3 GB or after 75 minutes, one attempt.
+
+**What changes in the limits below:**
+
+| | Limit |
+|---|---|
+| Raids taught | at least half of the rule's lead over the three, range above 0. It was +61, +75 and +28 over `army/solo-9`, so about 27 to reach |
+| Hellions against Stalkers | at most 10 worse than the model it starts from |
+| **Medivacs, a row of its own, if `army/solo-10` is adopted** | the four mixes and two healing fights against `army/solo-10`, 540 starts: loses at most 5 points of wins |
+| All other rows | against the model it starts from |
+
 ### What the new model has to meet
 
 *First* the quick check of Ghosts and Reapers. *Then* raids: at least half of the rule's lead over `army/solo-9` in the four taught ones, range above 0; the two kept-out ones with Marines at most 10 worse; the two better left alone at most 10 worse than turning at first sight. *Then* every row of the healing plan ([training-proposals.md](training-proposals.md), section 21) against `army/solo-9`: siege, against siege, Cyclones, Ghosts, Reapers, v1, 20 Marines, Marauders, Stimpack, Hellions, and sharpy last.
