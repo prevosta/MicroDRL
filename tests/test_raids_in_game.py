@@ -8,7 +8,7 @@ import pytest
 import battle
 from missions import TurnBack
 from policy import ModelPolicy
-from raid_test import RAIDS
+from raid_test import BASES, RAIDS
 from raids import HARVEST, HELP, N_WORKERS, OUTSIDE, SCRIPTS, SECOND, Defence, RaidGame, starts_of
 
 pytestmark = pytest.mark.game
@@ -127,7 +127,7 @@ def test_another_game_on_the_same_map_has_the_same_bases_and_starts(game):
 
 
 def test_a_raid_to_learn_from(game):
-    """Last, as it starts another map. The rule plays through the rows of a lesson."""
+    """Near the end, as it starts another map. The rule plays through the rows of a lesson."""
     from lessons import RULES, as_an_attack
     from raid_env import RaidEnv
     from view import N_INPUTS
@@ -149,3 +149,10 @@ def test_a_raid_to_learn_from(game):
         steps += 1
     assert info["decisions"] == steps and info["workers_killed"] > 0 and info["end"] in ("dead", "out", "time")
     print(info)
+
+
+def test_a_blocked_base_is_noticed(game):
+    """After the last, as it starts another map again. Rocks stand where a base of Persephone would have its Barracks."""
+    game.start(Path("/maps/PersephoneAIE_v4.SC2Map"), second=game.second, hidden_map=True)
+    can = [game.can_be_built(base) for base in game.bases(None)]
+    assert can.count(False) == 1 and all(can[:BASES])

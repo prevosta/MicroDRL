@@ -447,7 +447,10 @@ def test_raids_to_learn_from(monkeypatch):
         def bases(self, count):
             self.asked += 1
             assert count is None
-            return [Base(Place(f"base {n}", "base", (), ()), (0.0, 0.0), (), (Start((25.0, 0.0), 25.0, 25.0),) * (n != 5)) for n in range(7)]
+            return [Base(Place(f"base {n}", "base", (), ()), (0.0, 0.0), (), (Start((25.0, 0.0), 25.0, 25.0),) * (n != 5)) for n in range(8)]
+
+        def can_be_built(self, base):
+            return base.place.name != "base 6"
 
         def stage_raid(self, raid, base, start, seed):
             self.staged.append(base.place.name)
@@ -487,6 +490,6 @@ def test_raids_to_learn_from(monkeypatch):
     for _ in range(4 * raid_env.RAIDS_PER_GAME):
         env.reset()
         kinds.add(env.kind)
-    # The test has the first 4 bases, and one of the others has no start
-    assert set(game.staged) == {"base 4", "base 6"} and kinds == {"reapers-queen", "hellions-stalkers"}
+    # The test has the first 4 bases. Of the others one has no start, and one is blocked
+    assert set(game.staged) == {"base 4", "base 7"} and kinds == {"reapers-queen", "hellions-stalkers"}
     assert game.maps == ["m", "n", "m", "n", "m"] and game.asked == 2
